@@ -1,0 +1,404 @@
+/**
+ * Ficha de personaje: el contrato entre "una carpeta en `src/characters/`" y el motor.
+ *
+ * Agregar un personaje es copiar una carpeta y completar `ficha.ts`; nunca hay que tocar
+ * `src/engine/`. Las unidades son las del motor (`src/engine/types.ts`): metros, ticks de
+ * 60 Hz, daño sobre 100 puntos de vida, cajas medidas desde los pies mirando hacia la derecha.
+ */
+import type {
+  AttackData,
+  AttackLevel,
+  AttackSlot,
+  Box,
+  FighterDefinition,
+  FrameBox,
+} from '../engine/types';
+
+/** Las ocho ranuras de ataque del motor, en el orden en que se leen en la ficha. */
+export const RANURAS = [
+  'punch_light',
+  'punch_heavy',
+  'kick_light',
+  'kick_heavy',
+  'crouch_punch',
+  'crouch_kick',
+  'grab',
+  'special',
+] as const satisfies readonly AttackSlot[];
+
+/** Nombre de carpeta: minúscula, sin tildes, sin espacios, sin guiones bajos. */
+const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+/** Color hexadecimal de 3 o 6 dígitos, para el modelo de bloques provisorio. */
+const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+export interface FichaStats {
+  /** 1 a 10; va a `speed` del motor. */
+  velocidad: number;
+  /** 1 a 10; va a `strength` del motor. */
+  fuerza: number;
+  /** 1 a 10; va a `stamina` del motor. */
+  aguante: number;
+}
+
+/** Movimiento especial, el que no cabe en un puño o una patada. */
+export interface FichaEspecial {
+  nombre: string;
+  descripcion: string;
+  /** Ranura del motor que lo ejecuta; normalmente `special`. */
+  ranura: AttackSlot;
+  /** Frame data propio; si falta se usa el de `ataques[ranura]`. */
+  datos?: AttackData;
+}
+
+/** La cinemática que se dispara con la barra llena. */
+export interface FichaXray {
+  nombre: string;
+  descripcion: string;
+  /** Animaciones `xray_*` del `.glb`, en el orden en que se reproducen (docs/ARTE.md). */
+  animaciones: readonly string[];
+  /** Daño total de la secuencia, sobre 100 puntos de vida. */
+  daño: number;
+}
+
+/** Frases grabadas en `voces/`; las strings son la referencia de lo que dice. */
+export interface FichaFrases {
+  intro: readonly string[];
+  victoria: readonly string[];
+  derrota: readonly string[];
+  golpe: readonly string[];
+  /** Chiste que suelta al cargar el especial; opcional. */
+  especial?: readonly string[];
+}
+
+/** Final del personaje, como en el prototipo: un texto y quién aparece. */
+export interface FichaFinal {
+  texto: string;
+  /** Ids de otros personajes que aparecen (por ejemplo `esmeralda` en el final de Juan). */
+  personajes?: readonly string[];
+}
+
+/** Colores del modelo de bloques provisorio, hasta que estén los modelos de Pollo. */
+export interface FichaColores {
+  /** Campera / remera. */
+  primario: string;
+  /** Pantalón. */
+  secundario: string;
+  piel: string;
+  pelo?: string;
+  /** Color del nombre en el HUD. */
+  acento?: string;
+}
+
+export interface Ficha {
+  /** Nombre de la carpeta: minúscula y sin tildes. */
+  id: string;
+  /** Nombre como se muestra en pantalla. */
+  nombre: string;
+  /** Qué hace en el grupo, en una línea. */
+  rol: string;
+  stats: FichaStats;
+  /** Frame data de las ocho ranuras; `frames` y `damage` los define el motor. */
+  ataques: Record<AttackSlot, AttackData>;
+  especial: FichaEspecial;
+  xray: FichaXray;
+  frases: FichaFrases;
+  final: FichaFinal;
+  colores: FichaColores;
+  /** `false` para los que sólo aparecen en cinemáticas. */
+  jugable?: boolean;
+  /** Ruta del `.glb` dentro de la carpeta; por convención `modelo.glb`. */
+  modelo?: string;
+  /** Carpeta de los audios grabados; por convención `voces`. */
+  voces?: string;
+}
+
+export interface OpcionesValidacion {
+  /** Nombre real de la carpeta, para comparar con `id`. */
+  carpeta?: string;
+}
+
+export interface OpcionesAtaque {
+  startup: number;
+  active: number;
+  recovery: number;
+  damage: number;
+  pushback: number;
+  hitstun: number;
+  blockstun: number;
+  level?: AttackLevel;
+  heavy?: boolean;
+  knockdown?: boolean;
+  /** Una sola caja durante toda la fase activa. */
+  hitbox?: Box;
+  /** Varias cajas con su ventana; si está, reemplaza a `hitbox`. */
+  hitboxes?: readonly FrameBox[];
+  hurtboxes?: readonly FrameBox[];
+}
+
+/**
+ * Atajo para escribir un ataque sin repetir la estructura de `AttackData`.
+ * Sin `hitboxes` explícitas, la caja cubre exactamente la fase activa.
+ */
+export function ataque(o: OpcionesAtaque): AttackData {
+  const frames = { startup: o.startup, active: o.active, recovery: o.recovery };
+  const hitboxes: readonly FrameBox[] =
+    o.hitboxes ??
+    (o.hitbox ? [{ from: o.startup, to: o.startup + o.active - 1, box: o.hitbox }] : []);
+  const datos: AttackData = {
+    frames,
+    damage: o.damage,
+    pushback: o.pushback,
+    hitstun: o.hitstun,
+    blockstun: o.blockstun,
+    level: o.level ?? 'mid',
+    heavy: o.heavy ?? false,
+    hitboxes,
+  };
+  return o.knockdown || o.hurtboxes
+    ? {
+        ...datos,
+        ...(o.knockdown ? { knockdown: true } : {}),
+        ...(o.hurtboxes ? { hurtboxes: o.hurtboxes } : {}),
+      }
+    : datos;
+}
+
+/**
+ * El ataque que usa el especial: los `datos` de la ficha si los trae, si no el de la ranura.
+ * Así una ficha puede tener un frame data rápido para la botonera y uno distinto para el especial.
+ */
+export function ataqueDelEspecial(ficha: Ficha): AttackData {
+  return ficha.especial.datos ?? ficha.ataques[ficha.especial.ranura];
+}
+
+/** Lo que el motor necesita del personaje; el resto de la ficha es para la UI y las cinemáticas. */
+export function fichaAFighter(ficha: Ficha): FighterDefinition {
+  return {
+    id: ficha.id,
+    stats: {
+      speed: ficha.stats.velocidad,
+      strength: ficha.stats.fuerza,
+      stamina: ficha.stats.aguante,
+    },
+    attacks: ficha.ataques,
+  };
+}
+
+function esEntero(valor: unknown): valor is number {
+  return typeof valor === 'number' && Number.isInteger(valor);
+}
+
+function validarNumero(
+  donde: string,
+  etiqueta: string,
+  valor: number,
+  minimo: number,
+  errores: string[],
+): void {
+  if (!Number.isFinite(valor)) errores.push(`${donde}: ${etiqueta} no es un número`);
+  else if (valor < minimo)
+    errores.push(`${donde}: ${etiqueta} no puede ser menor que ${minimo} (${valor})`);
+}
+
+function validarStat(campo: keyof FichaStats, valor: number, errores: string[]): void {
+  if (!Number.isFinite(valor) || !esEntero(valor)) {
+    errores.push(`el stat ${campo} tiene que ser un entero de 1 a 10 (${valor})`);
+  } else if (valor < 1 || valor > 10) {
+    errores.push(`el stat ${campo} está fuera de la escala 1-10 (${valor})`);
+  }
+}
+
+function validarCaja(donde: string, caja: Box, errores: string[]): void {
+  if (!Number.isFinite(caja.w) || caja.w <= 0)
+    errores.push(`${donde}: el ancho de la caja tiene que ser positivo`);
+  if (!Number.isFinite(caja.h) || caja.h <= 0)
+    errores.push(`${donde}: el alto de la caja tiene que ser positivo`);
+}
+
+function validarFrames(donde: string, lista: readonly FrameBox[], errores: string[]): void {
+  for (const hb of lista) {
+    if (!esEntero(hb.from) || !esEntero(hb.to)) {
+      errores.push(
+        `${donde}: los frames de la hitbox tienen que ser enteros (${hb.from}..${hb.to})`,
+      );
+    }
+    validarCaja(donde, hb.box, errores);
+  }
+}
+
+/**
+ * Devuelve una lista de problemas legibles; vacía si la ficha está bien.
+ * Se usa en `definirFicha` y en el registro, para que el error diga qué carpeta rompieron.
+ */
+export function validarFicha(ficha: Ficha, opciones: OpcionesValidacion = {}): string[] {
+  const errores: string[] = [];
+
+  const id = typeof ficha.id === 'string' ? ficha.id : String(ficha.id ?? '');
+  if (!ID.test(id)) {
+    errores.push(
+      `el id «${id}» no sirve de nombre de carpeta: minúscula, sin tildes, sin espacios y sin guiones bajos`,
+    );
+  }
+  if (opciones.carpeta && id !== opciones.carpeta) {
+    errores.push(`el id «${id}» no coincide con la carpeta «${opciones.carpeta}»`);
+  }
+  if (!ficha.nombre?.trim()) errores.push('falta el nombre del personaje');
+  if (!ficha.rol?.trim()) errores.push('falta el rol (una línea de quién es)');
+
+  const stats = ficha.stats ?? { velocidad: NaN, fuerza: NaN, aguante: NaN };
+  validarStat('velocidad', stats.velocidad, errores);
+  validarStat('fuerza', stats.fuerza, errores);
+  validarStat('aguante', stats.aguante, errores);
+
+  const colores = ficha.colores ?? ({} as FichaColores);
+  for (const [campo, valor] of Object.entries(colores)) {
+    if (typeof valor === 'string' && !HEX.test(valor)) {
+      errores.push(`el color ${campo} «${valor}» no es un hexadecimal tipo #1a2b3c`);
+    }
+  }
+
+  validarXray(ficha, errores);
+  validarFrases(ficha, errores);
+  validarEspecial(ficha, errores);
+
+  if (!ficha.final?.texto?.trim()) errores.push('falta el texto del final');
+  if (ficha.final?.personajes?.some((p) => !ID.test(p))) {
+    errores.push('los personajes del final usan ids que no son nombre de carpeta');
+  }
+
+  const ataques = ficha.ataques ?? ({} as Record<AttackSlot, AttackData>);
+  for (const ranura of RANURAS) {
+    const dato = ataques[ranura] as AttackData | undefined;
+    if (!dato) {
+      errores.push(`falta el ataque de la ranura ${ranura}`);
+      continue;
+    }
+    validarAtaque(ranura, dato, errores);
+  }
+  validarPesados(ataques, errores);
+
+  return opciones.carpeta ? errores.map((e) => `${opciones.carpeta}/ficha.ts: ${e}`) : errores;
+}
+function validarAtaque(ranura: string, dato: AttackData, errores: string[]): void {
+  const { startup, active, recovery } = dato.frames ?? { startup: 0, active: 0, recovery: 0 };
+  for (const [campo, valor] of [
+    ['startup', startup],
+    ['active', active],
+    ['recovery', recovery],
+  ] as const) {
+    if (!esEntero(valor))
+      errores.push(`${ranura}: frames.${campo} tiene que ser un entero de ticks (${valor})`);
+  }
+  if (esEntero(active) && active <= 0)
+    errores.push(`${ranura}: la fase activa tiene que durar al menos un tick`);
+
+  validarNumero(ranura, 'el daño', dato.damage, 1, errores);
+  validarNumero(ranura, 'el empuje', dato.pushback, 0, errores);
+  validarNumero(ranura, 'el hitstun', dato.hitstun, 0, errores);
+  validarNumero(ranura, 'el blockstun', dato.blockstun, 0, errores);
+
+  if (!dato.hitboxes || dato.hitboxes.length === 0) {
+    errores.push(`${ranura}: necesita al menos una hitbox`);
+    return;
+  }
+  validarFrames(ranura, dato.hitboxes, errores);
+  if (dato.hurtboxes) validarFrames(`${ranura} hurtbox`, dato.hurtboxes, errores);
+
+  const inicio = startup;
+  const fin = startup + active - 1;
+  for (const hb of dato.hitboxes) {
+    if (hb.from > hb.to) {
+      errores.push(`${ranura}: la hitbox termina antes de empezar (from ${hb.from} > to ${hb.to})`);
+    } else if (
+      esEntero(startup) &&
+      esEntero(active) &&
+      active > 0 &&
+      (hb.from < inicio || hb.to > fin)
+    ) {
+      errores.push(
+        `${ranura}: la hitbox ${hb.from}..${hb.to} está afuera de la fase activa ${inicio}..${fin}`,
+      );
+    }
+  }
+}
+
+/** Regla de diseño de docs/PLAN.md: el golpe fuerte es más lento, pega más y castiga más. */
+function validarPesados(ataques: Record<AttackSlot, AttackData>, errores: string[]): void {
+  const pares = [
+    ['punch_heavy', 'punch_light'],
+    ['kick_heavy', 'kick_light'],
+  ] as const;
+  for (const [pesado, liviano] of pares) {
+    const a = ataques[pesado] as AttackData | undefined;
+    const b = ataques[liviano] as AttackData | undefined;
+    if (!a || !b) continue;
+    const comparaciones = [
+      ['más lento (frames.startup)', a.frames.startup > b.frames.startup],
+      ['más daño', a.damage > b.damage],
+      ['más empuje', a.pushback > b.pushback],
+      ['más blockstun', a.blockstun > b.blockstun],
+    ] as const;
+    const flojos = comparaciones.filter(([, ok]) => !ok).map(([etiqueta]) => etiqueta);
+    if (flojos.length > 0) {
+      errores.push(`${pesado} debería ser ${flojos.join(', ')} que ${liviano}`);
+    }
+  }
+}
+
+function validarXray(ficha: Ficha, errores: string[]): void {
+  const x = ficha.xray;
+  if (!x) {
+    errores.push('falta la ficha del xray');
+    return;
+  }
+  if (!x.nombre?.trim()) errores.push('el xray necesita un nombre');
+  if (!Number.isFinite(x.daño) || x.daño <= 0)
+    errores.push(`el xray necesita daño sobre 100 de vida (${x.daño})`);
+  if (!x.animaciones || x.animaciones.length === 0) {
+    errores.push('el xray necesita al menos una animación xray_*');
+    return;
+  }
+  for (const animacion of x.animaciones) {
+    if (!animacion.startsWith('xray_')) {
+      errores.push(`la animación «${animacion}» del xray no empieza con xray_`);
+    }
+  }
+}
+
+function validarFrases(ficha: Ficha, errores: string[]): void {
+  const frases = ficha.frases ?? ({} as Ficha['frases']);
+  for (const campo of ['intro', 'victoria', 'derrota', 'golpe'] as const) {
+    const lista = frases[campo];
+    if (!lista || lista.length === 0) errores.push(`faltan las frases de ${campo}`);
+    else if (lista.some((f) => !f?.trim())) errores.push(`hay una frase vacía en ${campo}`);
+  }
+  if (frases.especial && frases.especial.some((f) => !f?.trim())) {
+    errores.push('hay una frase vacía en especial');
+  }
+}
+
+function validarEspecial(ficha: Ficha, errores: string[]): void {
+  const e = ficha.especial;
+  if (!e) {
+    errores.push('falta la ficha del especial');
+    return;
+  }
+  if (!e.nombre?.trim()) errores.push('el especial necesita un nombre');
+  if (!e.descripcion?.trim()) errores.push('el especial necesita una descripción');
+  if (!(RANURAS as readonly AttackSlot[]).includes(e.ranura)) {
+    errores.push(`el especial usa una ranura desconocida: ${e.ranura}`);
+  }
+  if (e.datos) validarAtaque('especial', e.datos, errores);
+}
+
+/**
+ * Identidad con tipos y validación: se usa en cada `ficha.ts` para que un error de datos
+ * aparezca al cargar el módulo, no a mitad de una pelea.
+ */
+export function definirFicha(ficha: Ficha, opciones: OpcionesValidacion = {}): Ficha {
+  const errores = validarFicha(ficha, opciones);
+  if (errores.length > 0) {
+    throw new Error(`La ficha de «${ficha.id}» tiene problemas:\n- ${errores.join('\n- ')}`);
+  }
+  return ficha;
+}

@@ -1,0 +1,173 @@
+# Cómo agregar un personaje
+
+Una ficha es todo lo que el juego necesita saber de un personaje: sus stats, su frame data, el
+especial, el X-ray, qué dice, cuál es su final y de qué color es el modelo de bloques provisorio.
+
+**Agregar un personaje = copiar una carpeta y completar `ficha.ts`. Nunca hay que tocar
+`src/engine/`.** El registro (`src/characters/registro.ts`) lee solo todas las carpetas con
+`import.meta.glob`, así que tampoco hay que inscribir el personaje en ninguna lista.
+
+## Paso a paso
+
+1. Copiá una carpeta existente: `src/characters/juan` → `src/characters/darian`.
+2. Cambiá el campo `id` de la ficha para que sea **exactamente** el nombre de la carpeta:
+   minúscula, sin tildes, sin espacios, sin guiones bajos (`darian`, no `Darian` ni `ezequiel_2`).
+3. Escribí el resto de los campos (abajo está qué significa cada uno).
+4. Corré los tests:
+   ```bash
+   npm test
+   ```
+   Si la ficha tiene un problema, el error dice la carpeta y qué campo está roto. Con la ficha
+   bien, ya aparece sola en la lista de personajes.
+5. Cuando Pollo entregue el modelo, tirás `modelo.glb` dentro de la carpeta y, si querés,
+   la carpeta `voces/` con los audios grabados. No cambia nada el código.
+
+## La ficha, campo por campo
+
+Todo va tipado por `Ficha` en `src/characters/ficha.ts`. Las unidades son las del motor
+(`src/engine/types.ts`): **metros**, **ticks de 1/60 de segundo** y **daño sobre 100 puntos de vida**.
+
+| Campo | Qué es |
+| --- | --- |
+| `id` | El nombre de la carpeta. |
+| `nombre` | Cómo se ve en pantalla (puede llevar tildes y mayúsculas). |
+| `rol` | Una línea de quién es, para la selección y los finales. |
+| `stats` | `velocidad`, `fuerza`, `aguante`, enteros de **1 a 10** (5 es el promedio). |
+| `ataques` | Las ocho ranuras del motor, con su frame data. |
+| `especial` | Nombre, descripción y qué ranura usa; si querés, su frame data propio en `datos` (lo lee `ataqueDelEspecial`, si no toma el de `ataques[ranura]`). |
+| `xray` | Nombre, descripción, las animaciones `xray_*` en orden y el daño total. |
+| `frases` | `intro`, `victoria`, `derrota`, `golpe` (y `especial` opcional): arrays de strings. |
+| `final` | El texto del final y, si aparece alguien más, sus `personajes` por id. |
+| `colores` | Hex (`#1a2b3c`) del modelo de bloques: `primario` (remera), `secundario` (pantalón), `piel`, `pelo`, `acento` (el color del nombre en el HUD). |
+| `jugable` | `false` si el personaje sólo aparece en cinemáticas (como Esmeralda en el final de Juan). |
+| `modelo` / `voces` | Opcionales; por convención se llaman `modelo.glb` y `voces/` dentro de la carpeta del personaje. |
+
+Los `stats` van al motor así: `velocidad → speed`, `fuerza → strength`, `aguante → stamina`.
+`fichaAFighter(ficha)` hace esa traducción; el resto de la ficha lo consume la UI y las cinemáticas.
+
+## Frame data de un ataque
+
+Cada ranura es un `AttackData` del motor. `ataque()` es un atajo para no escribir la estructura
+a mano:
+
+```ts
+punch_light: ataque({
+  startup: 6, // ticks hasta que el golpe puede conectar (6 ticks = 0,1 s)
+  active: 4, // ticks en los que la hitbox está viva
+  recovery: 11, // ticks de recuperación: si te lo bloquean, te pega gratis en esta parte
+  damage: 6, // puntos sobre 100 de vida
+  pushback: 0.5, // metros que se corre al rival
+  hitstun: 13, // ticks que el rival queda aturdido
+  blockstun: 9, // ticks que el rival queda bloqueando
+  level: 'mid', // 'high' se esquiva agachado, 'low' se bloquea agachado, 'mid' se bloquea de pie
+  heavy: false, // golpe fuerte
+  knockdown: false, // si conecta, tira al piso
+  hitbox: { x: 0.4, y: 1.3, w: 0.8, h: 0.34 },
+}),
+```
+
+Las cajas se miden **desde los pies del luchador, mirando hacia la derecha**: `x` crece hacia
+adelante, `y` hacia arriba. `x, y` es la esquina inferior trasera de la caja, `w` el ancho y `h` el
+alto. El motor las espeja cuando el luchador mira a la izquierda.
+
+Por defecto la `hitbox` cubre toda la fase activa. Si el ataque tiene varios golpes (una ráfaga de
+piñas, una doble patada), escribís las ventanas a mano con `hitboxes`; `from` y `to` son ticks
+contados desde el inicio del ataque (tick 0), **inclusive**, y tienen que caer dentro de la fase
+activa:
+
+```ts
+kick_heavy: ataque({
+  startup: 12,
+  active: 8, // fase activa: ticks 12 a 19
+  recovery: 19,
+  damage: 12,
+  pushback: 2.0,
+  hitstun: 20,
+  blockstun: 15,
+  heavy: true,
+  hitboxes: [
+    { from: 12, to: 14, box: { x: 0.4, y: 1.55, w: 0.95, h: 0.4 } },
+    { from: 16, to: 19, box: { x: 0.4, y: 1.2, w: 1.0, h: 0.4 } },
+  ],
+}),
+```
+
+Para no inventar de cero, mirá el prototipo jugable
+([club-de-peleas-de-kaca-kum-klan](https://thirom10.github.io/club-de-peleas-de-kaca-kum-klan/))
+y las fichas de Thiago (grandote y pesado) y Juan (flaco y rápido).
+
+Reglas de diseño de [PLAN.md](PLAN.md) que valida la propia ficha:
+
+- El golpe fuerte (`punch_heavy`, `kick_heavy`) tiene que ser **más lento, con más daño, más
+  empuje y más blockstun** que su versión liviana. Si lo dejás más rápido que el jabo, la validación
+  te lo avisa.
+- Un agarre no se bloquea: se suele poner `blockstun: 0`, `hitstun: 0` y `knockdown: true`.
+- El X-ray hace mucho daño de una (los personajes del prototipo rondan los 40-50 sobre 100).
+
+### Nombres de animación
+
+Las ranuras son los nombres de animación del `.glb` (ver [ARTE.md](ARTE.md)): `punch_light`,
+`punch_heavy`, `kick_light`, `kick_heavy`, `crouch_punch`, `crouch_kick`, `grab`, `special`.
+Las del X-ray empiezan con `xray_` (por ejemplo `xray_grab`, `xray_finish`); si ponés una sin el
+prefijo, la validación la rechaza.
+
+## Cómo se ven los errores de validación
+
+El registro valida todo al cargar. Si rompés algo, corta con un mensaje que nombra la carpeta:
+
+```
+La ficha de «darian» no es válida:
+- darian/ficha.ts: el id «Darian» no sirve de nombre de carpeta: minúscula, sin tildes, sin espacios y sin guiones bajos
+- darian/ficha.ts: el stat velocidad está fuera de la escala 1-10 (12)
+- darian/ficha.ts: punch_light: la hitbox 2..4 está afuera de la fase activa 6..9
+- darian/ficha.ts: el color primario «orange» no es un hexadecimal tipo #1a2b3c
+- darian/ficha.ts: falta el ataque de la ranura grab
+```
+
+Y si dos carpetas se quedan con el mismo id:
+
+```
+Dos personajes se llaman «juan»: está en juan/ficha.ts y en juan2/ficha.ts. Renombrá la carpeta o el id.
+```
+
+`npm test` corre `src/characters/ficha.test.ts` (validación y traducción al motor) y
+`src/characters/registro.test.ts` (registro, orden, duplicados y las fichas reales del repo).
+
+## Agregar un escenario
+
+Igual que con los personajes: una carpeta `src/stages/<id>/` con su `ficha.ts` y listo, el
+registro (`src/stages/registro.ts`) lo toma con `import.meta.glob`.
+
+```ts
+const ficha: FichaEscenario = {
+  id: 'oficina',
+  nombre: 'La oficina',
+  colores: { piso: '#3a3446', fondo: '#14121a', niebla: '#121522' },
+  luz: { ambiental: 0.6, direccional: 1.2, posicion: { x: 3, y: 6, z: 4 } },
+  spawnP1: { x: -2, y: 0, z: 0 },
+  spawnP2: { x: 2, y: 0, z: 0 },
+  camera: { x: 0, y: 1.65, z: 6 },
+  limites: { xMin: -5, xMax: 5 },
+};
+export default definirEscenario(ficha);
+```
+
+`spawnP1`, `spawnP2` y `camera` son el **respaldo**: se usan cuando el `.glb` todavía no existe o
+cuando al modelo le falta el empty. Cuando Pollo exporta el escenario con sus empties
+(`spawn_p1`, `spawn_p2`, `camera`, `prop_<nombre>`), `leerEmpties(gltf.scene, ficha)` toma las
+posiciones del mundo del modelo y avisa por escrito qué empty faltó. Como Blender exporta con
+**+Y arriba**, las coordenadas ya coinciden con las de three: no hay que girar nada.
+
+El pasillo de pelea va de **X = -5 a X = 5** sobre Y = 0 ([ARTE.md](ARTE.md)), y la validación
+rechaza spawns afuera de ese rango.
+
+## Checklist antes de commit
+
+- [ ] La carpeta y el `id` son iguales, en minúscula y sin tildes.
+- [ ] Los tres `stats` están entre 1 y 10.
+- [ ] Las ocho ranuras de `ataques` tienen frame data y hitbox.
+- [ ] Los pesados son más lentos, pegan más fuerte, empujan más y castigan más.
+- [ ] Hay frases de `intro`, `victoria`, `derrota` y `golpe`.
+- [ ] El X-ray tiene al menos una animación `xray_*` y daño mayor que un golpe normal.
+- [ ] Hay un texto de `final`.
+- [ ] `npm test`, `npm run typecheck` y `npm run lint` pasan.
