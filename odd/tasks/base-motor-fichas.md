@@ -39,10 +39,10 @@ Fuente: issues #1, #2 y #3 de thirom10/se-pudrio-todo y `docs/PLAN.md`. Una rama
 
 ## Tasks
 
-- T1 [S1-S6] inline (parent) — rama `feat/1-base-proyecto`; incluye el contrato compartido `src/engine/types.ts` que usan T2 y T3. Commit: pending
-- T2 [S7-S13] writer (worktree `.worktrees/motor`, rama `feat/2-motor`, base T1). Commit: pending
-- T3 [S14-S17] writer (worktree `.worktrees/fichas`, rama `feat/3-fichas`, base T1). Commit: pending
-- T4 seam check + verificación (lint, typecheck, tests, build en cada rama). Commit: n/a
+- T1 [S1-S6] inline (parent) — rama `feat/1-base-proyecto`; incluye el contrato compartido `src/engine/types.ts` que usan T2 y T3. Commit: c76b5d4
+- T2 [S7-S13] writer (worktree `.worktrees/motor`, rama `feat/2-motor`, base T1). Commit: 443678b (91 tests)
+- T3 [S14-S17] writer (worktree `.worktrees/fichas`, rama `feat/3-fichas`, base T1). Commit: a2a513d (58 tests)
+- T4 seam check + verificación (lint, typecheck, tests, build en cada rama). Hecho: merge de prueba motor+fichas → 148 tests OK, pelea thiago vs juan termina con ganador. Commit: n/a
 
 Delivery: `ask-on-risk`. Push/PR/merge quedan a decisión del usuario. Risk: item 5 (CI/deploy en T1).
 
@@ -51,3 +51,6 @@ Delivery: `ask-on-risk`. Push/PR/merge quedan a decisión del usuario. Risk: ite
 - L1 (usuario): "usa todos los subagentes que creas necesario y empieza a armar el juego con base a lo que diga la issue 1 2 y 3"
 - L2: El prototipo es un único `index.html` (~72 KB) en thirom10/club-de-peleas-de-kaca-kum-klan.
 - L3: CLI `gentle-ai` no está en PATH: estado de RDD desconocido.
+- L4: T2 agregó campos opcionales a `types.ts` (power/defense/agility en FighterStats, pushbox/hurtboxes/walkSpeed/jumpSpeed/gravity en FighterDefinition, MatchState y eventos). Guard break es un flag (`guard.broken`), no un estado nuevo. API: `createMatch({ p1, p2 }, options)` + `step(state, in1, in2)`.
+- L5: T3 usa `leerEmpties(root, ficha)` (la ficha da los valores de respaldo). Un ataque conecta una sola vez aunque tenga varias ventanas de hitbox.
+- L6: Orden de merge sugerido: feat/1-base-proyecto → feat/2-motor y feat/3-fichas (ambas salen de T1, sin conflictos entre sí).
