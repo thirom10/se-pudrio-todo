@@ -81,6 +81,12 @@ export interface FighterStats {
   readonly strength: number;
   /** Vida máxima y resistencia de la guardia. */
   readonly stamina: number;
+  /** Daño que inflige; si falta se usa `strength`. */
+  readonly power?: number;
+  /** Reducción de daño recibido y de desgaste de guardia. */
+  readonly defense?: number;
+  /** Velocidad de caminata, salto y recuperación. */
+  readonly agility?: number;
 }
 
 /** Lo que el motor necesita de un personaje. Las fichas lo producen. */
@@ -88,6 +94,18 @@ export interface FighterDefinition {
   readonly id: string;
   readonly stats: FighterStats;
   readonly attacks: Readonly<Record<AttackSlot, AttackData>>;
+  /** Media caja de empuje en metros (por defecto 0.4). */
+  readonly pushboxHalfWidth?: number;
+  /** Altura de la caja de empuje (por defecto 1.6). */
+  readonly pushboxHeight?: number;
+  /** Hurtboxes por estado; si faltan se usan las default del motor. */
+  readonly hurtboxes?: Readonly<Partial<Record<FighterState, readonly Box[]>>>;
+  /** Desplazamiento en metros por tick; por defecto se deriva de `stats.speed`. */
+  readonly walkSpeed?: number;
+  /** Impulso vertical inicial en m/tick; por defecto se deriva de `stats.speed`. */
+  readonly jumpSpeed?: number;
+  /** Gravedad en m/tick²; por defecto 0.02. */
+  readonly gravity?: number;
 }
 
 /**
@@ -119,3 +137,148 @@ export const NEUTRAL_INPUT: InputFrame = Object.freeze({
   kickHeavy: false,
   grab: false,
 });
+
+/* ------------------------------------------------------------------ *
+ * Contrato público del motor (aditivo). Nada de arriba cambia.
+ * ------------------------------------------------------------------ */
+
+/** Caja de empuje del luchador; es simétrica, `halfWidth` es la semiancho en metros. */
+export interface PushBox {
+  readonly halfWidth: number;
+  /** Altura total en metros desde los pies. */
+  readonly height: number;
+}
+
+/** Hacia dónde mira el luchador respecto del rival. */
+export type FighterDirection = 'toward' | 'away';
+
+/**
+ * Vida de la guardia; arranca en `100 + stamina*5` y no se regenera durante el round.
+ * `breakThreshold` es el desgaste que la rompe; `breakTicks` cuántos ticks sigue aguantando
+ * golpes tras romperse (allí el luchador entra en guardia rota y recibe golpes llenos).
+ */
+export interface GuardMeter {
+  readonly value: number;
+  readonly max: number;
+  readonly broken: boolean;
+  readonly breakTicks: number;
+  readonly breakThreshold: number;
+  /** Guardia agachada (bloquea bajos), true si el luchador está en cuclillas. */
+  readonly crouching?: boolean;
+}
+
+/** Tipos de evento emitidos por `step`; el mismo tick puede emitir varios. */
+export type EventType = 'hit' | 'block' | 'guard_break' | 'ko' | 'round_end' | 'match_end';
+
+export interface EventBase {
+  /** Orden dentro del tick (0 primero). */
+  readonly index: number;
+  /** 1 = jugador 1, 2 = jugador 2. */
+  readonly player: 1 | 2;
+  readonly tick: number;
+  readonly round: number;
+}
+
+export interface EngineEvent extends EventBase {
+  readonly type: EventType;
+  /** Jugador que lo recibe; solo en `hit`, `block` y `ko`. */
+  readonly target?: 1 | 2;
+  /** Daño aplicado (0 si fue absorbido por completo). */
+  readonly damage?: number;
+  /** Daño que habría hecho el golpe (chip en `block`). */
+  readonly rawDamage?: number;
+  /** Vida del receptor después del golpe. */
+  readonly health?: number;
+  readonly slot?: AttackSlot;
+  /** `hit` | `combo` | `counter` | `whiff` | `blocked` | `guard_break` */
+  readonly quality?: string;
+  readonly winner?: 1 | 2 | 0;
+  readonly reason?: 'ko' | 'time' | 'draw';
+  readonly rounds?: [number, number];
+  /** `ko` | `time` | `draw` */
+  readonly method?: MatchResult;
+}
+
+/** Lo que el motor emite en `MatchState.events` (cambiante en cada `step`). */
+export type EngineEvents = readonly EngineEvent[];
+
+/** Motivo en que terminó el match. */
+export type MatchResult = 'ko' | 'time' | 'draw';
+
+/** Motivo en que terminó el round. */
+export type RoundOutcome = 'ko' | 'time' | 'draw';
+
+/** Los dos inputs del tick. */
+export interface FighterInputs {
+  readonly p1: InputFrame;
+  readonly p2: InputFrame;
+}
+
+/** Opciones de `createMatch`. */
+export interface MatchOptions {
+  /** Rounds para ganar; por defecto 2 (mejor de 3). */
+  readonly roundsToWin?: number;
+  /** Duración del round en segundos; por defecto 99. */
+  readonly roundSeconds?: number;
+  readonly stageHalfWidth?: number;
+  readonly pushboxHalfWidth?: number;
+  /** Distancia inicial entre centros; negativa pone a p1 a la derecha. Por defecto 2. */
+  readonly startDistance?: number;
+  /** Multiplica el desgaste de guardia; 0 la vuelve inagotable. Por defecto 1. */
+  readonly guardPressure?: number;
+}
+
+/** Copia barata del luchador para HUD, replay o debug. */
+export interface FighterSnapshot {
+  readonly x: number;
+  readonly y: number;
+  readonly vx: number;
+  readonly vy: number;
+  readonly facing: -1 | 1;
+  readonly state: FighterState;
+  readonly stateTicks: number;
+  readonly health: number;
+  readonly maxHealth: number;
+  readonly hitstun: number;
+  readonly blockstun: number;
+  readonly guard: GuardMeter;
+  readonly guardBreakTicks: number;
+  /** Ticks de ventaja que le quedan al atacante antes de poder ser castigado. */
+  readonly recovery: number;
+  readonly airborne: boolean;
+  readonly attackSlot: AttackSlot | null;
+  readonly attackTick: number;
+  readonly activeAttackId: string | null;
+  readonly comboCount: number;
+  /** Tramos de ataque que ya pegaron; se vacía al fallar o al reconectar. */
+  readonly consumedSegments: readonly number[];
+  readonly hitConfirmTicks: number;
+  readonly pushBox: PushBox;
+  readonly walkSpeed: number;
+  readonly jumpSpeed: number;
+  readonly gravity: number;
+  /** Ticks desde que empezó el ataque; solo tiene sentido en el slot `grab`. */
+  readonly grabTick?: number;
+}
+
+/** Estado completo del match; `step` devuelve uno nuevo. */
+export interface MatchState {
+  readonly tick: number;
+  readonly round: number;
+  readonly roundTicks: number;
+  readonly roundTicksLimit: number;
+  readonly roundWins: [number, number];
+  readonly roundsToWin: number;
+  /** `pending` mientras dura la pose de KO, tras el `round_end`. */
+  readonly phase: 'fighting' | 'round_over' | 'match_over';
+  readonly winner: 1 | 2 | 0 | null;
+  readonly method: MatchResult | null;
+  readonly stageHalfWidth: number;
+  readonly gravity: number;
+  readonly guardPressure: number;
+  readonly p1: FighterSnapshot;
+  readonly p2: FighterSnapshot;
+  /** Inputs del último tick aplicado. */
+  readonly inputs: FighterInputs;
+  readonly events: EngineEvents;
+}
