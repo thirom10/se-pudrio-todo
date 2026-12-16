@@ -1,0 +1,383 @@
+import { describe, expect, it } from 'vitest';
+import type { AttackData, AttackSlot } from '../engine/types';
+import {
+  ataque,
+  definirFicha,
+  fichaAFighter,
+  validarFicha,
+  RANURAS,
+  ataqueDelEspecial,
+} from './ficha';
+import type { Ficha } from './ficha';
+
+function hayError(errores: readonly string[], ...partes: string[]): boolean {
+  return errores.some((e) => partes.every((p) => e.includes(p)));
+}
+
+/** Ficha de relleno válida (personaje inventado) para poder romperla de a un campo. */
+function base(): Ficha {
+  return {
+    id: 'darian',
+    nombre: 'Darian',
+    rol: 'Impresión 3D',
+    stats: { velocidad: 6, fuerza: 7, aguante: 5 },
+    ataques: {
+      punch_light: ataque({
+        startup: 5,
+        active: 4,
+        recovery: 9,
+        damage: 5,
+        pushback: 0.4,
+        hitstun: 12,
+        blockstun: 8,
+        level: 'mid',
+        hitbox: { x: 0.35, y: 1.25, w: 0.7, h: 0.3 },
+      }),
+      punch_heavy: ataque({
+        startup: 10,
+        active: 5,
+        recovery: 17,
+        damage: 12,
+        pushback: 1.8,
+        hitstun: 20,
+        blockstun: 14,
+        level: 'mid',
+        heavy: true,
+        hitbox: { x: 0.35, y: 1.25, w: 0.9, h: 0.35 },
+      }),
+      kick_light: ataque({
+        startup: 7,
+        active: 4,
+        recovery: 11,
+        damage: 7,
+        pushback: 0.8,
+        hitstun: 14,
+        blockstun: 9,
+        hitbox: { x: 0.4, y: 0.9, w: 0.85, h: 0.35 },
+      }),
+      kick_heavy: ataque({
+        startup: 13,
+        active: 5,
+        recovery: 21,
+        damage: 15,
+        pushback: 2.4,
+        hitstun: 22,
+        blockstun: 16,
+        hitbox: { x: 0.4, y: 1.4, w: 1, h: 0.4 },
+      }),
+      crouch_punch: ataque({
+        startup: 8,
+        active: 4,
+        recovery: 14,
+        damage: 9,
+        pushback: 0.3,
+        hitstun: 22,
+        blockstun: 10,
+        hitbox: { x: 0.3, y: 0.9, w: 0.7, h: 0.5 },
+      }),
+      crouch_kick: ataque({
+        startup: 9,
+        active: 5,
+        recovery: 16,
+        damage: 8,
+        pushback: 0.5,
+        hitstun: 20,
+        blockstun: 10,
+        level: 'low',
+        knockdown: true,
+        hitbox: { x: 0.35, y: 0.05, w: 0.95, h: 0.35 },
+      }),
+      grab: ataque({
+        startup: 4,
+        active: 3,
+        recovery: 18,
+        damage: 10,
+        pushback: 0.1,
+        hitstun: 0,
+        blockstun: 0,
+        knockdown: true,
+        hitbox: { x: 0.2, y: 1.1, w: 0.55, h: 0.7 },
+      }),
+      special: ataque({
+        startup: 14,
+        active: 6,
+        recovery: 24,
+        damage: 17,
+        pushback: 2.6,
+        hitstun: 26,
+        blockstun: 18,
+        heavy: true,
+        hitbox: { x: 0.3, y: 1, w: 1.1, h: 0.6 },
+      }),
+    },
+    especial: {
+      nombre: 'Impresorazo',
+      descripcion: 'Golpe con la placa de impresión caliente.',
+      ranura: 'special',
+    },
+    xray: {
+      nombre: 'Filamento',
+      descripcion: 'Enrolla al rival con la impresora.',
+      animaciones: ['xray_grab', 'xray_finish'],
+      daño: 40,
+    },
+    frases: {
+      intro: ['Esta cama no está a temperatura.'],
+      victoria: ['Quedó perfecto el print.'],
+      derrota: ['Se me desacuartó la pieza.'],
+      golpe: ['Tómá, plástico.'],
+    },
+    final: { texto: 'Darian se va a su taller con la pieza terminada.' },
+    colores: { primario: '#1d2436', secundario: '#2c2f36', piel: '#c99a74' },
+    jugable: true,
+  };
+}
+
+describe('ataque()', () => {
+  it('arma la hitbox dentro de la fase activa por defecto', () => {
+    const a = ataque({
+      startup: 6,
+      active: 4,
+      recovery: 10,
+      damage: 5,
+      pushback: 0.5,
+      hitstun: 12,
+      blockstun: 8,
+      hitbox: { x: 0.35, y: 1.2, w: 0.75, h: 0.3 },
+    });
+    expect(a.frames).toEqual({ startup: 6, active: 4, recovery: 10 });
+    expect(a.level).toBe('mid');
+    expect(a.heavy).toBe(false);
+    expect(a.hitboxes).toEqual([{ from: 6, to: 9, box: { x: 0.35, y: 1.2, w: 0.75, h: 0.3 } }]);
+  });
+
+  it('deja escribir varias hitboxes a mano', () => {
+    const a = ataque({
+      startup: 5,
+      active: 6,
+      recovery: 12,
+      damage: 8,
+      pushback: 1,
+      hitstun: 16,
+      blockstun: 10,
+      hitboxes: [
+        { from: 5, to: 7, box: { x: 0.3, y: 0.4, w: 0.8, h: 0.3 } },
+        { from: 8, to: 10, box: { x: 0.3, y: 1.4, w: 0.8, h: 0.3 } },
+      ],
+    });
+    expect(a.hitboxes).toHaveLength(2);
+    expect(a.hitboxes[1]?.box.y).toBe(1.4);
+  });
+});
+
+describe('validarFicha', () => {
+  it('acepta una ficha bien completa', () => {
+    expect(validarFicha(base())).toEqual([]);
+  });
+
+  it('acepta una ficha de 5 en todas las esquinas de la escala de stats', () => {
+    expect(validarFicha({ ...base(), stats: { velocidad: 1, fuerza: 10, aguante: 1 } })).toEqual(
+      [],
+    );
+  });
+
+  it('rechaza stats fuera de la escala 1-10', () => {
+    const f = { ...base(), stats: { velocidad: 0, fuerza: 11, aguante: 5 } };
+    const errores = validarFicha(f);
+    expect(errores.length).toBeGreaterThanOrEqual(2);
+    expect(hayError(errores, 'velocidad')).toBe(true);
+    expect(hayError(errores, 'fuerza')).toBe(true);
+  });
+
+  it('rechaza stats no enteras', () => {
+    expect(
+      hayError(
+        validarFicha({ ...base(), stats: { velocidad: 7.5, fuerza: 5, aguante: 5 } }),
+        'velocidad',
+      ),
+    ).toBe(true);
+  });
+
+  it('rechaza una ranura de ataque que falta', () => {
+    const f = base();
+    delete (f.ataques as Partial<Record<AttackSlot, AttackData>>).grab;
+    expect(hayError(validarFicha(f), 'grab')).toBe(true);
+  });
+
+  it('cubre las ocho ranuras del motor', () => {
+    expect(RANURAS).toEqual([
+      'punch_light',
+      'punch_heavy',
+      'kick_light',
+      'kick_heavy',
+      'crouch_punch',
+      'crouch_kick',
+      'grab',
+      'special',
+    ]);
+  });
+
+  it('rechaza hitboxes afuera de la fase activa', () => {
+    const f = base();
+    f.ataques.punch_light = ataque({
+      startup: 5,
+      active: 4,
+      recovery: 9,
+      damage: 5,
+      pushback: 0.4,
+      hitstun: 12,
+      blockstun: 8,
+      // arranca en el startup: afuera de la fase activa
+      hitbox: { x: 0.35, y: 1.25, w: 0.7, h: 0.3 },
+      hitboxes: [{ from: 2, to: 4, box: { x: 0.35, y: 1.25, w: 0.7, h: 0.3 } }],
+    });
+    expect(hayError(validarFicha(f), 'punch_light')).toBe(true);
+
+    const g = base();
+    // se estira más allá del último tick activo (5..8)
+    g.ataques.kick_light = ataque({
+      startup: 7,
+      active: 4,
+      recovery: 11,
+      damage: 7,
+      pushback: 0.8,
+      hitstun: 14,
+      blockstun: 9,
+      hitboxes: [{ from: 7, to: 12, box: { x: 0.4, y: 0.9, w: 0.85, h: 0.35 } }],
+    });
+    expect(hayError(validarFicha(g), 'kick_light')).toBe(true);
+  });
+
+  it('rechaza un ataque sin fase activa', () => {
+    const f = base();
+    f.ataques.punch_light = {
+      ...f.ataques.punch_light,
+      frames: { startup: 4, active: 0, recovery: 8 },
+    };
+    expect(hayError(validarFicha(f), 'punch_light')).toBe(true);
+  });
+
+  it('rechaza daño cero o negativo', () => {
+    const f = base();
+    f.ataques.kick_heavy = { ...f.ataques.kick_heavy, damage: 0 };
+    expect(hayError(validarFicha(f), 'kick_heavy', 'daño')).toBe(true);
+  });
+
+  it('respeta la regla de diseño: el golpe fuerte es más lento, pega más y castiga más', () => {
+    const f = base();
+    f.ataques.punch_heavy = {
+      ...f.ataques.punch_heavy,
+      frames: { startup: 2, active: 5, recovery: 17 },
+      damage: 3,
+      pushback: 0.1,
+      blockstun: 1,
+    };
+    const errores = validarFicha(f);
+    expect(hayError(errores, 'punch_heavy', 'punch_light')).toBe(true);
+  });
+
+  it('no exige nada del especial aunque sea fuerte', () => {
+    expect(validarFicha(base())).toEqual([]);
+  });
+
+  it('rechaza colores que no son hex', () => {
+    const f = { ...base(), colores: { ...base().colores, primario: 'orange', piel: '#12G45K' } };
+    const errores = validarFicha(f);
+    expect(hayError(errores, 'primario')).toBe(true);
+    expect(hayError(errores, 'piel')).toBe(true);
+  });
+
+  it('rechaza un id que no es nombre de carpeta', () => {
+    expect(hayError(validarFicha({ ...base(), id: 'Darian' }), 'id')).toBe(true);
+    expect(hayError(validarFicha({ ...base(), id: 'ezequiel_2' }), 'id')).toBe(true);
+    expect(hayError(validarFicha({ ...base(), id: 'drÍan' }), 'id')).toBe(true);
+  });
+
+  it('avisa cuando el id no coincide con la carpeta', () => {
+    const errores = validarFicha(base(), { carpeta: 'ezequiel' });
+    expect(hayError(errores, 'ezequiel', 'darian')).toBe(true);
+  });
+
+  it('no repite el error de id cuando coincide con la carpeta', () => {
+    expect(validarFicha(base(), { carpeta: 'darian' })).toEqual([]);
+  });
+
+  it('exige nombre, rol y texto de final', () => {
+    const f = { ...base(), nombre: '  ', rol: '', final: { texto: '' } };
+    expect(validarFicha(f).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('exige que las animaciones del X-ray sean xray_*', () => {
+    const f = { ...base(), xray: { ...base().xray, animaciones: ['xray_grab', 'grab'] } };
+    expect(hayError(validarFicha(f), 'grab')).toBe(true);
+  });
+
+  it('exige daño de X-ray y frases', () => {
+    const f = {
+      ...base(),
+      xray: { ...base().xray, daño: 0 },
+      frases: { ...base().frases, victoria: [] },
+    };
+    const errores = validarFicha(f);
+    expect(hayError(errores, 'xray')).toBe(true);
+    expect(hayError(errores, 'victoria')).toBe(true);
+  });
+
+  it('valida los datos del especial cuando la ficha los trae', () => {
+    const f = base();
+    f.especial = { ...f.especial, datos: { ...f.ataques.special, damage: 0 } };
+    expect(hayError(validarFicha(f), 'especial')).toBe(true);
+  });
+});
+
+describe('definirFicha', () => {
+  it('devuelve la misma ficha si es válida', () => {
+    const f = base();
+    expect(definirFicha(f)).toBe(f);
+  });
+
+  it('tira un error legible con todas las problemas de la ficha', () => {
+    const f = { ...base(), stats: { velocidad: 20, fuerza: 5, aguante: 5 } };
+    expect(() => definirFicha(f, { carpeta: 'darian' })).toThrowError(/velocidad/);
+  });
+});
+
+describe('ataqueDelEspecial', () => {
+  it('usa los datos propios si la ficha los definió', () => {
+    const f = base();
+    const datos = ataque({
+      startup: 3,
+      active: 3,
+      recovery: 7,
+      damage: 3,
+      pushback: 0.2,
+      hitstun: 10,
+      blockstun: 6,
+      hitbox: { x: 0.3, y: 1.2, w: 0.6, h: 0.3 },
+    });
+    f.especial = { ...f.especial, datos };
+    expect(ataqueDelEspecial(f)).toBe(datos);
+  });
+
+  it('si no, toma el ataque de la ranura que dice el especial', () => {
+    const f = base();
+    f.especial = { ...f.especial, ranura: 'grab' };
+    expect(ataqueDelEspecial(f)).toBe(f.ataques.grab);
+  });
+});
+
+describe('fichaAFighter', () => {
+  it('pasa los stats a las claves del motor', () => {
+    const luchador = fichaAFighter(base());
+    expect(luchador.id).toBe('darian');
+    expect(luchador.stats).toEqual({ speed: 6, strength: 7, stamina: 5 });
+  });
+
+  it('pasa los ataques tal cual, en las ocho ranuras', () => {
+    const f = base();
+    const luchador = fichaAFighter(f);
+    for (const ranura of RANURAS) {
+      expect(luchador.attacks[ranura]).toBe(f.ataques[ranura]);
+    }
+  });
+});

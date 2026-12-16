@@ -1,0 +1,144 @@
+/**
+ * Ficha de Thiago (docs/PLAN.md: grandote y pesado, pega fuerte).
+ *
+ * Unidades del motor (`src/engine/types.ts`): 1 tick = 1/60 s, distancias en metros medidos
+ * desde los pies mirando hacia la derecha, daño sobre 100 puntos de vida.
+ */
+import { ataque, definirFicha } from '../ficha';
+import type { Ficha } from '../ficha';
+
+const ficha: Ficha = {
+  id: 'thiago',
+  nombre: 'Thiago',
+  rol: 'Líder de programación full stack',
+  stats: {
+    velocidad: 6,
+    fuerza: 9,
+    aguante: 8,
+  },
+  ataques: {
+    punch_light: ataque({
+      startup: 6,
+      active: 4,
+      recovery: 11,
+      damage: 6,
+      pushback: 0.5,
+      hitstun: 13,
+      blockstun: 9,
+      hitbox: { x: 0.4, y: 1.3, w: 0.8, h: 0.34 },
+    }),
+    punch_heavy: ataque({
+      // Más lento, más daño, más empuje y más castigable si lo bloquean.
+      startup: 12,
+      active: 5,
+      recovery: 20,
+      damage: 14,
+      pushback: 1.9,
+      hitstun: 22,
+      blockstun: 16,
+      heavy: true,
+      hitbox: { x: 0.4, y: 1.35, w: 0.95, h: 0.4 },
+    }),
+    kick_light: ataque({
+      startup: 9,
+      active: 4,
+      recovery: 13,
+      damage: 8,
+      pushback: 0.9,
+      hitstun: 15,
+      blockstun: 10,
+      hitbox: { x: 0.45, y: 0.95, w: 0.95, h: 0.36 },
+    }),
+    kick_heavy: ataque({
+      startup: 16,
+      active: 6,
+      recovery: 25,
+      damage: 17,
+      pushback: 2.6,
+      hitstun: 24,
+      blockstun: 18,
+      heavy: true,
+      hitbox: { x: 0.45, y: 1.5, w: 1.05, h: 0.45 },
+    }),
+    crouch_punch: ataque({
+      // El gancho lo levanta: mucho hitstun, poco empuje.
+      startup: 10,
+      active: 4,
+      recovery: 19,
+      damage: 12,
+      pushback: 0.3,
+      hitstun: 26,
+      blockstun: 12,
+      hitbox: { x: 0.3, y: 1.0, w: 0.7, h: 0.75 },
+    }),
+    crouch_kick: ataque({
+      startup: 11,
+      active: 5,
+      recovery: 20,
+      damage: 9,
+      pushback: 0.6,
+      hitstun: 22,
+      blockstun: 11,
+      level: 'low',
+      knockdown: true,
+      hitbox: { x: 0.4, y: 0.05, w: 1.0, h: 0.4 },
+    }),
+    grab: ataque({
+      // Agarre al cuello: no se bloquea, tira al piso.
+      startup: 5,
+      active: 3,
+      recovery: 22,
+      damage: 13,
+      pushback: 0.2,
+      hitstun: 0,
+      blockstun: 0,
+      knockdown: true,
+      hitbox: { x: 0.25, y: 1.15, w: 0.6, h: 0.75 },
+    }),
+    special: ataque({
+      startup: 18,
+      active: 6,
+      recovery: 28,
+      damage: 19,
+      pushback: 2.8,
+      hitstun: 28,
+      blockstun: 20,
+      heavy: true,
+      hitbox: { x: 0.4, y: 0.6, w: 1.2, h: 0.9 },
+    }),
+  },
+  especial: {
+    nombre: 'Barrilazo',
+    descripcion: 'Le manda un barril de cerveza lleno a la cara.',
+    ranura: 'special',
+  },
+  xray: {
+    nombre: 'Agarre al cuello + barril de cerveza',
+    descripcion:
+      'Lo toma del cuello, le pega dos cabezazos, lo tira al piso, se toma una cerveza y le rompe el barril en la cabeza.',
+    animaciones: ['xray_grab', 'xray_headbutt', 'xray_slam', 'xray_barrel', 'xray_finish'],
+    daño: 46,
+  },
+  frases: {
+    intro: ['¿Qué pasó? ¡Se cayó producción!', '¡Se terminó la daily!'],
+    victoria: ['¡Tomá, para que dejes de joder, asmático!', '¡Ahhh! Ahora voy por unas trans.'],
+    derrota: ['Fue el deploy de anoche, no yo.'],
+    golpe: ['¡Tomá!', 'Andá a trabajar.'],
+    especial: ['¡Barrilazo!'],
+  },
+  final: {
+    texto:
+      'Thiago levanta el barril vacío, brindo con nadie en particular y sale caminando hacia la máquina de café. ' +
+      'Production sigue caído; le importa más la cerveza.',
+  },
+  colores: {
+    primario: '#16161a',
+    secundario: '#2a3550',
+    piel: '#bd8665',
+    pelo: '#1a120e',
+    acento: '#ff7b39',
+  },
+  jugable: true,
+};
+
+export default definirFicha(ficha);
