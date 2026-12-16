@@ -1,0 +1,63 @@
+name: Personaje nuevo
+description: Armá tu personaje para Se Pudrió Todo
+title: "Personaje: "
+labels: ["personaje"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Completá lo que puedas. Lo que no sepas dejalo vacío y lo armamos juntos.
+        Pegá 2 o 3 fotos tuyas (de frente, de costado y de cuerpo entero) en el campo de fotos: se pueden arrastrar.
+  - type: input
+    id: nombre
+    attributes: {label: Nombre o apodo en el juego, placeholder: "Ezequiel"}
+    validations: {required: true}
+  - type: textarea
+    id: fotos
+    attributes: {label: Fotos, description: "Arrastrá acá 2 o 3 fotos: de frente, de costado y de cuerpo entero"}
+    validations: {required: true}
+  - type: input
+    id: quien
+    attributes: {label: ¿Quién sos?, description: "A qué te dedicás o qué te define", placeholder: "Ni estudio ni trabajo, juego y como todo el día"}
+  - type: textarea
+    id: fisico
+    attributes: {label: Físico, description: "Altura, contextura (flaco, gordo, musculoso…), pelo, barba, anteojos, tatuajes, aros…"}
+  - type: textarea
+    id: ropa
+    attributes: {label: Ropa, description: "Lo que usás siempre: remera, buzo, gorra, colores…"}
+  - type: textarea
+    id: personalidad
+    attributes: {label: Personalidad, description: "Cómo sos, cómo hablás, qué te molesta, qué te hace reír"}
+  - type: dropdown
+    id: estilo
+    attributes:
+      label: Estilo de pelea
+      options: ["Rápido y débil", "Equilibrado", "Lento y fuerte", "Tramposo (tira cosas, distancia)", "No sé, decidan ustedes"]
+  - type: textarea
+    id: frases
+    attributes: {label: Frases típicas, description: "Una por línea. Las vas a grabar con tu voz"}
+  - type: textarea
+    id: intro
+    attributes: {label: Entrada / cinemática inicial, description: "Qué hacés antes de pelear o por qué te peleás"}
+  - type: textarea
+    id: especial
+    attributes: {label: Movimiento especial, description: "Un ataque propio, sin poderes. Ej: embestida con el hombro, barrida"}
+  - type: textarea
+    id: xray
+    attributes: {label: X-ray, description: "Secuencia de 2 o 3 golpes y un remate con un objeto. Ej: lo agarra del cuello, 2 piñas y le parte un barril de cerveza en la cabeza"}
+  - type: textarea
+    id: final
+    attributes: {label: Final de victoria, description: "Qué decís y qué hacés cuando ganás. Puede aparecer otra persona"}
+  - type: textarea
+    id: objetos
+    attributes: {label: Objetos tuyos, description: "Cosas que te identifican y se pueden usar en ataques o escenarios"}
+  - type: textarea
+    id: escenario
+    attributes: {label: Escenario propio (opcional), description: "Un lugar tuyo para pelear: tu casa, el taller, el gimnasio…"}
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Permiso
+      options:
+        - label: Estoy de acuerdo con aparecer en el juego (es público) con mis fotos de referencia y mi voz
+          required: true
