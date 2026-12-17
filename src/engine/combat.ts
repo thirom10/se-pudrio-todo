@@ -9,15 +9,21 @@ import { anyOverlap, boxesInWorldFor } from './boxes';
 import {
   CHIP_RATIO,
   COMBO_DAMAGE_FLOOR,
+  COMBO_DAMAGE_STEP,
   COUNTER_MULT,
   GRAB_RANGE,
   GRAB_ESCAPE_WINDOW,
   GUARD_CHIP,
   GUARD_BREAK_STUN,
+  PROP_BLOCKSTUN,
+  PROP_DAMAGE,
+  PROP_HITSTUN,
   PUNISH_BLOCK_DISADVANTAGE,
   PUSHBACK_IMPULSE,
   THROW_DAMAGE,
   THROW_PUSHBACK,
+  THROW_TECH_PUSHBACK,
+  THROW_TECH_STUN,
   XRAY_OPENING,
   clamp,
 } from './constants';
@@ -55,6 +61,8 @@ export interface CombatCtx {
   readonly defenderInput: InputFrame;
   /** Multiplica el desgaste de guardia (0 = guardia inagotable). */
   readonly guardPressure: number;
+  /** Input del defensor en el tick anterior: el escape de la llave pide flanco de subida. */
+  readonly defenderPrev?: InputFrame;
 }
 
 /**
@@ -79,12 +87,39 @@ export const blockMatchesLevel = (low: boolean, level: AttackLevel): boolean => 
 export const defenseScale = (def: FighterDefinition): number =>
   clamp(1 - ((def.stats.defense ?? 5) - 5) * 0.04, 0.6, 1.4);
 
-/** Escala de daño del combo (S9): cada golpe siguiente pesa menos, con piso. */
-export const comboScale = (comboCount: number, heavy: boolean): number => {
+/**
+ * Escala de daño del combo (issue #9, S7): golpe 1 = 100%, 2 = 90%, 3 = 80%… con piso 40%.
+ * Igual para ligeros y fuertes (`heavy` queda por compatibilidad y no cambia nada).
+ */
+export const comboScale = (comboCount: number, heavy = false): number => {
+  void heavy;
   if (comboCount <= 1) return 1;
-  const step = heavy ? 0.1 : 0.08;
-  return Math.max(heavy ? 0.5 : COMBO_DAMAGE_FLOOR, 1 - step * (comboCount - 1));
+  const scale = Math.round((1 - COMBO_DAMAGE_STEP * (comboCount - 1)) * 100) / 100;
+  return Math.max(COMBO_DAMAGE_FLOOR, scale);
 };
+
+/**
+ * Bloqueo manteniendo atrás (issue #8, S5): en el piso, libre (parado, caminando o agachado) y
+ * con la dirección que se aleja del rival. Agachado + atrás bloquea los bajos.
+ */
+export const holdingBack = (f: Fighter, input: InputFrame): boolean => {
+  const d = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  return (
+    d === -f.facing &&
+    f.y === 0 &&
+    f.attackSlot === null &&
+    f.xrayTick === null &&
+    f.hitstun === 0 &&
+    !f.grabbed &&
+    f.guardBreakTicks <= 0 &&
+    !f.guard.broken &&
+    (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch')
+  );
+};
+
+/** Guardia levantada este tick: L, agachado o manteniendo atrás. */
+export const isGuarding = (f: Fighter, input: InputFrame): boolean =>
+  canBlock(f) || holdingBack(f, input);
 
 /** Desgaste de guardia al bloquear: depende del daño, la fuerza y de defensa/stamina del que bloquea. */
 export const guardDamage = (
@@ -137,7 +172,7 @@ export const resolveAttack = (
   if (seg < 0) return;
 
   if (attacker.attackSlot === 'grab') {
-    resolveGrab(attacker, attackerNum, attackerDef, defender, defenderDef, attack, ctx, events);
+    if (attacker.holding === null) resolveGrab(attacker, attackerDef, defender, defenderDef);
     return;
   }
   if (!canBeHit(defender)) return;
@@ -166,7 +201,9 @@ export const resolveAttack = (
     return;
   }
 
-  const blocking = canBlock(defender) && blockMatchesLevel(blockIsLow(defender), attack.level);
+  const blocking =
+    isGuarding(defender, ctx.defenderInput) &&
+    blockMatchesLevel(blockIsLow(defender), attack.level);
   if (blocking) {
     applyBlock(attacker, attackerNum, attackerDef, defender, defenderDef, attack, ctx, events);
     return;
@@ -193,7 +230,9 @@ const applyBlock = (
   defender.blockstun = Math.max(defender.blockstun, attack.blockstun);
   defender.hitstun = 0;
   defender.comboCount = 0;
+  defender.guardIdleTicks = 0;
   if (blockIsLow(defender)) defender.guard.crouching = true;
+  raiseGuard(defender);
   attacker.chainConfirmed = true;
   pushback(attacker, defender, attack.pushback * 0.5);
   // Ventaja del atacante al bloquear: un fuerte deja más recovery propio que un ligero.
@@ -311,46 +350,111 @@ const applyHit = (
   }
 };
 
+/** Pone en pose de guardia al que bloqueó caminando hacia atrás (S5). */
+const raiseGuard = (f: Fighter): void => {
+  if (f.state === 'block' || f.state === 'crouch') return;
+  f.state = 'block';
+  f.stateTicks = 0;
+  f.vx = 0;
+  f.guard.crouching = false;
+};
+
+/** Se puede agarrar: en el piso, sin aturdir, sin estar en el piso ni ya agarrado (S3). */
+const grabbable = (f: Fighter): boolean =>
+  canBeHit(f) &&
+  f.y === 0 &&
+  f.hitstun === 0 &&
+  f.state !== 'hit' &&
+  !f.grabbed &&
+  f.holding === null;
+
+/** Hueco entre las cajas de empuje de los dos, en metros. */
+export const pushboxGap = (a: Fighter, b: Fighter): number =>
+  Math.abs(b.x - a.x) - a.pushBox.halfWidth - b.pushBox.halfWidth;
+
+/**
+ * Llave (issue #8, S3): no se bloquea. Si en la fase activa el rival está a `GRAB_RANGE` y se
+ * puede agarrar, queda `grabbed` y el atacante lo sostiene; `resolveThrowHold` decide el escape
+ * o el tiro. Si no, la llave falla y el atacante paga el recovery.
+ */
 const resolveGrab = (
+  attacker: Fighter,
+  attackerDef: FighterDefinition,
+  defender: Fighter,
+  defenderDef: FighterDefinition,
+): void => {
+  if (!grabbable(defender)) return;
+  const inRange =
+    pushboxGap(attacker, defender) <= GRAB_RANGE ||
+    anyOverlap(activeHitboxesWorld(attacker, attackerDef), hurtboxesWorld(defender, defenderDef));
+  if (!inRange) return;
+  const seg = hitSegmentIndex(attacker, attackerDef);
+  if (seg >= 0) markSegmentConsumed(attacker, seg);
+  interruptAttack(defender);
+  defender.xrayTick = null;
+  defender.grabbed = true;
+  defender.state = 'hit';
+  defender.stateTicks = 0;
+  defender.hitstun = 1;
+  defender.blockstun = 0;
+  defender.vx = 0;
+  attacker.holding = 0;
+  attacker.vx = 0;
+};
+
+/**
+ * Llave en curso: si el agarrado aprieta H (flanco de subida) dentro de `GRAB_ESCAPE_WINDOW`
+ * ticks escapa (`throw_tech`, sin daño, los dos se separan); si no, lo tira (`throw`): daño,
+ * al piso y lo manda hacia adelante.
+ */
+export const resolveThrowHold = (
   attacker: Fighter,
   attackerNum: 1 | 2,
   attackerDef: FighterDefinition,
   defender: Fighter,
   defenderDef: FighterDefinition,
-  attack: AttackData,
   ctx: CombatCtx,
   events: EngineEvent[],
 ): void => {
-  if (!canBeHit(defender)) return;
-  const gap =
-    defender.x >= attacker.x
-      ? defender.x - defender.pushBox.halfWidth - (attacker.x + attacker.pushBox.halfWidth)
-      : attacker.x - attacker.pushBox.halfWidth - (defender.x + defender.pushBox.halfWidth);
-  const grabbed =
-    gap <= GRAB_RANGE ||
-    anyOverlap(activeHitboxesWorld(attacker, attackerDef), hurtboxesWorld(defender, defenderDef));
-  if (!grabbed) return;
-  const seg = hitSegmentIndex(attacker, attackerDef);
-  if (seg >= 0) markSegmentConsumed(attacker, seg);
+  if (attacker.holding === null) return;
   const target: 1 | 2 = attackerNum === 1 ? 2 : 1;
-
-  // Escape: dentro de la ventana, el defensor aprieta su botón de agarre y el throw se desconecta.
-  if (ctx.defenderInput.grab && (attacker.grabTick ?? 0) <= GRAB_ESCAPE_WINDOW) {
-    pushback(attacker, defender, THROW_PUSHBACK * 0.6);
+  const attack = currentAttack(attacker, attackerDef);
+  if (attack === null || attacker.attackSlot !== 'grab' || attacker.state !== 'attack') {
+    attacker.holding = null;
+    defender.grabbed = false;
+    return;
+  }
+  attacker.holding += 1;
+  const prev = ctx.defenderPrev;
+  const away = defender.x >= attacker.x ? 1 : -1;
+  if (ctx.defenderInput.grab && prev !== undefined && !prev.grab) {
+    attacker.holding = null;
+    defender.grabbed = false;
+    defender.hitstun = 0;
+    defender.state = 'idle';
+    defender.stateTicks = 0;
+    interruptAttack(attacker);
+    attacker.state = 'idle';
+    attacker.stateTicks = 0;
+    // Los dos se separan; un blockstun corto (estado idle) deja correr el empuje.
+    defender.vx = away * THROW_TECH_PUSHBACK * PUSHBACK_IMPULSE;
+    attacker.vx = -away * THROW_TECH_PUSHBACK * PUSHBACK_IMPULSE;
+    defender.blockstun = THROW_TECH_STUN;
+    attacker.blockstun = THROW_TECH_STUN;
     events.push({
       index: events.length,
-      player: attackerNum,
-      target,
+      player: target,
+      target: attackerNum,
       tick: ctx.tick,
       round: ctx.round,
-      type: 'hit',
-      quality: 'whiff',
+      type: 'throw_tech',
       damage: 0,
       health: defender.health,
       slot: 'grab',
     });
     return;
   }
+  if (attacker.holding <= GRAB_ESCAPE_WINDOW) return;
 
   const damage = Math.max(
     1,
@@ -358,6 +462,10 @@ const resolveGrab = (
       (attack.damage || THROW_DAMAGE) * strengthScale(attackerDef) * defenseScale(defenderDef),
     ),
   );
+  attacker.holding = null;
+  attacker.attackTick = attack.frames.startup + attack.frames.active;
+  attacker.recovery = attack.frames.recovery;
+  defender.grabbed = false;
   defender.health = Math.max(0, defender.health - damage);
   defender.state = 'knockdown';
   defender.stateTicks = 0;
@@ -365,37 +473,91 @@ const resolveGrab = (
   defender.blockstun = 0;
   defender.comboCount = 0;
   defender.vy = 0.1;
-  pushback(attacker, defender, attack.pushback || THROW_PUSHBACK);
-
+  defender.vx = away * THROW_PUSHBACK * PUSHBACK_IMPULSE;
   events.push({
     index: events.length,
     player: attackerNum,
     target,
     tick: ctx.tick,
     round: ctx.round,
-    type: 'hit',
+    type: 'throw',
     quality: 'throw',
     damage,
     rawDamage: damage,
     health: defender.health,
     slot: 'grab',
   });
+  if (defender.health <= 0) pushKo(defender, target, attackerNum, ctx, events);
+};
 
-  if (defender.health <= 0) {
-    defender.state = 'ko';
+const pushKo = (
+  defender: Fighter,
+  target: 1 | 2,
+  attackerNum: 1 | 2,
+  ctx: Pick<CombatCtx, 'tick' | 'round'>,
+  events: EngineEvent[],
+): void => {
+  defender.state = 'ko';
+  defender.stateTicks = 0;
+  defender.hitstun = 0;
+  defender.blockstun = 0;
+  events.push({
+    index: events.length,
+    player: target,
+    target: attackerNum,
+    tick: ctx.tick,
+    round: ctx.round,
+    type: 'ko',
+    quality: 'ko',
+    damage: 0,
+    health: 0,
+  });
+};
+
+/**
+ * Un objeto tirado toca al rival (issue #8, S4): `PROP_DAMAGE` y hitstun, o chip y blockstun si
+ * lo bloquea mirando al objeto. Emite `prop_hit` con `quality` `hit` o `blocked`.
+ */
+export const applyPropHit = (
+  throwerNum: 1 | 2,
+  defender: Fighter,
+  propId: string,
+  propVx: number,
+  ctx: Pick<CombatCtx, 'tick' | 'round' | 'defenderInput'>,
+  events: EngineEvent[],
+): void => {
+  const target: 1 | 2 = throwerNum === 1 ? 2 : 1;
+  const dir = propVx >= 0 ? 1 : -1;
+  const blocked = dir === -defender.facing && isGuarding(defender, ctx.defenderInput);
+  const damage = blocked ? Math.max(1, Math.round(PROP_DAMAGE * CHIP_RATIO)) : PROP_DAMAGE;
+  defender.health = Math.max(0, defender.health - damage);
+  if (blocked) {
+    defender.blockstun = Math.max(defender.blockstun, PROP_BLOCKSTUN);
+    defender.guardIdleTicks = 0;
+    raiseGuard(defender);
+  } else {
+    interruptAttack(defender);
+    defender.xrayTick = null;
+    defender.state = 'hit';
     defender.stateTicks = 0;
-    events.push({
-      index: events.length,
-      player: target,
-      target: attackerNum,
-      tick: ctx.tick,
-      round: ctx.round,
-      type: 'ko',
-      quality: 'ko',
-      damage: 0,
-      health: 0,
-    });
+    defender.hitstun = PROP_HITSTUN;
+    defender.blockstun = 0;
   }
+  defender.vx += dir * (blocked ? 0.3 : 0.6) * PUSHBACK_IMPULSE;
+  events.push({
+    index: events.length,
+    player: throwerNum,
+    target,
+    tick: ctx.tick,
+    round: ctx.round,
+    type: 'prop_hit',
+    quality: blocked ? 'blocked' : 'hit',
+    damage,
+    rawDamage: PROP_DAMAGE,
+    health: defender.health,
+    prop: propId,
+  });
+  if (defender.health <= 0) pushKo(defender, target, throwerNum, ctx, events);
 };
 
 /**

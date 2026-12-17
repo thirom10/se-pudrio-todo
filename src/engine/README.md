@@ -56,7 +56,7 @@ pantalla**; el motor decide adelante/atrás según el `facing`.
 - `walk`/`idle`/`crouch`/`block` salen del input direccional (prioridad: agachar > saltar > bloquear > caminar).
 - `attack` dura `startup + active + recovery` ticks y termina sola volviendo a `idle`.
 - `hit` dura `attack.hitstun`; si el rival estaba en el aire, cae primero.
-- `knockdown` dura `KNOCKDOWN_TICKS` y sigue `getup` con `GETUP_TICKS`; `ko` es terminal.
+- `knockdown` dura `KNOCKDOWN_TICKS` y sigue `getup` (normal, rodando o con ataque); `ko` es terminal.
 - El `facing` se actualiza solo (mira al rival) salvo en el aire o a mitad de ataque.
 
 ## Cajas y golpes (S8)
@@ -75,11 +75,17 @@ Reglas, todas con test en `combat.test.ts` y `hitboxes.test.ts`:
   van en escala 1-10 (5 = 1x, 10 = 1.5x de daño, 1 = 0.6x).
 - **Contraataque**: si el rival estaba en `startup`, el golpe hace `COUNTER_MULT` (1.25x) y se marca
   `quality: 'counter'`.
-- **Combo**: cada golpe adicional del mismo combo escala el daño a la baja (`comboScale`, piso 0.3).
+- **Combo** (issue #9): golpe 1 = 100%, 2 = 90%, 3 = 80%… con piso 40% (`comboScale`,
+  `COMBO_DAMAGE_STEP` 0.1, `COMBO_DAMAGE_FLOOR` 0.4), igual para ligeros y fuertes. El X-ray no escala.
 - **Chip damage**: bloquear siempre cuesta `CHIP_RATIO` (25%) del daño del golpe.
 - **Guardia**: `max = 100 + stamina * 5`; cada bloqueo desgasta `guardDamage(...)` y cuando el valor
   que queda es `<= breakThreshold` se rompe (`guard_break`, `GUARD_BREAK_STUN_TICKS` de stun donde los
-  golpes entran completos y después se regenera sola). A más `stamina`/`defense`, más bloqueos aguanta.
+  golpes entran completos y después se regenera sola). A más `stamina`/`defense`, más bloqueos aguanta
+  (con la fixture, el octavo jab seguido la rompe). Como en el prototipo (1.8 s), si pasa
+  `GUARD_RESET_TICKS` (108) ticks sin bloquear la guardia vuelve a llenarse y la cuenta arranca de cero.
+- **Bloqueo** (issue #8): con L, agachado, o **manteniendo atrás** (alejándose del rival) parado,
+  caminando o agachado y sin atacar: el golpe que llega se bloquea y el luchador pasa a `block`.
+  Agachado + atrás bloquea los bajos.
 - **Pesado vs ligero** (issue #5, J/K puño, U/I patada): el fuerte tiene más startup, más daño, más
   empuje y más recovery, y escala más rápido en combo. La ventaja en bloqueo es
   `blockAdvantage(a) = blockstun - recovery`; `isPunishableOnBlock(a)` es `<= -PUNISH_BLOCK_DISADVANTAGE`
@@ -87,10 +93,59 @@ Reglas, todas con test en `combat.test.ts` y `hitboxes.test.ts`:
   `validarFicha` exige más startup, daño, empuje, blockstun y recovery).
 - **Alturas**: `high` pasa por encima del agachado (evento `whiff`), `low` solo se bloquea agachado,
   `mid` se bloquea en ambas posturas.
-- **Agarre** (`slot: 'grab'`): alcance `GRAB_RANGE`, daño `attack.damage`, tira al piso (`knockdown`)
-  y se escapa apretando el propio botón de agarre dentro de `GRAB_ESCAPE_WINDOW`.
+- **Llave** (H, `slot: 'grab'`, issue #8): no se bloquea. Si en la fase activa el rival está a
+  `GRAB_RANGE` (hueco entre cajas de empuje), en el piso y no aturdido ni caído, queda `grabbed` y
+  el atacante lo sostiene. Si el agarrado **aprieta** H (flanco de subida) dentro de
+  `GRAB_ESCAPE_WINDOW` (12) ticks: `throw_tech`, sin daño, los dos se separan
+  (`THROW_TECH_PUSHBACK`, `THROW_TECH_STUN`). Si no: `throw` con daño `attack.damage` (fuerza y
+  defensa), al piso y lanzado hacia adelante (`THROW_PUSHBACK`). Lejos, la llave falla y paga el recovery.
 - **Empuje**: `attack.pushback` en metros; `separate()` mantiene las cajas de empuje sin superponer y
   los dos dentro de X ∈ [-5, 5].
+
+## Especial por secuencia (issue #7)
+
+`FighterDefinition.specialInput` (`{ motion: ['down', 'forward'], button: 'punch' }`, en la ficha
+`especial.entrada`) dispara la ranura `special` y emite `special`. `motion.ts` guarda por luchador
+las direcciones de los últimos `MOTION_HISTORY_TICKS` (20) ticks **relativas al facing**:
+
+- cada paso a lo sumo `MOTION_STEP_TICKS` (10) ticks después del anterior, en orden;
+- el botón (flanco de subida) a lo sumo `MOTION_BUTTON_TICKS` (6) ticks después del último paso;
+- diagonales tolerantes: `down` acepta ↓ ↘ ↙, `forward` acepta → ↘ ↗ (así ↓ ↘ → y ↓ ↘ valen);
+  un paso `down-forward`/`down-back` exige la diagonal exacta;
+- `punch` = J o K, `kick` = U o I. El especial gana sobre el golpe normal del mismo botón y
+  también sirve para cancelar (cadenas).
+
+Sin `specialInput` queda el atajo viejo L + I. `AttackData.advance` (m/tick) hace avanzar al
+atacante durante startup y activo hasta que conecta (embestida de Thiago, barrida de Juan).
+
+## Objetos tirables (issue #8)
+
+`MatchOptions.props: PropSpawn[]` (la UI usa `propsParaMotor` de `src/stages/fichaEscenario.ts`)
+aparecen en el piso al empezar **cada** round. `state.props` siempre es un array (`[]` sin objetos).
+
+- H con un objeto en la mano: lo tira (`prop_throw`). Si no, con el rival a `GRAB_RANGE`: llave.
+  Si no, con un objeto en el piso a menos de `PROP_PICKUP_RANGE` (1 m): lo levanta
+  (`prop_pickup`, `heldProp`, objeto `held`). Si no hay nada: llave al aire.
+- Vuela desde la mano (`PROP_HAND_HEIGHT`) a `PROP_THROW_SPEED` (0.16 m/tick, como el prototipo)
+  en arco (`PROP_THROW_LIFT`, `PROP_GRAVITY`). Si toca la hurtbox del rival: `prop_hit` con
+  `PROP_DAMAGE` (8) y `PROP_HITSTUN`, o chip 25% y `quality: 'blocked'` si bloquea mirándolo;
+  después queda `gone`. Si no toca a nadie cae al piso (`ground`) y se puede volver a levantar.
+- Al que le pegan, agarran o tiran con un objeto en la mano se le cae al piso.
+
+## Levantarse (issue #9)
+
+En los últimos `GETUP_CHOICE_TICKS` (15) ticks de `knockdown` se elige (lo primero que se aprieta):
+nada → `normal` (`GETUP_TICKS`); izquierda o derecha → `roll`, rueda `ROLL_DISTANCE` (1.5 m) en
+esa dirección en `ROLL_TICKS` (32), invulnerable; un botón de golpe → `attack`, el
+`GETUP_ATTACK` (startup 6, 5 de daño, castigable en bloqueo), golpeable desde que termina el
+startup. `FighterSnapshot.getupKind` dice cuál (solo en `getup`) y se emite `getup` con
+`getup`/`quality` = el tipo.
+
+## Práctica
+
+`MatchOptions.practice: true` → `state.practice = true`, sin reloj (`roundTicksLimit` enorme),
+sin KO (la vida no baja de 1 y el KO pasa a caída) y la vida vuelve al máximo después de
+`PRACTICE_REFILL_TICKS` (60) ticks sin recibir daño.
 
 ## Cadenas de combo (issue #5)
 
@@ -148,6 +203,8 @@ define reemplaza la default. Para que combee, el segundo golpe tiene que tener
 | `startDistance`    | 2       | separación inicial (negativa pone a P1 a la derecha) |
 | `guardPressure`    | 1       | multiplica el desgaste de guardia (0 = inagotable) |
 | `initialMeter`     | 0       | barra de X-ray inicial de los dos (0 a 1)        |
+| `props`            | `[]`    | objetos tirables (`{ id, x, y? }`), vuelven en cada round |
+| `practice`         | false   | sin reloj, sin KO y vida que se recupera sola    |
 
 Fin de round: `ko` (vida 0) o `time` (gana quien tiene más vida); si empatan, `draw` y nadie suma.
 Después del `round_end` hay una pausa de `ROUND_TRANSITION_TICKS` y el round siguiente resetea
@@ -171,6 +228,15 @@ posición, vida, guardia y timer (la barra de X-ray se conserva). Con `roundsToW
 | `xray_hit`     | `player`, `target`, `health` (empieza la cinemática)        |
 | `xray_whiff`   | `player`, `target`                                          |
 | `xray_end`     | `player`, `target`, `damage`, `health`                      |
+| `special`      | `player`, `slot: 'special'` (salió el especial por secuencia) |
+| `throw`        | `player`, `target`, `damage`, `health`, `slot: 'grab'`      |
+| `throw_tech`   | `player` (el que escapó), `target` (el que agarraba)        |
+| `prop_pickup`  | `player`, `prop`                                            |
+| `prop_throw`   | `player`, `prop`                                            |
+| `prop_hit`     | `player` (el que tiró), `target`, `damage`, `health`, `quality` (`hit`/`blocked`), `prop` |
+| `getup`        | `player`, `getup` y `quality` (`normal`/`roll`/`attack`)    |
+
+La barra carga con `hit`, `block`, `throw` y `prop_hit`.
 
 Para el acumulador de eventos de un test o un replay, `runMatchWithEvents` en `testing/fixtures.ts`.
 
@@ -184,6 +250,7 @@ Para el acumulador de eventos de un test o un replay, `runMatchWithEvents` en `t
 - `input.ts`: `InputFrame`, flancos y tabla de teclado pura.
 - `match.ts`: `createMatch`/`step`, rounds, timer, separación de cajas, carga de barra y cinemática.
 - `meter.ts`: barra de X-ray (funciones puras y constantes de carga).
+- `motion.ts`: lector de secuencias del especial (historial relativo al facing, tolerancias).
 - `testing/fixtures.ts`: `FighterDefinition` de prueba (8 slots), helpers `runMatch`, `runTrace`, `withAttack`.
 
 Tests: `npx vitest run src/engine`.

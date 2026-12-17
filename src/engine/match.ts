@@ -5,9 +5,23 @@
  * avanza un tick y devuelve una copia nueva. El estado recibido nunca se modifica.
  */
 
-import { resolveAttack, resolveXrayOpening } from './combat';
 import {
+  applyPropHit,
+  pushboxGap,
+  resolveAttack,
+  resolveThrowHold,
+  resolveXrayOpening,
+} from './combat';
+import {
+  GRAB_RANGE,
   GRAVITY,
+  PRACTICE_REFILL_TICKS,
+  PROP_GRAVITY,
+  PROP_HAND_HEIGHT,
+  PROP_PICKUP_RANGE,
+  PROP_RADIUS,
+  PROP_THROW_LIFT,
+  PROP_THROW_SPEED,
   ROUND_TICKS,
   ROUND_TRANSITION_TICKS,
   STAGE_HALF_WIDTH,
@@ -22,9 +36,12 @@ import {
   defaultArena,
   endXray,
   fighterSnapshot,
+  canBeHit,
+  hurtboxesWorld,
   updateFacing,
   type ArenaBounds,
   type Fighter,
+  type GrabAction,
 } from './fighter';
 import { addMeter, meterGainDealt, meterGainReceived } from './meter';
 import { NEUTRAL_INPUT } from './types';
@@ -36,8 +53,29 @@ import type {
   MatchOptions,
   MatchResult,
   MatchState,
+  PropSnapshot,
+  PropSpawn,
   RoundOutcome,
 } from './types';
+
+/** Objeto tirable interno (mutable dentro de un `step`; el estado público lleva copias). */
+type Prop = { -readonly [K in keyof PropSnapshot]: PropSnapshot[K] };
+
+const spawnProps = (spawns: readonly PropSpawn[]): Prop[] =>
+  spawns.map((p) => ({
+    id: p.id,
+    x: p.x,
+    y: p.y ?? 0,
+    vx: 0,
+    vy: 0,
+    state: 'ground',
+    holder: null,
+  }));
+
+const propSnapshots = (props: readonly Prop[]): PropSnapshot[] => props.map((p) => ({ ...p }));
+
+/** Round sin reloj (práctica). */
+const NO_TIME_LIMIT = Number.MAX_SAFE_INTEGER;
 
 /** Separación inicial de los luchadores, en metros desde el centro. */
 const START_DISTANCE = 2;
@@ -50,6 +88,8 @@ interface Internals {
   readonly arena: ArenaBounds;
   readonly roundOverTicks: number;
   readonly startDistance: number;
+  readonly propSpawns: readonly PropSpawn[];
+  readonly props: readonly Prop[];
 }
 
 interface InternalState extends MatchState {
@@ -85,13 +125,19 @@ export const createMatch = (
   const meter = options.initialMeter ?? 0;
   const f1 = createFighter(defs.p1, -startDistance / 2, 1, arena, meter);
   const f2 = createFighter(defs.p2, startDistance / 2, -1, arena, meter);
+  const propSpawns = options.props ?? [];
+  const props = spawnProps(propSpawns);
+  const practice = options.practice === true;
   return withInternals(
     {
       tick: 0,
       round: 1,
       roundTicks: 0,
-      roundTicksLimit:
-        options.roundSeconds === undefined ? ROUND_TICKS : secondsToTicks(options.roundSeconds),
+      roundTicksLimit: practice
+        ? NO_TIME_LIMIT
+        : options.roundSeconds === undefined
+          ? ROUND_TICKS
+          : secondsToTicks(options.roundSeconds),
       roundWins: [0, 0],
       roundsToWin: options.roundsToWin ?? 2,
       phase: 'fighting',
@@ -105,6 +151,8 @@ export const createMatch = (
       inputs: { p1: NEUTRAL_INPUT, p2: NEUTRAL_INPUT },
       events: emptyEvents,
       cinematic: null,
+      props: propSnapshots(props),
+      practice,
     },
     {
       f1,
@@ -114,6 +162,8 @@ export const createMatch = (
       arena,
       roundOverTicks: 0,
       startDistance,
+      propSpawns,
+      props,
     },
   );
 };
@@ -124,7 +174,9 @@ export const createMatch = (
  */
 const chargeMeters = (events: readonly EngineEvent[], f1: Fighter, f2: Fighter): void => {
   for (const e of events) {
-    if ((e.type !== 'hit' && e.type !== 'block') || !e.target || !e.damage) continue;
+    const charges =
+      e.type === 'hit' || e.type === 'block' || e.type === 'throw' || e.type === 'prop_hit';
+    if (!charges || !e.target || !e.damage) continue;
     const victim = e.target === 1 ? f1 : f2;
     const striker = e.player === 1 ? f1 : f2;
     victim.meter = addMeter(victim.meter, meterGainReceived(e.damage, victim.maxHealth));
@@ -222,24 +274,51 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   }
 
   const events: EngineEvent[] = [];
+  const props = s.internals.props.map((p) => ({ ...p }));
+  const prev = s.internals.prevInputs;
 
   updateFacing(f1, f2.x);
   updateFacing(f2, f1.x);
-  advanceFighter(f1, defs.p1, input1, s.internals.prevInputs.p1, arena);
-  advanceFighter(f2, defs.p2, input2, s.internals.prevInputs.p2, arena);
+  advanceFighter(f1, defs.p1, input1, prev.p1, arena, grabAction(f1, f2, props));
+  advanceFighter(f2, defs.p2, input2, prev.p2, arena, grabAction(f2, f1, props));
+  const base = { tick: s.tick, round: s.round };
   for (const [f, player] of [
     [f1, 1],
     [f2, 2],
   ] as const) {
-    if (f.xraySignal)
+    if (f.xraySignal) events.push({ ...base, index: events.length, player, type: 'xray_start' });
+    if (f.specialSignal)
+      events.push({ ...base, index: events.length, player, type: 'special', slot: 'special' });
+    if (f.getupSignal && f.getupKind !== null)
       events.push({
+        ...base,
         index: events.length,
         player,
-        tick: s.tick,
-        round: s.round,
-        type: 'xray_start',
+        type: 'getup',
+        getup: f.getupKind,
+        quality: f.getupKind,
       });
+    handlePropRequest(f, player, props, events, base);
   }
+
+  resolveThrowHold(
+    f1,
+    1,
+    defs.p1,
+    f2,
+    defs.p2,
+    { ...base, defenderInput: input2, defenderPrev: prev.p2, guardPressure: s.guardPressure },
+    events,
+  );
+  resolveThrowHold(
+    f2,
+    2,
+    defs.p2,
+    f1,
+    defs.p1,
+    { ...base, defenderInput: input1, defenderPrev: prev.p1, guardPressure: s.guardPressure },
+    events,
+  );
 
   resolveAttack(
     f1,
@@ -260,6 +339,10 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     events,
   );
 
+  advanceProps(props, f1, f2, defs, input1, input2, arena, events, base);
+  dropPropsOnHit(f1, props);
+  dropPropsOnHit(f2, props);
+
   chargeMeters(events, f1, f2);
 
   const ctx = { tick: s.tick, round: s.round };
@@ -275,7 +358,7 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   updateFacing(f2, f1.x);
 
   return finishTick(
-    { ...s, cinematic },
+    { ...s, cinematic, internals: { ...s.internals, props } },
     f1,
     f2,
     events,
@@ -291,13 +374,19 @@ const finishTick = (
   s: InternalState,
   f1: Fighter,
   f2: Fighter,
-  events: EngineEvent[],
+  eventsIn: EngineEvent[],
   roundTicks: number,
   nextTick: number,
   input1: InputFrame,
   input2: InputFrame,
 ): MatchState => {
   const { arena, defs } = s.internals;
+  let events = eventsIn;
+  if (s.practice) {
+    practiceRules(f1, s.internals.f1.health);
+    practiceRules(f2, s.internals.f2.health);
+    events = events.filter((e) => e.type !== 'ko');
+  }
   let phase: MatchState['phase'] = 'fighting';
   let winner: 1 | 2 | 0 | null = s.winner;
   let method: MatchResult | null = s.method;
@@ -362,15 +451,16 @@ const finishTick = (
       p2: fighterSnapshot(f2),
       inputs: { p1: input1, p2: input2 },
       events: events.map((e, i) => ({ ...e, index: i })),
+      props: propSnapshots(s.internals.props),
     },
     {
+      ...s.internals,
       f1,
       f2,
       defs,
       prevInputs: { p1: input1, p2: input2 },
       arena,
       roundOverTicks,
-      startDistance: s.internals.startDistance,
     },
   );
 };
@@ -393,6 +483,8 @@ const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
   // La barra de X-ray se conserva entre rounds (S10).
   const f1 = createFighter(defs.p1, -startDistance / 2, 1, arena, s.internals.f1.meter);
   const f2 = createFighter(defs.p2, startDistance / 2, -1, arena, s.internals.f2.meter);
+  // Los objetos vuelven a su lugar en cada round.
+  const props = spawnProps(s.internals.propSpawns);
   return withInternals(
     {
       ...s,
@@ -406,8 +498,10 @@ const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
       p2: fighterSnapshot(f2),
       inputs: { p1: NEUTRAL_INPUT, p2: NEUTRAL_INPUT },
       events: emptyEvents,
+      props: propSnapshots(props),
     },
     {
+      ...s.internals,
       f1,
       f2,
       defs,
@@ -415,8 +509,146 @@ const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
       arena,
       roundOverTicks: 0,
       startDistance,
+      props,
     },
   );
+};
+
+/* ---------- Objetos tirables (issue #8, S4/S6) ---------- */
+
+/**
+ * Qué hace H este tick: con un objeto en la mano lo tira; con el rival a `GRAB_RANGE`, llave;
+ * lejos y con un objeto en el piso a `PROP_PICKUP_RANGE`, lo levanta; si no, llave al aire.
+ */
+const grabAction = (f: Fighter, foe: Fighter, props: readonly Prop[]): GrabAction => {
+  if (f.heldProp !== null) return 'throw_prop';
+  if (pushboxGap(f, foe) <= GRAB_RANGE) return 'grab';
+  return nearestGroundProp(f, props) ? 'pickup' : 'grab';
+};
+
+const nearestGroundProp = (f: Fighter, props: readonly Prop[]): Prop | null => {
+  let best: Prop | null = null;
+  for (const p of props) {
+    const d = Math.abs(p.x - f.x);
+    if (p.state === 'ground' && d < PROP_PICKUP_RANGE && (!best || d < Math.abs(best.x - f.x)))
+      best = p;
+  }
+  return best;
+};
+
+type TickBase = { readonly tick: number; readonly round: number };
+
+const handlePropRequest = (
+  f: Fighter,
+  player: 1 | 2,
+  props: Prop[],
+  events: EngineEvent[],
+  base: TickBase,
+): void => {
+  if (f.propRequest === 'pickup') {
+    const p = nearestGroundProp(f, props);
+    if (!p) return;
+    p.state = 'held';
+    p.holder = player;
+    p.x = f.x;
+    p.y = PROP_HAND_HEIGHT;
+    f.heldProp = p.id;
+    events.push({ ...base, index: events.length, player, type: 'prop_pickup', prop: p.id });
+  } else if (f.propRequest === 'throw_prop') {
+    const p = props.find((q) => q.id === f.heldProp);
+    f.heldProp = null;
+    if (!p) return;
+    p.state = 'flying';
+    p.holder = player;
+    p.x = f.x + f.facing * f.pushBox.halfWidth;
+    p.y = PROP_HAND_HEIGHT;
+    p.vx = f.facing * PROP_THROW_SPEED;
+    p.vy = PROP_THROW_LIFT;
+    events.push({ ...base, index: events.length, player, type: 'prop_throw', prop: p.id });
+  }
+};
+
+const dropProp = (p: Prop, x: number): void => {
+  p.state = 'ground';
+  p.holder = null;
+  p.x = x;
+  p.y = 0;
+  p.vx = 0;
+  p.vy = 0;
+};
+
+/** Al que le pegan (o lo agarran, o lo tiran) se le cae el objeto. */
+const dropPropsOnHit = (f: Fighter, props: Prop[]): void => {
+  if (f.heldProp === null) return;
+  if (f.state !== 'hit' && f.state !== 'knockdown' && f.state !== 'ko' && !f.grabbed) return;
+  const p = props.find((q) => q.id === f.heldProp);
+  f.heldProp = null;
+  if (p) dropProp(p, f.x);
+};
+
+/** Mueve los objetos: en la mano siguen al luchador, en vuelo caen en arco y pueden pegar. */
+const advanceProps = (
+  props: Prop[],
+  f1: Fighter,
+  f2: Fighter,
+  defs: Internals['defs'],
+  input1: InputFrame,
+  input2: InputFrame,
+  arena: ArenaBounds,
+  events: EngineEvent[],
+  base: TickBase,
+): void => {
+  for (const p of props) {
+    if (p.state === 'held') {
+      const holder = p.holder === 1 ? f1 : f2;
+      p.x = holder.x;
+      p.y = PROP_HAND_HEIGHT;
+      continue;
+    }
+    if (p.state !== 'flying') continue;
+    p.vy -= PROP_GRAVITY;
+    p.x += p.vx;
+    p.y += p.vy;
+    const thrower = p.holder ?? 1;
+    const target = thrower === 1 ? f2 : f1;
+    const targetDef = thrower === 1 ? defs.p2 : defs.p1;
+    const hurt = hurtboxesWorld(target, targetDef);
+    const touches = hurt.some(
+      (r) =>
+        p.x + PROP_RADIUS > r.minX &&
+        p.x - PROP_RADIUS < r.maxX &&
+        p.y + PROP_RADIUS > r.minY &&
+        p.y - PROP_RADIUS < r.maxY,
+    );
+    if (touches && canBeHit(target)) {
+      const input = thrower === 1 ? input2 : input1;
+      applyPropHit(thrower, target, p.id, p.vx, { ...base, defenderInput: input }, events);
+      p.state = 'gone';
+      p.holder = null;
+      p.vx = 0;
+      p.vy = 0;
+      continue;
+    }
+    const wall = arena.halfWidth;
+    if (p.y <= 0 || Math.abs(p.x) >= wall) dropProp(p, clamp(p.x, -wall, wall));
+  }
+};
+
+/* ---------- Práctica ---------- */
+
+/**
+ * Práctica: nadie queda KO (la vida no baja de 1 y el KO pasa a caída) y la vida se llena sola
+ * después de `PRACTICE_REFILL_TICKS` ticks sin recibir daño.
+ */
+const practiceRules = (f: Fighter, healthBefore: number): void => {
+  if (f.state === 'ko') {
+    f.state = 'knockdown';
+    f.stateTicks = 0;
+  }
+  if (f.health < 1) f.health = 1;
+  if (f.health < healthBefore) f.calmTicks = 0;
+  else f.calmTicks += 1;
+  if (f.calmTicks >= PRACTICE_REFILL_TICKS) f.health = f.maxHealth;
 };
 
 /** Los luchadores no se atraviesan: se separa la caja de empuje y se ajusta al escenario (S11). */
