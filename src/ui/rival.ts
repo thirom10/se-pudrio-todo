@@ -4,7 +4,9 @@
 import { createAi } from '../engine/ai';
 import type { InputSource } from '../engine/types';
 
-export type Dificultad = 'facil' | 'normal' | 'dificil';
+import type { Dificultad } from './flujo';
+
+export type { Dificultad };
 
 /** Crea el rival. Sin semilla, cada pelea es distinta; con semilla, se repite igual. */
 export function crearRival(

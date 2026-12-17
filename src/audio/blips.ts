@@ -1,5 +1,5 @@
 /**
- * Efectos sintetizados con WebAudio (sin archivos): golpe, bloqueo, K.O. y X-ray.
+ * Efectos sintetizados con WebAudio (sin archivos): golpe, bloqueo, K.O., X-ray, especial, llaves y objetos.
  * El contexto se crea con el primer sonido (después de una tecla, como piden los navegadores).
  */
 import type { EngineEvent } from '../engine/types';
@@ -52,6 +52,20 @@ export function sonarEvento(ev: EngineEvent): void {
       break;
     case 'ko':
       tono(120, 0.7, 'sawtooth', 0.18, 40);
+      break;
+    case 'special':
+      tono(220, 0.25, 'sawtooth', 0.12, 660);
+      break;
+    case 'throw':
+    case 'prop_hit':
+      tono(140, 0.2, 'square', 0.16, 50);
+      break;
+    case 'throw_tech':
+      tono(600, 0.12, 'triangle', 0.1, 1200);
+      break;
+    case 'prop_pickup':
+    case 'prop_throw':
+      tono(400, 0.08, 'triangle', 0.07, 250);
       break;
     case 'xray_start':
     case 'xray_hit':

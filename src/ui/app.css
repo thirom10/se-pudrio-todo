@@ -329,3 +329,79 @@ kbd {
     opacity: 0.5;
   }
 }
+
+/* Práctica, dificultad y carteles de eventos */
+.dificultad {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: center;
+}
+.dificultad button.elegida {
+  outline: 2px solid currentColor;
+}
+.reloj.practica {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.reloj.practica small {
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+}
+.movimientos {
+  font-size: 0.8rem;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  text-align: left;
+}
+.movimientos.flotante {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  pointer-events: none;
+}
+.movimientos table {
+  border-collapse: collapse;
+}
+.movimientos th,
+.movimientos td {
+  padding: 0.1rem 0.4rem;
+}
+.movimientos td:nth-child(n + 3) {
+  text-align: right;
+}
+.movimientos .cadenas,
+.movimientos .nota {
+  margin: 0.3rem 0 0;
+  opacity: 0.8;
+}
+.destello {
+  position: absolute;
+  top: 32%;
+  width: 100%;
+  text-align: center;
+  font-size: 2.4rem;
+  font-weight: 900;
+  color: #ffd166;
+  text-shadow: 0 0 12px #ff5a36;
+  pointer-events: none;
+  animation: destello 0.9s ease-out forwards;
+}
+@keyframes destello {
+  0% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

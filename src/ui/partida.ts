@@ -24,9 +24,23 @@ export interface Partida {
   terminada: boolean;
   /** Eventos del último tick avanzado. */
   eventos: readonly EngineEvent[];
+  /** Práctica: sin carteles ni espera entre rounds. */
+  practica?: boolean;
 }
 
-export function crearPartida(match: MatchState): Partida {
+export function crearPartida(match: MatchState, practica = false): Partida {
+  if (practica) {
+    return {
+      match,
+      espera: 0,
+      cartel: null,
+      cartelTicks: 0,
+      final: -1,
+      terminada: false,
+      eventos: [],
+      practica,
+    };
+  }
   return {
     match,
     espera: ESPERA_ROUND,
@@ -74,5 +88,18 @@ export function tickPartida(p: Partida, in1: InputFrame, in2: InputFrame): Parti
     cartel = `ROUND ${match.round}`;
     cartelTicks = ESPERA_ROUND;
   }
-  return { match, espera, cartel, cartelTicks, final, terminada: false, eventos: match.events };
+  if (p.practica) {
+    cartel = null;
+    espera = 0;
+  }
+  return {
+    match,
+    espera,
+    cartel,
+    cartelTicks,
+    final,
+    terminada: false,
+    eventos: match.events,
+    ...(p.practica ? { practica: true } : {}),
+  };
 }

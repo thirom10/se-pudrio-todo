@@ -13,6 +13,7 @@ import { Chispas } from './Chispas';
 import { encuadrePelea } from './encuadres';
 import type { Encuadre } from './encuadres';
 import { Luchador } from './Luchador';
+import { Objetos } from './ObjetosTirables';
 import type { Lectura } from './LuchadorBloques';
 import { Oficina } from './Oficina';
 import { poseDe, poseEscena } from './poses';
@@ -162,7 +163,12 @@ export function EscenaPelea({
         y: s.y,
         facing: s.facing,
         pose: ganó && m.phase === 'match_over' ? poseEscena('win', t) : poseDe(s, ficha, t),
-        rapidez: s.state === 'attack' ? 30 : s.state === 'ko' || s.state === 'knockdown' ? 7 : 14,
+        rapidez:
+          s.state === 'attack' || s.getupKind === 'roll' || s.grabbed
+            ? 30
+            : s.state === 'ko' || s.state === 'knockdown'
+              ? 7
+              : 14,
         rayos: !!cin && cin.attacker !== jugador,
       };
     };
@@ -175,6 +181,7 @@ export function EscenaPelea({
       <Oficina ficha={escenario} escritoriosEnPie={false} produccionCaida />
       <Luchador ficha={p1} leer={leer(1, p1)} />
       <Luchador ficha={p2} leer={leer(2, p2)} />
+      <Objetos />
       <Chispas />
       <Camara encuadre={encuadre} />
     </>
