@@ -5,7 +5,7 @@
  * Muta las copias internas de los luchadores que le pasa `step`; no toca definiciones ni estado global.
  */
 
-import { anyOverlap, boxesInWorldFor } from './boxes';
+import { anyOverlap } from './boxes';
 import {
   CHIP_RATIO,
   COMBO_DAMAGE_FLOOR,
@@ -24,7 +24,9 @@ import {
   THROW_PUSHBACK,
   THROW_TECH_PUSHBACK,
   THROW_TECH_STUN,
-  XRAY_OPENING,
+  XRAY_CINEMATIC_TICKS,
+  XRAY_DAMAGE_RATIO,
+  XRAY_MAX_RANGE,
   clamp,
 } from './constants';
 import {
@@ -37,6 +39,7 @@ import {
   hitSegmentIndex,
   hurtboxesWorld,
   interruptAttack,
+  startXray,
   markSegmentConsumed,
   resetHitConfirm,
   strengthScale,
@@ -561,61 +564,88 @@ export const applyPropHit = (
 };
 
 /**
- * Golpe de apertura del X-ray (S12): imbloqueable pero esquivable. Conecta si en su fase activa
- * la hitbox toca al rival y el rival está en el piso; si la fase activa pasa sin conectar, falla.
- * Devuelve `'hit'` o `'whiff'` el tick en que se decide, si no `null`.
+ * Decide un X-ray pedido este tick (D1, S6, S7). Lejos (> `XRAY_MAX_RANGE` entre las `x`) o con
+ * el rival en el piso (`knockdown`, `getup`, `ko`): `xray_denied`, no gasta la barra. Rival en el
+ * aire: `xray_whiff`, gasta la barra y el atacante queda `XRAY_WHIFF_RECOVERY` ticks clavado. Si
+ * no: `xray_start` + `xray_hit` (compatibilidad) y devuelve `'start'` para abrir la cinemática;
+ * no se puede bloquear.
  */
-export const resolveXrayOpening = (
+export const resolveXrayRequest = (
   attacker: Fighter,
   attackerNum: 1 | 2,
   defender: Fighter,
-  defenderDef: FighterDefinition,
   ctx: Pick<CombatCtx, 'tick' | 'round'>,
   events: EngineEvent[],
-): 'hit' | 'whiff' | null => {
-  if (attacker.xrayTick === null || attacker.xrayResolved || attacker.state !== 'attack')
+): 'start' | 'whiff' | 'denied' | null => {
+  if (!attacker.xrayRequest) return null;
+  attacker.xrayRequest = false;
+  if (attacker.state === 'hit' || attacker.state === 'knockdown' || attacker.state === 'ko')
     return null;
   const target: 1 | 2 = attackerNum === 1 ? 2 : 1;
-  const phase = attackPhase(XRAY_OPENING.frames, attacker.xrayTick);
-  if (phase === 'startup') return null;
-  if (phase === 'active') {
-    if (!canBeHit(defender) || defender.y > 0) return null;
-    const boxes = boxesInWorldFor(
-      XRAY_OPENING.hitboxes,
-      attacker.xrayTick,
-      attacker.x,
-      attacker.y,
-      attacker.facing,
-    );
-    if (!anyOverlap(boxes, hurtboxesWorld(defender, defenderDef))) return null;
-    attacker.xrayResolved = true;
-    attacker.vx = 0;
-    interruptAttack(defender);
-    defender.state = 'hit';
-    defender.stateTicks = 0;
-    defender.vx = 0;
-    defender.hitstun = 0;
-    defender.blockstun = 0;
-    defender.comboCount = 0;
-    events.push({
-      index: events.length,
-      player: attackerNum,
-      target,
-      tick: ctx.tick,
-      round: ctx.round,
-      type: 'xray_hit',
-      health: defender.health,
-    });
-    return 'hit';
+  const base = { player: attackerNum, target, tick: ctx.tick, round: ctx.round };
+  const push = (type: EngineEvent['type'], extra: Partial<EngineEvent> = {}): void => {
+    events.push({ index: events.length, ...base, type, ...extra });
+  };
+  const down =
+    defender.state === 'knockdown' || defender.state === 'getup' || defender.state === 'ko';
+  if (down || Math.abs(defender.x - attacker.x) > XRAY_MAX_RANGE) {
+    push('xray_denied');
+    return 'denied';
   }
-  attacker.xrayResolved = true;
-  events.push({
-    index: events.length,
-    player: attackerNum,
-    target,
-    tick: ctx.tick,
-    round: ctx.round,
-    type: 'xray_whiff',
+  startXray(attacker);
+  if (defender.y > 0) {
+    push('xray_whiff');
+    return 'whiff';
+  }
+  interruptAttack(defender);
+  defender.grabbed = false;
+  defender.state = 'hit';
+  defender.stateTicks = 0;
+  defender.vx = 0;
+  defender.hitstun = 0;
+  defender.blockstun = 0;
+  defender.comboCount = 0;
+  push('xray_start', { target: undefined });
+  push('xray_hit', { health: defender.health });
+  return 'start';
+};
+
+/** Golpe del X-ray ya repartido: en qué tick de la cinemática y cuánto daño. */
+export interface XrayStrikePlan {
+  readonly tick: number;
+  readonly damage: number;
+}
+
+/**
+ * Guion del X-ray (D2): `length` de la ficha (mínimo 1, si no `XRAY_CINEMATIC_TICKS`) y el 30%
+ * de la vida máxima repartido según los pesos. Se ignoran golpes con peso <= 0 o tick inválido;
+ * ticks >= `length` van al último. Si no queda ningún golpe, uno solo al final. Redondeo hacia
+ * abajo y el último golpe (en orden de tick) absorbe el resto: la suma es exacta.
+ */
+export const xrayPlan = (
+  def: FighterDefinition,
+  defenderMaxHealth: number,
+): { length: number; strikes: XrayStrikePlan[] } => {
+  const script = def.xray;
+  const rawLength = script?.length;
+  const length =
+    typeof rawLength === 'number' && Number.isFinite(rawLength) && rawLength >= 1
+      ? Math.floor(rawLength)
+      : XRAY_CINEMATIC_TICKS;
+  const valid = (script?.hits ?? [])
+    .filter(
+      (h) => Number.isFinite(h.weight) && h.weight > 0 && Number.isFinite(h.tick) && h.tick >= 0,
+    )
+    .map((h) => ({ tick: Math.min(Math.floor(h.tick), length - 1), weight: h.weight }));
+  const hits = valid.length > 0 ? valid : [{ tick: length - 1, weight: 1 }];
+  hits.sort((a, b) => a.tick - b.tick);
+  const total = Math.round(defenderMaxHealth * XRAY_DAMAGE_RATIO);
+  const sum = hits.reduce((acc, h) => acc + h.weight, 0);
+  let given = 0;
+  const strikes = hits.map((h, i) => {
+    const damage = i === hits.length - 1 ? total - given : Math.floor((total * h.weight) / sum);
+    given += damage;
+    return { tick: h.tick, damage };
   });
-  return 'whiff';
+  return { length, strikes };
 };
