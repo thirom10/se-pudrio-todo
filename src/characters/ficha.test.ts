@@ -413,7 +413,7 @@ describe('S7: fuerte vs liviano en las fichas reales', () => {
     }
   }
 
-  it('los fuertes reales son castigables en bloqueo (excepciones conocidas, ver issue #5)', () => {
+  it('los fuertes reales son castigables en bloqueo', () => {
     const noCastigables: string[] = [];
     for (const id of ['thiago', 'juan']) {
       const luchador = fichaAFighter(obtenerPersonaje(id)!);
@@ -421,9 +421,7 @@ describe('S7: fuerte vs liviano en las fichas reales', () => {
         if (!isPunishableOnBlock(luchador.attacks[fuerte])) noCastigables.push(`${id}.${fuerte}`);
       }
     }
-    // Juan punch_heavy: blockstun 12 - recovery 14 = -2 (hace falta -4 o menos).
-    // La ficha de Juan no se toca en esta tarea; cuando se ajuste, esta lista queda vacía.
-    expect(noCastigables).toEqual(['juan.punch_heavy']);
+    expect(noCastigables).toEqual([]);
   });
 });
 

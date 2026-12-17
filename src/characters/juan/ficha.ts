@@ -35,7 +35,7 @@ const ficha: Ficha = {
       damage: 9,
       pushback: 1.2,
       hitstun: 17,
-      blockstun: 12,
+      blockstun: 10,
       heavy: true,
       hitbox: { x: 0.35, y: 1.4, w: 0.85, h: 0.35 },
     }),

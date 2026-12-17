@@ -65,31 +65,45 @@ describe('teclado', () => {
   });
 });
 
-describe('rival provisorio', () => {
+describe('rival de la CPU', () => {
   it('camina hacia el jugador cuando está lejos', () => {
-    const rival = crearRival('normal');
     const estado = partidaDePrueba();
-    const lejos = { ...estado, p1: { ...estado.p1, x: -4 } };
-    const input = rival(lejos, 2);
-    expect(input.left).toBe(true);
-    expect(input.right).toBe(false);
+    const lejos = { ...estado, p1: { ...estado.p1, x: -4 }, p2: { ...estado.p2, x: 4 } };
+    for (const dificultad of ['facil', 'normal', 'dificil'] as const) {
+      const rival = crearRival(dificultad, 7);
+      let izquierda = 0;
+      let derecha = 0;
+      for (let i = 0; i < 120; i++) {
+        const input = rival(lejos, 2);
+        if (input.left) izquierda += 1;
+        if (input.right) derecha += 1;
+      }
+      expect(izquierda).toBeGreaterThan(derecha);
+    }
   });
 
-  it('tira puño liviano cada ~40 ticks con flanco de subida', () => {
-    const rival = crearRival('normal');
+  it('con la misma semilla repite exactamente las mismas entradas', () => {
+    const estado = partidaDePrueba();
+    const a = crearRival('normal', 42);
+    const b = crearRival('normal', 42);
+    for (let i = 0; i < 200; i++) expect(a(estado, 2)).toEqual(b(estado, 2));
+  });
+
+  it('nunca mantiene un botón de ataque apretado dos ticks seguidos', () => {
+    const rival = crearRival('dificil', 3);
     const estado = partidaDePrueba();
     const cerca = { ...estado, p1: { ...estado.p1, x: 0.4 }, p2: { ...estado.p2, x: 1.2 } };
-    const puños: number[] = [];
-    let previo = false;
-    for (let i = 0; i < 120; i++) {
+    let previo = NEUTRAL_INPUT;
+    let ataques = 0;
+    for (let i = 0; i < 300; i++) {
       const input = rival(cerca, 2);
-      if (input.punchLight && !previo) puños.push(i);
-      // Nunca lo mantiene apretado dos ticks seguidos.
-      expect(input.punchLight && previo).toBe(false);
-      previo = input.punchLight;
+      for (const boton of ['punchLight', 'punchHeavy', 'kickLight', 'kickHeavy'] as const) {
+        expect(input[boton] && previo[boton]).toBe(false);
+        if (input[boton]) ataques += 1;
+      }
+      previo = input;
     }
-    expect(puños.length).toBe(3);
-    expect(puños[1]! - puños[0]!).toBe(40);
+    expect(ataques).toBeGreaterThan(0);
   });
 });
 
