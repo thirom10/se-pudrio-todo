@@ -5,7 +5,6 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  GRAB_ESCAPE_WINDOW,
   XRAY_CINEMATIC_TICKS,
   XRAY_DAMAGE_RATIO,
   XRAY_OPENING,
@@ -13,7 +12,7 @@ import {
   XRAY_WINDOW_TICKS,
 } from './constants';
 import { createMatch, step } from './match';
-import { FIXTURE, fixtureFighter, mkInput } from './testing/fixtures';
+import { FIXTURE, fixtureFighter, mkInput, withAttack } from './testing/fixtures';
 import { NEUTRAL_INPUT } from './types';
 import type { EngineEvent, FighterDefinition, InputFrame, MatchOptions, MatchState } from './types';
 
@@ -125,9 +124,9 @@ describe('S11: activación', () => {
   });
 
   it('no sale en knockdown', () => {
-    const r = go(start(), N, mkInput({ grab: true }));
-    // Issue #8: la llave sostiene `GRAB_ESCAPE_WINDOW` ticks antes de tirar.
-    go(r, N, N, 8 + GRAB_ESCAPE_WINDOW);
+    const derriba = withAttack(FIXTURE, 'punch_heavy', { knockdown: true });
+    const r = go(start({}, { p1: FIXTURE, p2: derriba }), N, mkInput({ punchHeavy: true }));
+    for (let i = 0; i < 60 && r.s.p1.state !== 'knockdown'; i++) go(r, N, N);
     expect(r.s.p1.state).toBe('knockdown');
     go(r, KI);
     expect(types(r)).toEqual([]);

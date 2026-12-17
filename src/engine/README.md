@@ -93,12 +93,8 @@ Reglas, todas con test en `combat.test.ts` y `hitboxes.test.ts`:
   `validarFicha` exige más startup, daño, empuje, blockstun y recovery).
 - **Alturas**: `high` pasa por encima del agachado (evento `whiff`), `low` solo se bloquea agachado,
   `mid` se bloquea en ambas posturas.
-- **Llave** (H, `slot: 'grab'`, issue #8): no se bloquea. Si en la fase activa el rival está a
-  `GRAB_RANGE` (hueco entre cajas de empuje), en el piso y no aturdido ni caído, queda `grabbed` y
-  el atacante lo sostiene. Si el agarrado **aprieta** H (flanco de subida) dentro de
-  `GRAB_ESCAPE_WINDOW` (12) ticks: `throw_tech`, sin daño, los dos se separan
-  (`THROW_TECH_PUSHBACK`, `THROW_TECH_STUN`). Si no: `throw` con daño `attack.damage` (fuerza y
-  defensa), al piso y lanzado hacia adelante (`THROW_PUSHBACK`). Lejos, la llave falla y paga el recovery.
+- **Sin llave**: H no agarra al rival (se sacó porque era molesta de jugar); solo levanta y tira
+  objetos. La lógica de `throw`/`throw_tech` queda en `combat.ts` sin uso.
 - **Empuje**: `attack.pushback` en metros; `separate()` mantiene las cajas de empuje sin superponer y
   los dos dentro de X ∈ [-5, 5].
 
@@ -123,9 +119,9 @@ atacante durante startup y activo hasta que conecta (embestida de Thiago, barrid
 `MatchOptions.props: PropSpawn[]` (la UI usa `propsParaMotor` de `src/stages/fichaEscenario.ts`)
 aparecen en el piso al empezar **cada** round. `state.props` siempre es un array (`[]` sin objetos).
 
-- H con un objeto en la mano: lo tira (`prop_throw`). Si no, con el rival a `GRAB_RANGE`: llave.
-  Si no, con un objeto en el piso a menos de `PROP_PICKUP_RANGE` (1 m): lo levanta
-  (`prop_pickup`, `heldProp`, objeto `held`). Si no hay nada: llave al aire.
+- H con un objeto en la mano: lo tira (`prop_throw`). Si no, con un objeto en el piso a menos de
+  `PROP_PICKUP_RANGE` (1 m): lo levanta (`prop_pickup`, `heldProp`, objeto `held`). Si no hay
+  nada, H no hace nada.
 - Vuela desde la mano (`PROP_HAND_HEIGHT`) a `PROP_THROW_SPEED` (0.16 m/tick, como el prototipo)
   en arco (`PROP_THROW_LIFT`, `PROP_GRAVITY`). Si toca la hurtbox del rival: `prop_hit` con
   `PROP_DAMAGE` (8) y `PROP_HITSTUN`, o chip 25% y `quality: 'blocked'` si bloquea mirándolo;

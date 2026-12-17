@@ -5,15 +5,8 @@
  * avanza un tick y devuelve una copia nueva. El estado recibido nunca se modifica.
  */
 
+import { applyPropHit, resolveAttack, resolveThrowHold, resolveXrayOpening } from './combat';
 import {
-  applyPropHit,
-  pushboxGap,
-  resolveAttack,
-  resolveThrowHold,
-  resolveXrayOpening,
-} from './combat';
-import {
-  GRAB_RANGE,
   GRAVITY,
   PRACTICE_REFILL_TICKS,
   PROP_GRAVITY,
@@ -279,8 +272,8 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
 
   updateFacing(f1, f2.x);
   updateFacing(f2, f1.x);
-  advanceFighter(f1, defs.p1, input1, prev.p1, arena, grabAction(f1, f2, props));
-  advanceFighter(f2, defs.p2, input2, prev.p2, arena, grabAction(f2, f1, props));
+  advanceFighter(f1, defs.p1, input1, prev.p1, arena, grabAction(f1, props));
+  advanceFighter(f2, defs.p2, input2, prev.p2, arena, grabAction(f2, props));
   const base = { tick: s.tick, round: s.round };
   for (const [f, player] of [
     [f1, 1],
@@ -517,13 +510,13 @@ const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
 /* ---------- Objetos tirables (issue #8, S4/S6) ---------- */
 
 /**
- * Qué hace H este tick: con un objeto en la mano lo tira; con el rival a `GRAB_RANGE`, llave;
- * lejos y con un objeto en el piso a `PROP_PICKUP_RANGE`, lo levanta; si no, llave al aire.
+ * Qué hace H este tick: con un objeto en la mano lo tira; con un objeto en el piso a
+ * `PROP_PICKUP_RANGE`, lo levanta; si no, nada. Al rival no se lo agarra: la llave se sacó
+ * porque era molesta de jugar.
  */
-const grabAction = (f: Fighter, foe: Fighter, props: readonly Prop[]): GrabAction => {
+const grabAction = (f: Fighter, props: readonly Prop[]): GrabAction => {
   if (f.heldProp !== null) return 'throw_prop';
-  if (pushboxGap(f, foe) <= GRAB_RANGE) return 'grab';
-  return nearestGroundProp(f, props) ? 'pickup' : 'grab';
+  return nearestGroundProp(f, props) ? 'pickup' : 'none';
 };
 
 const nearestGroundProp = (f: Fighter, props: readonly Prop[]): Prop | null => {

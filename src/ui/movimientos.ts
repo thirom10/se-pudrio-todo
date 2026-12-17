@@ -64,7 +64,7 @@ const NORMALES: readonly (readonly [Exclude<AttackSlot, 'special'>, string, stri
   ['kick_heavy', 'Patada fuerte', 'I'],
   ['crouch_punch', 'Puño agachado', 'S + J'],
   ['crouch_kick', 'Barrida agachado', 'S + U'],
-  ['grab', 'Llave / tirar objeto', 'H'],
+  ['grab', 'Agarrar / tirar objeto', 'H'],
 ];
 
 const datosDe = (d: AttackData) => ({
