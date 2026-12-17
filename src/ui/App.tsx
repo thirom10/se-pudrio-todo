@@ -1,13 +1,53 @@
+import { useEffect } from 'react';
+import { obtenerPersonaje } from '../characters/registro';
+import type { Ficha } from '../characters/ficha';
+import { obtenerEscenario } from '../stages/registro';
 import { Arena } from '../scenes/Arena';
+import { Hud } from './HudPelea';
+import { Intro, Menu, Pausa, Resultado, Seleccion } from './Pantallas';
 import { useGameStore } from './store';
+import { usePelea } from './usePelea';
 import './app.css';
 
-export function App() {
-  const screen = useGameStore((s) => s.screen);
+function Pelea({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
+  const escenario = obtenerEscenario('oficina');
+  if (!escenario) throw new Error('Falta el escenario «oficina»');
+  usePelea(p1, p2, escenario);
+  const pausado = useGameStore((s) => s.pausado);
+  const alternar = useGameStore((s) => s.alternarPausa);
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') alternar();
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [alternar]);
   return (
-    <main className="app" data-screen={screen}>
-      <h1 className="titulo">Se Pudrió Todo</h1>
+    <>
+      <Hud p1={p1} p2={p2} />
+      {pausado && <Pausa />}
+    </>
+  );
+}
+
+export function App() {
+  const flujo = useGameStore((s) => s.flujo);
+  const p1 = flujo.p1 ? obtenerPersonaje(flujo.p1) : undefined;
+  const p2 = flujo.p2 ? obtenerPersonaje(flujo.p2) : undefined;
+  return (
+    <main className="app" data-screen={flujo.pantalla}>
       <Arena />
+      {flujo.pantalla === 'menu' && <Menu />}
+      {flujo.pantalla === 'seleccion' && <Seleccion />}
+      {flujo.pantalla === 'intro' && p1 && p2 && <Intro p1={p1} p2={p2} />}
+      {flujo.pantalla === 'pelea' && p1 && p2 && <Pelea p1={p1} p2={p2} />}
+      {flujo.pantalla === 'resultado' && p1 && p2 && (
+        <Resultado
+          ganador={flujo.ganador === 2 ? p2 : p1}
+          perdedor={flujo.ganador === 2 ? p1 : p2}
+          empate={flujo.ganador === 0}
+        />
+      )}
     </main>
   );
 }

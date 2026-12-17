@@ -1,0 +1,78 @@
+/**
+ * Partida en curso: el `MatchState` más los carteles entre rounds ("ROUND 2", "K.O.",
+ * "TIEMPO", "¡A PELEAR!"). Pura: la UI la avanza un tick por vez desde el loop.
+ *
+ * Al empezar cada round la pelea queda congelada `ESPERA_ROUND` ticks con el cartel del round;
+ * el motor ya hace su propia pausa corta tras el K.O. (fase `round_over`).
+ */
+import { step } from '../engine/match';
+import type { EngineEvent, InputFrame, MatchState } from '../engine/types';
+
+export const ESPERA_ROUND = 75;
+export const DURACION_PELEEN = 45;
+/** Ticks que se ve el cartel final antes de pasar a la pantalla de resultado. */
+export const ESPERA_FINAL = 150;
+
+export interface Partida {
+  match: MatchState;
+  /** Ticks que quedan con la pelea congelada (cartel de round). */
+  espera: number;
+  cartel: string | null;
+  cartelTicks: number;
+  /** Ticks que faltan para dar por terminada la partida tras el `match_end`. */
+  final: number;
+  terminada: boolean;
+  /** Eventos del último tick avanzado. */
+  eventos: readonly EngineEvent[];
+}
+
+export function crearPartida(match: MatchState): Partida {
+  return {
+    match,
+    espera: ESPERA_ROUND,
+    cartel: `ROUND ${match.round}`,
+    cartelTicks: ESPERA_ROUND,
+    final: -1,
+    terminada: false,
+    eventos: [],
+  };
+}
+
+function cartelDeFin(ev: EngineEvent): string {
+  if (ev.winner === 0 || ev.reason === 'draw') return 'EMPATE';
+  return ev.reason === 'time' ? 'TIEMPO' : 'K.O.';
+}
+
+export function tickPartida(p: Partida, in1: InputFrame, in2: InputFrame): Partida {
+  if (p.terminada) return { ...p, eventos: [] };
+  if (p.espera > 0) {
+    const espera = p.espera - 1;
+    if (espera === 0) {
+      return { ...p, espera, cartel: '¡A PELEAR!', cartelTicks: DURACION_PELEEN, eventos: [] };
+    }
+    return { ...p, espera, eventos: [] };
+  }
+  if (p.final >= 0) {
+    const final = p.final - 1;
+    return { ...p, final, terminada: final <= 0, eventos: [] };
+  }
+
+  const match = step(p.match, in1, in2);
+  let { cartel, cartelTicks, espera, final } = p;
+  cartelTicks = Math.max(0, cartelTicks - 1);
+  if (cartelTicks === 0) cartel = null;
+
+  for (const ev of match.events) {
+    if (ev.type === 'round_end') {
+      cartel = cartelDeFin(ev);
+      cartelTicks = 90;
+    }
+    if (ev.type === 'match_end') final = ESPERA_FINAL;
+  }
+  if (match.round !== p.match.round) {
+    espera = ESPERA_ROUND;
+    cartel = `ROUND ${match.round}`;
+    cartelTicks = ESPERA_ROUND;
+  }
+  return { match, espera, cartel, cartelTicks, final, terminada: false, eventos: match.events };
+}
