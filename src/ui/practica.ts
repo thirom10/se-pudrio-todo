@@ -5,7 +5,7 @@
 import { NEUTRAL_INPUT } from '../engine/types';
 import type { EngineEvent, InputFrame, InputSource, MatchOptions } from '../engine/types';
 import type { Ficha } from '../characters/ficha';
-import type { FichaEscenario } from '../stages/fichaEscenario';
+import { propsParaMotor, type FichaEscenario } from '../stages/fichaEscenario';
 
 /** El muñeco nunca ataca: se queda quieto, bloquea parado (L) o bloquea agachado (S + L). */
 export type ModoMuneco = 'quieto' | 'bloquea' | 'agachado';
@@ -34,15 +34,15 @@ export function crearMuneco(modo: ModoMuneco): InputSource {
 }
 
 /**
- * Opciones de `createMatch` para el escenario. ÚNICO lugar donde se arman: acá se conectan
- * los objetos tirables del escenario en la integración (T4).
+ * Opciones de `createMatch` para el escenario. ÚNICO lugar donde se arman, incluidos los
+ * objetos tirables del escenario.
  */
 export function opcionesDePartida(escenario: FichaEscenario, practica: boolean): MatchOptions {
   const { xMin, xMax } = escenario.limites;
   return {
     stageHalfWidth: (xMax - xMin) / 2,
     startDistance: escenario.spawnP2.x - escenario.spawnP1.x,
-    // INTEGRACIÓN (T4): props: propsParaMotor(escenario),
+    props: propsParaMotor(escenario),
     ...(practica ? { practice: true, initialMeter: 1 } : {}),
   };
 }

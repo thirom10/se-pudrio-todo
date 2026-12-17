@@ -83,6 +83,11 @@ describe('opciones de partida', () => {
   it('práctica: practice y barra llena', () => {
     expect(opcionesDePartida(esc, true)).toMatchObject({ practice: true, initialMeter: 1 });
   });
+  it('pasa los objetos tirables del escenario al motor', () => {
+    const ids = (opcionesDePartida(esc, false).props ?? []).map((p) => p.id);
+    expect(ids).toEqual(['monitor', 'silla', 'taza']);
+    expect(opcionesDePartida(esc, true).props?.length).toBe(3);
+  });
 });
 
 describe('partida de práctica', () => {
