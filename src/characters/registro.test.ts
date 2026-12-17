@@ -136,6 +136,16 @@ describe('registro real (import.meta.glob)', () => {
     expect(personajes.every((f) => f.rol.length > 0)).toBe(true);
   });
 
+  it('los roles coinciden con docs/PLAN.md (issue #16)', () => {
+    expect(obtenerPersonaje('thiago')?.rol).toBe('Líder de programación full stack');
+    expect(obtenerPersonaje('juan')?.rol).toBe('Backend y deploy, trabaja con Thiago');
+    const textos = ['thiago', 'juan']
+      .map((id) => JSON.stringify(obtenerPersonaje(id)))
+      .join(' ')
+      .toLowerCase();
+    expect(textos).not.toMatch(/front ?-?end/);
+  });
+
   it('los dos son jugables y se obtienen por id', () => {
     expect(personajesJugables.map((f) => f.id)).toEqual(expect.arrayContaining(['thiago', 'juan']));
     expect(obtenerPersonaje('thiago')?.nombre).toBe('Thiago');
