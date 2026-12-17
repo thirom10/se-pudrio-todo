@@ -3,13 +3,14 @@ const CONTROLES: readonly [string, string][] = [
   ['A / D', 'moverse'],
   ['W', 'saltar'],
   ['S', 'agacharse'],
-  ['L', 'bloquear (agachado con S + L para los bajos)'],
+  ['L / atrás', 'bloquear (agachado con S + L para los bajos)'],
   ['J / K', 'puño normal / puño fuerte'],
   ['U / I', 'patada normal / patada fuerte'],
-  ['H', 'agarre de cerca'],
+  ['H', 'llave de cerca (H a tiempo para zafar) · lejos: agarrar y tirar un objeto'],
   ['Liviano → fuerte', 'combo: encadená J o U con K o I cuando el golpe conecta'],
   ['K + I juntos', 'X-ray (con la barra llena)'],
   ['Esc', 'pausa'],
+  ['Tab', 'práctica: mostrar u ocultar los movimientos'],
 ];
 
 export function Ayuda() {

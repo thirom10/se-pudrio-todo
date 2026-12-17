@@ -143,8 +143,67 @@ function poseAtaque(s: FighterSnapshot, ficha: Ficha | undefined): Pose {
   }
 }
 
+/** Lo tienen agarrado: colgando, con los brazos sueltos. */
+const AGARRADO: Pose = {
+  lS: [-0.2, 0, 1.1],
+  lE: [-0.3],
+  rS: [-0.2, 0, -1.1],
+  rE: [-0.3],
+  torso: [-0.5],
+  head: [-0.6],
+  lH: [-0.4, 0, 0.1],
+  lK: [0.9],
+  rH: [0.3, 0, -0.1],
+  rK: [0.6],
+  hy: 0.08,
+  open: true,
+};
+
+function levantarse(s: FighterSnapshot): Pose {
+  switch (s.getupKind) {
+    case 'roll':
+      // Hecho una bolita, dando vueltas mientras rueda.
+      return {
+        ...CROUCH,
+        lS: [-2, 0, 0.4],
+        rS: [-2, 0, -0.4],
+        lE: [-1.8],
+        rE: [-1.8],
+        lK: [2.4],
+        rK: [2.4],
+        torso: [0.9 + ((s.stateTicks * 0.35) % (Math.PI * 2))],
+        head: [0.5],
+      };
+    case 'attack':
+      // Barrida baja mientras se incorpora.
+      return {
+        ...GUARD,
+        ...CROUCH,
+        hy: -0.5,
+        torso: [0.55],
+        rH: [-1.5, 0, -0.5],
+        rK: [0],
+        lK: [2.2],
+        lH: [-1.15, 0, 0.12],
+      };
+    default:
+      return { ...GUARD, ...CROUCH };
+  }
+}
+
+/** Brazos arriba sosteniendo un objeto sobre la cabeza. */
+const SOSTIENE: Pose = { lS: [-2.8, 0, 0.2], lE: [-0.4], rS: [-2.8, 0, -0.2], rE: [-0.4] };
+
 /** Pose de pelea a partir del snapshot del motor. `t` en segundos, para el balanceo. */
 export function poseDe(s: FighterSnapshot, ficha: Ficha | undefined, t: number): Pose {
+  if (s.grabbed) return AGARRADO;
+  const pose = poseBase(s, ficha, t);
+  if (s.heldProp && (s.state === 'idle' || s.state === 'walk' || s.state === 'crouch'))
+    return { ...pose, ...SOSTIENE };
+  return pose;
+}
+
+function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number): Pose {
   switch (s.state) {
     case 'attack':
       return s.airborne ? { ...poseAtaque(s, ficha), lH: [-1], lK: [1.4] } : poseAtaque(s, ficha);
@@ -176,7 +235,7 @@ export function poseDe(s: FighterSnapshot, ficha: Ficha | undefined, t: number):
     case 'ko':
       return { ...LIE, open: true };
     case 'getup':
-      return { ...GUARD, ...CROUCH };
+      return levantarse(s);
     case 'idle':
     default:
       return {

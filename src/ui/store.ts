@@ -7,6 +7,8 @@ import { ESTADO_INICIAL, siguiente } from './flujo';
 import type { Accion, EstadoFlujo } from './flujo';
 import type { Partida } from './partida';
 import type { EngineEvent } from '../engine/types';
+import type { ModoMuneco } from './practica';
+import { siguienteMuneco } from './practica';
 
 export interface EventoVisto {
   /** Correlativo, para que la escena y el audio sepan qué ya procesaron. */
@@ -22,7 +24,13 @@ interface GameStore {
   partida: Partida | null;
   /** Últimos eventos del motor (se acumulan aunque haya varios ticks por frame). */
   eventos: EventoVisto[];
+  /** Qué hace el muñeco de práctica (se cambia desde la pausa). */
+  muneco: ModoMuneco;
+  /** Panel de movimientos visible (Tab). */
+  verMovimientos: boolean;
   despachar: (accion: Accion) => void;
+  alternarMuneco: () => void;
+  alternarMovimientos: () => void;
   alternarPausa: () => void;
   publicar: (partida: Partida, nuevos: readonly EngineEvent[]) => void;
   reiniciar: () => void;
@@ -37,6 +45,8 @@ export const useGameStore = create<GameStore>((set) => ({
   introDesde: 0,
   partida: null,
   eventos: [],
+  muneco: 'quieto',
+  verMovimientos: true,
   despachar: (accion) =>
     set((s) => {
       const flujo = siguiente(s.flujo, accion);
@@ -51,6 +61,8 @@ export const useGameStore = create<GameStore>((set) => ({
       };
     }),
   alternarPausa: () => set((s) => ({ pausado: !s.pausado })),
+  alternarMuneco: () => set((s) => ({ muneco: siguienteMuneco(s.muneco) })),
+  alternarMovimientos: () => set((s) => ({ verMovimientos: !s.verMovimientos })),
   publicar: (partida, nuevos) =>
     set((s) => ({
       partida,
@@ -59,5 +71,13 @@ export const useGameStore = create<GameStore>((set) => ({
           ? s.eventos
           : [...s.eventos, ...nuevos.map((ev) => ({ id: ++correlativo, ev }))].slice(-MAX_EVENTOS),
     })),
-  reiniciar: () => set({ flujo: ESTADO_INICIAL, pausado: false, partida: null, eventos: [] }),
+  reiniciar: () =>
+    set({
+      flujo: ESTADO_INICIAL,
+      pausado: false,
+      partida: null,
+      eventos: [],
+      muneco: 'quieto',
+      verMovimientos: true,
+    }),
 }));

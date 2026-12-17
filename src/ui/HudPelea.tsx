@@ -1,10 +1,35 @@
 /** HUD de la pelea: vidas, rounds, reloj, barra de X-ray, combos, carteles y pantalla de X-ray. */
 import type { Ficha } from '../characters/ficha';
+import { NOMBRE_DIFICULTAD } from './flujo';
 import { comboDe, porcentajeBarra, porcentajeVida, segundosRestantes } from './hud';
+import { textoDeEvento } from './practica';
 import { useGameStore } from './store';
+
+/** Cartel corto del último especial, llave, zafada u objetazo (se desvanece solo). */
+function Destello({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
+  const eventos = useGameStore((s) => s.eventos);
+  for (let i = eventos.length - 1; i >= 0; i--) {
+    const e = eventos[i]!;
+    const texto = textoDeEvento(e.ev, p1, p2);
+    if (texto)
+      return (
+        <div key={e.id} className={`destello destello-${e.ev.player}`}>
+          {texto}
+        </div>
+      );
+  }
+  return null;
+}
 
 function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
   const partida = useGameStore((s) => s.partida);
+  const flujo = useGameStore((s) => s.flujo);
+  const etiqueta =
+    jugador === 1
+      ? 'VOS'
+      : flujo.modo === 'practica'
+        ? 'MUÑECO'
+        : `CPU · ${NOMBRE_DIFICULTAD[flujo.dificultad].toUpperCase()}`;
   if (!partida) return null;
   const m = partida.match;
   const f = jugador === 1 ? m.p1 : m.p2;
@@ -15,8 +40,8 @@ function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
   return (
     <div className={`lado lado-${jugador}`}>
       <div className="nombre" style={{ color: ficha.colores.acento }}>
-        {ficha.nombre} <span className="etiqueta">{jugador === 1 ? 'VOS' : 'CPU'}</span>
-        <span className="rounds">
+        {ficha.nombre} <span className="etiqueta">{etiqueta}</span>
+        <span className="rounds" hidden={flujo.modo === 'practica'}>
           {Array.from({ length: m.roundsToWin }, (_, i) => (
             <span key={i} className={i < victorias ? 'ganado' : ''} />
           ))}
@@ -36,6 +61,7 @@ function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
 
 export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const partida = useGameStore((s) => s.partida);
+  const practica = useGameStore((s) => s.flujo.modo === 'practica');
   if (!partida) return null;
   const m = partida.match;
   const cin = m.cinematic;
@@ -44,7 +70,13 @@ export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
     <div className="hud">
       <div className="barra-superior">
         <Lado ficha={p1} jugador={1} />
-        <div className="reloj">{segundosRestantes(m)}</div>
+        {practica ? (
+          <div className="reloj practica">
+            ∞<small>PRÁCTICA</small>
+          </div>
+        ) : (
+          <div className="reloj">{segundosRestantes(m)}</div>
+        )}
         <Lado ficha={p2} jugador={2} />
       </div>
       {partida.cartel && (
@@ -52,6 +84,7 @@ export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
           {partida.cartel}
         </div>
       )}
+      <Destello p1={p1} p2={p2} />
       {cin && atacante && (
         <div
           className="rayos"

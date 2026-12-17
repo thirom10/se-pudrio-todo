@@ -1,38 +1,46 @@
 /**
  * El loop de la pelea: requestAnimationFrame acumula tiempo y avanza la partida a 60 Hz fijos.
- * Jugador 1 = teclado, jugador 2 = `crearRival`. Publica cada frame en el store y avisa al
- * terminar la partida.
+ * Jugador 1 = teclado; jugador 2 = `crearRival` con la dificultad elegida, o el muñeco en
+ * práctica. Publica cada frame en el store y avisa al terminar la partida.
  */
 import { useEffect } from 'react';
 import { createMatch } from '../engine/match';
-import type { EngineEvent } from '../engine/types';
+import type { EngineEvent, InputSource } from '../engine/types';
 import type { Ficha } from '../characters/ficha';
 import { fichaAFighter } from '../characters/ficha';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import { sonarEvento } from '../audio/blips';
+import type { Dificultad, Modo } from './flujo';
 import { avanzar } from './loop';
 import { crearPartida, tickPartida } from './partida';
+import { crearMuneco, opcionesDePartida } from './practica';
 import { crearRival } from './rival';
 import { useGameStore } from './store';
 import { crearTeclado, escucharTeclado } from './teclado';
 
-export function usePelea(p1: Ficha, p2: Ficha, escenario: FichaEscenario): void {
+export function usePelea(
+  p1: Ficha,
+  p2: Ficha,
+  escenario: FichaEscenario,
+  modo: Modo,
+  dificultad: Dificultad,
+): void {
   useEffect(() => {
     const store = useGameStore.getState;
-    const { xMin, xMax } = escenario.limites;
+    const practica = modo === 'practica';
     let partida = crearPartida(
       createMatch(
         { p1: fichaAFighter(p1), p2: fichaAFighter(p2) },
-        {
-          stageHalfWidth: (xMax - xMin) / 2,
-          startDistance: escenario.spawnP2.x - escenario.spawnP1.x,
-        },
+        opcionesDePartida(escenario, practica),
       ),
+      practica,
     );
     store().publicar(partida, []);
     const teclado = crearTeclado();
     const soltar = escucharTeclado(teclado);
-    const rival = crearRival('normal');
+    const cpu = crearRival(dificultad);
+    // En práctica el muñeco se relee cada tick: se cambia desde la pausa.
+    const rival: InputSource = practica ? (m, j) => crearMuneco(store().muneco)(m, j) : cpu;
     let acumulado = 0;
     let antes = performance.now();
     let avisado = false;
@@ -63,5 +71,5 @@ export function usePelea(p1: Ficha, p2: Ficha, escenario: FichaEscenario): void 
       cancelAnimationFrame(frame);
       soltar();
     };
-  }, [p1, p2, escenario]);
+  }, [p1, p2, escenario, modo, dificultad]);
 }
