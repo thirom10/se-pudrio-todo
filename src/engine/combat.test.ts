@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFighter } from './fighter';
 import { separate, step } from './match';
-import { GRAB_ESCAPE_WINDOW, HIGH_THRESHOLD, STAGE_HALF_WIDTH } from './constants';
+import { HIGH_THRESHOLD, STAGE_HALF_WIDTH } from './constants';
 import {
   FIXTURE,
   createGuard,
@@ -246,53 +246,6 @@ describe('S9/S13: guardia y agarres', () => {
     const sWeak = blockRepeat(5, { p1: breakAttack, p2: weak });
     expect(ofType(sTough, 'guard_break')).toHaveLength(0);
     expect(ofType(sWeak, 'guard_break')).toHaveLength(1);
-  });
-
-  it('el agarre tira al rival y hace daño sin bloquearse', () => {
-    const s = attackOnce({ p1: FIXTURE, p2: FIXTURE }, 'grab', { settle: 120, startDistance: 1.2 });
-    // Issue #8: la llave conectada emite `throw` (antes era un `hit` con quality throw).
-    const throwHit = ofType(s, 'throw').find((e) => e.quality === 'throw');
-    expect(throwHit).toBeDefined();
-    expect(throwHit!.damage).toBe(FIXTURE.attacks.grab.damage);
-    expect(s.p2.health).toBe(s.p2.maxHealth - FIXTURE.attacks.grab.damage);
-  });
-
-  it('el agarre no alcanza de lejos', () => {
-    const s = attackOnce({ p1: FIXTURE, p2: FIXTURE }, 'grab', { settle: 40, startDistance: 3.5 });
-    expect(landed(s)).toHaveLength(0);
-    expect(s.p2.health).toBe(s.p2.maxHealth);
-  });
-
-  it('el defensor escapa del agarre si pulsa su botón en la ventana', () => {
-    const pairs: Pair[] = [
-      N,
-      [mkInput({ grab: true }), NEUTRAL_INPUT],
-      ...idle(4),
-      // Issue #8: el escape pide apretar H (flanco de subida) con la llave ya conectada.
-      [NEUTRAL_INPUT, mkInput({ grab: true })],
-      ...idle(GRAB_ESCAPE_WINDOW + 40),
-    ];
-    const s = run(pairs, { p1: FIXTURE, p2: FIXTURE }, { startDistance: 1.2 });
-    // El escape del agarre de p1: `throw_tech` de p2 y no hay throw.
-    const escaped = ofType(s, 'throw_tech');
-    expect(escaped).toHaveLength(1);
-    expect(escaped[0]!.player).toBe(2);
-    expect(ofType(s, 'throw')).toHaveLength(0);
-    expect(s.p2.health).toBe(s.p2.maxHealth);
-  });
-
-  it('fuera de la ventana de escape el agarre ya no se suelta', () => {
-    const grabLater = mkInput({ grab: true });
-    const pairs: Pair[] = [
-      N,
-      [mkInput({ grab: true }), NEUTRAL_INPUT],
-      ...idle(GRAB_ESCAPE_WINDOW + 4),
-      [NEUTRAL_INPUT, grabLater],
-      ...idle(60),
-    ];
-    const s = run(pairs, { p1: FIXTURE, p2: FIXTURE }, { startDistance: 1.2 });
-    // El escape llegó tarde (la ventana de la llave ya pasó): el throw entra.
-    expect(s.p2.health).toBe(s.p2.maxHealth - FIXTURE.attacks.grab.damage);
   });
 });
 

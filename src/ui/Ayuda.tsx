@@ -6,7 +6,7 @@ const CONTROLES: readonly [string, string][] = [
   ['L / atrás', 'bloquear (agachado con S + L para los bajos)'],
   ['J / K', 'puño normal / puño fuerte'],
   ['U / I', 'patada normal / patada fuerte'],
-  ['H', 'llave de cerca (H a tiempo para zafar) · lejos: agarrar y tirar un objeto'],
+  ['H', 'agarrar un objeto cercano · H otra vez: tirarlo'],
   ['Liviano → fuerte', 'combo: encadená J o U con K o I cuando el golpe conecta'],
   ['K + I juntos', 'X-ray (con la barra llena)'],
   ['Esc', 'pausa'],

@@ -26,7 +26,7 @@ En el menú elegís la dificultad de la CPU (Fácil, Normal, Difícil) o el **mo
 | L o mantener atrás | bloquear (agachado bloquea los golpes bajos) |
 | J / K | puño normal / puño fuerte |
 | U / I | patada normal / patada fuerte |
-| H | de cerca: llave (no se bloquea; el agarrado se escapa apretando H a tiempo). Lejos con un objeto cerca: agarrarlo; H otra vez: tirarlo |
+| H | con un objeto cerca: agarrarlo; H otra vez: tirarlo |
 | ↓ → + botón | movimiento especial (Thiago: ↓ → + puño, embestida con el hombro; Juan: ↓ → + patada, barrida rápida) |
 | K + I juntos | X-ray (con la barra llena) |
 | Esc | pausa |

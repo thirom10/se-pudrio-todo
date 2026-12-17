@@ -8,7 +8,6 @@ import { comboScale, isPunishableOnBlock } from './combat';
 import {
   GETUP_ATTACK,
   GETUP_CHOICE_TICKS,
-  GRAB_ESCAPE_WINDOW,
   GUARD_RESET_TICKS,
   PRACTICE_REFILL_TICKS,
   PROP_DAMAGE,
@@ -109,71 +108,20 @@ describe('S1: especial por secuencia', () => {
   });
 });
 
-describe('S3: llave con H', () => {
-  // Fixture: grab startup 2, activo 2..7. A 1.2 m el hueco entre cajas es 0.4 (< GRAB_RANGE).
-  const opts = { startDistance: 1.2 };
-
-  it('cerca del rival agarra, deja `grabbed` y si no escapa lo tira: `throw`, daño y al piso', () => {
-    const r = play(40, at({ 0: { grab: true } }), undefined, undefined, opts);
-    const grabbedAt = r.states.findIndex((s) => s.p2.grabbed === true);
-    expect(grabbedAt).toBeGreaterThan(0);
-    const thr = r.of('throw');
-    expect(thr).toHaveLength(1);
-    expect(thr[0]!.damage).toBe(FIXTURE.attacks.grab.damage);
-    expect(thr[0]!.target).toBe(2);
-    expect(r.states[thr[0]!.tick + 1]!.p2.state).toBe('knockdown');
-    expect(r.state.p2.health).toBe(r.state.p2.maxHealth - FIXTURE.attacks.grab.damage);
-    expect(r.of('throw_tech')).toHaveLength(0);
-  });
-
-  it('no se bloquea: aunque mantenga L, lo tiran', () => {
-    const r = play(40, at({ 0: { grab: true } }), () => mkInput({ block: true }), undefined, opts);
-    expect(r.of('throw')).toHaveLength(1);
-    expect(r.of('block')).toHaveLength(0);
-  });
-
-  it('apretando H dentro de la ventana se escapa: `throw_tech`, sin daño, los dos se separan', () => {
-    const probe = play(10, at({ 0: { grab: true } }), undefined, undefined, opts);
-    const g = probe.states.findIndex((s) => s.p2.grabbed === true);
-    const r = play(40, at({ 0: { grab: true } }), at({ [g + 3]: { grab: true } }), undefined, opts);
-    expect(r.of('throw_tech')).toHaveLength(1);
+describe('H no agarra al rival (se sacó la llave)', () => {
+  it('cerca del rival H no hace nada: ni llave, ni daño, ni ataque', () => {
+    const r = play(40, at({ 0: { grab: true } }), undefined, undefined, { startDistance: 1.2 });
     expect(r.of('throw')).toHaveLength(0);
-    expect(r.state.p2.health).toBe(r.state.p2.maxHealth);
-    expect(r.state.p2.grabbed).toBe(false);
-    expect(r.state.p2.x - r.state.p1.x).toBeGreaterThan(1.2);
-  });
-
-  it('H mantenido desde antes no escapa (hace falta apretarlo a tiempo)', () => {
-    const r = play(
-      40,
-      at({ 0: { grab: true } }),
-      (t) => mkInput({ grab: t >= 1 }),
-      undefined,
-      opts,
-    );
-    expect(r.of('throw')).toHaveLength(1);
-  });
-
-  it(`la ventana dura ${GRAB_ESCAPE_WINDOW} ticks: tarde ya no escapa`, () => {
-    const probe = play(10, at({ 0: { grab: true } }), undefined, undefined, opts);
-    const g = probe.states.findIndex((s) => s.p2.grabbed === true);
-    const r = play(
-      40,
-      at({ 0: { grab: true } }),
-      at({ [g + GRAB_ESCAPE_WINDOW + 2]: { grab: true } }),
-      undefined,
-      opts,
-    );
-    expect(r.of('throw')).toHaveLength(1);
     expect(r.of('throw_tech')).toHaveLength(0);
+    expect(r.states.some((st) => st.p2.grabbed === true)).toBe(false);
+    expect(r.states.some((st) => st.p1.attackSlot === 'grab')).toBe(false);
+    expect(r.state.p2.health).toBe(r.state.p2.maxHealth);
   });
 
-  it('lejos y sin objetos la llave falla y queda en recovery', () => {
+  it('lejos y sin objetos H tampoco hace nada', () => {
     const r = play(10, at({ 0: { grab: true } }), undefined, undefined, { startDistance: 3.5 });
-    expect(r.states[5]!.p1.attackSlot).toBe('grab');
-    expect(r.of('throw')).toHaveLength(0);
-    expect(r.state.p2.grabbed).toBe(false);
-    expect(r.state.p2.health).toBe(r.state.p2.maxHealth);
+    expect(r.states.some((st) => st.p1.attackSlot === 'grab')).toBe(false);
+    expect(r.states[5]!.p1.state).toBe('idle');
   });
 });
 

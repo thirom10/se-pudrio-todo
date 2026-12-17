@@ -144,7 +144,7 @@ export interface Fighter {
 }
 
 /** Qué hace H este tick; lo decide `step` mirando al rival y los objetos. */
-export type GrabAction = 'grab' | 'pickup' | 'throw_prop';
+export type GrabAction = 'pickup' | 'throw_prop' | 'none';
 
 export interface ArenaBounds {
   readonly halfWidth: number;
@@ -512,7 +512,7 @@ export const advanceFighter = (
   input: InputFrame,
   prev: InputFrame,
   arena: ArenaBounds,
-  grabAction: GrabAction = 'grab',
+  grabAction: GrabAction = 'none',
 ): void => {
   f.stateTicks += 1;
   f.xraySignal = false;
@@ -655,9 +655,9 @@ export const advanceFighter = (
   }
 
   let slot = chooseAttackSlot(f, def, input, prev);
-  if (slot === 'grab' && grabAction !== 'grab') {
-    // H con un objeto: levantarlo o tirarlo en vez de la llave (S4).
-    f.propRequest = grabAction;
+  if (slot === 'grab') {
+    // H solo levanta o tira objetos; al rival no se lo agarra.
+    if (grabAction !== 'none') f.propRequest = grabAction;
     slot = null;
   }
   const xrayReady = isMeterFull(f.meter) && f.y === 0;
