@@ -168,7 +168,21 @@ export interface GuardMeter {
 }
 
 /** Tipos de evento emitidos por `step`; el mismo tick puede emitir varios. */
-export type EventType = 'hit' | 'block' | 'guard_break' | 'ko' | 'round_end' | 'match_end';
+export type EventType =
+  | 'hit'
+  | 'block'
+  | 'guard_break'
+  | 'ko'
+  | 'round_end'
+  | 'match_end'
+  /** Arrancó el X-ray (K + I con la barra llena). */
+  | 'xray_start'
+  /** El golpe de apertura del X-ray conectó: empieza la cinemática. */
+  | 'xray_hit'
+  /** El golpe de apertura no conectó: la barra se gastó igual. */
+  | 'xray_whiff'
+  /** Terminó la cinemática y se aplicó el daño. */
+  | 'xray_end';
 
 export interface EventBase {
   /** Orden dentro del tick (0 primero). */
@@ -259,6 +273,19 @@ export interface FighterSnapshot {
   readonly gravity: number;
   /** Ticks desde que empezó el ataque; solo tiene sentido en el slot `grab`. */
   readonly grabTick?: number;
+  /** Barra de X-ray, de 0 (vacía) a 1 (llena). Si falta, se toma como 0. */
+  readonly meter?: number;
+}
+
+/** Cinemática en curso: mientras dura, la simulación de la pelea queda congelada. */
+export interface Cinematic {
+  readonly kind: 'xray';
+  /** Quién hace el X-ray. */
+  readonly attacker: 1 | 2;
+  /** Ticks transcurridos de la cinemática. */
+  readonly tick: number;
+  /** Duración total en ticks. */
+  readonly length: number;
 }
 
 /** Estado completo del match; `step` devuelve uno nuevo. */
@@ -281,4 +308,12 @@ export interface MatchState {
   /** Inputs del último tick aplicado. */
   readonly inputs: FighterInputs;
   readonly events: EngineEvents;
+  /** Cinemática en curso (X-ray); `null` o ausente si no hay. */
+  readonly cinematic?: Cinematic | null;
 }
+
+/**
+ * Fuente de entrada de un jugador: teclado, joystick, IA o red.
+ * Recibe el estado actual y devuelve la entrada del próximo tick.
+ */
+export type InputSource = (state: MatchState, player: 1 | 2) => InputFrame;
