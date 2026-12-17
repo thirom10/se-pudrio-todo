@@ -7,6 +7,8 @@ export interface Encuadre {
   mira: V3;
   /** Rapidez del seguimiento. */
   k: number;
+  /** Temblor pedido por el encuadre (efecto `temblor` de los guiones), 0 a 1. */
+  temblor?: number;
 }
 
 const acotar = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));

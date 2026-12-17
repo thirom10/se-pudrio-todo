@@ -3,6 +3,7 @@
  * Todavía no hay ningún `.glb` (los hace Pollo), así que hoy siempre sale el de bloques.
  */
 import { Suspense, useMemo, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import type { Group } from 'three';
@@ -23,11 +24,15 @@ function urlDelModelo(id: string): string | undefined {
 interface Props {
   ficha: Ficha;
   leer: (t: number) => Lectura;
+  /** Distingue luchadores con la misma ficha (ver `LuchadorBloques`). */
+  clave?: string;
+  /** Utilería en la mano derecha (sólo el modelo de bloques por ahora). */
+  enMano?: ReactNode;
 }
 
-export function Luchador({ ficha, leer }: Props) {
+export function Luchador({ ficha, leer, enMano, clave }: Props) {
   const url = urlDelModelo(ficha.id);
-  const bloques = <LuchadorBloques ficha={ficha} leer={leer} />;
+  const bloques = <LuchadorBloques ficha={ficha} leer={leer} enMano={enMano} clave={clave} />;
   if (!url) return bloques;
   return (
     <Suspense fallback={bloques}>

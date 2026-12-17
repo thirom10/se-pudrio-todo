@@ -76,6 +76,8 @@ export interface FichaXray {
    * igual para todos (`XRAY_DAMAGE_RATIO` del motor). Queda opcional por compatibilidad.
    */
   daño?: number;
+  /** Cinemática completa del X-ray (issue #30); la escribe el guion de la escena. */
+  guion?: Guion;
 }
 
 /** Frases grabadas en `voces/`; las strings son la referencia de lo que dice. */
@@ -88,11 +90,152 @@ export interface FichaFrases {
   especial?: readonly string[];
 }
 
-/** Final del personaje, como en el prototipo: un texto y quién aparece. */
+/** Final del personaje: la escena de victoria actuada y su descripción en texto. */
 export interface FichaFinal {
+  /** Qué pasa en el final, en una o dos oraciones; respaldo si no hay `guion`. */
   texto: string;
   /** Ids de otros personajes que aparecen (por ejemplo `esmeralda` en el final de Juan). */
   personajes?: readonly string[];
+  /** La escena de victoria actuada (issue #31); ver docs/PERSONAJE.md. */
+  guion?: Guion;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Guiones de cinemática (victorias y X-ray). Sólo datos: los interpreta `src/scenes/guion/`.
+//
+// Sistema de coordenadas del guion, en metros: el origen es donde está `yo` al empezar, +x es
+// "adelante" (hacia donde está el rival), -x "atrás", z hacia la cámara, y hacia arriba. La
+// escena lo espeja sola si el dueño de la ficha peleaba del otro lado. Tiempos en ticks (60/s).
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Quién actúa: `'yo'` (el dueño de la ficha), `'rival'`, o el id de un personaje declarado en
+ * `Guion.invitados` (por ejemplo `'esmeralda'`).
+ */
+export type ActorGuion = string;
+
+/** Un punto del guion, en metros. */
+export interface PuntoGuion {
+  /** Adelante (+) / atrás (-). */
+  x: number;
+  /** Altura; sólo la usa la utilería (los actores siempre pisan el piso). Default 0. */
+  y?: number;
+  /** Hacia la cámara (+) / hacia el fondo (-). Default 0. */
+  z?: number;
+  /** Si está, el punto es relativo a la posición de ese actor en el tick del paso. */
+  desde?: ActorGuion;
+}
+
+/** Para dónde mira: adelante (+x), atrás (-x), a cámara, o hacia otro actor. */
+export type MirarGuion = 'adelante' | 'atras' | 'camara' | { a: ActorGuion };
+
+/**
+ * Encuadres con nombre (todos siguen a los actores mientras se mueven):
+ * - `general`: todos los actores visibles.
+ * - `plano`: plano medio de `de`, desde adelante y al costado.
+ * - `primer_plano`: la cara de `de`.
+ * - `seguir`: plano abierto que acompaña a `de` cuando camina.
+ * - `dos`: los dos actores `de` y `con`.
+ */
+export type EncuadreGuion = 'general' | 'plano' | 'primer_plano' | 'seguir' | 'dos';
+
+export interface CamaraGuion {
+  encuadre?: EncuadreGuion;
+  /** Actor del encuadre; default el `actor` del paso, o `yo`. */
+  de?: ActorGuion;
+  /** Segundo actor del encuadre `dos`; default `rival`. */
+  con?: ActorGuion;
+  /** Posición explícita de la cámara [x, y, z] en metros, relativa a `de` si está, si no al origen. */
+  pos?: readonly [number, number, number];
+  /** Punto al que mira [x, y, z], con la misma referencia que `pos`. */
+  mira?: readonly [number, number, number];
+  /** Rapidez con la que la cámara llega al encuadre (1 lento, 5 rápido). Default 2,5. */
+  rapidez?: number;
+}
+
+/** Una frase dicha: sale como subtítulo abajo con el nombre de quien habla. */
+export interface DichoGuion {
+  texto: string;
+  /** Quién habla; default el `actor` del paso, o `yo`. */
+  quien?: ActorGuion;
+  /** Nombre del audio en `voces/` de quien habla (sin extensión); si no existe, sólo subtítulo. */
+  voz?: string;
+}
+
+/**
+ * Qué le pasa a un objeto de utilería:
+ * - `aparecer`: aparece en `en`, o en la mano de `de` si no hay `en`.
+ * - `mover`: va hasta `en` durante la `duracion` del paso.
+ * - `mano`: pasa a la mano derecha de `de` (default el `actor` del paso).
+ * - `romper`: se rompe donde está (la escena dibuja los pedazos).
+ * - `desaparecer`: se va.
+ */
+export type AccionUtileria = 'aparecer' | 'mover' | 'mano' | 'romper' | 'desaparecer';
+
+export interface UtileriaGuion {
+  /** Identifica el objeto a lo largo del guion (por ejemplo `'lata'`). */
+  id: string;
+  /** Tipo de objeto: `'cerveza'`, `'barril'`, `'bolsa_papas'`...; obligatorio al `aparecer`. */
+  tipo?: string;
+  accion: AccionUtileria;
+  en?: PuntoGuion;
+  /** Actor en cuya mano aparece o queda. */
+  de?: ActorGuion;
+}
+
+export type HuesoGuion = 'craneo' | 'costillas';
+export const HUESOS_GUION: readonly HuesoGuion[] = ['craneo', 'costillas'];
+
+/** Golpe de X-ray: el motor reparte el daño total entre los golpes según su `peso`. */
+export interface GolpeGuion {
+  /** Peso relativo del golpe (por ejemplo 8 + 8 + 14). */
+  peso: number;
+  /** Hueso que se pone rojo en el efecto de rayos X. */
+  hueso: HuesoGuion;
+  /** A quién le pega; default `rival`. */
+  a?: ActorGuion;
+}
+
+/** `flash` de pantalla, `camara_lenta` (el guion avanza al 40%) y `temblor` de cámara. */
+export type EfectoGuion = 'flash' | 'camara_lenta' | 'temblor';
+export const EFECTOS_GUION: readonly EfectoGuion[] = ['flash', 'camara_lenta', 'temblor'];
+
+/** Un paso de la línea de tiempo. Todo es opcional salvo `desde`; se combinan libremente. */
+export interface PasoGuion {
+  /** Tick en que empieza (0 = arranque del guion). */
+  desde: number;
+  /**
+   * Ticks que dura: lo que tarda en caminar o moverse, cuánto se ve la frase (default según el
+   * largo del texto), o cuánto duran el golpe y los efectos. Sin duración, mover es instantáneo.
+   */
+  duracion?: number;
+  /** A quién afectan `pose`, `visible`, `mover` y `mirar`; default `yo`. */
+  actor?: ActorGuion;
+  /**
+   * Pose o animación: las del modelo de bloques (`stand`, `point`, `win`, `drink`, `cheers`,
+   * `wave`, `hug`, `ko`...) y, cuando estén, los nombres de animación del `.glb` (docs/ARTE.md).
+   */
+  pose?: string;
+  /** Mostrar u ocultar al actor (los invitados arrancan ocultos). */
+  visible?: boolean;
+  /** Ir hasta un punto en `duracion` ticks; `caminando` pone la animación de caminar. */
+  mover?: { a: PuntoGuion; caminando?: boolean };
+  mirar?: MirarGuion;
+  camara?: CamaraGuion;
+  linea?: DichoGuion;
+  utileria?: UtileriaGuion;
+  golpe?: GolpeGuion;
+  efectos?: readonly EfectoGuion[];
+  /** Efecto de sonido sintetizado (`glu`, `puf`, `campanita`, `golpe`...); los desconocidos no suenan. */
+  sonido?: string;
+}
+
+export interface Guion {
+  /** Duración total en ticks (60 = 1 s). */
+  duracion: number;
+  /** Otros personajes que actúan, por id de carpeta; arrancan ocultos. */
+  invitados?: readonly string[];
+  pasos: readonly PasoGuion[];
 }
 
 /** Colores del modelo de bloques provisorio, hasta que estén los modelos de Pollo. */
@@ -290,6 +433,8 @@ export function validarFicha(ficha: Ficha, opciones: OpcionesValidacion = {}): s
   validarEspecial(ficha, errores);
 
   if (!ficha.final?.texto?.trim()) errores.push('falta el texto del final');
+  if (ficha.final?.guion) validarGuion('final.guion', ficha.final.guion, errores);
+  if (ficha.xray?.guion) validarGuion('xray.guion', ficha.xray.guion, errores);
   if (ficha.final?.personajes?.some((p) => !ID.test(p))) {
     errores.push('los personajes del final usan ids que no son nombre de carpeta');
   }
@@ -391,6 +536,65 @@ function validarXray(ficha: Ficha, errores: string[]): void {
       errores.push(`la animación «${animacion}» del xray no empieza con xray_`);
     }
   }
+}
+
+/** Valida un guion de cinemática: tiempos dentro de la duración, actores conocidos y textos. */
+export function validarGuion(donde: string, guion: Guion, errores: string[]): void {
+  if (!esEntero(guion.duracion) || guion.duracion <= 0) {
+    errores.push(`${donde}: la duración tiene que ser un entero de ticks mayor a 0`);
+  }
+  const invitados = guion.invitados ?? [];
+  for (const id of invitados) {
+    if (!ID.test(id)) errores.push(`${donde}: el invitado «${id}» no es un id de carpeta`);
+  }
+  const actores = new Set<string>(['yo', 'rival', ...invitados]);
+  if (!guion.pasos || guion.pasos.length === 0) errores.push(`${donde}: no tiene pasos`);
+  (guion.pasos ?? []).forEach((p, i) => {
+    const aqui = `${donde} paso ${i + 1}`;
+    const actor = (quien: string | undefined) => {
+      if (quien !== undefined && !actores.has(quien))
+        errores.push(`${aqui}: actor desconocido «${quien}» (yo, rival o un invitado)`);
+    };
+    if (!esEntero(p.desde) || p.desde < 0) {
+      errores.push(`${aqui}: desde tiene que ser un tick entero >= 0`);
+    }
+    if (p.duracion !== undefined && (!esEntero(p.duracion) || p.duracion < 0)) {
+      errores.push(`${aqui}: la duración tiene que ser un entero de ticks >= 0`);
+    }
+    if (p.desde + (p.duracion ?? 0) > guion.duracion) {
+      errores.push(`${aqui}: se pasa de la duración del guion (${guion.duracion})`);
+    }
+    actor(p.actor);
+    actor(p.mover?.a.desde);
+    if (p.mirar && typeof p.mirar === 'object') actor(p.mirar.a);
+    actor(p.camara?.de);
+    actor(p.camara?.con);
+    actor(p.utileria?.de);
+    actor(p.utileria?.en?.desde);
+    actor(p.golpe?.a);
+    if (p.pose !== undefined && !p.pose.trim()) errores.push(`${aqui}: pose vacía`);
+    if (p.linea) {
+      actor(p.linea.quien);
+      if (!p.linea.texto?.trim()) errores.push(`${aqui}: la frase tiene texto vacío`);
+    }
+    const u = p.utileria;
+    if (u) {
+      if (!u.id?.trim()) errores.push(`${aqui}: la utilería necesita un id`);
+      if (u.accion === 'aparecer' && !u.tipo?.trim())
+        errores.push(`${aqui}: la utilería que aparece necesita un tipo`);
+      if (u.accion === 'mover' && !u.en)
+        errores.push(`${aqui}: la utilería que se mueve necesita en`);
+    }
+    if (p.golpe) {
+      if (!Number.isFinite(p.golpe.peso) || p.golpe.peso <= 0)
+        errores.push(`${aqui}: el golpe necesita un peso mayor a 0`);
+      if (!HUESOS_GUION.includes(p.golpe.hueso))
+        errores.push(`${aqui}: hueso desconocido «${p.golpe.hueso}» (${HUESOS_GUION.join(', ')})`);
+    }
+    for (const e of p.efectos ?? []) {
+      if (!EFECTOS_GUION.includes(e)) errores.push(`${aqui}: efecto desconocido «${e}»`);
+    }
+  });
 }
 
 function validarCadenas(cadenas: Ficha['cadenas'], errores: string[]): void {

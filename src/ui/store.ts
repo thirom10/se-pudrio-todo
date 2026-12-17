@@ -21,6 +21,8 @@ interface GameStore {
   pausado: boolean;
   /** `performance.now()` del arranque de la intro; la usan el subtítulo y la cámara. */
   introDesde: number;
+  /** Ticks (60/s) desde que empezó la fase `victoria`; lo avanza el reloj de la pantalla. */
+  tickVictoria: number;
   partida: Partida | null;
   /** Últimos eventos del motor (se acumulan aunque haya varios ticks por frame). */
   eventos: EventoVisto[];
@@ -29,6 +31,7 @@ interface GameStore {
   /** Panel de movimientos visible (Tab). */
   verMovimientos: boolean;
   despachar: (accion: Accion) => void;
+  fijarTickVictoria: (tick: number) => void;
   alternarMuneco: () => void;
   alternarMovimientos: () => void;
   alternarPausa: () => void;
@@ -43,6 +46,7 @@ export const useGameStore = create<GameStore>((set) => ({
   flujo: ESTADO_INICIAL,
   pausado: false,
   introDesde: 0,
+  tickVictoria: 0,
   partida: null,
   eventos: [],
   muneco: 'quieto',
@@ -51,15 +55,23 @@ export const useGameStore = create<GameStore>((set) => ({
     set((s) => {
       const flujo = siguiente(s.flujo, accion);
       if (flujo === s.flujo) return s;
-      // La partida se conserva en `resultado` (para mostrar cómo terminó) y se tira al volver.
-      const limpiar = flujo.pantalla === 'menu' || flujo.pantalla === 'seleccion';
+      // La partida se conserva en `victoria` (la escena arranca de cómo terminó) y se tira al
+      // volver o al empezar la revancha.
+      const limpiar =
+        flujo.pantalla === 'menu' ||
+        flujo.pantalla === 'seleccion' ||
+        (flujo.pantalla === 'pelea' && s.flujo.pantalla === 'victoria');
       return {
         flujo,
         pausado: false,
         ...(limpiar ? { partida: null, eventos: [] } : {}),
         ...(flujo.pantalla === 'intro' ? { introDesde: performance.now() } : {}),
+        ...(flujo.pantalla === 'victoria' && s.flujo.pantalla !== 'victoria'
+          ? { tickVictoria: 0 }
+          : {}),
       };
     }),
+  fijarTickVictoria: (tick) => set({ tickVictoria: tick }),
   alternarPausa: () => set((s) => ({ pausado: !s.pausado })),
   alternarMuneco: () => set((s) => ({ muneco: siguienteMuneco(s.muneco) })),
   alternarMovimientos: () => set((s) => ({ verMovimientos: !s.verMovimientos })),
@@ -75,6 +87,7 @@ export const useGameStore = create<GameStore>((set) => ({
     set({
       flujo: ESTADO_INICIAL,
       pausado: false,
+      tickVictoria: 0,
       partida: null,
       eventos: [],
       muneco: 'quieto',

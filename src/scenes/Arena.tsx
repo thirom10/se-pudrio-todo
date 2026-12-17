@@ -5,7 +5,8 @@ import { Canvas } from '@react-three/fiber';
 import { obtenerPersonaje, personajesJugables } from '../characters/registro';
 import { obtenerEscenario } from '../stages/registro';
 import { useGameStore } from '../ui/store';
-import { EscenaFinal, EscenaIntro, EscenaMenu, EscenaPelea } from './Escenas';
+import { EscenaIntro, EscenaMenu, EscenaPelea } from './Escenas';
+import { EscenaVictoria } from './EscenaVictoria';
 
 const ESCENARIO = 'oficina';
 
@@ -21,10 +22,16 @@ export function Arena() {
     contenido = <EscenaIntro key="intro" p1={p1} p2={p2} escenario={escenario} />;
   } else if (flujo.pantalla === 'pelea' && p1 && p2) {
     contenido = <EscenaPelea key="pelea" p1={p1} p2={p2} escenario={escenario} />;
-  } else if (flujo.pantalla === 'resultado' && p1 && p2) {
-    const gana = flujo.ganador === 2 ? p2 : p1;
-    const pierde = flujo.ganador === 2 ? p1 : p2;
-    contenido = <EscenaFinal key="final" ganador={gana} perdedor={pierde} escenario={escenario} />;
+  } else if (flujo.pantalla === 'victoria' && p1 && p2) {
+    contenido = (
+      <EscenaVictoria
+        key="victoria"
+        p1={p1}
+        p2={p2}
+        ganador={flujo.ganador ?? 0}
+        escenario={escenario}
+      />
+    );
   } else {
     contenido = <EscenaMenu key="menu" fichas={personajesJugables} escenario={escenario} />;
   }

@@ -4,6 +4,7 @@
  * articulaciones a esa pose. En modo rayos X se vuelve transparente y muestra los huesos.
  */
 import { useRef } from 'react';
+import type { ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Color, MeshBasicMaterial, MeshStandardMaterial } from 'three';
 import type { Group, Mesh } from 'three';
@@ -30,6 +31,8 @@ interface Props {
   /** Distingue dos luchadores con la misma ficha (p1, p2, final...). */
   clave?: string;
   leer: (t: number) => Lectura;
+  /** Lo que tiene en la mano derecha (utilería de los guiones). */
+  enMano?: ReactNode;
 }
 
 const RAYOS = new Color('#7fe3ff');
@@ -84,7 +87,7 @@ function aplicarRayos(materiales: Materiales, rayos: boolean): void {
   }
 }
 
-export function LuchadorBloques({ ficha, leer, clave = 'x' }: Props) {
+export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
   const c = cuerpoDe(ficha);
   const materiales = materialesDe(ficha, clave);
   const mats = materiales.lista;
@@ -221,6 +224,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x' }: Props) {
                   <mesh material={mats.piel} position-y={-0.29}>
                     <sphereGeometry args={[c.brazo * 1.05, 12, 8]} />
                   </mesh>
+                  {s < 0 && enMano && <group position-y={-0.33}>{enMano}</group>}
                 </group>
               </group>
             ))}

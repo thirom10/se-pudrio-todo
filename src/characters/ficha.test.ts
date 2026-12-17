@@ -8,7 +8,7 @@ import {
   RANURAS,
   ataqueDelEspecial,
 } from './ficha';
-import type { Ficha } from './ficha';
+import type { Ficha, Guion } from './ficha';
 import { obtenerPersonaje } from './registro';
 import { blockAdvantage, isPunishableOnBlock } from '../engine/combat';
 
@@ -498,5 +498,97 @@ describe('especial.entrada (issue #7)', () => {
     expect(barrida.knockdown).toBe(true);
     expect(barrida.advance).toBeGreaterThan(0);
     expect(barrida.frames.startup).toBeLessThan(embestida.frames.startup);
+  });
+});
+
+describe('guiones de cinemática (issues #30 y #31)', () => {
+  const conGuion = (guion: Guion): Ficha => ({ ...base(), final: { ...base().final, guion } });
+  const valido = (): Guion => ({
+    duracion: 120,
+    invitados: ['esmeralda'],
+    pasos: [
+      { desde: 0, actor: 'yo', pose: 'point', linea: { texto: '¡Tomá!' }, duracion: 60 },
+      { desde: 60, actor: 'esmeralda', visible: true, mover: { a: { x: -1 }, caminando: true } },
+      { desde: 90, utileria: { id: 'lata', tipo: 'cerveza', accion: 'aparecer', de: 'yo' } },
+      { desde: 100, golpe: { peso: 8, hueso: 'craneo' }, efectos: ['flash'], duracion: 20 },
+    ],
+  });
+
+  it('un guion bien armado no da errores, en el final y en el xray', () => {
+    expect(validarFicha(conGuion(valido()))).toEqual([]);
+    const f = base();
+    expect(validarFicha({ ...f, xray: { ...f.xray, guion: valido() } })).toEqual([]);
+  });
+
+  it('rechaza duración inválida y pasos fuera de la duración', () => {
+    const e1 = validarFicha(conGuion({ ...valido(), duracion: 0 }));
+    expect(hayError(e1, 'final.guion', 'duración')).toBe(true);
+    const e2 = validarFicha(
+      conGuion({ ...valido(), pasos: [{ desde: 100, duracion: 30, pose: 'win' }] }),
+    );
+    expect(hayError(e2, 'final.guion', 'paso 1', 'se pasa')).toBe(true);
+    const e3 = validarFicha(conGuion({ ...valido(), pasos: [{ desde: -1, pose: 'win' }] }));
+    expect(hayError(e3, 'paso 1', 'desde')).toBe(true);
+  });
+
+  it('rechaza actores desconocidos (no yo, rival ni invitado)', () => {
+    const e = validarFicha(
+      conGuion({
+        ...valido(),
+        pasos: [{ desde: 0, actor: 'pollo', linea: { texto: 'hola', quien: 'darian2' } }],
+      }),
+    );
+    expect(hayError(e, 'actor desconocido', 'pollo')).toBe(true);
+    expect(hayError(e, 'actor desconocido', 'darian2')).toBe(true);
+  });
+
+  it('rechaza textos vacíos, utilería sin id o tipo y golpes sin peso', () => {
+    const e = validarFicha(
+      conGuion({
+        ...valido(),
+        pasos: [
+          { desde: 0, linea: { texto: '  ' } },
+          { desde: 1, utileria: { id: '', accion: 'aparecer' } },
+          { desde: 2, golpe: { peso: 0, hueso: 'craneo' } },
+          { desde: 3, golpe: { peso: 3, hueso: 'rodilla' as 'craneo' } },
+        ],
+      }),
+    );
+    expect(hayError(e, 'paso 1', 'texto vacío')).toBe(true);
+    expect(hayError(e, 'paso 2', 'utilería', 'id')).toBe(true);
+    expect(hayError(e, 'paso 2', 'utilería', 'tipo')).toBe(true);
+    expect(hayError(e, 'paso 3', 'peso')).toBe(true);
+    expect(hayError(e, 'paso 4', 'hueso')).toBe(true);
+  });
+
+  it('S16: el final de Thiago es un guion válido con las frases exactas y la cerveza', () => {
+    const t = obtenerPersonaje('thiago')!;
+    const g = t.final.guion!;
+    expect(g).toBeDefined();
+    expect(validarFicha(t)).toEqual([]);
+    const textos = g.pasos.flatMap((p) => (p.linea ? [p.linea.texto] : []));
+    expect(textos).toEqual([
+      '¡Tomá, para que dejes de joder, asmático!',
+      '¡Ahhh! Ahora voy por unas trans.',
+    ]);
+    expect(g.pasos.some((p) => p.pose === 'point')).toBe(true);
+    expect(g.pasos.some((p) => p.utileria?.tipo === 'cerveza')).toBe(true);
+    expect(g.pasos.some((p) => p.pose === 'drink')).toBe(true);
+    expect(g.pasos.some((p) => (p.actor ?? 'yo') === 'yo' && p.mover?.caminando)).toBe(true);
+  });
+
+  it('S17: el final de Juan trae a Esmeralda, con la frase exacta, abrazo y salida juntos', () => {
+    const j = obtenerPersonaje('juan')!;
+    const g = j.final.guion!;
+    expect(validarFicha(j)).toEqual([]);
+    expect(g.invitados).toContain('esmeralda');
+    const textos = g.pasos.flatMap((p) => (p.linea ? [p.linea.texto] : []));
+    expect(textos).toEqual([
+      '¡Tomá, gato de leche! Nadie se mete con mi Linux ni con mi boliviana.',
+    ]);
+    const esme = g.pasos.filter((p) => p.actor === 'esmeralda');
+    expect(esme.some((p) => p.pose === 'wave')).toBe(true);
+    expect(esme.some((p) => p.pose === 'hug')).toBe(true);
+    expect(esme.filter((p) => p.mover?.caminando).length).toBeGreaterThanOrEqual(2);
   });
 });

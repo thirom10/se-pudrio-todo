@@ -32,7 +32,31 @@ export interface Pose extends Partial<Record<Articulacion, Rot>> {
 
 /** Poses fuera de pelea: cinemáticas y finales. */
 export type PoseEscena =
-  'stand' | 'sit' | 'point' | 'shout' | 'win' | 'hug' | 'wave' | 'stroll' | 'ko';
+  | 'stand'
+  | 'sit'
+  | 'point'
+  | 'shout'
+  | 'win'
+  | 'hug'
+  | 'wave'
+  | 'stroll'
+  | 'ko'
+  | 'drink'
+  | 'cheers';
+
+const POSES_ESCENA: readonly string[] = [
+  'stand',
+  'sit',
+  'point',
+  'shout',
+  'win',
+  'hug',
+  'wave',
+  'stroll',
+  'ko',
+  'drink',
+  'cheers',
+];
 
 const GUARD: Pose = { lS: [-1.1, 0, 0.3], lE: [-1.9], rS: [-1, 0, -0.3], rE: [-2] };
 const STANCE: Pose = { lH: [-0.35, 0, 0.06], lK: [0.35], rH: [0.3, 0, -0.06], rK: [0.3] };
@@ -308,10 +332,40 @@ export function poseEscena(p: PoseEscena, t: number): Pose {
       return { ...DOWN, rS: [-2.8, 0, -0.35], rE: [-0.4 + Math.sin(t * 10) * 0.45], hy: br };
     case 'stroll':
       return caminar(t * 8, false);
+    case 'drink':
+      // La mano derecha (con la lata) en la boca y la cabeza para atrás.
+      return {
+        ...DOWN,
+        rS: [-2.1, 0, 0.35],
+        rE: [-1.9],
+        head: [-0.4 + Math.sin(t * 9) * 0.05],
+        torso: [-0.08],
+        open: true,
+        hy: br,
+      };
+    case 'cheers':
+      return {
+        ...DOWN,
+        rS: [-2.9, 0, -0.2],
+        rE: [-0.2],
+        torso: [-0.1],
+        head: [-0.2],
+        open: true,
+        hy: br,
+      };
     case 'ko':
       return LIE;
     case 'stand':
     default:
       return { ...DOWN, hy: br };
   }
+}
+
+/**
+ * Pose de un guion de cinemática (`PasoGuion.pose`): las del modelo de bloques por nombre;
+ * `caminar` es la de caminar; un nombre desconocido (animación del `.glb`) queda parado.
+ */
+export function poseDeGuion(nombre: string, t: number): Pose {
+  if (nombre === 'caminar') return poseEscena('stroll', t);
+  return poseEscena(POSES_ESCENA.includes(nombre) ? (nombre as PoseEscena) : 'stand', t);
 }

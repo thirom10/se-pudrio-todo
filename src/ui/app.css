@@ -120,7 +120,8 @@ kbd {
 }
 
 .hud,
-.intro {
+.intro,
+.victoria {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -292,20 +293,49 @@ kbd {
   font-size: 0.85rem;
 }
 
-.resultado {
+.victoria .panel {
+  pointer-events: auto;
+}
+
+.cine {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 11vh;
+  background: #000;
+  animation: cine 0.5s ease-out;
+}
+
+.cine-arriba {
+  top: 0;
+  transform-origin: top;
+}
+
+.cine-abajo {
+  bottom: 0;
+  transform-origin: bottom;
+}
+
+.subtitulo-cine {
+  position: absolute;
+  bottom: 3vh;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 80vw;
+  font-size: 1rem;
+  text-align: center;
+  text-shadow: 0 2px 0 #000;
+}
+
+.fin-victoria {
   top: auto;
-  bottom: 1rem;
+  bottom: 13vh;
   transform: translateX(-50%);
 }
 
-.resultado h2 {
+.fin-victoria h2 {
   margin: 0;
   font-size: 2.4rem;
-}
-
-.frase {
-  margin: 0;
-  font-style: italic;
 }
 
 .final {
@@ -313,8 +343,10 @@ kbd {
   opacity: 0.85;
 }
 
-.perdedor {
-  opacity: 0.6;
+@keyframes cine {
+  from {
+    transform: scaleY(0);
+  }
 }
 
 @keyframes aparece {

@@ -5,7 +5,8 @@ import { obtenerEscenario } from '../stages/registro';
 import { Arena } from '../scenes/Arena';
 import { Hud } from './HudPelea';
 import { PanelMovimientos } from './PanelMovimientos';
-import { Intro, Menu, Pausa, Resultado, Seleccion } from './Pantallas';
+import { Intro, Menu, Pausa, Seleccion } from './Pantallas';
+import { Victoria } from './Victoria';
 import { useGameStore } from './store';
 import { usePelea } from './usePelea';
 import './app.css';
@@ -53,13 +54,7 @@ export function App() {
       {flujo.pantalla === 'seleccion' && <Seleccion />}
       {flujo.pantalla === 'intro' && p1 && p2 && <Intro p1={p1} p2={p2} />}
       {flujo.pantalla === 'pelea' && p1 && p2 && <Pelea p1={p1} p2={p2} />}
-      {flujo.pantalla === 'resultado' && p1 && p2 && (
-        <Resultado
-          ganador={flujo.ganador === 2 ? p2 : p1}
-          perdedor={flujo.ganador === 2 ? p1 : p2}
-          empate={flujo.ganador === 0}
-        />
-      )}
+      {flujo.pantalla === 'victoria' && p1 && p2 && <Victoria p1={p1} p2={p2} />}
     </main>
   );
 }

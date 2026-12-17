@@ -1,4 +1,4 @@
-/** Pantallas 2D sobre el Canvas: menú, selección, intro (subtítulos), pausa y resultado. */
+/** Pantallas 2D sobre el Canvas: menú, selección, intro (subtítulos) y pausa (la victoria está en `Victoria.tsx`). */
 import { useEffect, useMemo, useState } from 'react';
 import type { Ficha } from '../characters/ficha';
 import { personajesJugables } from '../characters/registro';
@@ -146,37 +146,6 @@ export function Pausa({ ficha }: { ficha: Ficha }) {
       </button>
       <PanelMovimientos ficha={ficha} />
       <Ayuda />
-    </div>
-  );
-}
-
-export function Resultado({
-  ganador,
-  perdedor,
-  empate,
-}: {
-  ganador: Ficha;
-  perdedor: Ficha;
-  empate: boolean;
-}) {
-  const despachar = useGameStore((s) => s.despachar);
-  return (
-    <div className="panel resultado">
-      {empate ? (
-        <h2>EMPATE</h2>
-      ) : (
-        <>
-          <h2 style={{ color: ganador.colores.acento }}>¡GANA {ganador.nombre.toUpperCase()}!</h2>
-          <p className="frase">«{ganador.frases.victoria[0]}»</p>
-          <p className="final">{ganador.final.texto}</p>
-          <p className="frase perdedor">
-            {perdedor.nombre}: «{perdedor.frases.derrota[0]}»
-          </p>
-        </>
-      )}
-      <button autoFocus onClick={() => despachar({ tipo: 'volver' })}>
-        Volver al menú
-      </button>
     </div>
   );
 }
