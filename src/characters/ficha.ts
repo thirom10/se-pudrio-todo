@@ -12,6 +12,7 @@ import type {
   Box,
   FighterDefinition,
   FrameBox,
+  SpecialInput,
 } from '../engine/types';
 
 /** Las ocho ranuras de ataque del motor, en el orden en que se leen en la ficha. */
@@ -48,6 +49,8 @@ export interface FichaEspecial {
   ranura: AttackSlot;
   /** Frame data propio; si falta se usa el de `ataques[ranura]`. */
   datos?: AttackData;
+  /** Secuencia de entrada, por ejemplo `{ motion: ['down', 'forward'], button: 'punch' }` (↓ → + puño). */
+  entrada?: SpecialInput;
 }
 
 /** La cinemática que se dispara con la barra llena. */
