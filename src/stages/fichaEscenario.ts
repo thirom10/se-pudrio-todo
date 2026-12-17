@@ -8,6 +8,7 @@
  */
 import { Vector3 } from 'three';
 import type { Object3D } from 'three';
+import type { PropSpawn } from '../engine/types';
 
 /** Nombre de carpeta: minúscula, sin tildes, sin espacios, sin guiones bajos. */
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -59,6 +60,14 @@ export interface FichaEscenario {
   camera: Vec3;
   /** Pasillo de pelea: la acción ocurre entre estos X (docs/ARTE.md: -5 a 5). */
   limites: { xMin: number; xMax: number };
+  /** Respaldo de los empties `prop_*`: objetos tirables cuando el `.glb` no trae ninguno. */
+  props?: readonly PropRespaldo[];
+}
+
+/** Objeto tirable de respaldo: nombre (va de id al motor) y X sobre el piso. */
+export interface PropRespaldo {
+  nombre: string;
+  x: number;
 }
 
 /** Resultado de leer la escena cargada más los respaldos de la ficha. */
@@ -144,7 +153,33 @@ export function validarFichaEscenario(
     errores.push(`spawnP2 está afuera del pasillo ${limites.xMin}..${limites.xMax}`);
   }
 
+  for (const prop of ficha.props ?? []) {
+    if (!prop.nombre?.trim()) errores.push('un prop de respaldo no tiene nombre');
+    else if (!Number.isFinite(prop.x) || (limites && !dentro(prop.x, limites)))
+      errores.push(`el prop «${prop.nombre}» está afuera del pasillo (x ${prop.x})`);
+  }
+
   return opciones.carpeta ? errores.map((e) => `${opciones.carpeta}/ficha.ts: ${e}`) : errores;
+}
+
+/**
+ * Objetos tirables para `createMatch({ ... }, { props })`: los `prop_*` leídos del `.glb`
+ * (`leerEmpties(...).props`) y, si no hay ninguno, los de respaldo de la ficha. El nombre es el
+ * id; si se repite se le agrega `-2`, `-3`… para que el motor los distinga.
+ */
+export function propsParaMotor(
+  ficha: FichaEscenario,
+  leidos: readonly PropLeido[] = [],
+): PropSpawn[] {
+  const vistos = new Map<string, number>();
+  const id = (nombre: string): string => {
+    const n = (vistos.get(nombre) ?? 0) + 1;
+    vistos.set(nombre, n);
+    return n === 1 ? nombre : `${nombre}-${n}`;
+  };
+  if (leidos.length > 0)
+    return leidos.map((p) => ({ id: id(p.nombre), x: p.posicion.x, y: p.posicion.y }));
+  return (ficha.props ?? []).map((p) => ({ id: id(p.nombre), x: p.x }));
 }
 
 function dentro(x: number, limites: { xMin: number; xMax: number }): boolean {

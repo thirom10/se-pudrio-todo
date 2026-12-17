@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  GRAB_ESCAPE_WINDOW,
   XRAY_CINEMATIC_TICKS,
   XRAY_DAMAGE_RATIO,
   XRAY_OPENING,
@@ -125,7 +126,8 @@ describe('S11: activación', () => {
 
   it('no sale en knockdown', () => {
     const r = go(start(), N, mkInput({ grab: true }));
-    go(r, N, N, 8);
+    // Issue #8: la llave sostiene `GRAB_ESCAPE_WINDOW` ticks antes de tirar.
+    go(r, N, N, 8 + GRAB_ESCAPE_WINDOW);
     expect(r.s.p1.state).toBe('knockdown');
     go(r, KI);
     expect(types(r)).toEqual([]);

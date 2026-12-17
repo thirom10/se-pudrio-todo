@@ -12,6 +12,11 @@ import {
   CHAIN_CANCEL_RECOVERY_TICKS,
   CHAIN_STARTUP_SKIP,
   DEFAULT_CHAINS,
+  GETUP_ATTACK,
+  GETUP_CHOICE_TICKS,
+  GUARD_RESET_TICKS,
+  ROLL_DISTANCE,
+  ROLL_TICKS,
   XRAY_OPENING,
   XRAY_WINDOW_TICKS,
   BASE_HEALTH,
@@ -27,6 +32,7 @@ import {
   WALK_SPEED,
 } from './constants';
 import { isMeterFull } from './meter';
+import { pushMotion, relativeDirection, specialTriggered, type RelativeDirection } from './motion';
 import type {
   AttackData,
   AttackSlot,
@@ -34,6 +40,7 @@ import type {
   FighterDefinition,
   FighterSnapshot,
   FighterState,
+  GetupKind,
   GuardMeter,
   InputFrame,
   PushBox,
@@ -110,7 +117,34 @@ export interface Fighter {
   chainUsed: AttackSlot[];
   /** El ataque en curso conectó (golpe o bloqueo): habilita la cancelación. */
   chainConfirmed: boolean;
+  /** Direcciones relativas de los últimos ticks, para el lector de secuencias (issue #7). */
+  motionHistory: RelativeDirection[];
+  /** Señal de este tick para que `step` emita `special`. */
+  specialSignal: boolean;
+  /** Lo están agarrando (llave en curso, issue #8). */
+  grabbed: boolean;
+  /** Ticks desde que conectó su llave, o null si no está agarrando a nadie. */
+  holding: number | null;
+  /** Objeto en la mano. */
+  heldProp: string | null;
+  /** Pedido de este tick para `step`: levantar o tirar un objeto. */
+  propRequest: 'pickup' | 'throw_prop' | null;
+  /** Cómo se está levantando (solo en `getup`). */
+  getupKind: GetupKind | null;
+  /** Elección hecha en los últimos ticks de la caída. */
+  getupChoice: GetupKind | null;
+  /** Dirección absoluta del rodar (-1 o 1). */
+  rollDir: number;
+  /** Señal de este tick para que `step` emita `getup`. */
+  getupSignal: boolean;
+  /** Ticks desde el último bloqueo (la guardia se llena tras `GUARD_RESET_TICKS`). */
+  guardIdleTicks: number;
+  /** Ticks seguidos sin recibir daño (práctica). */
+  calmTicks: number;
 }
+
+/** Qué hace H este tick; lo decide `step` mirando al rival y los objetos. */
+export type GrabAction = 'grab' | 'pickup' | 'throw_prop';
 
 export interface ArenaBounds {
   readonly halfWidth: number;
@@ -182,6 +216,18 @@ export const createFighter = (
     chainBuffer: null,
     chainUsed: [],
     chainConfirmed: false,
+    motionHistory: [],
+    specialSignal: false,
+    grabbed: false,
+    holding: null,
+    heldProp: null,
+    propRequest: null,
+    getupKind: null,
+    getupChoice: null,
+    rollDir: 0,
+    getupSignal: false,
+    guardIdleTicks: 0,
+    calmTicks: 0,
   };
 };
 export const cloneFighter = (f: Fighter): Fighter => ({
@@ -193,6 +239,7 @@ export const cloneFighter = (f: Fighter): Fighter => ({
   xrayPending: f.xrayPending && { ...f.xrayPending },
   chainBuffer: f.chainBuffer && { ...f.chainBuffer },
   chainUsed: [...f.chainUsed],
+  motionHistory: [...f.motionHistory],
 });
 
 /** Copia pública del luchador (la que ve el consumidor de `step`). */
@@ -225,6 +272,9 @@ export const fighterSnapshot = (f: Fighter): FighterSnapshot => ({
   grabTick: f.grabTick,
   meter: f.meter,
   xrayTick: f.xrayTick,
+  getupKind: f.state === 'getup' ? f.getupKind : null,
+  heldProp: f.heldProp,
+  grabbed: f.grabbed,
 });
 
 const enterState = (f: Fighter, state: FighterState): void => {
@@ -244,8 +294,10 @@ export const attackPhase = (
   return null;
 };
 
-export const currentAttack = (f: Fighter, def: FighterDefinition): AttackData | null =>
-  f.attackSlot === null ? null : (def.attacks[f.attackSlot] ?? null);
+export const currentAttack = (f: Fighter, def: FighterDefinition): AttackData | null => {
+  if (f.state === 'getup' && f.getupKind === 'attack') return GETUP_ATTACK;
+  return f.attackSlot === null ? null : (def.attacks[f.attackSlot] ?? null);
+};
 
 /** Tramo de hitbox activo en este tick, o -1. */
 export const activeSegmentIndex = (attack: AttackData, attackTick: number): number => {
@@ -282,8 +334,12 @@ export const resetHitConfirm = (f: Fighter): void => {
 };
 
 /** Se puede golpear a un luchador parado, agachado, en el aire o aturdido (S7/S8). */
-export const canBeHit = (f: Fighter): boolean =>
-  f.state !== 'ko' && f.state !== 'knockdown' && f.state !== 'getup';
+export const canBeHit = (f: Fighter): boolean => {
+  if (f.state === 'getup')
+    // Solo el ataque al levantarse es golpeable, y recién desde que deja de ser startup.
+    return f.getupKind === 'attack' && f.attackTick >= GETUP_ATTACK.frames.startup;
+  return f.state !== 'ko' && f.state !== 'knockdown';
+};
 
 /** Guardia alta (parada) o baja (agachado); con la guardia rota no se bloquea nada. */
 /** Solo se bloquea en guardia (parado o agachado); atacar, saltar o estar aturdido no bloquea. */
@@ -341,13 +397,25 @@ export const chooseAttackSlot = (
 ): AttackSlot | null => {
   if (f.hitstun > 0 || f.blockstun > 0 || f.attackSlot !== null) return null;
   const crouching = input.down && f.y === 0;
+  if (motionSpecial(f, def, input, prev)) return 'special';
   const order = f.y > 0 ? AIR_ORDER : crouching ? CROUCH_ORDER : GROUND_ORDER;
   for (const slot of order) {
-    if (!hasAttack(def, slot)) continue;
+    if (!hasAttack(def, slot) || (slot === 'special' && def.specialInput)) continue;
     if (pressedSlot(slot, input, prev)) return slot;
   }
   return null;
 };
+
+/** Especial por secuencia (S1): tiene prioridad sobre el golpe normal del mismo botón. */
+const motionSpecial = (
+  f: Fighter,
+  def: FighterDefinition,
+  input: InputFrame,
+  prev: InputFrame,
+): boolean =>
+  f.y === 0 &&
+  hasAttack(def, 'special') &&
+  specialTriggered(def.specialInput, f.motionHistory, input, prev);
 
 const hasAttack = (def: FighterDefinition, slot: AttackSlot): boolean => def.attacks[slot] != null;
 
@@ -368,6 +436,7 @@ const pressedSlot = (slot: AttackSlot, input: InputFrame, prev: InputFrame): boo
     case 'grab':
       return edge(input.grab, prev.grab);
     case 'special':
+      // Sin `specialInput` queda el atajo viejo L + I; con secuencia lo lee `motionSpecial`.
       return input.block && edge(input.kickHeavy, prev.kickHeavy);
   }
 };
@@ -379,8 +448,10 @@ const pressedAttackSlot = (
   input: InputFrame,
   prev: InputFrame,
 ): AttackSlot | null => {
+  if (motionSpecial(f, def, input, prev)) return 'special';
   const order = f.y > 0 ? AIR_ORDER : input.down ? CROUCH_ORDER : GROUND_ORDER;
   for (const slot of order) {
+    if (slot === 'special' && def.specialInput) continue;
     if (hasAttack(def, slot) && pressedSlot(slot, input, prev)) return slot;
   }
   return null;
@@ -419,6 +490,7 @@ export const beginAttack = (f: Fighter, slot: AttackSlot, startTick = 0): void =
   f.grabTick = 0;
   f.blockstun = 0;
   f.vx = 0;
+  f.specialSignal = slot === 'special';
   enterState(f, 'attack');
 };
 
@@ -440,9 +512,16 @@ export const advanceFighter = (
   input: InputFrame,
   prev: InputFrame,
   arena: ArenaBounds,
+  grabAction: GrabAction = 'grab',
 ): void => {
   f.stateTicks += 1;
   f.xraySignal = false;
+  f.specialSignal = false;
+  f.getupSignal = false;
+  f.propRequest = null;
+  f.motionHistory = pushMotion(f.motionHistory, relativeDirection(input, f.facing));
+  f.guardIdleTicks += 1;
+  if (f.guardIdleTicks >= GUARD_RESET_TICKS && !f.guard.broken) f.guard.value = f.guard.max;
   f.hitstun = Math.max(0, f.hitstun - 1);
   f.blockstun = Math.max(0, f.blockstun - 1);
   f.recovery = Math.max(0, f.recovery - 1);
@@ -464,18 +543,34 @@ export const advanceFighter = (
     f.xrayPending = null;
     f.chainBuffer = null;
   }
+  if (f.grabbed && f.state !== 'ko') {
+    // Llave en curso: quieto hasta que se escape o lo tiren (lo resuelve `combat`).
+    f.vx = 0;
+    f.hitstun = Math.max(f.hitstun, 1);
+    applyGravity(f, arena);
+    return;
+  }
   if (f.state === 'ko') {
     applyGravity(f, arena);
     return;
   }
   if (f.state === 'knockdown') {
     applyGravity(f, arena);
-    if (f.stateTicks >= KNOCKDOWN_TICKS) enterState(f, 'getup');
+    // S8: en los últimos ticks de la caída se elige cómo levantarse.
+    if (f.getupChoice === null && f.stateTicks > KNOCKDOWN_TICKS - GETUP_CHOICE_TICKS) {
+      const d = dir(input);
+      if (input.punchLight || input.punchHeavy || input.kickLight || input.kickHeavy)
+        f.getupChoice = 'attack';
+      else if (d !== 0) {
+        f.getupChoice = 'roll';
+        f.rollDir = d;
+      }
+    }
+    if (f.stateTicks >= KNOCKDOWN_TICKS) startGetup(f);
     return;
   }
   if (f.state === 'getup') {
-    applyGravity(f, arena);
-    if (f.stateTicks >= GETUP_TICKS) enterState(f, 'idle');
+    advanceGetup(f, arena);
     return;
   }
   if (f.state === 'hit') {
@@ -485,6 +580,13 @@ export const advanceFighter = (
       enterState(f, 'idle');
       f.comboCount = 0;
     }
+    return;
+  }
+
+  if (f.holding !== null) {
+    // Tiene agarrado al rival: espera el escape o el tiro.
+    f.vx = 0;
+    applyGravity(f, arena);
     return;
   }
 
@@ -519,9 +621,13 @@ export const advanceFighter = (
       applyGravity(f, arena);
       return;
     }
-    applyFriction(f);
+    const phase = attackPhase(attack.frames, f.attackTick);
+    const advancing = phase === 'startup' || phase === 'active';
+    if (attack.advance && advancing && f.y === 0 && f.consumed.size === 0)
+      f.vx = f.facing * attack.advance;
+    else applyFriction(f);
     applyGravity(f, arena);
-    if (attackPhase(attack.frames, f.attackTick) === null) {
+    if (phase === null) {
       endAttack(f);
       enterState(f, 'idle');
     }
@@ -548,7 +654,12 @@ export const advanceFighter = (
     return;
   }
 
-  const slot = chooseAttackSlot(f, def, input, prev);
+  let slot = chooseAttackSlot(f, def, input, prev);
+  if (slot === 'grab' && grabAction !== 'grab') {
+    // H con un objeto: levantarlo o tirarlo en vez de la llave (S4).
+    f.propRequest = grabAction;
+    slot = null;
+  }
   const xrayReady = isMeterFull(f.meter) && f.y === 0;
   const bothHeavy =
     pressedSlot('punch_heavy', input, prev) && pressedSlot('kick_heavy', input, prev);
@@ -565,6 +676,46 @@ export const advanceFighter = (
   }
   applyGravity(f, arena);
   if (f.attackSlot === null && f.hitstun === 0) f.guard.crouching = f.state === 'crouch';
+};
+
+/** Fin de la caída (S8): normal, rodando o con ataque, según lo elegido. */
+const startGetup = (f: Fighter): void => {
+  f.getupKind = f.getupChoice ?? 'normal';
+  f.getupChoice = null;
+  f.getupSignal = true;
+  f.attackTick = 0;
+  f.consumed.clear();
+  f.consumedSegments = [];
+  f.vx = 0;
+  enterState(f, 'getup');
+};
+
+const endGetup = (f: Fighter): void => {
+  f.getupKind = null;
+  f.attackTick = 0;
+  f.consumed.clear();
+  f.consumedSegments = [];
+  f.vx = 0;
+  f.comboCount = 0;
+  enterState(f, 'idle');
+};
+
+const advanceGetup = (f: Fighter, arena: ArenaBounds): void => {
+  if (f.getupKind === 'roll') {
+    f.vx = (f.rollDir * ROLL_DISTANCE) / ROLL_TICKS;
+    applyGravity(f, arena);
+    if (f.stateTicks >= ROLL_TICKS) endGetup(f);
+    return;
+  }
+  if (f.getupKind === 'attack') {
+    f.attackTick += 1;
+    applyFriction(f);
+    applyGravity(f, arena);
+    if (attackPhase(GETUP_ATTACK.frames, f.attackTick) === null) endGetup(f);
+    return;
+  }
+  applyGravity(f, arena);
+  if (f.stateTicks >= GETUP_TICKS) endGetup(f);
 };
 
 /** Arranca el golpe de apertura del X-ray y gasta toda la barra (S12). */

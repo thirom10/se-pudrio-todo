@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Group, Object3D, Vector3 } from 'three';
-import { leerEmpties, validarFichaEscenario } from './fichaEscenario';
+import { leerEmpties, propsParaMotor, validarFichaEscenario } from './fichaEscenario';
+import oficina from './oficina/ficha';
 import type { FichaEscenario } from './fichaEscenario';
 
 function escenarioRelleno(campos: Partial<FichaEscenario> = {}): FichaEscenario {
@@ -136,5 +137,43 @@ describe('leerEmpties', () => {
     const antes = e.getWorldPosition(new Vector3());
     leerEmpties(raiz, escenarioRelleno());
     expect(e.getWorldPosition(new Vector3())).toEqual(antes);
+  });
+});
+
+describe('props del escenario (issue #8, S6)', () => {
+  it('propsParaMotor usa los prop_* leídos del .glb', () => {
+    const ficha = escenarioRelleno({ props: [{ nombre: 'taza', x: 1 }] });
+    const leidos = [
+      { nombre: 'monitor', posicion: { x: -3, y: 0.8, z: 0 } },
+      { nombre: 'monitor', posicion: { x: 3, y: 0, z: 0 } },
+    ];
+    expect(propsParaMotor(ficha, leidos)).toEqual([
+      { id: 'monitor', x: -3, y: 0.8 },
+      { id: 'monitor-2', x: 3, y: 0 },
+    ]);
+  });
+
+  it('sin prop_* en el .glb usa el respaldo de la ficha', () => {
+    const ficha = escenarioRelleno({ props: [{ nombre: 'taza', x: 1 }] });
+    expect(propsParaMotor(ficha, [])).toEqual([{ id: 'taza', x: 1 }]);
+    expect(propsParaMotor(ficha)).toEqual([{ id: 'taza', x: 1 }]);
+    expect(propsParaMotor(escenarioRelleno())).toEqual([]);
+  });
+
+  it('valida los props de respaldo: nombre y X dentro del pasillo', () => {
+    const errores = validarFichaEscenario(
+      escenarioRelleno({
+        props: [
+          { nombre: '', x: 0 },
+          { nombre: 'silla', x: 9 },
+        ],
+      }),
+    );
+    expect(errores.some((e) => e.includes('prop') && e.includes('nombre'))).toBe(true);
+    expect(errores.some((e) => e.includes('silla'))).toBe(true);
+  });
+
+  it('la oficina trae monitor, silla y taza del prototipo', () => {
+    expect(propsParaMotor(oficina).map((p) => p.id)).toEqual(['monitor', 'silla', 'taza']);
   });
 });

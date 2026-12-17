@@ -71,6 +71,8 @@ export interface AttackData {
   readonly hitboxes: readonly FrameBox[];
   /** Hurtboxes propias durante el ataque; si faltan se usan las del estado. */
   readonly hurtboxes?: readonly FrameBox[];
+  /** Avance hacia adelante en m/tick durante startup y activo (embestidas, barridas). */
+  readonly advance?: number;
 }
 
 /** Stats en escala 1 a 10 (5 = promedio). */
@@ -175,7 +177,8 @@ export interface PushBox {
 export type FighterDirection = 'toward' | 'away';
 
 /**
- * Vida de la guardia; arranca en `100 + stamina*5` y no se regenera durante el round.
+ * Vida de la guardia; arranca en `100 + stamina*5` y se llena de nuevo tras `GUARD_RESET_TICKS`
+ * sin bloquear (o al terminar la guardia rota).
  * `breakThreshold` es el desgaste que la rompe; `breakTicks` cuántos ticks sigue aguantando
  * golpes tras romperse (allí el luchador entra en guardia rota y recibe golpes llenos).
  */
@@ -247,6 +250,10 @@ export interface EngineEvent extends EventBase {
   readonly rounds?: [number, number];
   /** `ko` | `time` | `draw` */
   readonly method?: MatchResult;
+  /** Solo en `getup`: cómo se levanta (también va en `quality`). */
+  readonly getup?: GetupKind;
+  /** Solo en eventos de objetos: id del objeto. */
+  readonly prop?: string;
 }
 
 /** Lo que el motor emite en `MatchState.events` (cambiante en cada `step`). */

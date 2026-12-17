@@ -58,7 +58,9 @@ export const GUARD_BREAK_MAX_HITS = 5;
 export const GUARD_BREAK_STUN = 72;
 
 /** Piso del scaling de daño en combos largos (S9). */
-export const COMBO_DAMAGE_FLOOR = 0.3;
+export const COMBO_DAMAGE_FLOOR = 0.4;
+/** Lo que baja cada golpe adicional del combo (S7: 100%, 90%, 80%…). */
+export const COMBO_DAMAGE_STEP = 0.1;
 /** Multiplicador de daño del contraataque (el rival estaba en frames de inicio). */
 export const COUNTER_MULT = 1.25;
 
@@ -129,3 +131,45 @@ export const XRAY_OPENING: AttackData = Object.freeze({
   heavy: true,
   hitboxes: [{ from: 8, to: 11, box: { x: 0.3, y: 0.5, w: 0.8, h: 0.9 } }],
 }) as AttackData;
+
+/* ---------- Especiales, llaves, objetos, levantarse y práctica (issues #7-#10) ---------- */
+
+/** Empuje de cada uno cuando el agarrado escapa de la llave (`throw_tech`), en metros. */
+export const THROW_TECH_PUSHBACK = 1;
+/** Ticks neutros (sin poder actuar) de los dos tras el escape. */
+export const THROW_TECH_STUN = 10;
+/** Distancia (en X, entre centros) para levantar un objeto del piso con H. */
+export const PROP_PICKUP_RANGE = 1;
+/** Daño de un objeto tirado (como el teclado/taza del prototipo, ~8). */
+export const PROP_DAMAGE = 8;
+/** Hitstun y blockstun de un objeto tirado. */
+export const PROP_HITSTUN = 18;
+export const PROP_BLOCKSTUN = 12;
+/** Velocidad del objeto tirado (prototipo: 9.5 m/s ≈ 0.16 m/tick) y su arco. */
+export const PROP_THROW_SPEED = 0.16;
+export const PROP_THROW_LIFT = 0.04;
+export const PROP_GRAVITY = 0.004;
+/** Altura de la mano: de ahí sale el objeto. */
+export const PROP_HAND_HEIGHT = 1.2;
+/** Radio del objeto para tocar la hurtbox del rival. */
+export const PROP_RADIUS = 0.15;
+/** Ticks sin bloquear tras los que la guardia vuelve a llenarse (prototipo: 1.8 s). */
+export const GUARD_RESET_TICKS = 108;
+/** Últimos ticks de la caída en los que se elige cómo levantarse. */
+export const GETUP_CHOICE_TICKS = 15;
+/** Rodar al levantarse: distancia y duración (más largo que el normal, invulnerable). */
+export const ROLL_DISTANCE = 1.5;
+export const ROLL_TICKS = 32;
+/** Ataque al levantarse: rápido, poco daño y castigable si lo bloquean. */
+export const GETUP_ATTACK: AttackData = Object.freeze({
+  frames: { startup: 6, active: 4, recovery: 22 },
+  damage: 5,
+  pushback: 0.8,
+  hitstun: 14,
+  blockstun: 8,
+  level: 'mid',
+  heavy: false,
+  hitboxes: [{ from: 6, to: 9, box: { x: 0.2, y: 0.3, w: 1.0, h: 0.8 } }],
+}) as AttackData;
+/** Práctica: ticks sin recibir daño para que la vida se llene sola (1 s). */
+export const PRACTICE_REFILL_TICKS = 60;
