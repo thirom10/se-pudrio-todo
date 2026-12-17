@@ -13,7 +13,8 @@ let match = createMatch({ p1: fichaPelea, p2: fichaRival }, { roundSeconds: 99, 
 
 // En el game loop (requestAnimationFrame acumula tiempo y llama a step() 60 veces por segundo):
 match = step(match, inputP1, inputP2);
-for (const ev of match.events) reproducirSonido(ev); // hit | block | guard_break | ko | round_end | match_end
+for (const ev of match.events) reproducirSonido(ev); // hit | block | ... | xray_start | xray_end
+if (match.cinematic) mostrarCinematica(match.cinematic); // X-ray: la pelea está congelada
 ```
 
 `step(state, input1, input2)` es **pura**: clona los luchadores, avanza un tick y devuelve una copia
@@ -79,14 +80,61 @@ Reglas, todas con test en `combat.test.ts` y `hitboxes.test.ts`:
 - **Guardia**: `max = 100 + stamina * 5`; cada bloqueo desgasta `guardDamage(...)` y cuando el valor
   que queda es `<= breakThreshold` se rompe (`guard_break`, `GUARD_BREAK_STUN_TICKS` de stun donde los
   golpes entran completos y después se regenera sola). A más `stamina`/`defense`, más bloqueos aguanta.
-- **Pesado vs ligero** (`attack.heavy`): el fuerte es más lento, hace más daño, empuja más, escala
-  más rápido en combo y deja al atacante con más recovery → más castigable en bloqueo.
+- **Pesado vs ligero** (issue #5, J/K puño, U/I patada): el fuerte tiene más startup, más daño, más
+  empuje y más recovery, y escala más rápido en combo. La ventaja en bloqueo es
+  `blockAdvantage(a) = blockstun - recovery`; `isPunishableOnBlock(a)` es `<= -PUNISH_BLOCK_DISADVANTAGE`
+  (4 ticks). El fuerte tiene que ser castigable y el liviano no (tests sobre la fixture y las fichas;
+  `validarFicha` exige más startup, daño, empuje, blockstun y recovery).
 - **Alturas**: `high` pasa por encima del agachado (evento `whiff`), `low` solo se bloquea agachado,
   `mid` se bloquea en ambas posturas.
 - **Agarre** (`slot: 'grab'`): alcance `GRAB_RANGE`, daño `attack.damage`, tira al piso (`knockdown`)
   y se escapa apretando el propio botón de agarre dentro de `GRAB_ESCAPE_WINDOW`.
 - **Empuje**: `attack.pushback` en metros; `separate()` mantiene las cajas de empuje sin superponer y
   los dos dentro de X ∈ [-5, 5].
+
+## Cadenas de combo (issue #5)
+
+Un ataque que **conectó** (golpe o bloqueo; al aire no) se puede cancelar en otro durante la fase
+activa y los primeros `CHAIN_CANCEL_RECOVERY_TICKS` (8) de recovery, en el piso. El botón se guarda
+`CHAIN_BUFFER_TICKS` (4) ticks si se aprieta antes de poder cancelar. El ataque que sale por
+cancelación se ahorra `CHAIN_STARTUP_SKIP` (2) ticks de startup. Una ranura no se repite dentro de
+la misma cadena. El scaling de combo sigue igual.
+
+`DEFAULT_CHAINS` (`constants.ts`):
+
+| Desde          | Cancela a                                  |
+| -------------- | ------------------------------------------ |
+| `punch_light`  | `kick_light`, `punch_heavy`, `kick_heavy`  |
+| `kick_light`   | `punch_light`, `punch_heavy`, `kick_heavy` |
+| `crouch_punch` | `punch_heavy`, `kick_heavy`                |
+| `punch_heavy`  | `special`                                  |
+| `kick_heavy`   | `special`                                  |
+
+Un personaje la cambia con `FighterDefinition.chains` (en la ficha, `cadenas`): cada ranura que
+define reemplaza la default. Para que combee, el segundo golpe tiene que tener
+`startup <= hitstun` del primero (y alcanzar después del empuje).
+
+## Barra y X-ray (issue #6)
+
+- **Barra** (`meter.ts`, `FighterSnapshot.meter`, 0 a 1): carga con el daño real aplicado, sobre la
+  vida máxima del que lo recibe: `METER_RECEIVE_GAIN` (0.75) al que recibe y `METER_DEAL_GAIN` (0.35)
+  al que pega. Bloquear carga por el chip (poco). Un round parejo hasta el KO junta ~1 barra.
+  **Se conserva entre rounds** (remontada). `MatchOptions.initialMeter` la arranca cargada.
+- **Activación**: K + I (`punchHeavy` + `kickHeavy`) dentro de `XRAY_WINDOW_TICKS` (5 ≈ 83 ms), en
+  cualquier orden, con la barra llena, en el piso y libre (no en el aire, hitstun, blockstun ni en
+  el piso). Con la barra llena, un fuerte solo espera hasta 4 ticks al otro botón y después sale
+  normal; con la barra incompleta no hay espera y K + I es un fuerte normal.
+- **Golpe de apertura** (`XRAY_OPENING`): corto, `mid`, **imbloqueable pero esquivable** (no toca a un
+  rival en el aire). `xray_start` al activarlo (gasta toda la barra); `FighterSnapshot.xrayTick`
+  cuenta sus ticks. Si conecta: `xray_hit` y `state.cinematic = { kind: 'xray', attacker, tick, length }`
+  con `length = XRAY_CINEMATIC_TICKS` (180 = 3 s). Si su fase activa pasa sin conectar: `xray_whiff`
+  y el atacante queda `XRAY_WHIFF_RECOVERY` (50) ticks clavado, castigable.
+- **Cinemática**: mientras `cinematic` no es `null`, `step` solo avanza `cinematic.tick`: luchadores,
+  `tick`, `roundTicks` y timer quedan congelados y los inputs se ignoran. Al terminar aplica el
+  daño, emite `xray_end` (`damage`, `health`), limpia `cinematic` y deja al rival en `knockdown`
+  (o `ko`, con su evento y el fin de round).
+- **Daño**: `XRAY_DAMAGE_RATIO` (30%) de la vida máxima del rival, igual para todos: no lo cambian
+  fuerza, defensa ni combo. El daño del X-ray no carga barra. `Ficha.xray.daño` se ignora.
 
 ## Rounds y match (S11)
 
@@ -99,10 +147,11 @@ Reglas, todas con test en `combat.test.ts` y `hitboxes.test.ts`:
 | `stageHalfWidth`   | 5       | paredes del escenario                            |
 | `startDistance`    | 2       | separación inicial (negativa pone a P1 a la derecha) |
 | `guardPressure`    | 1       | multiplica el desgaste de guardia (0 = inagotable) |
+| `initialMeter`     | 0       | barra de X-ray inicial de los dos (0 a 1)        |
 
 Fin de round: `ko` (vida 0) o `time` (gana quien tiene más vida); si empatan, `draw` y nadie suma.
 Después del `round_end` hay una pausa de `ROUND_TRANSITION_TICKS` y el round siguiente resetea
-posición, vida, guardia y timer. Con `roundsToWin` rondas ganadas llega `match_end` con
+posición, vida, guardia y timer (la barra de X-ray se conserva). Con `roundsToWin` rondas ganadas llega `match_end` con
 `winner` (0 = empate) y `method: 'ko' | 'time' | 'draw'`.
 
 ## Eventos
@@ -118,6 +167,10 @@ posición, vida, guardia y timer. Con `roundsToWin` rondas ganadas llega `match_
 | `ko`           | `player` (el noqueado), `target` (el ganador), `health`      |
 | `round_end`    | `winner` (0 = empate), `reason` (`ko`/`time`/`draw`), `rounds` |
 | `match_end`    | `winner`, `method`, `rounds`                                |
+| `xray_start`   | `player`                                                    |
+| `xray_hit`     | `player`, `target`, `health` (empieza la cinemática)        |
+| `xray_whiff`   | `player`, `target`                                          |
+| `xray_end`     | `player`, `target`, `damage`, `health`                      |
 
 Para el acumulador de eventos de un test o un replay, `runMatchWithEvents` en `testing/fixtures.ts`.
 
@@ -129,7 +182,8 @@ Para el acumulador de eventos de un test o un replay, `runMatchWithEvents` en `t
 - `fighter.ts`: máquina de estados, gravedad, frames de ataque, cajas del luchador.
 - `combat.ts`: resolución de golpes, daño, guardia, agarres, eventos de combate.
 - `input.ts`: `InputFrame`, flancos y tabla de teclado pura.
-- `match.ts`: `createMatch`/`step`, rounds, timer, separación de cajas.
+- `match.ts`: `createMatch`/`step`, rounds, timer, separación de cajas, carga de barra y cinemática.
+- `meter.ts`: barra de X-ray (funciones puras y constantes de carga).
 - `testing/fixtures.ts`: `FighterDefinition` de prueba (8 slots), helpers `runMatch`, `runTrace`, `withAttack`.
 
 Tests: `npx vitest run src/engine`.

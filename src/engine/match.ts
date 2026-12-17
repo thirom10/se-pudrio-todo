@@ -5,18 +5,28 @@
  * avanza un tick y devuelve una copia nueva. El estado recibido nunca se modifica.
  */
 
-import { resolveAttack } from './combat';
-import { GRAVITY, ROUND_TICKS, ROUND_TRANSITION_TICKS, STAGE_HALF_WIDTH, clamp } from './constants';
+import { resolveAttack, resolveXrayOpening } from './combat';
+import {
+  GRAVITY,
+  ROUND_TICKS,
+  ROUND_TRANSITION_TICKS,
+  STAGE_HALF_WIDTH,
+  XRAY_CINEMATIC_TICKS,
+  XRAY_DAMAGE_RATIO,
+  clamp,
+} from './constants';
 import {
   advanceFighter,
   cloneFighter,
   createFighter,
   defaultArena,
+  endXray,
   fighterSnapshot,
   updateFacing,
   type ArenaBounds,
   type Fighter,
 } from './fighter';
+import { addMeter, meterGainDealt, meterGainReceived } from './meter';
 import { NEUTRAL_INPUT } from './types';
 import type {
   EngineEvent,
@@ -72,8 +82,9 @@ export const createMatch = (
     gravity: GRAVITY,
   };
   const startDistance = options.startDistance ?? START_DISTANCE;
-  const f1 = createFighter(defs.p1, -startDistance / 2, 1, arena);
-  const f2 = createFighter(defs.p2, startDistance / 2, -1, arena);
+  const meter = options.initialMeter ?? 0;
+  const f1 = createFighter(defs.p1, -startDistance / 2, 1, arena, meter);
+  const f2 = createFighter(defs.p2, startDistance / 2, -1, arena, meter);
   return withInternals(
     {
       tick: 0,
@@ -93,6 +104,7 @@ export const createMatch = (
       p2: fighterSnapshot(f2),
       inputs: { p1: NEUTRAL_INPUT, p2: NEUTRAL_INPUT },
       events: emptyEvents,
+      cinematic: null,
     },
     {
       f1,
@@ -106,6 +118,85 @@ export const createMatch = (
   );
 };
 
+/**
+ * Carga de la barra (S10) a partir de los golpes y bloqueos de este tick: el que recibe carga
+ * `meterGainReceived` y el que pega `meterGainDealt`, sobre el daño real aplicado.
+ */
+const chargeMeters = (events: readonly EngineEvent[], f1: Fighter, f2: Fighter): void => {
+  for (const e of events) {
+    if ((e.type !== 'hit' && e.type !== 'block') || !e.target || !e.damage) continue;
+    const victim = e.target === 1 ? f1 : f2;
+    const striker = e.player === 1 ? f1 : f2;
+    victim.meter = addMeter(victim.meter, meterGainReceived(e.damage, victim.maxHealth));
+    striker.meter = addMeter(striker.meter, meterGainDealt(e.damage, victim.maxHealth));
+  }
+};
+
+/**
+ * Cinemática del X-ray (S12/S13): congela la pelea (luchadores, timer y `tick`) e ignora los
+ * inputs; solo avanza `cinematic.tick`. Al llegar a `length` aplica el 30% de la vida máxima
+ * del rival, emite `xray_end` y lo deja en el piso (o KO).
+ */
+const stepCinematic = (s: InternalState, input1: InputFrame, input2: InputFrame): MatchState => {
+  const cinematic = s.cinematic!;
+  const prevInputs = { p1: input1, p2: input2 };
+  if (cinematic.tick + 1 < cinematic.length) {
+    return withInternals(
+      { ...s, cinematic: { ...cinematic, tick: cinematic.tick + 1 }, events: emptyEvents },
+      { ...s.internals, prevInputs },
+    );
+  }
+  const f1 = cloneFighter(s.internals.f1);
+  const f2 = cloneFighter(s.internals.f2);
+  const attackerNum = cinematic.attacker;
+  const targetNum: 1 | 2 = attackerNum === 1 ? 2 : 1;
+  const attacker = attackerNum === 1 ? f1 : f2;
+  const defender = attackerNum === 1 ? f2 : f1;
+  const damage = Math.round(defender.maxHealth * XRAY_DAMAGE_RATIO);
+  defender.health = Math.max(0, defender.health - damage);
+  endXray(attacker);
+  defender.state = defender.health <= 0 ? 'ko' : 'knockdown';
+  defender.stateTicks = 0;
+  defender.hitstun = 0;
+  defender.blockstun = 0;
+  defender.comboCount = 0;
+  const base = { tick: s.tick, round: s.round };
+  const events: EngineEvent[] = [
+    {
+      ...base,
+      index: 0,
+      player: attackerNum,
+      target: targetNum,
+      type: 'xray_end',
+      damage,
+      rawDamage: damage,
+      health: defender.health,
+    },
+  ];
+  if (defender.health <= 0) {
+    events.push({
+      ...base,
+      index: 1,
+      player: targetNum,
+      target: attackerNum,
+      type: 'ko',
+      quality: 'ko',
+      damage: 0,
+      health: 0,
+    });
+  }
+  return finishTick(
+    { ...s, cinematic: null, internals: { ...s.internals, prevInputs } },
+    f1,
+    f2,
+    events,
+    s.roundTicks,
+    s.tick,
+    input1,
+    input2,
+  );
+};
+
 /** Avanza un tick con los inputs de cada jugador y devuelve el estado nuevo. */
 export const step = (state: MatchState, input1: InputFrame, input2: InputFrame): MatchState => {
   const s = internal(state);
@@ -114,6 +205,8 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   if (s.phase === 'match_over') {
     return withInternals({ ...s, events: emptyEvents }, s.internals);
   }
+
+  if (s.cinematic) return stepCinematic(s, input1, input2);
 
   const f1 = cloneFighter(s.internals.f1);
   const f2 = cloneFighter(s.internals.f2);
@@ -134,6 +227,19 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   updateFacing(f2, f1.x);
   advanceFighter(f1, defs.p1, input1, s.internals.prevInputs.p1, arena);
   advanceFighter(f2, defs.p2, input2, s.internals.prevInputs.p2, arena);
+  for (const [f, player] of [
+    [f1, 1],
+    [f2, 2],
+  ] as const) {
+    if (f.xraySignal)
+      events.push({
+        index: events.length,
+        player,
+        tick: s.tick,
+        round: s.round,
+        type: 'xray_start',
+      });
+  }
 
   resolveAttack(
     f1,
@@ -154,11 +260,44 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     events,
   );
 
+  chargeMeters(events, f1, f2);
+
+  const ctx = { tick: s.tick, round: s.round };
+  let cinematic: MatchState['cinematic'] = null;
+  if (resolveXrayOpening(f1, 1, f2, defs.p2, ctx, events) === 'hit') {
+    cinematic = { kind: 'xray', attacker: 1, tick: 0, length: XRAY_CINEMATIC_TICKS };
+  } else if (resolveXrayOpening(f2, 2, f1, defs.p1, ctx, events) === 'hit') {
+    cinematic = { kind: 'xray', attacker: 2, tick: 0, length: XRAY_CINEMATIC_TICKS };
+  }
+
   separate(f1, f2, arena);
   updateFacing(f1, f2.x);
   updateFacing(f2, f1.x);
 
-  const roundTicks = s.roundTicks + 1;
+  return finishTick(
+    { ...s, cinematic },
+    f1,
+    f2,
+    events,
+    s.roundTicks + 1,
+    s.tick + 1,
+    input1,
+    input2,
+  );
+};
+
+/** Cierre del tick: fin de round/match, snapshots y estado nuevo (S11). */
+const finishTick = (
+  s: InternalState,
+  f1: Fighter,
+  f2: Fighter,
+  events: EngineEvent[],
+  roundTicks: number,
+  nextTick: number,
+  input1: InputFrame,
+  input2: InputFrame,
+): MatchState => {
+  const { arena, defs } = s.internals;
   let phase: MatchState['phase'] = 'fighting';
   let winner: 1 | 2 | 0 | null = s.winner;
   let method: MatchResult | null = s.method;
@@ -213,7 +352,7 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   return withInternals(
     {
       ...s,
-      tick: s.tick + 1,
+      tick: nextTick,
       roundTicks,
       roundWins,
       phase,
@@ -251,11 +390,13 @@ const roundOutcome = (
 /** Reset de posiciones, vida y timer para el round siguiente (S11). */
 const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
   const { defs, startDistance } = s.internals;
-  const f1 = createFighter(defs.p1, -startDistance / 2, 1, arena);
-  const f2 = createFighter(defs.p2, startDistance / 2, -1, arena);
+  // La barra de X-ray se conserva entre rounds (S10).
+  const f1 = createFighter(defs.p1, -startDistance / 2, 1, arena, s.internals.f1.meter);
+  const f2 = createFighter(defs.p2, startDistance / 2, -1, arena, s.internals.f2.meter);
   return withInternals(
     {
       ...s,
+      cinematic: null,
       round: s.round + 1,
       roundTicks: 0,
       phase: 'fighting',

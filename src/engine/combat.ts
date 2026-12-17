@@ -5,7 +5,7 @@
  * Muta las copias internas de los luchadores que le pasa `step`; no toca definiciones ni estado global.
  */
 
-import { anyOverlap } from './boxes';
+import { anyOverlap, boxesInWorldFor } from './boxes';
 import {
   CHIP_RATIO,
   COMBO_DAMAGE_FLOOR,
@@ -14,9 +14,11 @@ import {
   GRAB_ESCAPE_WINDOW,
   GUARD_CHIP,
   GUARD_BREAK_STUN,
+  PUNISH_BLOCK_DISADVANTAGE,
   PUSHBACK_IMPULSE,
   THROW_DAMAGE,
   THROW_PUSHBACK,
+  XRAY_OPENING,
   clamp,
 } from './constants';
 import {
@@ -28,6 +30,7 @@ import {
   currentAttack,
   hitSegmentIndex,
   hurtboxesWorld,
+  interruptAttack,
   markSegmentConsumed,
   resetHitConfirm,
   strengthScale,
@@ -53,6 +56,17 @@ export interface CombatCtx {
   /** Multiplica el desgaste de guardia (0 = guardia inagotable). */
   readonly guardPressure: number;
 }
+
+/**
+ * Ventaja del atacante cuando le bloquean el golpe, en ticks: `blockstun - recovery`.
+ * Negativa = el atacante se recupera después que el que bloqueó (S7, issue #5).
+ */
+export const blockAdvantage = (attack: AttackData): number =>
+  attack.blockstun - attack.frames.recovery;
+
+/** Castigable en bloqueo: deja al atacante `PUNISH_BLOCK_DISADVANTAGE` ticks abajo o más. */
+export const isPunishableOnBlock = (attack: AttackData): boolean =>
+  blockAdvantage(attack) <= -PUNISH_BLOCK_DISADVANTAGE;
 
 /** Si la guardia bloquea el nivel del golpe: `high` no se bloquea agachado, `low` sí (S13). */
 export const blockMatchesLevel = (low: boolean, level: AttackLevel): boolean => {
@@ -180,6 +194,7 @@ const applyBlock = (
   defender.hitstun = 0;
   defender.comboCount = 0;
   if (blockIsLow(defender)) defender.guard.crouching = true;
+  attacker.chainConfirmed = true;
   pushback(attacker, defender, attack.pushback * 0.5);
   // Ventaja del atacante al bloquear: un fuerte deja más recovery propio que un ligero.
   attacker.recovery = attack.frames.recovery;
@@ -243,6 +258,7 @@ const applyHit = (
 
   defender.health = Math.max(0, defender.health - damage);
   defender.comboCount += 1;
+  attacker.chainConfirmed = true;
   const quality = defender.comboCount > 1 ? 'combo' : counter ? 'counter' : 'hit';
   defender.guard.crouching = false;
 
@@ -380,4 +396,64 @@ const resolveGrab = (
       health: 0,
     });
   }
+};
+
+/**
+ * Golpe de apertura del X-ray (S12): imbloqueable pero esquivable. Conecta si en su fase activa
+ * la hitbox toca al rival y el rival está en el piso; si la fase activa pasa sin conectar, falla.
+ * Devuelve `'hit'` o `'whiff'` el tick en que se decide, si no `null`.
+ */
+export const resolveXrayOpening = (
+  attacker: Fighter,
+  attackerNum: 1 | 2,
+  defender: Fighter,
+  defenderDef: FighterDefinition,
+  ctx: Pick<CombatCtx, 'tick' | 'round'>,
+  events: EngineEvent[],
+): 'hit' | 'whiff' | null => {
+  if (attacker.xrayTick === null || attacker.xrayResolved || attacker.state !== 'attack')
+    return null;
+  const target: 1 | 2 = attackerNum === 1 ? 2 : 1;
+  const phase = attackPhase(XRAY_OPENING.frames, attacker.xrayTick);
+  if (phase === 'startup') return null;
+  if (phase === 'active') {
+    if (!canBeHit(defender) || defender.y > 0) return null;
+    const boxes = boxesInWorldFor(
+      XRAY_OPENING.hitboxes,
+      attacker.xrayTick,
+      attacker.x,
+      attacker.y,
+      attacker.facing,
+    );
+    if (!anyOverlap(boxes, hurtboxesWorld(defender, defenderDef))) return null;
+    attacker.xrayResolved = true;
+    attacker.vx = 0;
+    interruptAttack(defender);
+    defender.state = 'hit';
+    defender.stateTicks = 0;
+    defender.vx = 0;
+    defender.hitstun = 0;
+    defender.blockstun = 0;
+    defender.comboCount = 0;
+    events.push({
+      index: events.length,
+      player: attackerNum,
+      target,
+      tick: ctx.tick,
+      round: ctx.round,
+      type: 'xray_hit',
+      health: defender.health,
+    });
+    return 'hit';
+  }
+  attacker.xrayResolved = true;
+  events.push({
+    index: events.length,
+    player: attackerNum,
+    target,
+    tick: ctx.tick,
+    round: ctx.round,
+    type: 'xray_whiff',
+  });
+  return 'whiff';
 };
