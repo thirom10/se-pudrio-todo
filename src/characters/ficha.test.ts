@@ -446,3 +446,57 @@ describe('fichaAFighter', () => {
     }
   });
 });
+
+describe('especial.entrada (issue #7)', () => {
+  it('fichaAFighter pasa la secuencia al motor como specialInput', () => {
+    const f = base();
+    f.especial = { ...f.especial, entrada: { motion: ['down', 'forward'], button: 'punch' } };
+    expect(fichaAFighter(f).specialInput).toEqual({ motion: ['down', 'forward'], button: 'punch' });
+    expect(fichaAFighter(base()).specialInput).toBeUndefined();
+  });
+
+  it('valida direcciones y botón de la entrada', () => {
+    const f = base();
+    f.especial = { ...f.especial, entrada: { motion: [], button: 'punch' } };
+    expect(hayError(validarFicha(f), 'entrada')).toBe(true);
+    const g = base();
+    g.especial = {
+      ...g.especial,
+      entrada: { motion: ['down', 'diagonal' as never], button: 'pata' as never },
+    };
+    const errores = validarFicha(g);
+    expect(hayError(errores, 'entrada', 'diagonal')).toBe(true);
+    expect(hayError(errores, 'entrada', 'pata')).toBe(true);
+  });
+
+  it('ataque() pasa el avance (advance) al frame data', () => {
+    const a = ataque({
+      startup: 5,
+      active: 3,
+      recovery: 9,
+      damage: 5,
+      pushback: 0.5,
+      hitstun: 10,
+      blockstun: 8,
+      advance: 0.08,
+      hitbox: { x: 0, y: 0, w: 1, h: 1 },
+    });
+    expect(a.advance).toBe(0.08);
+  });
+
+  it('Thiago: embestida ↓ → + puño que avanza, tira y es castigable; Juan: barrida baja ↓ → + patada', () => {
+    const thiago = obtenerPersonaje('thiago')!;
+    const juan = obtenerPersonaje('juan')!;
+    expect(thiago.especial.entrada).toEqual({ motion: ['down', 'forward'], button: 'punch' });
+    expect(juan.especial.entrada).toEqual({ motion: ['down', 'forward'], button: 'kick' });
+    const embestida = ataqueDelEspecial(thiago);
+    expect(embestida.advance).toBeGreaterThan(0);
+    expect(embestida.knockdown).toBe(true);
+    expect(isPunishableOnBlock(embestida)).toBe(true);
+    const barrida = ataqueDelEspecial(juan);
+    expect(barrida.level).toBe('low');
+    expect(barrida.knockdown).toBe(true);
+    expect(barrida.advance).toBeGreaterThan(0);
+    expect(barrida.frames.startup).toBeLessThan(embestida.frames.startup);
+  });
+});

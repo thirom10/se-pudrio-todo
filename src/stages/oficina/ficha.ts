@@ -26,6 +26,12 @@ const ficha: FichaEscenario = {
   camera: { x: 0, y: 1.65, z: 6 },
   // El pasillo libre de docs/ARTE.md: la pelea ocurre entre X = -5 y X = 5.
   limites: { xMin: -5, xMax: 5 },
+  // Respaldo de los prop_* (los objetos de los escritorios del prototipo), lejos de los spawns.
+  props: [
+    { nombre: 'monitor', x: -3.2 },
+    { nombre: 'silla', x: 3.4 },
+    { nombre: 'taza', x: 4.3 },
+  ],
 };
 
 export default definirEscenario(ficha);

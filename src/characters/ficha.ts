@@ -12,8 +12,20 @@ import type {
   Box,
   FighterDefinition,
   FrameBox,
+  MotionDirection,
   SpecialInput,
 } from '../engine/types';
+
+/** Direcciones y botones válidos de `especial.entrada`. */
+const DIRECCIONES: readonly MotionDirection[] = [
+  'down',
+  'forward',
+  'back',
+  'up',
+  'down-forward',
+  'down-back',
+];
+const BOTONES = ['punchLight', 'punchHeavy', 'kickLight', 'kickHeavy', 'punch', 'kick'] as const;
 
 /** Las ocho ranuras de ataque del motor, en el orden en que se leen en la ficha. */
 export const RANURAS = [
@@ -144,6 +156,8 @@ export interface OpcionesAtaque {
   /** Varias cajas con su ventana; si está, reemplaza a `hitbox`. */
   hitboxes?: readonly FrameBox[];
   hurtboxes?: readonly FrameBox[];
+  /** Avance hacia adelante en m/tick durante startup y activo (embestidas, barridas). */
+  advance?: number;
 }
 
 /**
@@ -165,11 +179,12 @@ export function ataque(o: OpcionesAtaque): AttackData {
     heavy: o.heavy ?? false,
     hitboxes,
   };
-  return o.knockdown || o.hurtboxes
+  return o.knockdown || o.hurtboxes || o.advance
     ? {
         ...datos,
         ...(o.knockdown ? { knockdown: true } : {}),
         ...(o.hurtboxes ? { hurtboxes: o.hurtboxes } : {}),
+        ...(o.advance ? { advance: o.advance } : {}),
       }
     : datos;
 }
@@ -193,6 +208,7 @@ export function fichaAFighter(ficha: Ficha): FighterDefinition {
     },
     attacks: ficha.ataques,
     ...(ficha.cadenas ? { chains: ficha.cadenas } : {}),
+    ...(ficha.especial?.entrada ? { specialInput: ficha.especial.entrada } : {}),
   };
 }
 
@@ -411,6 +427,19 @@ function validarEspecial(ficha: Ficha, errores: string[]): void {
     errores.push(`el especial usa una ranura desconocida: ${e.ranura}`);
   }
   if (e.datos) validarAtaque('especial', e.datos, errores);
+  if (e.entrada) validarEntrada(e.entrada, errores);
+}
+
+function validarEntrada(entrada: SpecialInput, errores: string[]): void {
+  const pasos = Array.isArray(entrada.motion) ? entrada.motion : [];
+  if (pasos.length === 0)
+    errores.push('especial.entrada: la secuencia necesita al menos una dirección');
+  for (const paso of pasos) {
+    if (!DIRECCIONES.includes(paso))
+      errores.push(`especial.entrada: dirección desconocida «${paso}» (${DIRECCIONES.join(', ')})`);
+  }
+  if (!(BOTONES as readonly string[]).includes(entrada.button))
+    errores.push(`especial.entrada: botón desconocido «${entrada.button}» (${BOTONES.join(', ')})`);
 }
 
 /**

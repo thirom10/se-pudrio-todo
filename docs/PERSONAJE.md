@@ -34,7 +34,7 @@ Todo va tipado por `Ficha` en `src/characters/ficha.ts`. Las unidades son las de
 | `rol` | Una línea de quién es, para la selección y los finales. |
 | `stats` | `velocidad`, `fuerza`, `aguante`, enteros de **1 a 10** (5 es el promedio). |
 | `ataques` | Las ocho ranuras del motor, con su frame data. |
-| `especial` | Nombre, descripción y qué ranura usa; si querés, su frame data propio en `datos` (lo lee `ataqueDelEspecial`, si no toma el de `ataques[ranura]`). |
+| `especial` | Nombre, descripción y qué ranura usa; si querés, su frame data propio en `datos` (lo lee `ataqueDelEspecial`, si no toma el de `ataques[ranura]`). `entrada` es la secuencia que lo dispara (ver abajo). |
 | `xray` | Nombre, descripción y las animaciones `xray_*` en orden. `daño` es opcional y se ignora: el X-ray hace siempre el 30% de la vida máxima del rival. |
 | `cadenas` | Opcional. A qué ranuras cancela cada ataque al conectar; reemplaza la tabla default del motor por ranura (ver `src/engine/README.md`). |
 | `frases` | `intro`, `victoria`, `derrota`, `golpe` (y `especial` opcional): arrays de strings. |
@@ -45,6 +45,32 @@ Todo va tipado por `Ficha` en `src/characters/ficha.ts`. Las unidades son las de
 
 Los `stats` van al motor así: `velocidad → speed`, `fuerza → strength`, `aguante → stamina`.
 `fichaAFighter(ficha)` hace esa traducción; el resto de la ficha lo consume la UI y las cinemáticas.
+
+## La entrada del especial
+
+`especial.entrada` dice qué secuencia dispara la ranura `special`, con direcciones **relativas a
+hacia dónde mira** el personaje (`forward` = hacia el rival):
+
+```ts
+especial: {
+  nombre: 'Embestida con el hombro',
+  descripcion: 'Baja el hombro y se lleva puesto al rival.',
+  ranura: 'special',
+  entrada: { motion: ['down', 'forward'], button: 'punch' }, // ↓ → + puño
+},
+```
+
+- Direcciones: `down`, `forward`, `back`, `up`, `down-forward`, `down-back`. Las diagonales del
+  joystick cuentan para las rectas (↓ ↘ → vale como ↓ →).
+- Botón: `punch` (J o K), `kick` (U o I), o uno exacto: `punchLight`, `punchHeavy`, `kickLight`,
+  `kickHeavy`.
+- Hay tolerancia: cada paso hasta 10 ticks después del anterior y el botón hasta 6 ticks después
+  del último paso. La validación rechaza direcciones o botones que no existen.
+- Si el especial tiene que avanzar (una embestida, una barrida), poné `advance` en su frame data:
+  metros por tick que avanza durante el startup y la fase activa.
+
+Thiago: embestida con el hombro (↓ → + puño, avanza, tira, castigable en bloqueo). Juan: barrida
+rápida (↓ → + patada, baja, rápida, tira).
 
 ## Frame data de un ataque
 
@@ -166,6 +192,23 @@ posiciones del mundo del modelo y avisa por escrito qué empty faltó. Como Blen
 
 El pasillo de pelea va de **X = -5 a X = 5** sobre Y = 0 ([ARTE.md](ARTE.md)), y la validación
 rechaza spawns afuera de ese rango.
+
+### Objetos tirables
+
+Los empties `prop_<nombre>` del `.glb` son objetos que se levantan y se tiran con H. Mientras no
+haya modelo, la ficha trae el respaldo en `props` (nombre y X dentro del pasillo):
+
+```ts
+props: [
+  { nombre: 'monitor', x: -3.2 },
+  { nombre: 'silla', x: 3.4 },
+  { nombre: 'taza', x: 4.3 },
+],
+```
+
+`propsParaMotor(ficha, lectura.props)` (en `src/stages/fichaEscenario.ts`) devuelve la lista que
+va a `createMatch(..., { props })`: usa los `prop_*` del modelo y, si no hay ninguno, los de la
+ficha. Conviene dejarlos lejos de los spawns para que no aparezcan bajo los pies de nadie.
 
 ## Checklist antes de commit
 

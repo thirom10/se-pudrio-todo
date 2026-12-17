@@ -98,22 +98,26 @@ const ficha: Ficha = {
       hitbox: { x: 0.2, y: 1.1, w: 0.5, h: 0.7 },
     }),
     special: ataque({
-      // Patada giratoria del prototipo: la más lenta y la que más empuja.
-      startup: 15,
+      // Barrida rápida: baja (se bloquea agachado), sale rápido, se desliza y tira.
+      startup: 7,
       active: 5,
-      recovery: 24,
-      damage: 13,
-      pushback: 3.0,
-      hitstun: 24,
-      blockstun: 17,
-      heavy: true,
-      hitbox: { x: 0.35, y: 1.1, w: 1.0, h: 0.5 },
+      recovery: 20,
+      damage: 9,
+      pushback: 1.2,
+      hitstun: 22,
+      blockstun: 9,
+      level: 'low',
+      knockdown: true,
+      advance: 0.07,
+      hitbox: { x: 0.3, y: 0.05, w: 1.1, h: 0.4 },
     }),
   },
   especial: {
-    nombre: 'Patada giratoria',
-    descripcion: 'Gira sobre un pie y lo baja de un zapatazo.',
+    nombre: 'Barrida rápida',
+    descripcion: 'Se tira al piso y le barre los tobillos antes de que termine el deploy.',
     ranura: 'special',
+    // ↓ → + patada (U o I).
+    entrada: { motion: ['down', 'forward'], button: 'kick' },
   },
   xray: {
     nombre: 'Lluvia de piñas + bolsa de papas',
