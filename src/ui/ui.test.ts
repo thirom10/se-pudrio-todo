@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import { NEUTRAL_INPUT } from '../engine/types';
+import type { FighterSnapshot, MatchState } from '../engine/types';
+import { createMatch } from '../engine/match';
+import { fichaAFighter } from '../characters/ficha';
+import { obtenerPersonaje, personajesJugables } from '../characters/registro';
+import { MAX_TICKS_POR_FRAME, PASO, avanzar } from './loop';
+import { crearTeclado } from './teclado';
+import { crearRival } from './rival';
+import { ESTADO_INICIAL, elegirRival, siguiente } from './flujo';
+import { comboDe, porcentajeBarra, porcentajeVida, segundosRestantes } from './hud';
+import { crearPartida, tickPartida } from './partida';
+import { armarGuion, lineaEn } from './intro';
+import { useGameStore } from './store';
+
+function partidaDePrueba(): MatchState {
+  const thiago = obtenerPersonaje('thiago')!;
+  const juan = obtenerPersonaje('juan')!;
+  return createMatch({ p1: fichaAFighter(thiago), p2: fichaAFighter(juan) });
+}
+
+describe('loop de paso fijo', () => {
+  it('acumula tiempo y devuelve ticks enteros de 1/60', () => {
+    expect(avanzar(0, PASO * 0.5)).toEqual({ ticks: 0, acumulado: PASO * 0.5 });
+    const r = avanzar(PASO * 0.5, PASO * 0.6);
+    expect(r.ticks).toBe(1);
+    expect(r.acumulado).toBeCloseTo(PASO * 0.1, 10);
+    expect(avanzar(0, PASO * 3).ticks).toBe(3);
+  });
+
+  it('limita los ticks por frame y descarta el atraso (sin espiral de muerte)', () => {
+    const r = avanzar(0, 2);
+    expect(r.ticks).toBe(MAX_TICKS_POR_FRAME);
+    expect(r.acumulado).toBe(0);
+  });
+
+  it('ignora dt negativos o no finitos', () => {
+    expect(avanzar(0.001, -1)).toEqual({ ticks: 0, acumulado: 0.001 });
+    expect(avanzar(0.001, Number.NaN)).toEqual({ ticks: 0, acumulado: 0.001 });
+  });
+});
+
+describe('teclado', () => {
+  it('convierte las teclas apretadas en InputFrame y las suelta con keyup', () => {
+    const t = crearTeclado();
+    t.abajo('KeyD');
+    t.abajo('KeyJ');
+    expect(t.input()).toEqual({ ...NEUTRAL_INPUT, right: true, punchLight: true });
+    t.arriba('KeyJ');
+    expect(t.input()).toEqual({ ...NEUTRAL_INPUT, right: true });
+  });
+
+  it('limpia todo al perder el foco', () => {
+    const t = crearTeclado();
+    t.abajo('KeyA');
+    t.abajo('KeyL');
+    t.limpiar();
+    expect(t.input()).toEqual(NEUTRAL_INPUT);
+  });
+
+  it('ignora teclas que no son del mapa', () => {
+    const t = crearTeclado();
+    t.abajo('Escape');
+    expect(t.input()).toEqual(NEUTRAL_INPUT);
+  });
+});
+
+describe('rival provisorio', () => {
+  it('camina hacia el jugador cuando está lejos', () => {
+    const rival = crearRival('normal');
+    const estado = partidaDePrueba();
+    const lejos = { ...estado, p1: { ...estado.p1, x: -4 } };
+    const input = rival(lejos, 2);
+    expect(input.left).toBe(true);
+    expect(input.right).toBe(false);
+  });
+
+  it('tira puño liviano cada ~40 ticks con flanco de subida', () => {
+    const rival = crearRival('normal');
+    const estado = partidaDePrueba();
+    const cerca = { ...estado, p1: { ...estado.p1, x: 0.4 }, p2: { ...estado.p2, x: 1.2 } };
+    const puños: number[] = [];
+    let previo = false;
+    for (let i = 0; i < 120; i++) {
+      const input = rival(cerca, 2);
+      if (input.punchLight && !previo) puños.push(i);
+      // Nunca lo mantiene apretado dos ticks seguidos.
+      expect(input.punchLight && previo).toBe(false);
+      previo = input.punchLight;
+    }
+    expect(puños.length).toBe(3);
+    expect(puños[1]! - puños[0]!).toBe(40);
+  });
+});
+
+describe('flujo de pantallas', () => {
+  it('menú → selección → intro → pelea → resultado → menú', () => {
+    let e = ESTADO_INICIAL;
+    expect(e.pantalla).toBe('menu');
+    e = siguiente(e, { tipo: 'jugar' });
+    expect(e.pantalla).toBe('seleccion');
+    e = siguiente(e, { tipo: 'elegir', p1: 'thiago', p2: 'juan' });
+    expect(e).toMatchObject({ pantalla: 'intro', p1: 'thiago', p2: 'juan' });
+    e = siguiente(e, { tipo: 'introTerminada' });
+    expect(e.pantalla).toBe('pelea');
+    e = siguiente(e, { tipo: 'finPartida', ganador: 2 });
+    expect(e).toMatchObject({ pantalla: 'resultado', ganador: 2 });
+    e = siguiente(e, { tipo: 'volver' });
+    expect(e).toEqual(ESTADO_INICIAL);
+  });
+
+  it('ignora acciones que no corresponden a la pantalla', () => {
+    expect(siguiente(ESTADO_INICIAL, { tipo: 'introTerminada' })).toBe(ESTADO_INICIAL);
+    expect(siguiente(ESTADO_INICIAL, { tipo: 'finPartida', ganador: 1 })).toBe(ESTADO_INICIAL);
+  });
+
+  it('el rival es el otro jugable, o uno al azar si hay varios', () => {
+    expect(elegirRival(['juan', 'thiago'], 'thiago', () => 0)).toBe('juan');
+    expect(elegirRival(['a', 'b', 'c'], 'a', () => 0.99)).toBe('c');
+    expect(elegirRival(['solo'], 'solo', () => 0)).toBe('solo');
+  });
+
+  it('el store aplica el flujo y la pausa', () => {
+    const s = useGameStore;
+    s.getState().reiniciar();
+    s.getState().despachar({ tipo: 'jugar' });
+    expect(s.getState().flujo.pantalla).toBe('seleccion');
+    s.getState().alternarPausa();
+    expect(s.getState().pausado).toBe(true);
+    s.getState().despachar({ tipo: 'volver' });
+    expect(s.getState().flujo.pantalla).toBe('menu');
+    expect(s.getState().pausado).toBe(false);
+  });
+});
+
+describe('derivaciones del HUD', () => {
+  const snap = { health: 45, maxHealth: 90 } as FighterSnapshot;
+  it('vida en porcentaje, acotada', () => {
+    expect(porcentajeVida(snap)).toBe(50);
+    expect(porcentajeVida({ ...snap, health: -3 })).toBe(0);
+  });
+  it('barra de X-ray en porcentaje, 0 si falta', () => {
+    expect(porcentajeBarra(snap)).toBe(0);
+    expect(porcentajeBarra({ ...snap, meter: 0.37 })).toBe(37);
+    expect(porcentajeBarra({ ...snap, meter: 1.4 })).toBe(100);
+  });
+  it('segundos restantes redondeados hacia arriba', () => {
+    const m = partidaDePrueba();
+    expect(segundosRestantes(m)).toBe(99);
+    expect(segundosRestantes({ ...m, roundTicks: 61 })).toBe(98);
+  });
+  it('combo del atacante = golpes recibidos seguidos del rival', () => {
+    const m = partidaDePrueba();
+    expect(comboDe(m, 1)).toBe(0);
+    expect(comboDe({ ...m, p2: { ...m.p2, comboCount: 3 } }, 1)).toBe(3);
+    expect(comboDe({ ...m, p2: { ...m.p2, comboCount: 1 } }, 1)).toBe(0);
+  });
+});
+
+describe('partida (rounds y carteles)', () => {
+  it('arranca con ROUND 1 congelado y después ¡A PELEAR!', () => {
+    let p = crearPartida(partidaDePrueba());
+    expect(p.cartel).toBe('ROUND 1');
+    const tick0 = p.match.tick;
+    p = tickPartida(p, NEUTRAL_INPUT, NEUTRAL_INPUT);
+    expect(p.match.tick).toBe(tick0);
+    while (p.espera > 0) p = tickPartida(p, NEUTRAL_INPUT, NEUTRAL_INPUT);
+    expect(p.cartel).toBe('¡A PELEAR!');
+    p = tickPartida(p, NEUTRAL_INPUT, NEUTRAL_INPUT);
+    expect(p.match.tick).toBe(tick0 + 1);
+  });
+
+  it('muestra TIEMPO al terminar el reloj y termina la partida', () => {
+    const base = createMatch(
+      {
+        p1: fichaAFighter(obtenerPersonaje('thiago')!),
+        p2: fichaAFighter(obtenerPersonaje('juan')!),
+      },
+      { roundSeconds: 0.1 },
+    );
+    let p = crearPartida(base);
+    const carteles = new Set<string>();
+    for (let i = 0; i < 2000 && !p.terminada; i++) {
+      p = tickPartida(p, NEUTRAL_INPUT, NEUTRAL_INPUT);
+      if (p.cartel) carteles.add(p.cartel);
+    }
+    expect(carteles.has('TIEMPO')).toBe(true);
+    expect(carteles.has('ROUND 2')).toBe(true);
+    expect(p.terminada).toBe(true);
+    expect(p.match.phase).toBe('match_over');
+  });
+});
+
+describe('cinemática de entrada', () => {
+  it('intercala las frases de intro de los dos y cierra con ¡A PELEAR!', () => {
+    const thiago = obtenerPersonaje('thiago')!;
+    const juan = obtenerPersonaje('juan')!;
+    const guion = armarGuion(thiago, juan);
+    const hablantes = guion.lineas.map((l) => l.hablante);
+    expect(hablantes.slice(0, 2)).toEqual([1, 2]);
+    expect(guion.lineas[0]!.texto).toBe(thiago.frases.intro[0]);
+    expect(guion.lineas[1]!.texto).toBe(juan.frases.intro[0]);
+    const ultima = guion.lineas[guion.lineas.length - 1]!;
+    expect(ultima.texto).toBe('¡A PELEAR!');
+    expect(lineaEn(guion, guion.duracion + 1)).toBeNull();
+    expect(lineaEn(guion, guion.lineas[1]!.desde)?.texto).toBe(juan.frases.intro[0]);
+  });
+
+  it('las fichas jugables existen', () => {
+    expect(personajesJugables.map((f) => f.id)).toEqual(['juan', 'thiago']);
+  });
+});

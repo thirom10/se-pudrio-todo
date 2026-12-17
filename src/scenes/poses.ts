@@ -1,0 +1,258 @@
+/**
+ * Poses procedurales del modelo de bloques (portadas del prototipo): rotaciones por
+ * articulación según el estado del motor, la ranura de ataque y su fase (startup/activo).
+ * Puro: no toca Three, solo devuelve números.
+ */
+import type { Ficha } from '../characters/ficha';
+import type { FighterSnapshot } from '../engine/types';
+
+export const ARTICULACIONES = [
+  'lS',
+  'lE',
+  'rS',
+  'rE',
+  'lH',
+  'lK',
+  'rH',
+  'rK',
+  'torso',
+  'head',
+] as const;
+export type Articulacion = (typeof ARTICULACIONES)[number];
+export type Rot = readonly [number, number?, number?];
+
+export interface Pose extends Partial<Record<Articulacion, Rot>> {
+  /** Desplazamiento de la cadera (agacharse). */
+  hy?: number;
+  /** Acostado en el piso. */
+  lie?: boolean;
+  /** Boca abierta. */
+  open?: boolean;
+}
+
+/** Poses fuera de pelea: cinemáticas y finales. */
+export type PoseEscena =
+  'stand' | 'sit' | 'point' | 'shout' | 'win' | 'hug' | 'wave' | 'stroll' | 'ko';
+
+const GUARD: Pose = { lS: [-1.1, 0, 0.3], lE: [-1.9], rS: [-1, 0, -0.3], rE: [-2] };
+const STANCE: Pose = { lH: [-0.35, 0, 0.06], lK: [0.35], rH: [0.3, 0, -0.06], rK: [0.3] };
+const SIT: Pose = {
+  hy: -0.45,
+  lH: [-1.57, 0, 0.08],
+  lK: [1.57],
+  rH: [-1.57, 0, -0.08],
+  rK: [1.57],
+};
+const CROUCH: Pose = {
+  hy: -0.46,
+  lH: [-1.25, 0, 0.12],
+  lK: [2.05],
+  rH: [-0.55, 0, -0.12],
+  rK: [1.7],
+  torso: [0.3],
+  head: [-0.2],
+};
+const LIE: Pose = {
+  lS: [-2.8, 0, 0.7],
+  rS: [-2.8, 0, -0.7],
+  lE: [-0.3],
+  rE: [-0.3],
+  head: [-0.3],
+  lH: [-0.25, 0, 0.2],
+  rH: [0.1, 0, -0.2],
+  lK: [0.4],
+  lie: true,
+};
+const DOWN: Pose = { lS: [0.02, 0, 0.12], rS: [0.02, 0, -0.12], lE: [-0.15], rE: [-0.15] };
+const BLOCK: Pose = { lS: [-1.45, 0, 0.45], lE: [-2.35], rS: [-1.45, 0, -0.45], rE: [-2.35] };
+
+function caminar(fase: number, guardia: boolean): Pose {
+  const w = Math.sin(fase) * 0.45;
+  return {
+    ...(guardia
+      ? GUARD
+      : { lS: [-w * 0.8, 0, 0.1], rS: [w * 0.8, 0, -0.1], lE: [-0.25], rE: [-0.25] }),
+    lH: [-0.3 + w, 0, 0.05],
+    lK: [0.3 + Math.max(0, -w) * 0.9],
+    rH: [0.2 - w, 0, -0.05],
+    rK: [0.3 + Math.max(0, w) * 0.9],
+    hy: -0.05 + Math.abs(Math.cos(fase)) * 0.02,
+    torso: [0.1],
+  };
+}
+
+/** Pose de ataque: `wind` en startup, `act` en la fase activa (+4 ticks para que se lea). */
+function poseAtaque(s: FighterSnapshot, ficha: Ficha | undefined): Pose {
+  const slot = s.attackSlot;
+  const frames =
+    slot && ficha ? ficha.ataques[slot].frames : { startup: 8, active: 4, recovery: 10 };
+  const wind = s.attackTick < frames.startup;
+  const act = !wind && s.attackTick < frames.startup + frames.active + 4;
+  const P: Pose = { ...GUARD, ...STANCE, hy: -0.06, torso: [0.1] };
+  switch (slot) {
+    case 'punch_light':
+      return wind
+        ? { ...P, rS: [-1.25, 0, -0.15], rE: [-1.7], torso: [0.1, -0.2] }
+        : act
+          ? { ...P, rS: [-1.58, 0, 0.04], rE: [-0.05], torso: [0.15, 0.45] }
+          : P;
+    case 'punch_heavy':
+      return wind
+        ? { ...P, lS: [-0.9, 0, 1], lE: [-1.3], torso: [0.1, 0.5] }
+        : act
+          ? { ...P, lS: [-1.58, 0, -0.04], lE: [-0.05], torso: [0.15, -0.6], hy: -0.1 }
+          : P;
+    case 'kick_light':
+      return wind
+        ? { ...P, rH: [-0.9], rK: [1.4], lK: [0.25], torso: [-0.1] }
+        : act
+          ? { ...P, rH: [-1.55], rK: [0.05], lH: [0.15], lK: [0.15], torso: [-0.32] }
+          : P;
+    case 'kick_heavy':
+    case 'special':
+      return wind
+        ? { ...P, rH: [-1.1], rK: [1.6], torso: [-0.15] }
+        : act
+          ? { ...P, rH: [-2.1, 0, -0.1], rK: [0], lH: [0.2], lK: [0.1], torso: [-0.5], head: [0.3] }
+          : P;
+    case 'crouch_punch':
+      return wind
+        ? { ...GUARD, ...CROUCH, rS: [-0.3, 0, -0.25], rE: [-0.5] }
+        : act
+          ? { ...P, rS: [-2.75, 0, -0.1], rE: [-0.5], torso: [-0.2, 0.45], hy: 0.03 }
+          : { ...GUARD, ...CROUCH };
+    case 'crouch_kick': {
+      const base: Pose = { ...GUARD, ...CROUCH, hy: -0.5, torso: [0.55] };
+      return act
+        ? { ...base, rH: [-1.5, 0, -0.5], rK: [0], lK: [2.2], lH: [-1.15, 0, 0.12] }
+        : base;
+    }
+    case 'grab':
+      return wind || act
+        ? {
+            ...STANCE,
+            lS: [-1.5, 0, 0.1],
+            rS: [-1.5, 0, -0.1],
+            lE: [-0.2],
+            rE: [-0.2],
+            torso: [0.25],
+          }
+        : P;
+    default:
+      return P;
+  }
+}
+
+/** Pose de pelea a partir del snapshot del motor. `t` en segundos, para el balanceo. */
+export function poseDe(s: FighterSnapshot, ficha: Ficha | undefined, t: number): Pose {
+  switch (s.state) {
+    case 'attack':
+      return s.airborne ? { ...poseAtaque(s, ficha), lH: [-1], lK: [1.4] } : poseAtaque(s, ficha);
+    case 'walk':
+      return caminar(s.x * 6 * s.facing, true);
+    case 'crouch':
+      return { ...GUARD, ...CROUCH };
+    case 'jump':
+      return { ...GUARD, lH: [-1], lK: [1.5], rH: [-0.4], rK: [1.1], torso: [0.15] };
+    case 'block':
+      return s.guard.crouching
+        ? { ...CROUCH, ...BLOCK, torso: [0.4], head: [0.1] }
+        : { ...BLOCK, ...STANCE, lK: [0.6], rK: [0.6], hy: -0.14, torso: [0.25], head: [0.25] };
+    case 'hit':
+      return {
+        lS: [-0.4, 0, 0.8],
+        lE: [-0.6],
+        rS: [-0.4, 0, -0.8],
+        rE: [-0.6],
+        torso: [-0.42],
+        head: [-0.45],
+        lH: [-0.1, 0, 0.05],
+        rH: [0.25, 0, -0.05],
+        rK: [0.4],
+        hy: -0.04,
+        open: true,
+      };
+    case 'knockdown':
+    case 'ko':
+      return { ...LIE, open: true };
+    case 'getup':
+      return { ...GUARD, ...CROUCH };
+    case 'idle':
+    default:
+      return {
+        ...GUARD,
+        ...STANCE,
+        torso: [0.08],
+        head: [-0.05],
+        hy: -0.06 + Math.sin(t * 5) * 0.015,
+      };
+  }
+}
+
+/** Poses de cinemática (intro y finales). */
+export function poseEscena(p: PoseEscena, t: number): Pose {
+  const br = Math.sin(t * 3.5) * 0.012;
+  switch (p) {
+    case 'sit':
+      return {
+        ...SIT,
+        torso: [0.12],
+        head: [0.18],
+        lS: [-0.72 + Math.sin(t * 21) * 0.07, 0, 0.1],
+        lE: [-0.95],
+        rS: [-0.72 + Math.sin(t * 24 + 1) * 0.07, 0, -0.1],
+        rE: [-0.95],
+      };
+    case 'point':
+      return {
+        rS: [-1.55, 0, -0.05],
+        rE: [-0.05],
+        lS: [-0.2, 0, 0.5],
+        lE: [-1.9],
+        torso: [-0.08, 0.25],
+        head: [-0.1 + Math.sin(t * 8) * 0.06],
+        open: true,
+      };
+    case 'shout': {
+      const k = Math.sin(t * 16) * 0.15;
+      return {
+        lS: [-0.9 + k, 0, 0.9],
+        lE: [-0.7],
+        rS: [-0.9 - k, 0, -0.9],
+        rE: [-0.7],
+        torso: [-0.15],
+        head: [-0.25 + Math.sin(t * 9) * 0.08],
+        open: true,
+      };
+    }
+    case 'win':
+      return {
+        lS: [-2.9, 0, 0.25],
+        lE: [-0.3],
+        rS: [-2.9, 0, -0.25],
+        rE: [-0.3],
+        torso: [-0.15],
+        head: [-0.2],
+        hy: Math.abs(Math.sin(t * 6)) * 0.04,
+      };
+    case 'hug':
+      return {
+        lS: [-1.35, 0, 0.05],
+        lE: [-0.2, 0, -1.25],
+        rS: [-1.35, 0, -0.05],
+        rE: [-0.2, 0, 1.25],
+        torso: [0.08],
+        head: [0.1],
+        hy: br,
+      };
+    case 'wave':
+      return { ...DOWN, rS: [-2.8, 0, -0.35], rE: [-0.4 + Math.sin(t * 10) * 0.45], hy: br };
+    case 'stroll':
+      return caminar(t * 8, false);
+    case 'ko':
+      return LIE;
+    case 'stand':
+    default:
+      return { ...DOWN, hy: br };
+  }
+}

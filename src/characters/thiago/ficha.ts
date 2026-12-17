@@ -120,7 +120,12 @@ const ficha: Ficha = {
     daño: 46,
   },
   frases: {
-    intro: ['¿Qué pasó? ¡Se cayó producción!', '¡Se terminó la daily!'],
+    // Orden de la cinemática de la oficina (prototipo): se intercalan con las de Juan.
+    intro: [
+      '¿Qué pasó? ¡Se cayó producción!',
+      '¿¡Mi commit!? ¡Vos pusheaste directo a main sin revisar nada!',
+      '¡Se terminó la daily!',
+    ],
     victoria: ['¡Tomá, para que dejes de joder, asmático!', '¡Ahhh! Ahora voy por unas trans.'],
     derrota: ['Fue el deploy de anoche, no yo.'],
     golpe: ['¡Tomá!', 'Andá a trabajar.'],
@@ -128,8 +133,8 @@ const ficha: Ficha = {
   },
   final: {
     texto:
-      'Thiago levanta el barril vacío, brindo con nadie en particular y sale caminando hacia la máquina de café. ' +
-      'Production sigue caído; le importa más la cerveza.',
+      'Thiago levanta el barril vacío, brinda con nadie en particular y sale caminando hacia la máquina de café. ' +
+      'Producción sigue caída; le importa más la cerveza.',
   },
   colores: {
     primario: '#16161a',

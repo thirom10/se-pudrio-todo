@@ -123,8 +123,10 @@ const ficha: Ficha = {
     daño: 42,
   },
   frases: {
+    // Orden de la cinemática de la oficina (prototipo): se intercalan con las de Thiago.
     intro: [
       'A mí no me mires. Fue tu commit de anoche.',
+      '¡Por lo menos mi código compila!',
       '¡Vení, que te hago un refactor de cara!',
     ],
     victoria: ['¡Tomá, gato de leche! Nadie se mete con mi Linux ni con mi boliviana.'],

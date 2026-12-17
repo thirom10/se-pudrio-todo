@@ -1,15 +1,63 @@
+/**
+ * Estado compartido entre el loop, el HUD y la escena 3D (Zustand).
+ * El flujo de pantallas es el reductor de `flujo.ts`; la partida la publica el loop.
+ */
 import { create } from 'zustand';
+import { ESTADO_INICIAL, siguiente } from './flujo';
+import type { Accion, EstadoFlujo } from './flujo';
+import type { Partida } from './partida';
+import type { EngineEvent } from '../engine/types';
 
-/** Pantallas del juego. Por ahora solo existe la de inicio. */
-export type Screen = 'inicio';
-
-interface GameStore {
-  screen: Screen;
-  setScreen: (screen: Screen) => void;
+export interface EventoVisto {
+  /** Correlativo, para que la escena y el audio sepan qué ya procesaron. */
+  id: number;
+  ev: EngineEvent;
 }
 
-/** Estado compartido entre el motor y la UI (vida, barras, rounds…). */
+interface GameStore {
+  flujo: EstadoFlujo;
+  pausado: boolean;
+  /** `performance.now()` del arranque de la intro; la usan el subtítulo y la cámara. */
+  introDesde: number;
+  partida: Partida | null;
+  /** Últimos eventos del motor (se acumulan aunque haya varios ticks por frame). */
+  eventos: EventoVisto[];
+  despachar: (accion: Accion) => void;
+  alternarPausa: () => void;
+  publicar: (partida: Partida, nuevos: readonly EngineEvent[]) => void;
+  reiniciar: () => void;
+}
+
+const MAX_EVENTOS = 32;
+let correlativo = 0;
+
 export const useGameStore = create<GameStore>((set) => ({
-  screen: 'inicio',
-  setScreen: (screen) => set({ screen }),
+  flujo: ESTADO_INICIAL,
+  pausado: false,
+  introDesde: 0,
+  partida: null,
+  eventos: [],
+  despachar: (accion) =>
+    set((s) => {
+      const flujo = siguiente(s.flujo, accion);
+      if (flujo === s.flujo) return s;
+      // La partida se conserva en `resultado` (para mostrar cómo terminó) y se tira al volver.
+      const limpiar = flujo.pantalla === 'menu' || flujo.pantalla === 'seleccion';
+      return {
+        flujo,
+        pausado: false,
+        ...(limpiar ? { partida: null, eventos: [] } : {}),
+        ...(flujo.pantalla === 'intro' ? { introDesde: performance.now() } : {}),
+      };
+    }),
+  alternarPausa: () => set((s) => ({ pausado: !s.pausado })),
+  publicar: (partida, nuevos) =>
+    set((s) => ({
+      partida,
+      eventos:
+        nuevos.length === 0
+          ? s.eventos
+          : [...s.eventos, ...nuevos.map((ev) => ({ id: ++correlativo, ev }))].slice(-MAX_EVENTOS),
+    })),
+  reiniciar: () => set({ flujo: ESTADO_INICIAL, pausado: false, partida: null, eventos: [] }),
 }));
