@@ -89,11 +89,28 @@ export interface FighterStats {
   readonly agility?: number;
 }
 
+/** Dirección de una secuencia de entrada, relativa a hacia dónde mira el luchador. */
+export type MotionDirection = 'down' | 'forward' | 'back' | 'up' | 'down-forward' | 'down-back';
+
+/** Botón que cierra una secuencia; `punch`/`kick` aceptan el normal o el fuerte. */
+export type ButtonName = 'punchLight' | 'punchHeavy' | 'kickLight' | 'kickHeavy' | 'punch' | 'kick';
+
+/** Secuencia tipo ↓ → + botón que dispara el especial. */
+export interface SpecialInput {
+  readonly motion: readonly MotionDirection[];
+  readonly button: ButtonName;
+}
+
+/** Cómo se levanta un luchador después de caer. */
+export type GetupKind = 'normal' | 'roll' | 'attack';
+
 /** Lo que el motor necesita de un personaje. Las fichas lo producen. */
 export interface FighterDefinition {
   readonly id: string;
   readonly stats: FighterStats;
   readonly attacks: Readonly<Record<AttackSlot, AttackData>>;
+  /** Secuencia que dispara el ataque de la ranura `special`; si falta, no hay especial por secuencia. */
+  readonly specialInput?: SpecialInput;
   /** Media caja de empuje en metros (por defecto 0.4). */
   readonly pushboxHalfWidth?: number;
   /** Altura de la caja de empuje (por defecto 1.6). */
@@ -187,7 +204,21 @@ export type EventType =
   /** El golpe de apertura no conectó: la barra se gastó igual. */
   | 'xray_whiff'
   /** Terminó la cinemática y se aplicó el daño. */
-  | 'xray_end';
+  | 'xray_end'
+  /** Salió el movimiento especial (secuencia de entrada reconocida). */
+  | 'special'
+  /** Conectó una llave (agarre de cerca). */
+  | 'throw'
+  /** El agarrado se escapó apretando H a tiempo. */
+  | 'throw_tech'
+  /** Un luchador levantó un objeto del escenario. */
+  | 'prop_pickup'
+  /** Un luchador tiró el objeto que tenía. */
+  | 'prop_throw'
+  /** Un objeto tirado le pegó a un luchador (o fue bloqueado: ver `quality`). */
+  | 'prop_hit'
+  /** Un luchador empezó a levantarse; `getup` dice cómo. */
+  | 'getup';
 
 export interface EventBase {
   /** Orden dentro del tick (0 primero). */
@@ -247,6 +278,29 @@ export interface MatchOptions {
   readonly guardPressure?: number;
   /** Barra de X-ray inicial de los dos (0 a 1); por defecto 0. Útil para práctica y tests. */
   readonly initialMeter?: number;
+  /** Objetos tirables del escenario (los `prop_*`). */
+  readonly props?: readonly PropSpawn[];
+  /** Modo práctica: sin reloj, sin KO y la vida se recupera sola. */
+  readonly practice?: boolean;
+}
+
+/** Dónde aparece un objeto tirable al empezar cada round. */
+export interface PropSpawn {
+  readonly id: string;
+  readonly x: number;
+  readonly y?: number;
+}
+
+/** Estado de un objeto tirable. */
+export interface PropSnapshot {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly vx: number;
+  readonly vy: number;
+  readonly state: 'ground' | 'held' | 'flying' | 'gone';
+  /** Quién lo tiene en la mano o quién lo tiró; `null` si está en el piso. */
+  readonly holder: 1 | 2 | null;
 }
 
 /** Copia barata del luchador para HUD, replay o debug. */
@@ -282,6 +336,12 @@ export interface FighterSnapshot {
   readonly grabTick?: number;
   /** Barra de X-ray, de 0 (vacía) a 1 (llena). Si falta, se toma como 0. */
   readonly meter?: number;
+  /** Cómo se está levantando (solo en `getup`). */
+  readonly getupKind?: GetupKind | null;
+  /** Id del objeto que tiene en la mano, si tiene uno. */
+  readonly heldProp?: string | null;
+  /** Lo están agarrando (llave en curso): puede escaparse con H. */
+  readonly grabbed?: boolean;
   /**
    * Ticks desde que arrancó el golpe de apertura del X-ray (0 = el tick de `xray_start`);
    * `null` si no está haciendo un X-ray. Sirve para animar la apertura y la recuperación del fallo.
@@ -322,6 +382,10 @@ export interface MatchState {
   readonly events: EngineEvents;
   /** Cinemática en curso (X-ray); `null` o ausente si no hay. */
   readonly cinematic?: Cinematic | null;
+  /** Objetos tirables del escenario. */
+  readonly props?: readonly PropSnapshot[];
+  /** `true` si el match es de práctica. */
+  readonly practice?: boolean;
 }
 
 /**
