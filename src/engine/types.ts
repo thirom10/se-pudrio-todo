@@ -106,6 +106,11 @@ export interface FighterDefinition {
   readonly jumpSpeed?: number;
   /** Gravedad en m/tick²; por defecto 0.02. */
   readonly gravity?: number;
+  /**
+   * Cadenas de combo propias: a qué ranuras se puede cancelar cada ataque al conectar.
+   * Reemplaza la entrada de `DEFAULT_CHAINS` para cada ranura que define; el resto queda igual.
+   */
+  readonly chains?: Readonly<Partial<Record<AttackSlot, readonly AttackSlot[]>>>;
 }
 
 /**
@@ -240,6 +245,8 @@ export interface MatchOptions {
   readonly startDistance?: number;
   /** Multiplica el desgaste de guardia; 0 la vuelve inagotable. Por defecto 1. */
   readonly guardPressure?: number;
+  /** Barra de X-ray inicial de los dos (0 a 1); por defecto 0. Útil para práctica y tests. */
+  readonly initialMeter?: number;
 }
 
 /** Copia barata del luchador para HUD, replay o debug. */
@@ -275,6 +282,11 @@ export interface FighterSnapshot {
   readonly grabTick?: number;
   /** Barra de X-ray, de 0 (vacía) a 1 (llena). Si falta, se toma como 0. */
   readonly meter?: number;
+  /**
+   * Ticks desde que arrancó el golpe de apertura del X-ray (0 = el tick de `xray_start`);
+   * `null` si no está haciendo un X-ray. Sirve para animar la apertura y la recuperación del fallo.
+   */
+  readonly xrayTick?: number | null;
 }
 
 /** Cinemática en curso: mientras dura, la simulación de la pelea queda congelada. */

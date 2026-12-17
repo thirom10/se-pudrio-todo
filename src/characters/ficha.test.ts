@@ -9,6 +9,8 @@ import {
   ataqueDelEspecial,
 } from './ficha';
 import type { Ficha } from './ficha';
+import { obtenerPersonaje } from './registro';
+import { blockAdvantage, isPunishableOnBlock } from '../engine/combat';
 
 function hayError(errores: readonly string[], ...partes: string[]): boolean {
   return errores.some((e) => partes.every((p) => e.includes(p)));
@@ -312,15 +314,34 @@ describe('validarFicha', () => {
     expect(hayError(validarFicha(f), 'grab')).toBe(true);
   });
 
-  it('exige daño de X-ray y frases', () => {
+  it('exige frases; el daño del X-ray es opcional y se ignora (el motor hace 30%)', () => {
     const f = {
       ...base(),
       xray: { ...base().xray, daño: 0 },
       frases: { ...base().frases, victoria: [] },
     };
     const errores = validarFicha(f);
-    expect(hayError(errores, 'xray')).toBe(true);
+    expect(hayError(errores, 'xray')).toBe(false);
     expect(hayError(errores, 'victoria')).toBe(true);
+    const sinDaño = { ...base().xray };
+    delete sinDaño.daño;
+    expect(validarFicha({ ...base(), xray: sinDaño })).toEqual([]);
+  });
+
+  it('el fuerte tiene que tener más recovery que el liviano', () => {
+    const f = base();
+    f.ataques.kick_heavy = {
+      ...f.ataques.kick_heavy,
+      frames: { ...f.ataques.kick_heavy.frames, recovery: f.ataques.kick_light.frames.recovery },
+    };
+    const errores = validarFicha(f);
+    expect(hayError(errores, 'kick_heavy', 'recovery')).toBe(true);
+  });
+
+  it('valida las ranuras de las cadenas', () => {
+    const f = { ...base(), cadenas: { punch_light: ['kick_light', 'patada_voladora'] } };
+    expect(hayError(validarFicha(f as Ficha), 'cadenas', 'patada_voladora')).toBe(true);
+    expect(validarFicha({ ...base(), cadenas: { punch_heavy: ['punch_light'] } })).toEqual([]);
   });
 
   it('valida los datos del especial cuando la ficha los trae', () => {
@@ -366,11 +387,57 @@ describe('ataqueDelEspecial', () => {
   });
 });
 
+/**
+ * S7 (issue #5) sobre los personajes reales: el fuerte tiene más startup, daño, empuje y
+ * recovery que su liviano, y queda castigable en bloqueo mientras el liviano no.
+ */
+describe('S7: fuerte vs liviano en las fichas reales', () => {
+  const pares = [
+    ['punch_heavy', 'punch_light'],
+    ['kick_heavy', 'kick_light'],
+  ] as const;
+  for (const id of ['thiago', 'juan']) {
+    const ficha = obtenerPersonaje(id)!;
+    const luchador = fichaAFighter(ficha);
+    for (const [fuerte, liviano] of pares) {
+      it(`${id}: ${fuerte} supera a ${liviano} en startup, daño, empuje y recovery`, () => {
+        const h = luchador.attacks[fuerte];
+        const l = luchador.attacks[liviano];
+        expect(h.frames.startup).toBeGreaterThan(l.frames.startup);
+        expect(h.damage).toBeGreaterThan(l.damage);
+        expect(h.pushback).toBeGreaterThan(l.pushback);
+        expect(h.frames.recovery).toBeGreaterThan(l.frames.recovery);
+        expect(blockAdvantage(h)).toBeLessThan(blockAdvantage(l));
+        expect(isPunishableOnBlock(l)).toBe(false);
+      });
+    }
+  }
+
+  it('los fuertes reales son castigables en bloqueo (excepciones conocidas, ver issue #5)', () => {
+    const noCastigables: string[] = [];
+    for (const id of ['thiago', 'juan']) {
+      const luchador = fichaAFighter(obtenerPersonaje(id)!);
+      for (const [fuerte] of pares) {
+        if (!isPunishableOnBlock(luchador.attacks[fuerte])) noCastigables.push(`${id}.${fuerte}`);
+      }
+    }
+    // Juan punch_heavy: blockstun 12 - recovery 14 = -2 (hace falta -4 o menos).
+    // La ficha de Juan no se toca en esta tarea; cuando se ajuste, esta lista queda vacía.
+    expect(noCastigables).toEqual(['juan.punch_heavy']);
+  });
+});
+
 describe('fichaAFighter', () => {
   it('pasa los stats a las claves del motor', () => {
     const luchador = fichaAFighter(base());
     expect(luchador.id).toBe('darian');
     expect(luchador.stats).toEqual({ speed: 6, strength: 7, stamina: 5 });
+  });
+
+  it('pasa las cadenas propias al motor solo si la ficha las trae', () => {
+    expect(fichaAFighter(base()).chains).toBeUndefined();
+    const cadenas = { punch_heavy: ['punch_light'] } as const;
+    expect(fichaAFighter({ ...base(), cadenas }).chains).toEqual(cadenas);
   });
 
   it('pasa los ataques tal cual, en las ocho ranuras', () => {
