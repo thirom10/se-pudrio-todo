@@ -35,7 +35,8 @@ Todo va tipado por `Ficha` en `src/characters/ficha.ts`. Las unidades son las de
 | `stats` | `velocidad`, `fuerza`, `aguante`, enteros de **1 a 10** (5 es el promedio). |
 | `ataques` | Las ocho ranuras del motor, con su frame data. |
 | `especial` | Nombre, descripción y qué ranura usa; si querés, su frame data propio en `datos` (lo lee `ataqueDelEspecial`, si no toma el de `ataques[ranura]`). |
-| `xray` | Nombre, descripción, las animaciones `xray_*` en orden y el daño total. |
+| `xray` | Nombre, descripción y las animaciones `xray_*` en orden. `daño` es opcional y se ignora: el X-ray hace siempre el 30% de la vida máxima del rival. |
+| `cadenas` | Opcional. A qué ranuras cancela cada ataque al conectar; reemplaza la tabla default del motor por ranura (ver `src/engine/README.md`). |
 | `frases` | `intro`, `victoria`, `derrota`, `golpe` (y `especial` opcional): arrays de strings. |
 | `final` | El texto del final y, si aparece alguien más, sus `personajes` por id. |
 | `colores` | Hex (`#1a2b3c`) del modelo de bloques: `primario` (remera), `secundario` (pantalón), `piel`, `pelo`, `acento` (el color del nombre en el HUD). |
@@ -99,10 +100,15 @@ y las fichas de Thiago (grandote y pesado) y Juan (flaco y rápido).
 Reglas de diseño de [PLAN.md](PLAN.md) que valida la propia ficha:
 
 - El golpe fuerte (`punch_heavy`, `kick_heavy`) tiene que ser **más lento, con más daño, más
-  empuje y más blockstun** que su versión liviana. Si lo dejás más rápido que el jabo, la validación
-  te lo avisa.
+  empuje, más blockstun y más recovery** que su versión liviana. Si lo dejás más rápido que el jabo,
+  la validación te lo avisa. Además, el fuerte tiene que ser castigable en bloqueo
+  (`blockstun - recovery <= -4`) y el liviano no (`> -4`); lo prueban los tests.
+- Cadenas default: liviano → liviano del otro miembro → fuerte, liviano → fuerte, gancho agachado →
+  fuerte, fuerte → especial. Para que combee, el `startup` del segundo tiene que ser `<=` al
+  `hitstun` del primero.
 - Un agarre no se bloquea: se suele poner `blockstun: 0`, `hitstun: 0` y `knockdown: true`.
-- El X-ray hace mucho daño de una (los personajes del prototipo rondan los 40-50 sobre 100).
+- El X-ray hace el 30% de la vida máxima del rival para todos; la ficha solo pone nombre,
+  descripción y animaciones.
 
 ### Nombres de animación
 
@@ -168,6 +174,6 @@ rechaza spawns afuera de ese rango.
 - [ ] Las ocho ranuras de `ataques` tienen frame data y hitbox.
 - [ ] Los pesados son más lentos, pegan más fuerte, empujan más y castigan más.
 - [ ] Hay frases de `intro`, `victoria`, `derrota` y `golpe`.
-- [ ] El X-ray tiene al menos una animación `xray_*` y daño mayor que un golpe normal.
+- [ ] El X-ray tiene al menos una animación `xray_*`.
 - [ ] Hay un texto de `final`.
 - [ ] `npm test`, `npm run typecheck` y `npm run lint` pasan.

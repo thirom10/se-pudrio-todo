@@ -6,6 +6,7 @@
  */
 
 import { TICKS_PER_SECOND } from './types';
+import type { AttackData, AttackSlot } from './types';
 
 export { TICKS_PER_SECOND };
 
@@ -78,3 +79,53 @@ export const clamp = (v: number, min: number, max: number): number =>
 
 /** Redondeo determinístico de daño: un golpe que hace daño nunca es 0. */
 export const roundDamage = (raw: number): number => (raw <= 0 ? 0 : Math.max(1, Math.round(raw)));
+
+/* ---------- Golpes fuertes y cadenas (issue #5) ---------- */
+
+/**
+ * Un golpe es castigable en bloqueo si deja al atacante con esta desventaja o más
+ * (`blockstun - recovery <= -PUNISH_BLOCK_DISADVANTAGE`): alcanza para el liviano más rápido (~4 ticks).
+ */
+export const PUNISH_BLOCK_DISADVANTAGE = 4;
+
+/**
+ * Cadenas default: a qué ranuras se puede cancelar cada ataque si conectó (golpe o bloqueo).
+ * Liviano → liviano del otro miembro → fuerte; liviano → fuerte; gancho agachado → fuerte;
+ * el fuerte solo cancela al especial. Una ranura no se repite dentro de la misma cadena.
+ */
+export const DEFAULT_CHAINS: Readonly<Partial<Record<AttackSlot, readonly AttackSlot[]>>> =
+  Object.freeze({
+    punch_light: ['kick_light', 'punch_heavy', 'kick_heavy'],
+    kick_light: ['punch_light', 'punch_heavy', 'kick_heavy'],
+    crouch_punch: ['punch_heavy', 'kick_heavy'],
+    punch_heavy: ['special'],
+    kick_heavy: ['special'],
+  });
+/** Ticks de recovery (después de la fase activa) en los que todavía se puede cancelar. */
+export const CHAIN_CANCEL_RECOVERY_TICKS = 8;
+/** Ticks que se guarda un botón apretado durante un ataque, esperando a poder cancelar. */
+export const CHAIN_BUFFER_TICKS = 4;
+/** Ticks de startup que se ahorra un ataque que sale por cancelación (ya viene armado). */
+export const CHAIN_STARTUP_SKIP = 2;
+
+/* ---------- X-ray (issue #6) ---------- */
+
+/** Ventana para apretar K + I "juntos": 5 ticks ≈ 83 ms, en cualquier orden. */
+export const XRAY_WINDOW_TICKS = 5;
+/** Duración de la cinemática del X-ray (3 s); la pelea queda congelada mientras dura. */
+export const XRAY_CINEMATIC_TICKS = 180;
+/** Daño del X-ray: fracción de la vida máxima del que lo recibe, igual para todos. */
+export const XRAY_DAMAGE_RATIO = 0.3;
+/** Recovery del golpe de apertura: si falla, el atacante queda clavado y castigable. */
+export const XRAY_WHIFF_RECOVERY = 50;
+/** Golpe de apertura: corto, a media altura, imbloqueable; no hace daño por sí mismo. */
+export const XRAY_OPENING: AttackData = Object.freeze({
+  frames: { startup: 8, active: 4, recovery: XRAY_WHIFF_RECOVERY },
+  damage: 0,
+  pushback: 0,
+  hitstun: 0,
+  blockstun: 0,
+  level: 'mid',
+  heavy: true,
+  hitboxes: [{ from: 8, to: 11, box: { x: 0.3, y: 0.5, w: 0.8, h: 0.9 } }],
+}) as AttackData;

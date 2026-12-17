@@ -8,6 +8,12 @@
 import { boxesInWorld, boxesInWorldFor, type Rect } from './boxes';
 import {
   BACKWARD_SPEED,
+  CHAIN_BUFFER_TICKS,
+  CHAIN_CANCEL_RECOVERY_TICKS,
+  CHAIN_STARTUP_SKIP,
+  DEFAULT_CHAINS,
+  XRAY_OPENING,
+  XRAY_WINDOW_TICKS,
   BASE_HEALTH,
   GRAVITY,
   GROUND_FRICTION,
@@ -20,6 +26,7 @@ import {
   STAGE_HALF_WIDTH,
   WALK_SPEED,
 } from './constants';
+import { isMeterFull } from './meter';
 import type {
   AttackData,
   AttackSlot,
@@ -87,6 +94,22 @@ export interface Fighter {
   grabTick: number;
   /** Tramos de hitbox ya consumidos por el ataque en curso. */
   consumed: Set<number>;
+  /** Barra de X-ray, 0 a 1 (S10). */
+  meter: number;
+  /** Ticks del golpe de apertura del X-ray, o null (S11/S12). */
+  xrayTick: number | null;
+  /** El golpe de apertura ya conectó o ya falló. */
+  xrayResolved: boolean;
+  /** Señal de este tick para que `step` emita `xray_start`. */
+  xraySignal: boolean;
+  /** Un fuerte apretado con la barra llena, esperando el otro botón dentro de la ventana. */
+  xrayPending: { slot: 'punch_heavy' | 'kick_heavy'; ticks: number } | null;
+  /** Botón guardado durante un ataque, esperando poder cancelar (S8). */
+  chainBuffer: { slot: AttackSlot; ticks: number } | null;
+  /** Ranuras usadas en la cadena actual (no se repiten). */
+  chainUsed: AttackSlot[];
+  /** El ataque en curso conectó (golpe o bloqueo): habilita la cancelación. */
+  chainConfirmed: boolean;
 }
 
 export interface ArenaBounds {
@@ -105,6 +128,7 @@ export const createFighter = (
   x: number,
   facing: -1 | 1,
   arena: ArenaBounds = defaultArena,
+  meter = 0,
 ): Fighter => {
   const stamina = def.stats.stamina;
   const maxHealth = BASE_HEALTH + stamina * HEALTH_PER_STAMINA;
@@ -150,6 +174,14 @@ export const createFighter = (
     gravity: def.gravity ?? arena.gravity,
     grabTick: 0,
     consumed: new Set(),
+    meter: Math.min(1, Math.max(0, meter)),
+    xrayTick: null,
+    xrayResolved: false,
+    xraySignal: false,
+    xrayPending: null,
+    chainBuffer: null,
+    chainUsed: [],
+    chainConfirmed: false,
   };
 };
 export const cloneFighter = (f: Fighter): Fighter => ({
@@ -158,6 +190,9 @@ export const cloneFighter = (f: Fighter): Fighter => ({
   pushBox: { ...f.pushBox },
   consumedSegments: [...f.consumedSegments],
   consumed: new Set(f.consumed),
+  xrayPending: f.xrayPending && { ...f.xrayPending },
+  chainBuffer: f.chainBuffer && { ...f.chainBuffer },
+  chainUsed: [...f.chainUsed],
 });
 
 /** Copia pública del luchador (la que ve el consumidor de `step`). */
@@ -188,6 +223,8 @@ export const fighterSnapshot = (f: Fighter): FighterSnapshot => ({
   jumpSpeed: f.jumpSpeed,
   gravity: f.gravity,
   grabTick: f.grabTick,
+  meter: f.meter,
+  xrayTick: f.xrayTick,
 });
 
 const enterState = (f: Fighter, state: FighterState): void => {
@@ -287,7 +324,7 @@ const DEFAULT_HURTBOXES_FOR: Record<FighterState, readonly Box[]> = {
 
 /** Auto-giro hacia el rival; no se gira en el aire ni a mitad de ataque. */
 export const updateFacing = (f: Fighter, opponentX: number): void => {
-  if (f.y > 0 || f.attackSlot !== null || f.hitstun > 0) return;
+  if (f.y > 0 || f.attackSlot !== null || f.xrayTick !== null || f.hitstun > 0) return;
   const next: -1 | 1 = opponentX >= f.x ? 1 : -1;
   if (next !== f.facing) f.facing = next;
 };
@@ -335,9 +372,46 @@ const pressedSlot = (slot: AttackSlot, input: InputFrame, prev: InputFrame): boo
   }
 };
 
-export const beginAttack = (f: Fighter, slot: AttackSlot): void => {
+/** Ranura que pide el input de este tick, sin mirar si el luchador está libre (para el buffer). */
+const pressedAttackSlot = (
+  f: Fighter,
+  def: FighterDefinition,
+  input: InputFrame,
+  prev: InputFrame,
+): AttackSlot | null => {
+  const order = f.y > 0 ? AIR_ORDER : input.down ? CROUCH_ORDER : GROUND_ORDER;
+  for (const slot of order) {
+    if (hasAttack(def, slot) && pressedSlot(slot, input, prev)) return slot;
+  }
+  return null;
+};
+
+/** Ranuras a las que puede cancelar `slot`: la tabla del personaje o la default (S8). */
+export const chainsFor = (def: FighterDefinition, slot: AttackSlot): readonly AttackSlot[] =>
+  def.chains?.[slot] ?? DEFAULT_CHAINS[slot] ?? [];
+
+/**
+ * ¿Puede cancelar ahora a `next`? Solo si el ataque conectó (golpe o bloqueo), está en la fase
+ * activa o en los primeros `CHAIN_CANCEL_RECOVERY_TICKS` de recovery, en el piso, y `next` está
+ * en la tabla y no se usó en esta cadena.
+ */
+const canCancelInto = (f: Fighter, def: FighterDefinition, next: AttackSlot): boolean => {
+  const attack = currentAttack(f, def);
+  if (attack === null || f.attackSlot === null || !f.chainConfirmed || f.y > 0) return false;
+  const { startup, active } = attack.frames;
+  if (f.attackTick < startup || f.attackTick >= startup + active + CHAIN_CANCEL_RECOVERY_TICKS)
+    return false;
+  if (f.chainUsed.includes(next) || !hasAttack(def, next)) return false;
+  return chainsFor(def, f.attackSlot).includes(next);
+};
+
+export const beginAttack = (f: Fighter, slot: AttackSlot, startTick = 0): void => {
+  f.chainUsed = [slot];
+  f.chainConfirmed = false;
+  f.chainBuffer = null;
+  f.xrayPending = null;
   f.attackSlot = slot;
-  f.attackTick = 0;
+  f.attackTick = startTick;
   f.activeAttackId = slot;
   f.consumed.clear();
   f.consumedSegments = [];
@@ -368,6 +442,7 @@ export const advanceFighter = (
   arena: ArenaBounds,
 ): void => {
   f.stateTicks += 1;
+  f.xraySignal = false;
   f.hitstun = Math.max(0, f.hitstun - 1);
   f.blockstun = Math.max(0, f.blockstun - 1);
   f.recovery = Math.max(0, f.recovery - 1);
@@ -383,6 +458,12 @@ export const advanceFighter = (
     }
   }
 
+  if (f.state === 'hit' || f.state === 'knockdown' || f.state === 'getup' || f.state === 'ko') {
+    // Un golpe corta el X-ray, la espera de K + I y el buffer de cadena.
+    f.xrayTick = null;
+    f.xrayPending = null;
+    f.chainBuffer = null;
+  }
   if (f.state === 'ko') {
     applyGravity(f, arena);
     return;
@@ -407,10 +488,37 @@ export const advanceFighter = (
     return;
   }
 
+  if (f.xrayTick !== null) {
+    f.xrayTick += 1;
+    applyFriction(f);
+    applyGravity(f, arena);
+    const { startup, active, recovery } = XRAY_OPENING.frames;
+    if (f.xrayTick >= startup + active + recovery) endXray(f);
+    return;
+  }
+
   const attack = currentAttack(f, def);
   if (attack !== null) {
     f.attackTick += 1;
     if (f.attackSlot === 'grab') f.grabTick += 1;
+    // Cadenas (S8): guardar el botón unos ticks y cancelar apenas se pueda.
+    const pressed = pressedAttackSlot(f, def, input, prev);
+    if (pressed !== null) f.chainBuffer = { slot: pressed, ticks: CHAIN_BUFFER_TICKS };
+    const cancel = f.chainBuffer !== null && canCancelInto(f, def, f.chainBuffer.slot);
+    if (!cancel && f.chainBuffer !== null && pressed === null) {
+      f.chainBuffer.ticks -= 1;
+      if (f.chainBuffer.ticks <= 0) f.chainBuffer = null;
+    }
+    if (cancel && f.chainBuffer !== null) {
+      const next = f.chainBuffer.slot;
+      const used = [...f.chainUsed, next];
+      const skip = Math.min(CHAIN_STARTUP_SKIP, def.attacks[next].frames.startup);
+      endAttack(f);
+      beginAttack(f, next, skip);
+      f.chainUsed = used;
+      applyGravity(f, arena);
+      return;
+    }
     applyFriction(f);
     applyGravity(f, arena);
     if (attackPhase(attack.frames, f.attackTick) === null) {
@@ -421,20 +529,68 @@ export const advanceFighter = (
   }
 
   if (f.blockstun > 0) {
+    f.xrayPending = null;
     applyFriction(f);
     applyGravity(f, arena);
     if (f.blockstun === 0 && f.state === 'block' && !input.block) enterState(f, 'idle');
     return;
   }
 
+  // X-ray (S11): K + I dentro de `XRAY_WINDOW_TICKS`, con la barra llena y en el piso.
+  if (f.xrayPending !== null) {
+    const pending = f.xrayPending;
+    pending.ticks += 1;
+    const other = pending.slot === 'punch_heavy' ? 'kick_heavy' : 'punch_heavy';
+    if (pressedSlot(other, input, prev)) startXray(f);
+    else if (pending.ticks >= XRAY_WINDOW_TICKS - 1) beginAttack(f, pending.slot);
+    else applyFriction(f);
+    applyGravity(f, arena);
+    return;
+  }
+
   const slot = chooseAttackSlot(f, def, input, prev);
-  if (slot !== null) {
+  const xrayReady = isMeterFull(f.meter) && f.y === 0;
+  const bothHeavy =
+    pressedSlot('punch_heavy', input, prev) && pressedSlot('kick_heavy', input, prev);
+  if (xrayReady && bothHeavy) {
+    startXray(f);
+  } else if (xrayReady && (slot === 'punch_heavy' || slot === 'kick_heavy')) {
+    // Un solo fuerte con la barra llena: esperar el otro hasta el final de la ventana.
+    f.xrayPending = { slot, ticks: 0 };
+    f.vx = 0;
+  } else if (slot !== null) {
     beginAttack(f, slot);
   } else {
     applyMovement(f, input);
   }
   applyGravity(f, arena);
   if (f.attackSlot === null && f.hitstun === 0) f.guard.crouching = f.state === 'crouch';
+};
+
+/** Arranca el golpe de apertura del X-ray y gasta toda la barra (S12). */
+const startXray = (f: Fighter): void => {
+  f.meter = 0;
+  f.xrayTick = 0;
+  f.xrayResolved = false;
+  f.xraySignal = true;
+  f.xrayPending = null;
+  f.chainBuffer = null;
+  f.vx = 0;
+  enterState(f, 'attack');
+};
+
+/** Termina el X-ray (fin de la cinemática o de la recuperación del fallo). */
+export const endXray = (f: Fighter): void => {
+  f.xrayTick = null;
+  f.xrayResolved = false;
+  enterState(f, 'idle');
+};
+
+/** Corta el ataque en curso sin volver a idle (lo usa el X-ray al agarrar al rival). */
+export const interruptAttack = (f: Fighter): void => {
+  endAttack(f);
+  f.xrayPending = null;
+  f.chainBuffer = null;
 };
 
 const applyFriction = (f: Fighter): void => {

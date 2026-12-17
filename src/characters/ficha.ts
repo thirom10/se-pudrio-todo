@@ -56,8 +56,11 @@ export interface FichaXray {
   descripcion: string;
   /** Animaciones `xray_*` del `.glb`, en el orden en que se reproducen (docs/ARTE.md). */
   animaciones: readonly string[];
-  /** Daño total de la secuencia, sobre 100 puntos de vida. */
-  daño: number;
+  /**
+   * **Ignorado** desde el issue #6: el X-ray hace siempre el 30% de la vida máxima del rival,
+   * igual para todos (`XRAY_DAMAGE_RATIO` del motor). Queda opcional por compatibilidad.
+   */
+  daño?: number;
 }
 
 /** Frases grabadas en `voces/`; las strings son la referencia de lo que dice. */
@@ -104,6 +107,11 @@ export interface Ficha {
   frases: FichaFrases;
   final: FichaFinal;
   colores: FichaColores;
+  /**
+   * Cadenas de combo propias (issue #5): a qué ranuras cancela cada ataque al conectar.
+   * Cada ranura que pongas reemplaza la de la tabla default del motor (`DEFAULT_CHAINS`).
+   */
+  cadenas?: Partial<Record<AttackSlot, readonly AttackSlot[]>>;
   /** `false` para los que sólo aparecen en cinemáticas. */
   jugable?: boolean;
   /** Ruta del `.glb` dentro de la carpeta; por convención `modelo.glb`. */
@@ -181,6 +189,7 @@ export function fichaAFighter(ficha: Ficha): FighterDefinition {
       stamina: ficha.stats.aguante,
     },
     attacks: ficha.ataques,
+    ...(ficha.cadenas ? { chains: ficha.cadenas } : {}),
   };
 }
 
@@ -276,6 +285,7 @@ export function validarFicha(ficha: Ficha, opciones: OpcionesValidacion = {}): s
     validarAtaque(ranura, dato, errores);
   }
   validarPesados(ataques, errores);
+  validarCadenas(ficha.cadenas, errores);
 
   return opciones.carpeta ? errores.map((e) => `${opciones.carpeta}/ficha.ts: ${e}`) : errores;
 }
@@ -337,6 +347,7 @@ function validarPesados(ataques: Record<AttackSlot, AttackData>, errores: string
       ['más daño', a.damage > b.damage],
       ['más empuje', a.pushback > b.pushback],
       ['más blockstun', a.blockstun > b.blockstun],
+      ['más recovery', a.frames.recovery > b.frames.recovery],
     ] as const;
     const flojos = comparaciones.filter(([, ok]) => !ok).map(([etiqueta]) => etiqueta);
     if (flojos.length > 0) {
@@ -352,8 +363,6 @@ function validarXray(ficha: Ficha, errores: string[]): void {
     return;
   }
   if (!x.nombre?.trim()) errores.push('el xray necesita un nombre');
-  if (!Number.isFinite(x.daño) || x.daño <= 0)
-    errores.push(`el xray necesita daño sobre 100 de vida (${x.daño})`);
   if (!x.animaciones || x.animaciones.length === 0) {
     errores.push('el xray necesita al menos una animación xray_*');
     return;
@@ -361,6 +370,16 @@ function validarXray(ficha: Ficha, errores: string[]): void {
   for (const animacion of x.animaciones) {
     if (!animacion.startsWith('xray_')) {
       errores.push(`la animación «${animacion}» del xray no empieza con xray_`);
+    }
+  }
+}
+
+function validarCadenas(cadenas: Ficha['cadenas'], errores: string[]): void {
+  if (!cadenas) return;
+  const validas = RANURAS as readonly string[];
+  for (const [desde, hacia] of Object.entries(cadenas)) {
+    for (const ranura of [desde, ...(hacia ?? [])]) {
+      if (!validas.includes(ranura)) errores.push(`cadenas: ranura desconocida «${ranura}»`);
     }
   }
 }
