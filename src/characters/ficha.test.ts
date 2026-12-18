@@ -592,3 +592,129 @@ describe('guiones de cinemática (issues #30 y #31)', () => {
     expect(esme.filter((p) => p.mover?.caminando).length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('X-ray: guion de la ficha → guion del motor (issue #30)', () => {
+  it('fichaAFighter deriva length y hits { tick, weight } de los pasos con golpe', () => {
+    const f = base();
+    const guion: Guion = {
+      duracion: 200,
+      pasos: [
+        { desde: 0, pose: 'stand' },
+        { desde: 150, golpe: { peso: 14, hueso: 'craneo' } },
+        { desde: 40, golpe: { peso: 8, hueso: 'costillas' } },
+      ],
+    };
+    expect(fichaAFighter({ ...f, xray: { ...f.xray, guion } }).xray).toEqual({
+      length: 200,
+      hits: [
+        { tick: 40, weight: 8 },
+        { tick: 150, weight: 14 },
+      ],
+    });
+  });
+
+  it('sin guion de X-ray no manda xray al motor (usa el genérico)', () => {
+    expect(fichaAFighter(base()).xray).toBeUndefined();
+  });
+});
+
+describe('S8/S9: guiones de X-ray de Thiago y Juan', () => {
+  const golpes = (g: Guion) =>
+    [...g.pasos].sort((a, b) => a.desde - b.desde).filter((p) => p.golpe);
+  const suma = (g: Guion) => golpes(g).reduce((s, p) => s + p.golpe!.peso, 0);
+
+  it('S8 Thiago: agarre, 2 piñas al cráneo (8 + 8), al piso, barril tomado y roto en la cabeza (14)', () => {
+    const t = obtenerPersonaje('thiago')!;
+    const g = t.xray.guion!;
+    expect(validarFicha(t)).toEqual([]);
+    expect(g.duracion).toBeGreaterThanOrEqual(240);
+    expect(g.duracion).toBeLessThanOrEqual(360);
+    expect(golpes(g).map((p) => [p.golpe!.peso, p.golpe!.hueso])).toEqual([
+      [8, 'craneo'],
+      [8, 'craneo'],
+      [14, 'craneo'],
+    ]);
+    expect(suma(g)).toBe(30);
+    const [g1, , g3] = golpes(g);
+    const desde = (f: (p: Guion['pasos'][number]) => boolean) => g.pasos.find(f)?.desde ?? Infinity;
+    expect(desde((p) => p.pose === 'agarrar')).toBeLessThan(g1!.desde);
+    expect(desde((p) => p.actor === 'rival' && p.pose === 'colgado')).toBeLessThan(g1!.desde);
+    const piso = desde((p) => p.actor === 'rival' && p.pose === 'ko');
+    const barril = desde((p) => p.utileria?.tipo === 'barril' && p.utileria.accion === 'aparecer');
+    const trago = desde((p) => p.pose === 'tomar_barril');
+    const gotas = desde((p) => p.utileria?.tipo === 'gotas_cerveza');
+    const rompe = desde((p) => p.utileria?.id === 'barril' && p.utileria.accion === 'romper');
+    expect(golpes(g)[1]!.desde).toBeLessThan(piso);
+    expect(piso).toBeLessThan(barril);
+    expect(barril).toBeLessThan(trago);
+    expect(gotas).toBeGreaterThanOrEqual(trago);
+    expect(rompe).toBe(g3!.desde);
+    expect(t.xray.descripcion).not.toMatch(/cabezazo/);
+  });
+
+  it('S9 Juan: ~24 piñas alternadas con costillas a mitad, y bolsa de papas al cráneo (≈17)', () => {
+    const j = obtenerPersonaje('juan')!;
+    const g = j.xray.guion!;
+    expect(validarFicha(j)).toEqual([]);
+    expect(g.duracion).toBeGreaterThanOrEqual(240);
+    expect(g.duracion).toBeLessThanOrEqual(360);
+    const pinas = g.pasos.filter((p) => p.pose === 'pina_der' || p.pose === 'pina_izq');
+    expect(pinas.length).toBeGreaterThanOrEqual(22);
+    expect(pinas.length).toBeLessThanOrEqual(26);
+    pinas.forEach((p, i) => i > 0 && expect(p.pose).not.toBe(pinas[i - 1]!.pose));
+    const [costillas, craneo] = golpes(g);
+    expect(golpes(g)).toHaveLength(2);
+    expect(costillas!.golpe).toMatchObject({ peso: 13, hueso: 'costillas' });
+    expect(craneo!.golpe).toMatchObject({ peso: 17, hueso: 'craneo' });
+    const primera = pinas[0]!.desde;
+    const ultima = pinas[pinas.length - 1]!.desde;
+    const mitad = (primera + ultima) / 2;
+    expect(Math.abs(costillas!.desde - mitad)).toBeLessThanOrEqual((ultima - primera) / 4);
+    const bolsa = g.pasos.find((p) => p.utileria?.tipo === 'bolsa_papas');
+    expect(bolsa!.desde).toBeGreaterThan(ultima);
+    expect(
+      g.pasos.some(
+        (p) =>
+          p.utileria?.id === bolsa!.utileria!.id &&
+          p.utileria.accion === 'romper' &&
+          p.desde === craneo!.desde,
+      ),
+    ).toBe(true);
+    expect(suma(g)).toBe(30);
+  });
+
+  for (const [id, otro] of [
+    ['thiago', 'juan'],
+    ['juan', 'thiago'],
+  ] as const) {
+    it(`${id}: una pelea real con X-ray emite xray_strike en los ticks del guion y suma 30%`, async () => {
+      const { createMatch, step } = await import('../engine/match');
+      const { NEUTRAL_INPUT } = await import('../engine/types');
+      const yo = obtenerPersonaje(id)!;
+      const def = { p1: fichaAFighter(yo), p2: fichaAFighter(obtenerPersonaje(otro)!) };
+      let s = createMatch(def, { startDistance: 1, initialMeter: 1 });
+      const vida0 = s.p2.health;
+      const ki = { ...NEUTRAL_INPUT, punchHeavy: true, kickHeavy: true };
+      s = step(s, ki, NEUTRAL_INPUT);
+      expect(s.events.map((e) => e.type)).toContain('xray_start');
+      const ticks: number[] = [];
+      let total = 0;
+      let fin = false;
+      for (let i = 0; i < 1000 && !fin; i++) {
+        const c = s.cinematic?.tick;
+        s = step(s, NEUTRAL_INPUT, NEUTRAL_INPUT);
+        for (const e of s.events) {
+          if (e.type === 'xray_strike') {
+            ticks.push(c!);
+            total += e.damage ?? 0;
+          }
+          if (e.type === 'xray_end') fin = true;
+        }
+      }
+      expect(fin).toBe(true);
+      expect(ticks).toEqual(def.p1.xray!.hits.map((h) => h.tick));
+      expect(total).toBe(Math.round(s.p2.maxHealth * 0.3));
+      expect(vida0 - s.p2.health).toBe(total);
+    });
+  }
+});

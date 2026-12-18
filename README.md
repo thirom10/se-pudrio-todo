@@ -41,8 +41,13 @@ En el menú elegís la dificultad de la CPU (Fácil, Normal, Difícil) o el **mo
 - **Modo práctica**: el muñeco no ataca (desde la pausa lo hacés bloquear parado o agachado), la vida
   se recupera sola y la barra de X-ray arranca llena.
 - **X-ray**: la barra se llena más o menos una vez por round, más rápido cuando te pegan. Con la barra
-  llena, K + I juntos lanza un golpe de apertura imbloqueable: si conecta saca el 30% de la vida;
-  si lo esquivan (saltando o desde lejos) se gasta la barra y quedás expuesto.
+  llena, K + I juntos arranca la cinemática de X-ray del personaje (Thiago: lo agarra del cuello, dos
+  piñas y le parte un barril de cerveza; Juan: 24 piñas y una bolsa de papas en la cabeza). No se
+  bloquea y saca el 30% de la vida, repartido en los golpes, con efecto de rayos X en cada impacto.
+  Si el rival salta, lo esquiva («¡ESQUIVÓ!») y se gasta la barra. Si está lejos (más de 2,5 m) o en
+  el piso, no sale («¡ACERCATE!») y la barra se conserva.
+- **Victoria**: el ganador actúa su escena (se puede saltar con Enter o Espacio). Al terminar:
+  **Revancha** (misma pelea, sin la intro) o **Elegir personaje**.
 
 ## Más
 

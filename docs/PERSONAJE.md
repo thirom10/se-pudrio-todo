@@ -171,8 +171,8 @@ y los ids de `invitados` (arrancan ocultos; aparecen con `visible: true`).
 | `linea` | `{ texto, quien?, voz? }`: subtítulo abajo con el nombre de quien habla. `voz` es el nombre del audio en `voces/` (sin extensión); si no está grabado, sólo se ve el texto. |
 | `utileria` | `{ id, tipo?, accion, en?, de? }`. `accion`: `aparecer` (en `en`, o en la mano de `de`), `mover` (hasta `en` en `duracion`), `mano`, `romper`, `desaparecer`. `tipo`: `cerveza`, `caja`... (los modelos están en `src/scenes/guion/utileria.tsx`; uno desconocido sale como caja). |
 | `golpe` | Sólo X-ray: `{ peso, hueso: 'craneo' \| 'costillas', a? }`. El motor reparte el daño total según los pesos. |
-| `efectos` | `['flash', 'camara_lenta', 'temblor']`. La cámara lenta hace avanzar el guion al 40%. |
-| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio`. |
+| `efectos` | `['flash', 'camara_lenta', 'temblor']`. En la victoria la cámara lenta hace avanzar el guion al 40%; en el X-ray es sólo visual (ver abajo). |
+| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio` (y los del X-ray: `agarre`, `pinita`, `hueso`, `madera`, `crunch`). |
 
 Ejemplo (la victoria de Thiago, resumida):
 
@@ -193,8 +193,31 @@ final: {
 },
 ```
 
-Para el X-ray es lo mismo, agregando `golpe` y `efectos` en los impactos, por ejemplo
-`{ desde: 90, duracion: 24, pose: 'punch_heavy', golpe: { peso: 8, hueso: 'craneo' }, efectos: ['flash', 'camara_lenta', 'temblor'] }`.
+### El guion del X-ray
+
+`xray.guion` usa los mismos pasos, más `golpe` y `efectos` en los impactos, por ejemplo
+`{ desde: 48, duracion: 24, pose: 'agarrar_pina', golpe: { peso: 8, hueso: 'craneo' }, efectos: ['flash', 'camara_lenta', 'temblor'], sonido: 'hueso' }`.
+
+- **Motor**: `fichaAFighter` le pasa al motor `xray = { length: guion.duracion, hits }`, con un
+  hit `{ tick: paso.desde, weight: golpe.peso }` por cada paso con `golpe`. El motor reparte el
+  30% de la vida máxima según los pesos (8 + 8 + 14, 13 + 17...) y emite `xray_strike` en ese
+  tick: la barra de vida baja golpe a golpe. Conviene que los pesos sumen 30 para leerlos como
+  porcentaje. Sin `xray.guion` el motor usa su X-ray genérico y la escena el zoom de siempre.
+- **Reloj**: el tick del guion es el `cinematic.tick` del motor (1 a 1), así el golpe que se ve y
+  el daño caen juntos. La pelea y el reloj del round quedan congelados mientras dura.
+- **Golpe**: mientras dura el paso (`duracion`, default 20) el que lo recibe (`a`, default
+  `rival`) se vuelve celeste translúcido, se ve el esqueleto de bloques y el `hueso`
+  (`craneo` o `costillas`) se pone rojo.
+- **Cámara lenta**: es visual. El tiempo del motor sigue a 60 Hz; durante `camara_lenta` las poses
+  y los pedazos de utilería se animan al 40%. Para que se sienta, dejá la pose quieta unos ~24
+  ticks después de cada golpe (el guion ya trae ese "tiempo lento").
+- **Utilería del X-ray**: `barril` (se rompe en tablas + espuma), `bolsa_papas` (al romperse
+  vuelan las papas y la bolsa aplastada cae) y `gotas_cerveza` (gotas en loop mientras se ve).
+- **Poses del X-ray** (modelo de bloques): `agarrar`, `agarrar_carga`, `agarrar_pina`,
+  `colgado` (levantado del cuello), `tirar`, `sostener`, `tomar_barril`, `sostener_camina`,
+  `aplastar`, `pina_der`, `pina_izq`, `aturdido`, `sacudido`, `sacar`.
+- **Sonidos** extra: `agarre`, `pinita`, `hueso`, `madera`, `crunch`.
+- Sin activación: lejos o con el rival en el piso sale "¡ACERCATE!"; si salta, "¡ESQUIVÓ!".
 
 La validación revisa que cada paso termine dentro de la `duracion`, que los actores sean `yo`,
 `rival` o un invitado, que las frases no estén vacías, que la utilería tenga `id` (y `tipo` al

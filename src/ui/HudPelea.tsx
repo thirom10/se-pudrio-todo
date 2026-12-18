@@ -1,7 +1,17 @@
 /** HUD de la pelea: vidas, rounds, reloj, barra de X-ray, combos, carteles y pantalla de X-ray. */
+import { useEffect } from 'react';
 import type { Ficha } from '../characters/ficha';
+import { anunciar } from '../audio/blips';
+import { evaluarGuion } from '../scenes/guion/evaluar';
+import { tickGuionXray } from '../scenes/guion/xray';
 import { NOMBRE_DIFICULTAD } from './flujo';
-import { comboDe, porcentajeBarra, porcentajeVida, segundosRestantes } from './hud';
+import {
+  TICKS_CARTEL_XRAY,
+  comboDe,
+  porcentajeBarra,
+  porcentajeVida,
+  segundosRestantes,
+} from './hud';
 import { textoDeEvento } from './practica';
 import { useGameStore } from './store';
 
@@ -59,6 +69,17 @@ function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
   );
 }
 
+/** S1: el locutor anuncia el X-ray cuando arranca. */
+function AnuncioXray() {
+  const eventos = useGameStore((s) => s.eventos);
+  const ultimo = [...eventos].reverse().find((e) => e.ev.type === 'xray_start');
+  const id = ultimo?.id ?? 0;
+  useEffect(() => {
+    if (id) anunciar('X ray');
+  }, [id]);
+  return null;
+}
+
 export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const partida = useGameStore((s) => s.partida);
   const practica = useGameStore((s) => s.flujo.modo === 'practica');
@@ -66,6 +87,9 @@ export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const m = partida.match;
   const cin = m.cinematic;
   const atacante = cin ? (cin.attacker === 1 ? p1 : p2) : null;
+  const guion = atacante?.xray.guion;
+  const efectos = cin && guion ? evaluarGuion(guion, tickGuionXray(cin)).efectos : [];
+  const flash = efectos.find((e) => e.tipo === 'flash');
   return (
     <div className="hud">
       <div className="barra-superior">
@@ -75,7 +99,8 @@ export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
             ∞<small>PRÁCTICA</small>
           </div>
         ) : (
-          <div className="reloj">{segundosRestantes(m)}</div>
+          // S1: durante el X-ray el reloj del round queda congelado (y se ve).
+          <div className={`reloj ${cin ? 'congelado' : ''}`}>{segundosRestantes(m)}</div>
         )}
         <Lado ficha={p2} jugador={2} />
       </div>
@@ -85,7 +110,21 @@ export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
         </div>
       )}
       <Destello p1={p1} p2={p2} />
-      {cin && atacante && (
+      <AnuncioXray />
+      {cin && atacante && guion && (
+        <div className="xray-cine">
+          <div className="cine cine-arriba" />
+          <div className="cine cine-abajo" />
+          {cin.tick < TICKS_CARTEL_XRAY && (
+            <div className="rayos-cartel">
+              <div className="rayos-titulo">X-RAY</div>
+              <div className="rayos-nombre">{atacante.xray.nombre}</div>
+            </div>
+          )}
+          {flash && <div className="flash" style={{ opacity: 1 - flash.progreso }} />}
+        </div>
+      )}
+      {cin && atacante && !guion && (
         <div
           className="rayos"
           style={{

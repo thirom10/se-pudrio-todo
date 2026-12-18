@@ -2,7 +2,7 @@
  * Las escenas 3D de cada pantalla: menú, cinemática de la oficina y pelea (la victoria está en
  * `EscenaVictoria.tsx`).
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Ficha } from '../characters/ficha';
 import type { FichaEscenario } from '../stages/fichaEscenario';
@@ -10,6 +10,12 @@ import { armarGuion, lineaEn } from '../ui/intro';
 import { useGameStore } from '../ui/store';
 import { Camara } from './Camara';
 import { Chispas } from './Chispas';
+import { sonarEfecto } from '../audio/blips';
+import { pasosEntre } from './guion/evaluar';
+import type { InicioGuion } from './guion/evaluar';
+import { ReproductorGuion } from './guion/ReproductorGuion';
+import type { OrigenGuion } from './guion/ReproductorGuion';
+import { tickGuionXray } from './guion/xray';
 import { encuadrePelea } from './encuadres';
 import type { Encuadre } from './encuadres';
 import { Luchador } from './Luchador';
@@ -150,6 +156,10 @@ export function EscenaPelea({
   p2: Ficha;
   escenario: FichaEscenario;
 }) {
+  // S1: con `xray.guion`, mientras dura la cinemática la escena la actúa con el reproductor.
+  const atacante = useGameStore((s) => s.partida?.match.cinematic?.attacker ?? 0);
+  const fichaAtacante = atacante === 1 ? p1 : atacante === 2 ? p2 : null;
+  const guionXray = fichaAtacante?.xray.guion;
   const leer =
     (jugador: 1 | 2, ficha: Ficha) =>
     (t: number): Lectura => {
@@ -170,6 +180,7 @@ export function EscenaPelea({
               ? 7
               : 14,
         rayos: !!cin && cin.attacker !== jugador,
+        visible: !guionXray,
       };
     };
   const encuadre = (): Encuadre => {
@@ -183,7 +194,65 @@ export function EscenaPelea({
       <Luchador ficha={p2} leer={leer(2, p2)} />
       <Objetos />
       <Chispas />
-      <Camara encuadre={encuadre} />
+      {guionXray && fichaAtacante ? (
+        <XrayActuado
+          key={atacante}
+          guion={guionXray}
+          yo={fichaAtacante}
+          rival={atacante === 1 ? p2 : p1}
+          atacante={atacante as 1 | 2}
+        />
+      ) : (
+        <Camara encuadre={encuadre} />
+      )}
     </>
+  );
+}
+
+/**
+ * La cinemática de X-ray actuada (issue #30): el guion del atacante, con el reloj del motor
+ * (`cinematic.tick`, 1 a 1 con el guion) y los dos luchadores donde quedaron congelados.
+ */
+function XrayActuado({
+  guion,
+  yo,
+  rival,
+  atacante,
+}: {
+  guion: NonNullable<Ficha['xray']['guion']>;
+  yo: Ficha;
+  rival: Ficha;
+  atacante: 1 | 2;
+}) {
+  // La pelea queda congelada durante la cinemática: el origen se lee una sola vez.
+  const [{ origen, inicio }] = useState(() => {
+    const m = useGameStore.getState().partida?.match;
+    const a = atacante === 1 ? m?.p1 : m?.p2;
+    const b = atacante === 1 ? m?.p2 : m?.p1;
+    const xa = a?.x ?? 0;
+    const xb = b?.x ?? 1.2;
+    const lado: 1 | -1 = xb === xa ? ((a?.facing ?? 1) >= 0 ? 1 : -1) : xb > xa ? 1 : -1;
+    const o: OrigenGuion = { x: xa, lado };
+    const i: InicioGuion = {
+      yo: { pose: 'stand' },
+      rival: { x: Math.min(2.5, Math.max(0.8, Math.abs(xb - xa))), pose: 'stand', mira: -1 },
+    };
+    return { origen: o, inicio: i };
+  });
+  const actores = useMemo(() => ({ yo, rival }), [yo, rival]);
+  const tick = () => {
+    const c = useGameStore.getState().partida?.match.cinematic;
+    return c ? tickGuionXray(c) : guion.duracion;
+  };
+  // Sonidos de los pasos, una sola vez cada uno.
+  const visto = useRef(-1);
+  useFrame(() => {
+    const t = tick();
+    if (t <= visto.current) return;
+    for (const p of pasosEntre(guion, visto.current, t)) if (p.sonido) sonarEfecto(p.sonido);
+    visto.current = t;
+  });
+  return (
+    <ReproductorGuion guion={guion} actores={actores} origen={origen} inicio={inicio} tick={tick} />
   );
 }

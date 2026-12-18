@@ -3,12 +3,12 @@
  * Cada frame lee de `leer()` dónde está, para dónde mira y qué pose poner, y acerca las
  * articulaciones a esa pose. En modo rayos X se vuelve transparente y muestra los huesos.
  */
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Color, MeshBasicMaterial, MeshStandardMaterial } from 'three';
 import type { Group, Mesh } from 'three';
-import type { Ficha } from '../characters/ficha';
+import type { Ficha, HuesoGuion } from '../characters/ficha';
 import { cuerpoDe } from './cuerpo';
 import { ARTICULACIONES } from './poses';
 import type { Articulacion, Pose } from './poses';
@@ -23,6 +23,8 @@ export interface Lectura {
   /** Velocidad de interpolación de la pose (más alta en ataques). */
   rapidez?: number;
   rayos?: boolean;
+  /** En rayos X, el hueso golpeado que se pone rojo. */
+  hueso?: HuesoGuion | null;
   visible?: boolean;
 }
 
@@ -37,6 +39,7 @@ interface Props {
 
 const RAYOS = new Color('#7fe3ff');
 const HUESO = new MeshBasicMaterial({ color: '#f2f6ff' });
+const HUESO_ROJO = new MeshBasicMaterial({ color: '#ff2a2a' });
 
 function crearMateriales(ficha: Ficha) {
   const m = (color: string) => new MeshStandardMaterial({ color, roughness: 0.78 });
@@ -100,6 +103,31 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
   const huesos = useRef<Group>(null);
   const j = useRef<Partial<Record<Articulacion, Group | undefined>>>({});
   const rayosAntes = useRef(false);
+  const huesoAntes = useRef<HuesoGuion | null>(null);
+  const craneo = useRef<Mesh>(null);
+  const costillas = useRef<Group>(null);
+  const limbs = useRef<Group[]>([]);
+  /** Hueso largo de un brazo o una pierna (sólo se ve en rayos X). */
+  const largo = (y: number, alto: number) => (
+    <group
+      ref={(g) => {
+        if (g && !limbs.current.includes(g)) limbs.current.push(g);
+      }}
+      visible={false}
+    >
+      <mesh material={hueso} position-y={y}>
+        <boxGeometry args={[0.03, alto, 0.03]} />
+      </mesh>
+    </group>
+  );
+
+  // Los materiales se comparten por `clave`: si se desmonta en rayos X, que no quede translúcido.
+  useEffect(
+    () => () => {
+      if (rayosAntes.current) aplicarRayos(materiales, false);
+    },
+    [materiales],
+  );
 
   useFrame((estado, dt) => {
     const t = estado.clock.elapsedTime;
@@ -133,6 +161,16 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
       rayosAntes.current = rayos;
       aplicarRayos(materiales, rayos);
       if (huesos.current) huesos.current.visible = rayos;
+      if (craneo.current) craneo.current.visible = rayos;
+      for (const g of limbs.current) g.visible = rayos;
+    }
+    const rojo = rayos ? (l.hueso ?? null) : null;
+    if (rojo !== huesoAntes.current) {
+      huesoAntes.current = rojo;
+      if (craneo.current) craneo.current.material = rojo === 'craneo' ? HUESO_ROJO : hueso;
+      costillas.current?.children.forEach((m) => {
+        (m as Mesh).material = rojo === 'costillas' ? HUESO_ROJO : hueso;
+      });
     }
   });
 
@@ -204,6 +242,9 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
                 </mesh>
               )}
               <Pelo c={c.peinado} mat={mats.pelo} hw={hw} hh={hh} hd={hd} />
+              <mesh ref={craneo} material={hueso} position-y={hh / 2} visible={false}>
+                <boxGeometry args={[hw * 0.7, hh * 0.75, hd * 0.7]} />
+              </mesh>
             </group>
             {lados.map((s) => (
               <group
@@ -217,7 +258,9 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
                 <mesh material={mats.ropa} position-y={-0.15} castShadow>
                   <cylinderGeometry args={[c.brazo * 1.1, c.brazo, 0.3, 10]} />
                 </mesh>
+                {largo(-0.15, 0.28)}
                 <group name={s > 0 ? 'lE' : 'rE'} position-y={-0.3}>
+                  {largo(-0.13, 0.24)}
                   <mesh material={mats.ropa} position-y={-0.13} castShadow>
                     <cylinderGeometry args={[c.brazo, c.brazo * 0.78, 0.26, 10]} />
                   </mesh>
@@ -231,10 +274,12 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
           </group>
           {lados.map((s) => (
             <group key={s} name={s > 0 ? 'lH' : 'rH'} position={[s * c.w * 0.24, -0.04, 0]}>
+              {largo(-0.22, 0.42)}
               <mesh material={mats.pantalon} position-y={-0.22} castShadow>
                 <cylinderGeometry args={[c.pierna, c.pierna * 0.85, 0.45, 10]} />
               </mesh>
               <group name={s > 0 ? 'lK' : 'rK'} position-y={-0.45}>
+                {largo(-0.22, 0.42)}
                 <mesh material={mats.pantalon} position-y={-0.22} castShadow>
                   <cylinderGeometry args={[c.pierna * 0.85, c.pierna * 0.7, 0.44, 10]} />
                 </mesh>
@@ -248,11 +293,13 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
             <mesh material={hueso} position-y={0.35}>
               <boxGeometry args={[0.035, 0.55, 0.035]} />
             </mesh>
-            {[0, 1, 2, 3].map((i) => (
-              <mesh key={i} material={hueso} position-y={0.32 + i * 0.06}>
-                <boxGeometry args={[c.w * 0.72, 0.02, c.d * 0.66]} />
-              </mesh>
-            ))}
+            <group ref={costillas}>
+              {[0, 1, 2, 3].map((i) => (
+                <mesh key={i} material={hueso} position-y={0.32 + i * 0.06}>
+                  <boxGeometry args={[c.w * 0.72, 0.02, c.d * 0.66]} />
+                </mesh>
+              ))}
+            </group>
             <mesh material={hueso}>
               <boxGeometry args={[c.w * 0.7, 0.08, c.d * 0.5]} />
             </mesh>

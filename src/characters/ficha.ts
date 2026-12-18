@@ -14,6 +14,7 @@ import type {
   FrameBox,
   MotionDirection,
   SpecialInput,
+  XrayScript,
 } from '../engine/types';
 
 /** Direcciones y botones válidos de `especial.entrada`. */
@@ -352,6 +353,21 @@ export function fichaAFighter(ficha: Ficha): FighterDefinition {
     attacks: ficha.ataques,
     ...(ficha.cadenas ? { chains: ficha.cadenas } : {}),
     ...(ficha.especial?.entrada ? { specialInput: ficha.especial.entrada } : {}),
+    ...(ficha.xray?.guion ? { xray: guionAXray(ficha.xray.guion) } : {}),
+  };
+}
+
+/**
+ * Lo que el motor necesita del guion de X-ray: la duración y, por cada paso con `golpe`, el tick
+ * en que pega y su peso. El motor reparte el 30% de la vida máxima según esos pesos.
+ */
+export function guionAXray(guion: Guion): XrayScript {
+  return {
+    length: guion.duracion,
+    hits: [...guion.pasos]
+      .filter((p) => p.golpe)
+      .sort((a, b) => a.desde - b.desde)
+      .map((p) => ({ tick: p.desde, weight: p.golpe!.peso })),
   };
 }
 

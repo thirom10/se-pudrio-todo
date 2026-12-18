@@ -38,12 +38,14 @@ Sistema:
 `src/engine/types.ts`: eventos `xray_denied` y `xray_strike` (con `strike` = orden del golpe), `XrayHit`, `XrayScript` y `FighterDefinition.xray?`.
 
 ## Tasks
-- T1 [contrato] inline. Commit: pending
-- T2 [S5-S7, D1, D2] writer motor — worktree `.worktrees/motor`, rama `feat/30-motor`: activación por distancia y piso, guion del motor con golpes repartidos, K.O. al final. Commit: pending
-- T3 [S2, S10-S17] writer guiones y victoria — worktree `.worktrees/victoria`, rama `feat/31-victoria`: tipo `Guion` en `ficha.ts`, reproductor de guiones en la escena, subtítulos, victorias de Thiago y Juan, Revancha. Commit: pending
-- T4 [S1-S4, S8, S9] writer X-ray en escena — después de unir T2 y T3: guiones de X-ray de Thiago y Juan, efecto rayos X, utilería, barras y cartel. Commit: pending
-- T5 integración: ayuda, README, PRs. Sin prueba en navegador: la hace el usuario. Commit: pending
+- T1 [contrato] inline. Commit: 93b182e
+- T2 [S5-S7, D1, D2] writer motor — worktree `.worktrees/motor`, rama `feat/30-motor`: activación por distancia y piso, guion del motor con golpes repartidos, K.O. al final. Commit: 9dfd917
+- T3 [S2, S10-S17] writer guiones y victoria — worktree `.worktrees/victoria`, rama `feat/31-victoria`: tipo `Guion` en `ficha.ts`, reproductor de guiones en la escena, subtítulos, victorias de Thiago y Juan, Revancha. Commit: 89b65e2
+- T4 [S1-S4, S8, S9] writer X-ray en escena — después de unir T2 y T3: guiones de X-ray de Thiago y Juan, efecto rayos X, utilería, barras y cartel. Rama `feat/30-xray-escena`. Commit: ver log
+- T5 integración: ayuda, README, PRs. Sin prueba en navegador: la hace el usuario. Commit: ver log
 
 ## Log
 - L1 (usuario): "volve a revisar la issue 16 y despues hace las issues del 30 al 31"
 - L2: #16 revisada: PR #29 mergeado, issue cerrada, CI de main OK, roles correctos en las fichas.
+- L3 (usuario): "continua, me habia quedado sin tokens" — el writer de T4 cortó por límite de uso y se retomó desde sus cambios parciales.
+- L4: Cámara lenta solo visual (el tick del guion es el `cinematic.tick` del motor, el daño cae en el tick de `xray_strike`). Preguntas abiertas: repartir las 13 de las piñas de Juan en varios golpes; que Thiago rodee el cuerpo en vez de atravesarlo.
