@@ -38,7 +38,7 @@ Todo va tipado por `Ficha` en `src/characters/ficha.ts`. Las unidades son las de
 | `xray` | Nombre, descripción y las animaciones `xray_*` en orden. `daño` es opcional y se ignora: el X-ray hace siempre el 30% de la vida máxima del rival. |
 | `cadenas` | Opcional. A qué ranuras cancela cada ataque al conectar; reemplaza la tabla default del motor por ranura (ver `src/engine/README.md`). |
 | `frases` | `intro`, `victoria`, `derrota`, `golpe` (y `especial` opcional): arrays de strings. |
-| `final` | El texto del final y, si aparece alguien más, sus `personajes` por id. |
+| `final` | El texto del final (descripción y respaldo), sus `personajes` por id y el `guion` de la escena de victoria actuada (ver abajo). |
 | `colores` | Hex (`#1a2b3c`) del modelo de bloques: `primario` (remera), `secundario` (pantalón), `piel`, `pelo`, `acento` (el color del nombre en el HUD). |
 | `jugable` | `false` si el personaje sólo aparece en cinemáticas (como Esmeralda en el final de Juan). |
 | `modelo` / `voces` | Opcionales; por convención se llaman `modelo.glb` y `voces/` dentro de la carpeta del personaje. |
@@ -143,6 +143,63 @@ Las ranuras son los nombres de animación del `.glb` (ver [ARTE.md](ARTE.md)): `
 Las del X-ray empiezan con `xray_` (por ejemplo `xray_grab`, `xray_finish`); si ponés una sin el
 prefijo, la validación la rechaza.
 
+## El guion de una cinemática
+
+Las escenas actuadas se escriben como datos en la ficha: `final.guion` es la victoria (issue #31)
+y `xray.guion` el X-ray (issue #30). Las interpreta `src/scenes/guion/` (`evaluar.ts` es puro y
+está testeado; `ReproductorGuion.tsx` lo dibuja). No hay funciones: sólo números y textos.
+
+**Unidades.** Tiempo en *ticks* (60 = 1 segundo). Distancias en metros, en coordenadas del guion:
+el origen es donde está `yo` al empezar, **+x es adelante (hacia el rival)**, -x atrás, `z` hacia
+la cámara e `y` hacia arriba. La escena lo espeja sola si ganaste del otro lado.
+
+**Actores.** `'yo'` (el dueño de la ficha), `'rival'` (arranca tirado en el piso, ~1,6 m adelante)
+y los ids de `invitados` (arrancan ocultos; aparecen con `visible: true`).
+
+`Guion`: `duracion` (ticks), `invitados?` (ids de carpeta) y `pasos`. Cada paso:
+
+| Campo | Qué hace |
+|---|---|
+| `desde` | Tick en que empieza. |
+| `duracion` | Ticks que dura: caminar/mover, cuánto se ve la frase (default según el largo), golpe y efectos. Sin duración, `mover` es instantáneo. |
+| `actor` | A quién afectan `pose`, `visible`, `mover` y `mirar` (default `yo`). |
+| `pose` | `stand`, `point`, `win`, `drink`, `cheers`, `wave`, `hug`, `shout`, `ko`... (modelo de bloques). Con los `.glb` de Pollo van los nombres de animación (docs/ARTE.md); uno desconocido queda parado. Se mantiene hasta el próximo `pose`. |
+| `visible` | Muestra u oculta al actor. |
+| `mover` | `{ a: { x, z?, desde? }, caminando? }`: va hasta ese punto en `duracion` ticks. Con `desde: 'rival'` el punto es relativo a ese actor. `caminando` pone la animación de caminar y lo hace mirar hacia donde va. |
+| `mirar` | `'adelante'`, `'atras'`, `'camara'` o `{ a: 'rival' }`. |
+| `camara` | `{ encuadre?, de?, con?, pos?, mira?, rapidez? }`. Encuadres: `general` (todos), `plano` (plano medio de `de`), `primer_plano` (la cara), `seguir` (lo acompaña al caminar), `dos` (`de` y `con`). `pos`/`mira` son `[x, y, z]` relativos a `de` (o al origen) y pisan el encuadre. Vale hasta el próximo paso con cámara. |
+| `linea` | `{ texto, quien?, voz? }`: subtítulo abajo con el nombre de quien habla. `voz` es el nombre del audio en `voces/` (sin extensión); si no está grabado, sólo se ve el texto. |
+| `utileria` | `{ id, tipo?, accion, en?, de? }`. `accion`: `aparecer` (en `en`, o en la mano de `de`), `mover` (hasta `en` en `duracion`), `mano`, `romper`, `desaparecer`. `tipo`: `cerveza`, `caja`... (los modelos están en `src/scenes/guion/utileria.tsx`; uno desconocido sale como caja). |
+| `golpe` | Sólo X-ray: `{ peso, hueso: 'craneo' \| 'costillas', a? }`. El motor reparte el daño total según los pesos. |
+| `efectos` | `['flash', 'camara_lenta', 'temblor']`. La cámara lenta hace avanzar el guion al 40%. |
+| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio`. |
+
+Ejemplo (la victoria de Thiago, resumida):
+
+```ts
+final: {
+  texto: 'Thiago señala al rival, se toma una cerveza y se va caminando.',
+  guion: {
+    duracion: 640,
+    pasos: [
+      { desde: 0, duracion: 150, pose: 'point', camara: { encuadre: 'plano', de: 'yo' },
+        linea: { texto: '¡Tomá, para que dejes de joder, asmático!' } },
+      { desde: 160, utileria: { id: 'lata', tipo: 'cerveza', accion: 'aparecer', de: 'yo' } },
+      { desde: 196, duracion: 114, pose: 'drink', sonido: 'glu' },
+      { desde: 470, duracion: 160, mirar: 'atras', mover: { a: { x: -6 }, caminando: true },
+        camara: { encuadre: 'seguir', de: 'yo' } },
+    ],
+  },
+},
+```
+
+Para el X-ray es lo mismo, agregando `golpe` y `efectos` en los impactos, por ejemplo
+`{ desde: 90, duracion: 24, pose: 'punch_heavy', golpe: { peso: 8, hueso: 'craneo' }, efectos: ['flash', 'camara_lenta', 'temblor'] }`.
+
+La validación revisa que cada paso termine dentro de la `duracion`, que los actores sean `yo`,
+`rival` o un invitado, que las frases no estén vacías, que la utilería tenga `id` (y `tipo` al
+aparecer) y que los golpes tengan peso y un hueso conocido.
+
 ## Cómo se ven los errores de validación
 
 El registro valida todo al cargar. Si rompés algo, corta con un mensaje que nombra la carpeta:
@@ -219,4 +276,5 @@ ficha. Conviene dejarlos lejos de los spawns para que no aparezcan bajo los pies
 - [ ] Hay frases de `intro`, `victoria`, `derrota` y `golpe`.
 - [ ] El X-ray tiene al menos una animación `xray_*`.
 - [ ] Hay un texto de `final`.
+- [ ] Si hay `final.guion`, pasa la validación y las frases son las mismas que `frases.victoria`.
 - [ ] `npm test`, `npm run typecheck` y `npm run lint` pasan.

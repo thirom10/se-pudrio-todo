@@ -75,3 +75,49 @@ export function sonarEvento(ev: EngineEvent): void {
       break;
   }
 }
+
+/**
+ * Efectos con nombre para los guiones de cinemática (`PasoGuion.sonido`). Los nombres que no
+ * están acá no suenan: así una ficha puede pedir un sonido antes de que exista.
+ */
+export function sonarEfecto(id: string): void {
+  switch (id) {
+    case 'puf':
+      tono(500, 0.15, 'triangle', 0.08, 1400);
+      break;
+    case 'glu':
+      // Tres tragos.
+      [0, 1, 2].forEach((i) => setTimeout(() => tono(220, 0.18, 'sine', 0.14, 110), i * 330));
+      break;
+    case 'campanita':
+      tono(1320, 0.35, 'sine', 0.08);
+      setTimeout(() => tono(1760, 0.45, 'sine', 0.07), 120);
+      break;
+    case 'golpe':
+      tono(140, 0.25, 'square', 0.18, 45);
+      break;
+    case 'anuncio':
+      tono(440, 0.18, 'square', 0.1);
+      setTimeout(() => tono(660, 0.35, 'square', 0.1), 180);
+      break;
+    default:
+      break;
+  }
+}
+
+/** El locutor: una fanfarria corta y, si el navegador tiene voz sintetizada, lo dice. */
+export function anunciar(texto: string): void {
+  sonarEfecto('anuncio');
+  try {
+    const voz = globalThis.speechSynthesis;
+    if (!voz || typeof SpeechSynthesisUtterance === 'undefined') return;
+    const frase = new SpeechSynthesisUtterance(texto);
+    frase.lang = 'es-AR';
+    frase.rate = 0.95;
+    frase.pitch = 0.7;
+    voz.cancel();
+    voz.speak(frase);
+  } catch {
+    // Sin voz sintetizada: queda la fanfarria.
+  }
+}

@@ -23,6 +23,7 @@ export function Camara({ encuadre }: { encuadre: (t: number) => Encuadre }) {
       if (ev.type === 'guard_break' || ev.type === 'xray_hit' || ev.type === 'ko')
         temblor.current = 0.35;
     }
+    if (e.temblor) temblor.current = Math.max(temblor.current, e.temblor);
     const k = inicio.current ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * e.k);
     inicio.current = false;
     destino.current.set(...e.pos);

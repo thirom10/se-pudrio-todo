@@ -10,7 +10,7 @@ import type { EngineEvent, InputFrame, MatchState } from '../engine/types';
 
 export const ESPERA_ROUND = 75;
 export const DURACION_PELEEN = 45;
-/** Ticks que se ve el cartel final antes de pasar a la pantalla de resultado. */
+/** Ticks que se ve el cartel final antes de pasar a la fase de victoria. */
 export const ESPERA_FINAL = 150;
 
 export interface Partida {

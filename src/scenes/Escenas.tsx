@@ -1,10 +1,10 @@
 /**
- * Las escenas 3D de cada pantalla: menú, cinemática de la oficina, pelea y final.
+ * Las escenas 3D de cada pantalla: menú, cinemática de la oficina y pelea (la victoria está en
+ * `EscenaVictoria.tsx`).
  */
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Ficha } from '../characters/ficha';
-import { obtenerPersonaje } from '../characters/registro';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import { armarGuion, lineaEn } from '../ui/intro';
 import { useGameStore } from '../ui/store';
@@ -184,62 +184,6 @@ export function EscenaPelea({
       <Objetos />
       <Chispas />
       <Camara encuadre={encuadre} />
-    </>
-  );
-}
-
-/** Final del ganador: festeja y, si su final trae a alguien (Esmeralda), llega y se abrazan. */
-export function EscenaFinal({
-  ganador,
-  perdedor,
-  escenario,
-}: {
-  ganador: Ficha;
-  perdedor: Ficha | undefined;
-  escenario: FichaEscenario;
-}) {
-  const desde = useRef<number | null>(null);
-  const invitados = (ganador.final.personajes ?? [])
-    .map((id) => obtenerPersonaje(id))
-    .filter((f): f is Ficha => !!f);
-  const reloj = (t: number) => {
-    if (desde.current === null) desde.current = t;
-    return t - desde.current;
-  };
-  return (
-    <>
-      <Oficina ficha={escenario} escritoriosEnPie={false} produccionCaida />
-      <Luchador
-        ficha={ganador}
-        leer={(t) => {
-          const s = reloj(t);
-          if (invitados.length === 0 || s < 2.5)
-            return quieto(0, s < 2.5 ? 0 : 1, s < 2.5 ? 'win' : 'stand', t);
-          return quieto(0, -1, s > 5 ? 'hug' : 'stand', t);
-        }}
-      />
-      {perdedor && <Luchador ficha={perdedor} leer={(t) => quieto(1.6, -1, 'ko', t)} />}
-      {invitados.map((f, i) => (
-        <Luchador
-          key={f.id}
-          ficha={f}
-          leer={(t) => {
-            const s = reloj(t);
-            const llegada = -0.58 - i * 0.6;
-            const x = s < 2.5 ? -6 : Math.min(llegada, -6 + (s - 2.5) * 2.2);
-            const pose: PoseEscena = x < llegada ? 'stroll' : s > 5 ? 'hug' : 'wave';
-            return { ...quieto(x, 1, pose, t), visible: s >= 2.5 };
-          }}
-        />
-      ))}
-      <Camara
-        encuadre={(t) => {
-          const s = reloj(t);
-          return s < 2.5
-            ? { pos: [1.2, 1.65, 2.6], mira: [0, 1.3, 0], k: 2.5 }
-            : { pos: [-0.4, 1.6, 4.2], mira: [-0.6, 1.2, 0], k: 1.6 };
-        }}
-      />
     </>
   );
 }

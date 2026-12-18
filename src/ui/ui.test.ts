@@ -108,7 +108,7 @@ describe('rival de la CPU', () => {
 });
 
 describe('flujo de pantallas', () => {
-  it('menú → selección → intro → pelea → resultado → menú', () => {
+  it('menú → selección → intro → pelea → victoria → menú', () => {
     let e = ESTADO_INICIAL;
     expect(e.pantalla).toBe('menu');
     e = siguiente(e, { tipo: 'jugar' });
@@ -118,7 +118,7 @@ describe('flujo de pantallas', () => {
     e = siguiente(e, { tipo: 'introTerminada' });
     expect(e.pantalla).toBe('pelea');
     e = siguiente(e, { tipo: 'finPartida', ganador: 2 });
-    expect(e).toMatchObject({ pantalla: 'resultado', ganador: 2 });
+    expect(e).toMatchObject({ pantalla: 'victoria', ganador: 2 });
     e = siguiente(e, { tipo: 'volver' });
     expect(e).toEqual(ESTADO_INICIAL);
   });
