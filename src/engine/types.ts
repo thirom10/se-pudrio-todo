@@ -103,6 +103,21 @@ export interface SpecialInput {
   readonly button: ButtonName;
 }
 
+/** Un golpe de la cinemática de X-ray: en qué tick pega y cuánto pesa dentro del total. */
+export interface XrayHit {
+  /** Tick de la cinemática (desde 0) en que se aplica el daño. */
+  readonly tick: number;
+  /** Peso relativo; el motor reparte el 30% de la vida máxima del rival según estos pesos. */
+  readonly weight: number;
+}
+
+/** Guion del X-ray que el motor necesita: cuánto dura y cuándo pega. */
+export interface XrayScript {
+  /** Duración de la cinemática en ticks. */
+  readonly length: number;
+  readonly hits: readonly XrayHit[];
+}
+
 /** Cómo se levanta un luchador después de caer. */
 export type GetupKind = 'normal' | 'roll' | 'attack';
 
@@ -111,6 +126,8 @@ export interface FighterDefinition {
   readonly id: string;
   readonly stats: FighterStats;
   readonly attacks: Readonly<Record<AttackSlot, AttackData>>;
+  /** Guion del X-ray (duración y golpes); si falta, el motor usa uno genérico de un golpe. */
+  readonly xray?: XrayScript;
   /** Secuencia que dispara el ataque de la ranura `special`; si falta, no hay especial por secuencia. */
   readonly specialInput?: SpecialInput;
   /** Media caja de empuje en metros (por defecto 0.4). */
@@ -221,7 +238,11 @@ export type EventType =
   /** Un objeto tirado le pegó a un luchador (o fue bloqueado: ver `quality`). */
   | 'prop_hit'
   /** Un luchador empezó a levantarse; `getup` dice cómo. */
-  | 'getup';
+  | 'getup'
+  /** K + I con la barra llena pero el rival está lejos o en el piso: no sale ("¡Acercate!"). */
+  | 'xray_denied'
+  /** Un golpe dentro de la cinemática de X-ray; `damage` es lo que sacó y `strike` cuál fue. */
+  | 'xray_strike';
 
 export interface EventBase {
   /** Orden dentro del tick (0 primero). */
@@ -254,6 +275,8 @@ export interface EngineEvent extends EventBase {
   readonly getup?: GetupKind;
   /** Solo en eventos de objetos: id del objeto. */
   readonly prop?: string;
+  /** Solo en `xray_strike`: orden del golpe dentro del X-ray (desde 0). */
+  readonly strike?: number;
 }
 
 /** Lo que el motor emite en `MatchState.events` (cambiante en cada `step`). */
