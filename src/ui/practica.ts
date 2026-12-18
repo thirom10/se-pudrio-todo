@@ -5,6 +5,7 @@
 import { NEUTRAL_INPUT } from '../engine/types';
 import type { EngineEvent, InputFrame, InputSource, MatchOptions } from '../engine/types';
 import type { Ficha } from '../characters/ficha';
+import { textoXray } from '../scenes/guion/xray';
 import { propsParaMotor, type FichaEscenario } from '../stages/fichaEscenario';
 
 /** El muñeco nunca ataca: se queda quieto, bloquea parado (L) o bloquea agachado (S + L). */
@@ -58,6 +59,10 @@ export function textoDeEvento(ev: EngineEvent, p1: Ficha, p2: Ficha): string | n
       return '¡ZAFÓ!';
     case 'prop_hit':
       return ev.quality === 'blocked' ? '¡BLOQUEADO!' : '¡OBJETAZO!';
+    // S7: el X-ray no se activó (lejos o rival en el piso) o lo esquivó saltando.
+    case 'xray_denied':
+    case 'xray_whiff':
+      return textoXray(ev);
     default:
       return null;
   }

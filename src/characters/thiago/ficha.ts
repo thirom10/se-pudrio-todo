@@ -120,9 +120,115 @@ const ficha: Ficha = {
   xray: {
     nombre: 'Agarre al cuello + barril de cerveza',
     descripcion:
-      'Lo toma del cuello, le pega dos cabezazos, lo tira al piso, se toma una cerveza y le rompe el barril en la cabeza.',
-    animaciones: ['xray_grab', 'xray_headbutt', 'xray_slam', 'xray_barrel', 'xray_finish'],
-    daño: 46,
+      'Lo agarra del cuello y lo levanta, le pega dos piñas en la cara, lo tira al piso, se toma un barril de cerveza y se lo parte en la cabeza.',
+    animaciones: ['xray_grab', 'xray_punch', 'xray_slam', 'xray_barrel', 'xray_finish'],
+    // Cinemática (issue #30, S8). Ticks de 60/s; +x hacia el rival. Los `golpe.peso` reparten
+    // el 30% de la vida (8 + 8 + 14). Después de cada golpe la pose queda quieta: cámara lenta.
+    guion: {
+      duracion: 330,
+      pasos: [
+        {
+          desde: 0,
+          duracion: 12,
+          pose: 'agarrar',
+          mover: { a: { x: -0.62, desde: 'rival' } },
+          camara: { encuadre: 'dos', rapidez: 4 },
+          sonido: 'agarre',
+        },
+        { desde: 8, actor: 'rival', pose: 'colgado', mirar: { a: 'yo' } },
+        { desde: 40, pose: 'agarrar_carga' },
+        {
+          desde: 48,
+          duracion: 24,
+          pose: 'agarrar_pina',
+          golpe: { peso: 8, hueso: 'craneo' },
+          efectos: ['flash', 'camara_lenta', 'temblor'],
+          sonido: 'hueso',
+          camara: { encuadre: 'primer_plano', de: 'rival', rapidez: 5 },
+        },
+        { desde: 76, pose: 'agarrar', camara: { encuadre: 'dos', rapidez: 4 } },
+        { desde: 84, pose: 'agarrar_carga' },
+        {
+          desde: 92,
+          duracion: 24,
+          pose: 'agarrar_pina',
+          golpe: { peso: 8, hueso: 'craneo' },
+          efectos: ['flash', 'camara_lenta', 'temblor'],
+          sonido: 'hueso',
+          camara: { encuadre: 'primer_plano', de: 'rival', rapidez: 5 },
+        },
+        // Lo tira al piso.
+        {
+          desde: 122,
+          duracion: 16,
+          pose: 'tirar',
+          efectos: ['temblor'],
+          sonido: 'golpe',
+          camara: { encuadre: 'dos', rapidez: 3 },
+        },
+        { desde: 124, actor: 'rival', pose: 'ko' },
+        // Aparece el barril y se lo toma.
+        {
+          desde: 150,
+          pose: 'sostener',
+          utileria: {
+            id: 'barril',
+            tipo: 'barril',
+            accion: 'aparecer',
+            en: { x: 0.42, y: 1.2, desde: 'yo' },
+          },
+          sonido: 'puf',
+          camara: { encuadre: 'plano', de: 'yo', rapidez: 3 },
+        },
+        {
+          desde: 172,
+          duracion: 10,
+          pose: 'tomar_barril',
+          utileria: { id: 'barril', accion: 'mover', en: { x: 0.12, y: 2.05, desde: 'yo' } },
+          sonido: 'glu',
+        },
+        {
+          desde: 180,
+          utileria: {
+            id: 'gotas',
+            tipo: 'gotas_cerveza',
+            accion: 'aparecer',
+            en: { x: 0.2, y: 1.85, desde: 'yo' },
+          },
+        },
+        { desde: 222, utileria: { id: 'gotas', accion: 'desaparecer' } },
+        // Camina hasta la cabeza con el barril en alto.
+        {
+          desde: 222,
+          duracion: 34,
+          pose: 'sostener_camina',
+          mover: { a: { x: 0.95, desde: 'rival' } },
+          camara: { encuadre: 'seguir', de: 'yo', rapidez: 3 },
+        },
+        {
+          desde: 222,
+          duracion: 34,
+          utileria: { id: 'barril', accion: 'mover', en: { x: 1.0, y: 2.5, desde: 'rival' } },
+        },
+        { desde: 256, pose: 'sostener' },
+        {
+          desde: 262,
+          duracion: 6,
+          pose: 'aplastar',
+          utileria: { id: 'barril', accion: 'mover', en: { x: 1.5, y: 0.35, desde: 'rival' } },
+        },
+        {
+          desde: 268,
+          duracion: 24,
+          actor: 'rival',
+          utileria: { id: 'barril', accion: 'romper' },
+          golpe: { peso: 14, hueso: 'craneo' },
+          efectos: ['flash', 'camara_lenta', 'temblor'],
+          sonido: 'madera',
+          camara: { encuadre: 'plano', de: 'yo', rapidez: 4 },
+        },
+      ],
+    },
   },
   frases: {
     // Orden de la cinemática de la oficina (prototipo): se intercalan con las de Juan.

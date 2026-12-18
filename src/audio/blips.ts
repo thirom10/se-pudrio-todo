@@ -68,8 +68,13 @@ export function sonarEvento(ev: EngineEvent): void {
       tono(400, 0.08, 'triangle', 0.07, 250);
       break;
     case 'xray_start':
-    case 'xray_hit':
       tono(80, 0.5, 'sine', 0.25, 400);
+      break;
+    case 'xray_denied':
+      tono(300, 0.12, 'square', 0.06, 200);
+      break;
+    case 'xray_whiff':
+      tono(700, 0.3, 'triangle', 0.08, 200);
       break;
     default:
       break;
@@ -95,6 +100,30 @@ export function sonarEfecto(id: string): void {
       break;
     case 'golpe':
       tono(140, 0.25, 'square', 0.18, 45);
+      break;
+    case 'agarre':
+      tono(200, 0.12, 'triangle', 0.1, 120);
+      break;
+    case 'pinita':
+      tono(220, 0.06, 'square', 0.07, 90);
+      break;
+    case 'hueso':
+      // Crujido del rayos X.
+      tono(90, 0.4, 'sawtooth', 0.2, 40);
+      tono(1200, 0.08, 'square', 0.06, 300);
+      break;
+    case 'madera':
+      tono(160, 0.3, 'square', 0.2, 50);
+      [0, 1, 2].forEach((i) =>
+        setTimeout(() => tono(400 + i * 90, 0.06, 'triangle', 0.08), 60 + i * 50),
+      );
+      tono(90, 0.4, 'sawtooth', 0.15, 40);
+      break;
+    case 'crunch':
+      [0, 1, 2, 3].forEach((i) =>
+        setTimeout(() => tono(900 - i * 120, 0.05, 'square', 0.07, 300), i * 35),
+      );
+      tono(90, 0.4, 'sawtooth', 0.15, 40);
       break;
     case 'anuncio':
       tono(440, 0.18, 'square', 0.1);

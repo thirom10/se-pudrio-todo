@@ -17,7 +17,7 @@ import {
   GUARD_RESET_TICKS,
   ROLL_DISTANCE,
   ROLL_TICKS,
-  XRAY_OPENING,
+  XRAY_WHIFF_RECOVERY,
   XRAY_WINDOW_TICKS,
   BASE_HEALTH,
   GRAVITY,
@@ -103,12 +103,10 @@ export interface Fighter {
   consumed: Set<number>;
   /** Barra de X-ray, 0 a 1 (S10). */
   meter: number;
-  /** Ticks del golpe de apertura del X-ray, o null (S11/S12). */
+  /** Ticks desde que arrancó el X-ray (cinemática o fallo), o null (S11/S12). */
   xrayTick: number | null;
-  /** El golpe de apertura ya conectó o ya falló. */
-  xrayResolved: boolean;
-  /** Señal de este tick para que `step` emita `xray_start`. */
-  xraySignal: boolean;
+  /** Pidió el X-ray este tick (K + I con la barra llena); `combat` decide si sale. */
+  xrayRequest: boolean;
   /** Un fuerte apretado con la barra llena, esperando el otro botón dentro de la ventana. */
   xrayPending: { slot: 'punch_heavy' | 'kick_heavy'; ticks: number } | null;
   /** Botón guardado durante un ataque, esperando poder cancelar (S8). */
@@ -210,8 +208,7 @@ export const createFighter = (
     consumed: new Set(),
     meter: Math.min(1, Math.max(0, meter)),
     xrayTick: null,
-    xrayResolved: false,
-    xraySignal: false,
+    xrayRequest: false,
     xrayPending: null,
     chainBuffer: null,
     chainUsed: [],
@@ -515,7 +512,7 @@ export const advanceFighter = (
   grabAction: GrabAction = 'none',
 ): void => {
   f.stateTicks += 1;
-  f.xraySignal = false;
+  f.xrayRequest = false;
   f.specialSignal = false;
   f.getupSignal = false;
   f.propRequest = null;
@@ -594,8 +591,8 @@ export const advanceFighter = (
     f.xrayTick += 1;
     applyFriction(f);
     applyGravity(f, arena);
-    const { startup, active, recovery } = XRAY_OPENING.frames;
-    if (f.xrayTick >= startup + active + recovery) endXray(f);
+    // Solo corre en el X-ray fallido: durante la cinemática la pelea está congelada.
+    if (f.xrayTick >= XRAY_WHIFF_RECOVERY) endXray(f);
     return;
   }
 
@@ -647,7 +644,7 @@ export const advanceFighter = (
     const pending = f.xrayPending;
     pending.ticks += 1;
     const other = pending.slot === 'punch_heavy' ? 'kick_heavy' : 'punch_heavy';
-    if (pressedSlot(other, input, prev)) startXray(f);
+    if (pressedSlot(other, input, prev)) requestXray(f);
     else if (pending.ticks >= XRAY_WINDOW_TICKS - 1) beginAttack(f, pending.slot);
     else applyFriction(f);
     applyGravity(f, arena);
@@ -664,7 +661,7 @@ export const advanceFighter = (
   const bothHeavy =
     pressedSlot('punch_heavy', input, prev) && pressedSlot('kick_heavy', input, prev);
   if (xrayReady && bothHeavy) {
-    startXray(f);
+    requestXray(f);
   } else if (xrayReady && (slot === 'punch_heavy' || slot === 'kick_heavy')) {
     // Un solo fuerte con la barra llena: esperar el otro hasta el final de la ventana.
     f.xrayPending = { slot, ticks: 0 };
@@ -718,12 +715,19 @@ const advanceGetup = (f: Fighter, arena: ArenaBounds): void => {
   if (f.stateTicks >= GETUP_TICKS) endGetup(f);
 };
 
-/** Arranca el golpe de apertura del X-ray y gasta toda la barra (S12). */
-const startXray = (f: Fighter): void => {
+/** Pide el X-ray: `combat.resolveXrayRequest` decide según el rival (D1, S7). */
+const requestXray = (f: Fighter): void => {
+  f.xrayRequest = true;
+  f.xrayPending = null;
+  f.chainBuffer = null;
+  f.vx = 0;
+};
+
+/** Arranca el X-ray (cinemática o fallo): gasta toda la barra (S12). */
+export const startXray = (f: Fighter): void => {
   f.meter = 0;
   f.xrayTick = 0;
-  f.xrayResolved = false;
-  f.xraySignal = true;
+  f.xrayRequest = false;
   f.xrayPending = null;
   f.chainBuffer = null;
   f.vx = 0;
@@ -733,11 +737,10 @@ const startXray = (f: Fighter): void => {
 /** Termina el X-ray (fin de la cinemática o de la recuperación del fallo). */
 export const endXray = (f: Fighter): void => {
   f.xrayTick = null;
-  f.xrayResolved = false;
   enterState(f, 'idle');
 };
 
-/** Corta el ataque en curso sin volver a idle (lo usa el X-ray al agarrar al rival). */
+/** Corta el ataque en curso sin volver a idle (llaves y X-ray). */
 export const interruptAttack = (f: Fighter): void => {
   endAttack(f);
   f.xrayPending = null;

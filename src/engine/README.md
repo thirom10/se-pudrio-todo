@@ -175,17 +175,29 @@ define reemplaza la default. Para que combee, el segundo golpe tiene que tener
   cualquier orden, con la barra llena, en el piso y libre (no en el aire, hitstun, blockstun ni en
   el piso). Con la barra llena, un fuerte solo espera hasta 4 ticks al otro botón y después sale
   normal; con la barra incompleta no hay espera y K + I es un fuerte normal.
-- **Golpe de apertura** (`XRAY_OPENING`): corto, `mid`, **imbloqueable pero esquivable** (no toca a un
-  rival en el aire). `xray_start` al activarlo (gasta toda la barra); `FighterSnapshot.xrayTick`
-  cuenta sus ticks. Si conecta: `xray_hit` y `state.cinematic = { kind: 'xray', attacker, tick, length }`
-  con `length = XRAY_CINEMATIC_TICKS` (180 = 3 s). Si su fase activa pasa sin conectar: `xray_whiff`
-  y el atacante queda `XRAY_WHIFF_RECOVERY` (50) ticks clavado, castigable.
-- **Cinemática**: mientras `cinematic` no es `null`, `step` solo avanza `cinematic.tick`: luchadores,
-  `tick`, `roundTicks` y timer quedan congelados y los inputs se ignoran. Al terminar aplica el
-  daño, emite `xray_end` (`damage`, `health`), limpia `cinematic` y deja al rival en `knockdown`
-  (o `ko`, con su evento y el fin de round).
-- **Daño**: `XRAY_DAMAGE_RATIO` (30%) de la vida máxima del rival, igual para todos: no lo cambian
-  fuerza, defensa ni combo. El daño del X-ray no carga barra. `Ficha.xray.daño` se ignora.
+- **Según el rival** (issue #30, D1/S7), el tick en que se completa K + I:
+  - Lejos (distancia entre las `x` de los dos `> XRAY_MAX_RANGE` = 2.5 m) o rival en el piso
+    (`knockdown`, `getup`, `ko`): `xray_denied` ("¡Acercate!"). **No gasta la barra** y no sale
+    ningún ataque.
+  - Rival en el aire: `xray_whiff` (lo esquivó saltando), gasta la barra y el atacante queda
+    `XRAY_WHIFF_RECOVERY` (50) ticks clavado, castigable (`FighterSnapshot.xrayTick` los cuenta).
+  - Si no: gasta la barra, `xray_start` y, en el mismo tick, `xray_hit` (compatibilidad) con
+    `state.cinematic = { kind: 'xray', attacker, tick: 0, length }`. No hay golpe de apertura que
+    pueda fallar y **no se puede bloquear** (S6). El rival pierde el ataque que tenía en curso.
+- **Guion** (`FighterDefinition.xray`, D2): `length` en ticks (si falta o es < 1,
+  `XRAY_CINEMATIC_TICKS` = 180) y `hits` `{ tick, weight }`. Sin `hits` válidos: un golpe en
+  `length - 1`. Se ignoran golpes con `weight <= 0` o `tick` negativo/no finito; un `tick >= length`
+  se lleva a `length - 1`. Nunca tira errores.
+- **Cinemática**: mientras `cinematic` no es `null`, `step` solo avanza `cinematic.tick`: posiciones,
+  `tick`, `roundTicks` y timer quedan congelados y los inputs se ignoran. Cada paso juega el tick
+  `c = cinematic.tick`: los golpes con `tick === c` bajan la vida del rival (piso en 0) y emiten
+  `xray_strike` (`player` atacante, `target`, `damage`, `health`, `strike` = orden desde 0). En el
+  último (`c === length - 1`, después de sus golpes) emite `xray_end` (`damage` total, `health`),
+  limpia `cinematic` y deja al rival en `knockdown`, o **K.O. recién ahí** si llegó a 0 (`ko`,
+  `round_end`, `match_end`). En práctica la vida no baja de 1 y no hay K.O.
+- **Daño**: `XRAY_DAMAGE_RATIO` (30%) de la vida máxima del rival, redondeado, repartido según los
+  pesos (hacia abajo; el último golpe absorbe el resto, la suma es exacta). No lo cambian fuerza,
+  defensa ni combo. El daño del X-ray no carga barra.
 
 ## Rounds y match (S11)
 
@@ -222,8 +234,10 @@ posición, vida, guardia y timer (la barra de X-ray se conserva). Con `roundsToW
 | `match_end`    | `winner`, `method`, `rounds`                                |
 | `xray_start`   | `player`                                                    |
 | `xray_hit`     | `player`, `target`, `health` (empieza la cinemática)        |
-| `xray_whiff`   | `player`, `target`                                          |
+| `xray_whiff`   | `player`, `target` (rival en el aire)                       |
 | `xray_end`     | `player`, `target`, `damage`, `health`                      |
+| `xray_denied`  | `player`, `target` (lejos o rival en el piso; no gasta barra) |
+| `xray_strike`  | `player`, `target`, `damage`, `health`, `strike`            |
 | `special`      | `player`, `slot: 'special'` (salió el especial por secuencia) |
 | `throw`        | `player`, `target`, `damage`, `health`, `slot: 'grab'`      |
 | `throw_tech`   | `player` (el que escapó), `target` (el que agarraba)        |

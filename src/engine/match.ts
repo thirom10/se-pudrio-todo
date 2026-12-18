@@ -5,7 +5,13 @@
  * avanza un tick y devuelve una copia nueva. El estado recibido nunca se modifica.
  */
 
-import { applyPropHit, resolveAttack, resolveThrowHold, resolveXrayOpening } from './combat';
+import {
+  applyPropHit,
+  resolveAttack,
+  resolveThrowHold,
+  resolveXrayRequest,
+  xrayPlan,
+} from './combat';
 import {
   GRAVITY,
   PRACTICE_REFILL_TICKS,
@@ -18,8 +24,6 @@ import {
   ROUND_TICKS,
   ROUND_TRANSITION_TICKS,
   STAGE_HALF_WIDTH,
-  XRAY_CINEMATIC_TICKS,
-  XRAY_DAMAGE_RATIO,
   clamp,
 } from './constants';
 import {
@@ -178,50 +182,72 @@ const chargeMeters = (events: readonly EngineEvent[], f1: Fighter, f2: Fighter):
 };
 
 /**
- * Cinemática del X-ray (S12/S13): congela la pelea (luchadores, timer y `tick`) e ignora los
- * inputs; solo avanza `cinematic.tick`. Al llegar a `length` aplica el 30% de la vida máxima
- * del rival, emite `xray_end` y lo deja en el piso (o KO).
+ * Cinemática del X-ray (D2, S5): congela la pelea (posiciones, timer y `tick`) e ignora los
+ * inputs; solo avanza `cinematic.tick`. Cada paso juega el tick `c = cinematic.tick`: aplica los
+ * golpes del guion con `tick === c` (`xray_strike`, vida con piso en 0) y después avanza; en el
+ * último (`c === length - 1`) emite `xray_end`, limpia `cinematic` y deja al rival en el piso,
+ * o K.O. si llegó a 0 (en práctica, sin K.O.).
  */
 const stepCinematic = (s: InternalState, input1: InputFrame, input2: InputFrame): MatchState => {
   const cinematic = s.cinematic!;
   const prevInputs = { p1: input1, p2: input2 };
-  if (cinematic.tick + 1 < cinematic.length) {
-    return withInternals(
-      { ...s, cinematic: { ...cinematic, tick: cinematic.tick + 1 }, events: emptyEvents },
-      { ...s.internals, prevInputs },
-    );
-  }
   const f1 = cloneFighter(s.internals.f1);
   const f2 = cloneFighter(s.internals.f2);
   const attackerNum = cinematic.attacker;
   const targetNum: 1 | 2 = attackerNum === 1 ? 2 : 1;
   const attacker = attackerNum === 1 ? f1 : f2;
   const defender = attackerNum === 1 ? f2 : f1;
-  const damage = Math.round(defender.maxHealth * XRAY_DAMAGE_RATIO);
-  defender.health = Math.max(0, defender.health - damage);
+  const attackerDef = attackerNum === 1 ? s.internals.defs.p1 : s.internals.defs.p2;
+  const { strikes } = xrayPlan(attackerDef, defender.maxHealth);
+  const base = { tick: s.tick, round: s.round, player: attackerNum, target: targetNum };
+  const events: EngineEvent[] = [];
+  const floor = s.practice ? 1 : 0;
+  strikes.forEach((hit, strike) => {
+    if (hit.tick !== cinematic.tick) return;
+    const damage = Math.min(hit.damage, Math.max(0, defender.health - floor));
+    defender.health -= damage;
+    events.push({
+      ...base,
+      index: events.length,
+      type: 'xray_strike',
+      damage,
+      rawDamage: hit.damage,
+      health: defender.health,
+      strike,
+    });
+  });
+
+  if (cinematic.tick + 1 < cinematic.length) {
+    return withInternals(
+      {
+        ...s,
+        cinematic: { ...cinematic, tick: cinematic.tick + 1 },
+        p1: fighterSnapshot(f1),
+        p2: fighterSnapshot(f2),
+        events: events.map((e, i) => ({ ...e, index: i })),
+      },
+      { ...s.internals, f1, f2, prevInputs },
+    );
+  }
+  const damage = strikes.reduce((acc, h) => acc + h.damage, 0);
   endXray(attacker);
   defender.state = defender.health <= 0 ? 'ko' : 'knockdown';
   defender.stateTicks = 0;
   defender.hitstun = 0;
   defender.blockstun = 0;
   defender.comboCount = 0;
-  const base = { tick: s.tick, round: s.round };
-  const events: EngineEvent[] = [
-    {
-      ...base,
-      index: 0,
-      player: attackerNum,
-      target: targetNum,
-      type: 'xray_end',
-      damage,
-      rawDamage: damage,
-      health: defender.health,
-    },
-  ];
+  events.push({
+    ...base,
+    index: events.length,
+    type: 'xray_end',
+    damage,
+    rawDamage: damage,
+    health: defender.health,
+  });
   if (defender.health <= 0) {
     events.push({
       ...base,
-      index: 1,
+      index: events.length,
       player: targetNum,
       target: attackerNum,
       type: 'ko',
@@ -275,11 +301,29 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   advanceFighter(f1, defs.p1, input1, prev.p1, arena, grabAction(f1, props));
   advanceFighter(f2, defs.p2, input2, prev.p2, arena, grabAction(f2, props));
   const base = { tick: s.tick, round: s.round };
+  // X-ray pedido este tick (D1): se decide antes que los golpes; si arranca, el rival queda
+  // sin ataque y la cinemática se abre al cerrar el tick.
+  let cinematic: MatchState['cinematic'] = null;
+  if (resolveXrayRequest(f1, 1, f2, base, events) === 'start') {
+    cinematic = {
+      kind: 'xray',
+      attacker: 1,
+      tick: 0,
+      length: xrayPlan(defs.p1, f2.maxHealth).length,
+    };
+  }
+  if (resolveXrayRequest(f2, 2, f1, base, events) === 'start') {
+    cinematic = {
+      kind: 'xray',
+      attacker: 2,
+      tick: 0,
+      length: xrayPlan(defs.p2, f1.maxHealth).length,
+    };
+  }
   for (const [f, player] of [
     [f1, 1],
     [f2, 2],
   ] as const) {
-    if (f.xraySignal) events.push({ ...base, index: events.length, player, type: 'xray_start' });
     if (f.specialSignal)
       events.push({ ...base, index: events.length, player, type: 'special', slot: 'special' });
     if (f.getupSignal && f.getupKind !== null)
@@ -337,14 +381,6 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   dropPropsOnHit(f2, props);
 
   chargeMeters(events, f1, f2);
-
-  const ctx = { tick: s.tick, round: s.round };
-  let cinematic: MatchState['cinematic'] = null;
-  if (resolveXrayOpening(f1, 1, f2, defs.p2, ctx, events) === 'hit') {
-    cinematic = { kind: 'xray', attacker: 1, tick: 0, length: XRAY_CINEMATIC_TICKS };
-  } else if (resolveXrayOpening(f2, 2, f1, defs.p1, ctx, events) === 'hit') {
-    cinematic = { kind: 'xray', attacker: 2, tick: 0, length: XRAY_CINEMATIC_TICKS };
-  }
 
   separate(f1, f2, arena);
   updateFacing(f1, f2.x);

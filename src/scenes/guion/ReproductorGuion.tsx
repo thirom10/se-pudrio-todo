@@ -13,10 +13,11 @@ import { Camara } from '../Camara';
 import type { Encuadre } from '../encuadres';
 import { Luchador } from '../Luchador';
 import type { Lectura } from '../LuchadorBloques';
-import { poseDeGuion } from '../poses';
-import { evaluarGuion } from './evaluar';
+import { poseDeGuion, rapidezDeGuion } from '../poses';
+import { evaluarGuion, ritmoDeGuion } from './evaluar';
 import type { EstadoGuion, EstadoUtileria, InicioGuion } from './evaluar';
 import { ModeloUtileria } from './utileria';
+import { rayosDe, tickVisual } from './xray';
 
 export interface OrigenGuion {
   /** X del mundo donde está `yo` al empezar. */
@@ -61,16 +62,20 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
   const leer =
     (id: ActorGuion) =>
     (t: number): Lectura => {
-      const a = estado().actores[id];
+      const e = estado();
+      const a = e.actores[id];
       if (!a) return { x: 0, y: 0, facing: 0, pose: poseDeGuion('stand', t), visible: false };
+      // S3: el que recibe un `golpe` se ve en rayos X con el hueso golpeado en rojo.
+      const hueso = rayosDe(e, id);
       return {
         x: mundoX(a.x),
         y: 0,
         z: a.z,
         facing: a.mira * origen.lado,
         pose: poseDeGuion(a.pose, t),
-        rapidez: a.pose === 'ko' ? 7 : 10,
+        rapidez: rapidezDeGuion(a.pose) * ritmoDeGuion(guion, e.tick),
         visible: a.visible,
+        ...(hueso ? { rayos: true, hueso } : {}),
       };
     };
 
@@ -100,6 +105,7 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
                 key={o.id}
                 {...o}
                 estado={estado}
+                guion={guion}
                 mostrar={(u) => u.visible && u.mano === id}
               />
             ))}
@@ -111,6 +117,7 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
           key={o.id}
           {...o}
           estado={estado}
+          guion={guion}
           mostrar={(u) => u.visible && !u.mano}
           ubicar={(u, g) => g.position.set(mundoX(u.x), u.y, u.z)}
         />
@@ -125,17 +132,26 @@ function PiezaUtileria({
   id,
   tipo,
   estado,
+  guion,
   mostrar,
   ubicar,
 }: {
   id: string;
   tipo: string;
   estado: () => EstadoGuion;
+  guion: Guion;
   mostrar: (u: EstadoUtileria) => boolean;
   ubicar?: (u: EstadoUtileria, g: Group) => void;
 }) {
   const g = useRef<Group>(null);
   const [roto, setRoto] = useState(false);
+  // Ticks visuales desde que se rompió: en cámara lenta los pedazos vuelan al 40%.
+  const reloj = () => {
+    const e = estado();
+    const u = e.utileria.find((x) => x.id === id);
+    if (!u?.roto) return 0;
+    return tickVisual(guion, e.tick) - tickVisual(guion, e.tick - u.rotoTicks);
+  };
   useFrame(() => {
     const u = estado().utileria.find((x) => x.id === id);
     if (!g.current) return;
@@ -146,7 +162,7 @@ function PiezaUtileria({
   });
   return (
     <group ref={g} visible={false}>
-      <ModeloUtileria tipo={tipo} roto={roto} rotoTicks={0} />
+      <ModeloUtileria tipo={tipo} roto={roto} rotoTicks={0} reloj={reloj} />
     </group>
   );
 }

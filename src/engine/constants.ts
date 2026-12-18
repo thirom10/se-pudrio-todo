@@ -118,19 +118,13 @@ export const XRAY_WINDOW_TICKS = 5;
 export const XRAY_CINEMATIC_TICKS = 180;
 /** Daño del X-ray: fracción de la vida máxima del que lo recibe, igual para todos. */
 export const XRAY_DAMAGE_RATIO = 0.3;
-/** Recovery del golpe de apertura: si falla, el atacante queda clavado y castigable. */
+/** Si el X-ray falla (el rival saltó), el atacante queda clavado estos ticks, castigable. */
 export const XRAY_WHIFF_RECOVERY = 50;
-/** Golpe de apertura: corto, a media altura, imbloqueable; no hace daño por sí mismo. */
-export const XRAY_OPENING: AttackData = Object.freeze({
-  frames: { startup: 8, active: 4, recovery: XRAY_WHIFF_RECOVERY },
-  damage: 0,
-  pushback: 0,
-  hitstun: 0,
-  blockstun: 0,
-  level: 'mid',
-  heavy: true,
-  hitboxes: [{ from: 8, to: 11, box: { x: 0.3, y: 0.5, w: 0.8, h: 0.9 } }],
-}) as AttackData;
+/**
+ * Distancia máxima (metros, entre las `x` de los dos luchadores) para que el X-ray se active;
+ * más lejos sale `xray_denied` y no se gasta la barra (S7).
+ */
+export const XRAY_MAX_RANGE = 2.5;
 
 /* ---------- Especiales, llaves, objetos, levantarse y práctica (issues #7-#10) ---------- */
 

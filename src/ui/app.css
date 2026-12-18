@@ -437,3 +437,30 @@ kbd {
     opacity: 0;
   }
 }
+
+/* X-ray actuado (issue #30) */
+.xray-cine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rayos-cartel {
+  position: absolute;
+  top: 16vh;
+  width: 100%;
+  text-align: center;
+  color: #7fe3ff;
+  animation: aparece 0.25s ease-out;
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+}
+
+.reloj.congelado {
+  color: #7fe3ff;
+  text-shadow: 0 0 12px #7fe3ff;
+}

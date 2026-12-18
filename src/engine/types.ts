@@ -373,8 +373,8 @@ export interface FighterSnapshot {
   /** Lo están agarrando (llave en curso): puede escaparse con H. */
   readonly grabbed?: boolean;
   /**
-   * Ticks desde que arrancó el golpe de apertura del X-ray (0 = el tick de `xray_start`);
-   * `null` si no está haciendo un X-ray. Sirve para animar la apertura y la recuperación del fallo.
+   * Ticks desde que arrancó el X-ray (0 = el tick de `xray_start` o `xray_whiff`); `null` si no
+   * está haciendo un X-ray. Durante la cinemática queda congelado; tras un fallo cuenta la recuperación.
    */
   readonly xrayTick?: number | null;
 }

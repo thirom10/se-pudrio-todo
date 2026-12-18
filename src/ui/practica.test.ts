@@ -178,5 +178,8 @@ describe('carteles de eventos', () => {
     expect(textoDeEvento(ev('prop_hit'), p1, p2)).toBe('¡OBJETAZO!');
     expect(textoDeEvento(ev('prop_hit', { quality: 'blocked' }), p1, p2)).toBe('¡BLOQUEADO!');
     expect(textoDeEvento(ev('hit'), p1, p2)).toBeNull();
+    expect(textoDeEvento(ev('xray_denied'), p1, p2)).toBe('¡ACERCATE!');
+    expect(textoDeEvento(ev('xray_whiff'), p1, p2)).toBe('¡ESQUIVÓ!');
+    expect(textoDeEvento(ev('xray_start'), p1, p2)).toBeNull();
   });
 });

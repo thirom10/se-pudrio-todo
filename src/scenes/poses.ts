@@ -42,7 +42,22 @@ export type PoseEscena =
   | 'stroll'
   | 'ko'
   | 'drink'
-  | 'cheers';
+  | 'cheers'
+  // X-ray (issue #30)
+  | 'agarrar'
+  | 'agarrar_carga'
+  | 'agarrar_pina'
+  | 'colgado'
+  | 'tirar'
+  | 'sostener'
+  | 'tomar_barril'
+  | 'sostener_camina'
+  | 'aplastar'
+  | 'pina_der'
+  | 'pina_izq'
+  | 'aturdido'
+  | 'sacudido'
+  | 'sacar';
 
 const POSES_ESCENA: readonly string[] = [
   'stand',
@@ -56,7 +71,38 @@ const POSES_ESCENA: readonly string[] = [
   'ko',
   'drink',
   'cheers',
+  'agarrar',
+  'agarrar_carga',
+  'agarrar_pina',
+  'colgado',
+  'tirar',
+  'sostener',
+  'tomar_barril',
+  'sostener_camina',
+  'aplastar',
+  'pina_der',
+  'pina_izq',
+  'aturdido',
+  'sacudido',
+  'sacar',
 ];
+
+/** Poses rápidas (piñas, golpes) que tienen que llegar en pocos ticks. */
+const RAPIDAS: readonly string[] = [
+  'agarrar_carga',
+  'agarrar_pina',
+  'aplastar',
+  'pina_der',
+  'pina_izq',
+  'sacudido',
+  'aturdido',
+];
+
+/** Rapidez de interpolación de una pose de guion. */
+export function rapidezDeGuion(nombre: string): number {
+  if (nombre === 'ko') return 7;
+  return RAPIDAS.includes(nombre) ? 42 : 10;
+}
 
 const GUARD: Pose = { lS: [-1.1, 0, 0.3], lE: [-1.9], rS: [-1, 0, -0.3], rE: [-2] };
 const STANCE: Pose = { lH: [-0.35, 0, 0.06], lK: [0.35], rH: [0.3, 0, -0.06], rK: [0.3] };
@@ -353,6 +399,135 @@ export function poseEscena(p: PoseEscena, t: number): Pose {
         open: true,
         hy: br,
       };
+    // --- X-ray (portadas de `xrayThiago` / `xrayJuan` del prototipo) ---
+    case 'agarrar':
+      return {
+        ...STANCE,
+        rS: [-2.3, 0, -0.15],
+        rE: [-0.25],
+        lS: [-1.1, 0, 0.3],
+        lE: [-1.9],
+        torso: [-0.1],
+        hy: -0.04,
+      };
+    case 'agarrar_carga':
+      return {
+        ...STANCE,
+        rS: [-2.3, 0, -0.15],
+        rE: [-0.25],
+        lS: [-1.2, 0, 0.25],
+        lE: [-1.7],
+        torso: [0, 0.3],
+        hy: -0.04,
+      };
+    case 'agarrar_pina':
+      return {
+        ...STANCE,
+        rS: [-2.3, 0, -0.15],
+        rE: [-0.25],
+        lS: [-1.8, 0, -0.05],
+        lE: [-0.08],
+        torso: [0.05, -0.5],
+        hy: -0.04,
+      };
+    case 'colgado':
+      return {
+        lS: [-2.5, 0, 0.35],
+        lE: [-1.7],
+        rS: [-2.5, 0, -0.35],
+        rE: [-1.7],
+        head: [-0.35 + Math.sin(t * 7) * 0.05],
+        lH: [-0.15, 0, 0.08],
+        rH: [0.25, 0, -0.08],
+        lK: [0.3],
+        rK: [0.5],
+        hy: 0.45,
+        open: true,
+      };
+    case 'tirar':
+      return {
+        ...STANCE,
+        rS: [-0.9, 0, -0.1],
+        rE: [-0.1],
+        lS: [-0.6, 0, 0.3],
+        lE: [-1],
+        torso: [0.45],
+        hy: -0.1,
+      };
+    case 'sostener':
+      return {
+        ...DOWN,
+        lS: [-2.9, 0, 0.3],
+        lE: [-0.35],
+        rS: [-2.9, 0, -0.3],
+        rE: [-0.35],
+        torso: [-0.15],
+        head: [-0.2],
+        hy: br,
+      };
+    case 'tomar_barril':
+      return {
+        ...DOWN,
+        lS: [-2.75, 0, 0.35],
+        lE: [-0.5],
+        rS: [-2.75, 0, -0.35],
+        rE: [-0.5],
+        head: [-0.55 + Math.sin(t * 9) * 0.05],
+        torso: [-0.25],
+        open: true,
+      };
+    case 'sostener_camina':
+      return {
+        ...caminar(t * 7, false),
+        lS: [-3.05, 0, 0.3],
+        lE: [-0.3],
+        rS: [-3.05, 0, -0.3],
+        rE: [-0.3],
+        torso: [-0.2],
+        head: [-0.2],
+      };
+    case 'aplastar':
+      return {
+        ...STANCE,
+        lS: [-1.3, 0, 0.2],
+        lE: [-0.1],
+        rS: [-1.3, 0, -0.2],
+        rE: [-0.1],
+        torso: [0.7],
+        hy: -0.22,
+        head: [0.3],
+      };
+    case 'pina_der':
+    case 'pina_izq': {
+      const r = p === 'pina_der';
+      return {
+        ...STANCE,
+        hy: -0.08,
+        torso: [0.15, r ? 0.45 : -0.45],
+        rS: r ? [-1.6, 0, 0.04] : [-1.1, 0, -0.3],
+        rE: r ? [-0.05] : [-1.9],
+        lS: r ? [-1.1, 0, 0.3] : [-1.6, 0, -0.04],
+        lE: r ? [-1.9] : [-0.05],
+      };
+    }
+    case 'aturdido':
+    case 'sacudido': {
+      const k = p === 'sacudido' ? 1 : -1;
+      return {
+        lS: [-0.4, 0, 0.5],
+        lE: [-0.6],
+        rS: [-0.4, 0, -0.5],
+        rE: [-0.6],
+        torso: [-0.3, 0.25 * k],
+        head: [-0.45, 0.3 * k],
+        lH: [-0.1, 0, 0.06],
+        rH: [0.15, 0, -0.06],
+        rK: [0.3],
+        open: true,
+      };
+    }
+    case 'sacar':
+      return { ...DOWN, rS: [-1.3, 0, -0.2], rE: [-0.8], torso: [-0.05], hy: br };
     case 'ko':
       return LIE;
     case 'stand':
