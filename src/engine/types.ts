@@ -242,7 +242,11 @@ export type EventType =
   /** K + I con la barra llena pero el rival está lejos o en el piso: no sale ("¡Acercate!"). */
   | 'xray_denied'
   /** Un golpe dentro de la cinemática de X-ray; `damage` es lo que sacó y `strike` cuál fue. */
-  | 'xray_strike';
+  | 'xray_strike'
+  /** Una botella tirada tocó el piso sin pegarle a nadie y dejó una mancha (`prop` = id de la mancha). */
+  | 'hazard_spawn'
+  /** Un luchador pisó una mancha y se cayó (`target` = el que se cae). */
+  | 'slip';
 
 export interface EventBase {
   /** Orden dentro del tick (0 primero). */
@@ -331,6 +335,20 @@ export interface PropSnapshot {
   readonly state: 'ground' | 'held' | 'flying' | 'gone';
   /** Quién lo tiene en la mano o quién lo tiró; `null` si está en el piso. */
   readonly holder: 1 | 2 | null;
+  /** Qué objeto es (por ejemplo `botella` para la que lanza Thiago); si falta, el `id` lo dice. */
+  readonly kind?: string;
+}
+
+/** Peligro en el piso: una mancha de cerveza que hace caer al que la pisa. */
+export interface HazardSnapshot {
+  readonly id: string;
+  readonly kind: 'cerveza';
+  /** Centro de la mancha en metros. */
+  readonly x: number;
+  /** Mitad del ancho de la mancha en metros. */
+  readonly halfWidth: number;
+  /** Ticks que le quedan antes de desaparecer. */
+  readonly ticksLeft: number;
 }
 
 /** Copia barata del luchador para HUD, replay o debug. */
@@ -372,6 +390,8 @@ export interface FighterSnapshot {
   readonly heldProp?: string | null;
   /** Lo están agarrando (llave en curso): puede escaparse con H. */
   readonly grabbed?: boolean;
+  /** Id del especial en curso (`special` o uno extra de la ficha); `null` si no hace un especial. */
+  readonly specialId?: string | null;
   /**
    * Ticks desde que arrancó el X-ray (0 = el tick de `xray_start` o `xray_whiff`); `null` si no
    * está haciendo un X-ray. Durante la cinemática queda congelado; tras un fallo cuenta la recuperación.
@@ -414,6 +434,8 @@ export interface MatchState {
   readonly cinematic?: Cinematic | null;
   /** Objetos tirables del escenario. */
   readonly props?: readonly PropSnapshot[];
+  /** Manchas en el piso (cerveza). */
+  readonly hazards?: readonly HazardSnapshot[];
   /** `true` si el match es de práctica. */
   readonly practice?: boolean;
 }
