@@ -10,6 +10,8 @@ import { Color, MeshBasicMaterial, MeshStandardMaterial } from 'three';
 import type { Group, Mesh } from 'three';
 import type { Ficha, HuesoGuion } from '../characters/ficha';
 import { cuerpoDe } from './cuerpo';
+import { apoyo, CADERA_Y, INCLINACION_ACOSTADO } from './pies';
+import type { Esqueleto } from './pies';
 import { ARTICULACIONES } from './poses';
 import type { Articulacion, Pose } from './poses';
 
@@ -104,6 +106,8 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
   const j = useRef<Partial<Record<Articulacion, Group | undefined>>>({});
   const rayosAntes = useRef(false);
   const huesoAntes = useRef<HuesoGuion | null>(null);
+  const primerFrame = useRef(true);
+  const esqueleto = useRef<Esqueleto>({ rot: {}, hy: 0, inclinacion: 0 });
   const craneo = useRef<Mesh>(null);
   const costillas = useRef<Group>(null);
   const limbs = useRef<Group[]>([]);
@@ -140,7 +144,10 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
     }
     raiz.current.visible = l.visible !== false;
     raiz.current.position.set(l.x, l.y, l.z ?? 0);
-    raiz.current.rotation.y = (l.facing * Math.PI) / 2;
+    // S2: al cambiar de lado gira rápido (pasando de frente a cámara), sin vuelta larga.
+    const giro = (l.facing * Math.PI) / 2;
+    const kg = primerFrame.current ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 22);
+    raiz.current.rotation.y += (giro - raiz.current.rotation.y) * kg;
     const k = 1 - Math.exp(-Math.min(dt, 0.1) * (l.rapidez ?? 14));
     for (const nombre of ARTICULACIONES) {
       const g = j.current[nombre];
@@ -150,10 +157,23 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
       g.rotation.y += ((r[1] ?? 0) - g.rotation.y) * k;
       g.rotation.z += ((r[2] ?? 0) - g.rotation.z) * k;
     }
-    cadera.current.position.y += (0.97 + (l.pose.hy ?? 0) - cadera.current.position.y) * k;
+    cadera.current.position.y += (CADERA_Y + (l.pose.hy ?? 0) - cadera.current.position.y) * k;
     const kk = 1 - Math.exp(-Math.min(dt, 0.1) * 6);
-    cuerpo.current.rotation.x += ((l.pose.lie ? -1.45 : 0) - cuerpo.current.rotation.x) * kk;
-    cuerpo.current.position.y += ((l.pose.lie ? 0.17 : 0) - cuerpo.current.position.y) * kk;
+    cuerpo.current.rotation.x +=
+      ((l.pose.lie ? INCLINACION_ACOSTADO : 0) - cuerpo.current.rotation.x) * kk;
+    // S1: apoya el punto más bajo del cuerpo justo en el piso, con la pose real de este frame.
+    const e = esqueleto.current;
+    for (const nombre of ARTICULACIONES) {
+      const g = j.current[nombre];
+      if (g) e.rot[nombre] = [g.rotation.x, g.rotation.y, g.rotation.z];
+    }
+    e.hy = cadera.current.position.y - CADERA_Y;
+    e.inclinacion = cuerpo.current.rotation.x;
+    const alto = apoyo(e, c, l.pose.suelto);
+    cuerpo.current.position.y = l.pose.suelto
+      ? cuerpo.current.position.y + (alto - cuerpo.current.position.y) * k
+      : alto;
+    primerFrame.current = false;
     if (boca.current) boca.current.scale.y = l.pose.open ? 4 : 1;
 
     const rayos = !!l.rayos;
@@ -183,7 +203,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
   return (
     <group ref={raiz}>
       <group ref={cuerpo}>
-        <group ref={cadera} position-y={0.97}>
+        <group ref={cadera} position-y={CADERA_Y}>
           <mesh material={mats.pantalon} castShadow>
             <boxGeometry args={[c.w * 0.92, 0.2, c.d]} />
           </mesh>

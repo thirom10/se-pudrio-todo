@@ -2,10 +2,10 @@
  * Objetos tirables del escenario (`MatchState.props`): forma de bloques según el nombre y
  * dónde dibujarlos. Puro: sin Three.
  */
-import type { MatchState, PropSnapshot } from '../engine/types';
+import type { EngineEvent, HazardSnapshot, MatchState, PropSnapshot } from '../engine/types';
 
 export interface Forma {
-  tipo: 'monitor' | 'silla' | 'taza' | 'caja';
+  tipo: 'monitor' | 'silla' | 'taza' | 'botella' | 'caja';
   w: number;
   h: number;
   d: number;
@@ -16,9 +16,16 @@ const FORMAS: readonly Forma[] = [
   { tipo: 'monitor', w: 0.55, h: 0.38, d: 0.1, color: '#1c1f26' },
   { tipo: 'silla', w: 0.45, h: 0.55, d: 0.45, color: '#2b2f3a' },
   { tipo: 'taza', w: 0.1, h: 0.12, d: 0.1, color: '#f2efe8' },
+  // Botella de cerveza de Thiago (S5): vidrio verde.
+  { tipo: 'botella', w: 0.075, h: 0.28, d: 0.075, color: '#2f6b2a' },
 ];
 const CAJA: Forma = { tipo: 'caja', w: 0.3, h: 0.3, d: 0.3, color: '#8a6a44' };
 const ALIAS: Readonly<Record<string, Forma['tipo']>> = { chair: 'silla', mug: 'taza' };
+
+/** Forma de un objeto del motor: su `kind` si lo trae, si no el nombre (`id`). */
+export function formaDeObjeto(p: Pick<PropSnapshot, 'id' | 'kind'>): Forma {
+  return formaDe(p.kind ?? p.id);
+}
 
 export function formaDe(id: string): Forma {
   const n = id.toLowerCase();
@@ -39,7 +46,7 @@ export interface Ubicacion {
 
 /** `t` en segundos, para el giro en vuelo. */
 export function ubicarObjeto(p: PropSnapshot, m: MatchState, t = 0): Ubicacion {
-  const f = formaDe(p.id);
+  const f = formaDeObjeto(p);
   if (p.state === 'gone') return { visible: false, x: p.x, y: p.y, giro: 0 };
   if (p.state === 'held' && p.holder) {
     const h = p.holder === 1 ? m.p1 : m.p2;
@@ -50,4 +57,40 @@ export function ubicarObjeto(p: PropSnapshot, m: MatchState, t = 0): Ubicacion {
     return { visible: true, x: p.x, y: p.y + f.h / 2, giro: sentido * t * 12 };
   }
   return { visible: true, x: p.x, y: p.y + f.h / 2, giro: 0 };
+}
+
+/** Opacidad de la mancha de cerveza (S6): se desvanece en sus últimos `FUNDIDO_MANCHA` ticks. */
+export const OPACIDAD_MANCHA = 0.6;
+export const FUNDIDO_MANCHA = 30;
+export function opacidadMancha(h: Pick<HazardSnapshot, 'ticksLeft'>): number {
+  return OPACIDAD_MANCHA * Math.max(0, Math.min(1, h.ticksLeft / FUNDIDO_MANCHA));
+}
+
+/** Efecto de vidrio roto: dónde y de qué tipo (con cerveza que salpica o solo vidrio). */
+export interface EfectoVidrio {
+  x: number;
+  y: number;
+  salpica: boolean;
+}
+
+/**
+ * Efecto de un evento de la botella: al dejar la mancha (`hazard_spawn`), vidrio y salpicadura
+ * en el piso; al pegarle a alguien (`prop_hit` de una botella), vidrio a la altura del pecho.
+ */
+export function efectoDeBotella(ev: EngineEvent, m: MatchState): EfectoVidrio | null {
+  if (ev.type === 'hazard_spawn') {
+    const h = m.hazards?.find((z) => z.id === ev.prop);
+    const p = m.props?.find((o) => o.id === ev.prop);
+    const x = h?.x ?? p?.x;
+    return x === undefined ? null : { x, y: 0.05, salpica: true };
+  }
+  if (ev.type === 'prop_hit') {
+    const p = m.props?.find((o) => o.id === ev.prop);
+    if (!p || formaDeObjeto(p).tipo !== 'botella') return null;
+    const blanco = ev.target === 1 ? m.p1 : ev.target === 2 ? m.p2 : null;
+    return blanco
+      ? { x: blanco.x, y: blanco.y + 1.3, salpica: false }
+      : { x: p.x, y: p.y, salpica: false };
+  }
+  return null;
 }

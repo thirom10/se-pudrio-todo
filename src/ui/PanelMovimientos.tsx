@@ -4,6 +4,8 @@ import type { Ficha } from '../characters/ficha';
 import { listaDeMovimientos } from './movimientos';
 
 export function PanelMovimientos({ ficha, className = '' }: { ficha: Ficha; className?: string }) {
+  // INTEGRACIÓN (botella): cuando la ficha traiga sus especiales extra, pasarlos como tercer
+  // argumento, p. ej. `listaDeMovimientos(ficha, 1, ficha.especiales ?? [])`.
   const lista = useMemo(() => listaDeMovimientos(ficha), [ficha]);
   const n = (v: number | undefined) => (v === undefined ? '—' : v);
   return (

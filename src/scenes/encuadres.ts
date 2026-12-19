@@ -11,6 +11,12 @@ export interface Encuadre {
   temblor?: number;
 }
 
+/** Campo visual vertical de la cámara de pelea (grados), el del `Canvas` de `Arena`. */
+export const FOV_PELEA = 45;
+/** Alto del luchador más el pelo, desde los pies (m). */
+const ALTO_LUCHADOR = 2;
+const MARGEN = 0.25;
+
 const acotar = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Cámara de costado de la pelea, siguiendo el punto medio y alejándose si se separan. */
@@ -25,6 +31,25 @@ export function encuadrePelea(m: MatchState): Encuadre {
   }
   const medio = acotar((m.p1.x + m.p2.x) / 2, -3.2, 3.2);
   const separacion = Math.abs(m.p1.x - m.p2.x) + 2.8;
-  const z = Math.max(3.4, separacion * 0.95 + 1.2);
-  return { pos: [medio, 1.65, z], mira: [medio, 1.2, 0], k: m.phase === 'fighting' ? 4 : 1.5 };
+  // S2: si alguien salta, sube la mira y se aleja lo justo para que entre entero (pies y cabeza).
+  const alto = Math.max(0, m.p1.y, m.p2.y);
+  const arriba = alto + ALTO_LUCHADOR + MARGEN;
+  const miraY = Math.max(1.2, arriba / 2);
+  const tan = Math.tan(((FOV_PELEA / 2) * Math.PI) / 180);
+  const zVertical = (Math.max(arriba - miraY, miraY + MARGEN) * 1.12) / tan;
+  const z = Math.max(3.4, separacion * 0.95 + 1.2, alto > 0 ? zVertical : 0);
+  const enAire = m.p1.airborne || m.p2.airborne;
+  return {
+    pos: [medio, miraY + 0.45, z],
+    mira: [medio, miraY, 0],
+    k: m.phase !== 'fighting' ? 1.5 : enAire ? 7 : 4,
+  };
+}
+
+/** ¿El punto (x, y) en el plano de la pelea entra verticalmente en el cuadro del encuadre? */
+export function entraEnCuadro(e: Encuadre, y: number, fov = FOV_PELEA): boolean {
+  const dz = e.pos[2];
+  const centro = Math.atan2(e.mira[1] - e.pos[1], e.pos[2] - e.mira[2]);
+  const angulo = Math.atan2(y - e.pos[1], dz);
+  return Math.abs(angulo - centro) <= ((fov / 2) * Math.PI) / 180;
 }

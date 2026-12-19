@@ -76,6 +76,17 @@ export function sonarEvento(ev: EngineEvent): void {
     case 'xray_whiff':
       tono(700, 0.3, 'triangle', 0.08, 200);
       break;
+    // Botella que se rompe contra el piso: vidrio agudo y un chapoteo.
+    case 'hazard_spawn':
+      tono(2400, 0.09, 'triangle', 0.07, 1500);
+      tono(3100, 0.07, 'square', 0.03, 2000);
+      tono(160, 0.18, 'sine', 0.1, 70);
+      break;
+    // Resbalón en la cerveza: un silbido que sube y un golpe seco al caer.
+    case 'slip':
+      tono(260, 0.22, 'sine', 0.12, 1100);
+      tono(110, 0.25, 'square', 0.12, 45);
+      break;
     default:
       break;
   }
