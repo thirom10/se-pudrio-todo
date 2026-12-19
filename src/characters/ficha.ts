@@ -71,6 +71,37 @@ export interface FichaEspecial {
   pose?: PoseEspecial;
 }
 
+/**
+ * Especial adicional, con su propia secuencia y frame data (issue: botella de Thiago).
+ * El motor lo corre en la ranura `special`; `FighterSnapshot.specialId` vale su `id` mientras dura.
+ */
+export interface FichaEspecialExtra {
+  /** Id corto en minúscula (por ejemplo `botella`); no puede ser `special` ni repetirse. */
+  id: string;
+  nombre: string;
+  descripcion: string;
+  /** Secuencia relativa a hacia dónde mira, por ejemplo ↓ ← + puño. Obligatoria. */
+  entrada: SpecialInput;
+  /** Frame data propio. Con `proyectil` puede no tener hitboxes (pega el objeto, no el cuerpo). */
+  datos: AttackData;
+  /** Cómo se ve en pelea (solo la escena): las del especial o `lanzar`. Si falta, `patada`. */
+  pose?: PoseEspecialExtra;
+  /**
+   * Objeto que sale volando de la mano en el primer tick activo y pega como los objetos del
+   * escenario (8 de daño, 2 bloqueado). Con `mancha`, si cae al piso sin pegar deja una mancha.
+   */
+  proyectil?: { tipo: string; mancha?: 'cerveza' };
+}
+
+/** Poses de un especial extra: las del especial más `lanzar` (tira algo con la mano). */
+export type PoseEspecialExtra = PoseEspecial | 'lanzar';
+export const POSES_ESPECIAL_EXTRA: readonly PoseEspecialExtra[] = [
+  'embestida',
+  'barrida',
+  'patada',
+  'lanzar',
+];
+
 /** Animaciones disponibles para el especial (`FichaEspecial.pose`). */
 export type PoseEspecial = 'embestida' | 'barrida' | 'patada';
 export const POSES_ESPECIAL: readonly PoseEspecial[] = ['embestida', 'barrida', 'patada'];
@@ -271,6 +302,8 @@ export interface Ficha {
   /** Frame data de las ocho ranuras; `frames` y `damage` los define el motor. */
   ataques: Record<AttackSlot, AttackData>;
   especial: FichaEspecial;
+  /** Especiales adicionales (opcional), cada uno con su secuencia. */
+  especiales?: readonly FichaEspecialExtra[];
   xray: FichaXray;
   frases: FichaFrases;
   final: FichaFinal;
@@ -362,6 +395,23 @@ export function fichaAFighter(ficha: Ficha): FighterDefinition {
     attacks: ficha.ataques,
     ...(ficha.cadenas ? { chains: ficha.cadenas } : {}),
     ...(ficha.especial?.entrada ? { specialInput: ficha.especial.entrada } : {}),
+    ...(ficha.especiales && ficha.especiales.length > 0
+      ? {
+          extraSpecials: ficha.especiales.map((e) => ({
+            id: e.id,
+            input: e.entrada,
+            attack: e.datos,
+            ...(e.proyectil
+              ? {
+                  projectile: {
+                    kind: e.proyectil.tipo,
+                    ...(e.proyectil.mancha ? { hazard: e.proyectil.mancha } : {}),
+                  },
+                }
+              : {}),
+          })),
+        }
+      : {}),
     ...(ficha.xray?.guion ? { xray: guionAXray(ficha.xray.guion) } : {}),
   };
 }
@@ -456,6 +506,7 @@ export function validarFicha(ficha: Ficha, opciones: OpcionesValidacion = {}): s
   validarXray(ficha, errores);
   validarFrases(ficha, errores);
   validarEspecial(ficha, errores);
+  validarEspeciales(ficha, errores);
 
   if (!ficha.final?.texto?.trim()) errores.push('falta el texto del final');
   if (ficha.final?.guion) validarGuion('final.guion', ficha.final.guion, errores);
@@ -478,7 +529,12 @@ export function validarFicha(ficha: Ficha, opciones: OpcionesValidacion = {}): s
 
   return opciones.carpeta ? errores.map((e) => `${opciones.carpeta}/ficha.ts: ${e}`) : errores;
 }
-function validarAtaque(ranura: string, dato: AttackData, errores: string[]): void {
+function validarAtaque(
+  ranura: string,
+  dato: AttackData,
+  errores: string[],
+  exigirHitbox = true,
+): void {
   const { startup, active, recovery } = dato.frames ?? { startup: 0, active: 0, recovery: 0 };
   for (const [campo, valor] of [
     ['startup', startup],
@@ -497,7 +553,7 @@ function validarAtaque(ranura: string, dato: AttackData, errores: string[]): voi
   validarNumero(ranura, 'el blockstun', dato.blockstun, 0, errores);
 
   if (!dato.hitboxes || dato.hitboxes.length === 0) {
-    errores.push(`${ranura}: necesita al menos una hitbox`);
+    if (exigirHitbox) errores.push(`${ranura}: necesita al menos una hitbox`);
     return;
   }
   validarFrames(ranura, dato.hitboxes, errores);
@@ -662,16 +718,51 @@ function validarEspecial(ficha: Ficha, errores: string[]): void {
   }
 }
 
-function validarEntrada(entrada: SpecialInput, errores: string[]): void {
+function validarEntrada(
+  entrada: SpecialInput,
+  errores: string[],
+  donde = 'especial.entrada',
+): void {
   const pasos = Array.isArray(entrada.motion) ? entrada.motion : [];
-  if (pasos.length === 0)
-    errores.push('especial.entrada: la secuencia necesita al menos una dirección');
+  if (pasos.length === 0) errores.push(`${donde}: la secuencia necesita al menos una dirección`);
   for (const paso of pasos) {
     if (!DIRECCIONES.includes(paso))
-      errores.push(`especial.entrada: dirección desconocida «${paso}» (${DIRECCIONES.join(', ')})`);
+      errores.push(`${donde}: dirección desconocida «${paso}» (${DIRECCIONES.join(', ')})`);
   }
   if (!(BOTONES as readonly string[]).includes(entrada.button))
-    errores.push(`especial.entrada: botón desconocido «${entrada.button}» (${BOTONES.join(', ')})`);
+    errores.push(`${donde}: botón desconocido «${entrada.button}» (${BOTONES.join(', ')})`);
+}
+
+const clave = (entrada: SpecialInput): string => `${entrada.motion.join(',')}+${entrada.button}`;
+
+function validarEspeciales(ficha: Ficha, errores: string[]): void {
+  const lista = ficha.especiales ?? [];
+  const ids = new Set<string>();
+  const entradas = new Set<string>(ficha.especial?.entrada ? [clave(ficha.especial.entrada)] : []);
+  for (const e of lista) {
+    const donde = `especiales.${e.id ?? '?'}`;
+    if (!e.id || !ID.test(e.id) || e.id === 'special')
+      errores.push(`${donde}: el id tiene que ser minúscula, sin espacios y distinto de special`);
+    else if (ids.has(e.id)) errores.push(`${donde}: id repetido`);
+    ids.add(e.id);
+    if (!e.nombre?.trim()) errores.push(`${donde}: necesita un nombre`);
+    if (!e.descripcion?.trim()) errores.push(`${donde}: necesita una descripción`);
+    if (!e.entrada) errores.push(`${donde}: necesita una entrada (secuencia)`);
+    else {
+      validarEntrada(e.entrada, errores, `${donde}.entrada`);
+      if (Array.isArray(e.entrada.motion)) {
+        if (entradas.has(clave(e.entrada)))
+          errores.push(`${donde}: la entrada choca con la de otro especial`);
+        entradas.add(clave(e.entrada));
+      }
+    }
+    if (!e.datos) errores.push(`${donde}: faltan los datos (frame data)`);
+    else validarAtaque(donde, e.datos, errores, !e.proyectil);
+    if (e.pose !== undefined && !POSES_ESPECIAL_EXTRA.includes(e.pose))
+      errores.push(`${donde}.pose desconocida «${e.pose}» (${POSES_ESPECIAL_EXTRA.join(', ')})`);
+    if (e.proyectil && !e.proyectil.tipo?.trim())
+      errores.push(`${donde}.proyectil: necesita un tipo (por ejemplo botella)`);
+  }
 }
 
 /**

@@ -51,8 +51,17 @@ export const stepMatches = (step: MotionDirection, dir: RelativeDirection): bool
 export const motionMatched = (
   history: readonly RelativeDirection[],
   motion: readonly MotionDirection[],
-): boolean => {
-  if (motion.length === 0) return false;
+): boolean => motionMatchTick(history, motion) >= 0;
+
+/**
+ * Índice del historial donde cae el último paso de la secuencia (el más reciente posible), o -1
+ * si no coincide. Sirve para desempatar dos especiales que coinciden en el mismo tick.
+ */
+export const motionMatchTick = (
+  history: readonly RelativeDirection[],
+  motion: readonly MotionDirection[],
+): number => {
+  if (motion.length === 0) return -1;
   const last = history.length - 1;
   // Búsqueda hacia atrás: el paso `k` en el tick `t`, el anterior en (t - STEP, t).
   const find = (k: number, before: number, earliest: number): boolean => {
@@ -63,7 +72,11 @@ export const motionMatched = (
     }
     return false;
   };
-  return find(motion.length - 1, last, last - MOTION_BUTTON_TICKS);
+  const k = motion.length - 1;
+  for (let t = last; t >= Math.max(0, last - MOTION_BUTTON_TICKS); t--) {
+    if (stepMatches(motion[k]!, history[t]!) && find(k - 1, t - 1, t - MOTION_STEP_TICKS)) return t;
+  }
+  return -1;
 };
 
 const edge = (input: InputFrame, prev: InputFrame, key: keyof InputFrame): boolean =>

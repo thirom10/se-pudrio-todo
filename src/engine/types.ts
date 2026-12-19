@@ -103,6 +103,27 @@ export interface SpecialInput {
   readonly button: ButtonName;
 }
 
+/**
+ * Proyectil de un especial extra: un objeto que sale volando de la mano en el tick `releaseTick`
+ * del ataque (por defecto, el primero de la fase activa) y usa la misma física y el mismo golpe que
+ * los objetos tirados del escenario. Con `hazard`, si toca el piso sin pegarle a nadie deja una mancha.
+ */
+export interface SpecialProjectile {
+  /** Qué objeto es (`PropSnapshot.kind`), por ejemplo `botella`. */
+  readonly kind: string;
+  readonly releaseTick?: number;
+  readonly hazard?: 'cerveza';
+}
+
+/** Especial adicional (además de la ranura `special`), con su propia secuencia. */
+export interface ExtraSpecial {
+  /** Id del especial; es el `FighterSnapshot.specialId` mientras corre. No puede ser `special`. */
+  readonly id: string;
+  readonly input: SpecialInput;
+  readonly attack: AttackData;
+  readonly projectile?: SpecialProjectile;
+}
+
 /** Un golpe de la cinemática de X-ray: en qué tick pega y cuánto pesa dentro del total. */
 export interface XrayHit {
   /** Tick de la cinemática (desde 0) en que se aplica el daño. */
@@ -130,6 +151,12 @@ export interface FighterDefinition {
   readonly xray?: XrayScript;
   /** Secuencia que dispara el ataque de la ranura `special`; si falta, no hay especial por secuencia. */
   readonly specialInput?: SpecialInput;
+  /**
+   * Especiales extra con su propia secuencia (corren en la ranura `special`, con su propio ataque).
+   * Si varias secuencias coinciden en el mismo tick gana la más larga; a igual largo, la que
+   * terminó más reciente; a igualdad, el especial de la ranura y después el orden de la lista.
+   */
+  readonly extraSpecials?: readonly ExtraSpecial[];
   /** Media caja de empuje en metros (por defecto 0.4). */
   readonly pushboxHalfWidth?: number;
   /** Altura de la caja de empuje (por defecto 1.6). */

@@ -26,13 +26,21 @@ import {
   GUARD_PER_STAMINA,
   HEALTH_PER_STAMINA,
   HIT_CONFIRM_WINDOW,
+  JUMP_AGILITY_STEP,
+  JUMP_FORWARD_FACTOR,
   JUMP_SPEED,
   PUSHBOX_HALF_WIDTH,
   STAGE_HALF_WIDTH,
   WALK_SPEED,
 } from './constants';
 import { isMeterFull } from './meter';
-import { pushMotion, relativeDirection, specialTriggered, type RelativeDirection } from './motion';
+import {
+  buttonPressed,
+  motionMatchTick,
+  pushMotion,
+  relativeDirection,
+  type RelativeDirection,
+} from './motion';
 import type {
   AttackData,
   AttackSlot,
@@ -44,6 +52,7 @@ import type {
   GuardMeter,
   InputFrame,
   PushBox,
+  SpecialInput,
 } from './types';
 
 /** Ranuras de ataque, orden de prioridad cuando se aprietan varios botones a la vez. */
@@ -110,7 +119,7 @@ export interface Fighter {
   /** Un fuerte apretado con la barra llena, esperando el otro botón dentro de la ventana. */
   xrayPending: { slot: 'punch_heavy' | 'kick_heavy'; ticks: number } | null;
   /** Botón guardado durante un ataque, esperando poder cancelar (S8). */
-  chainBuffer: { slot: AttackSlot; ticks: number } | null;
+  chainBuffer: { slot: AttackSlot; ticks: number; pick?: number } | null;
   /** Ranuras usadas en la cadena actual (no se repiten). */
   chainUsed: AttackSlot[];
   /** El ataque en curso conectó (golpe o bloqueo): habilita la cancelación. */
@@ -139,6 +148,14 @@ export interface Fighter {
   guardIdleTicks: number;
   /** Ticks seguidos sin recibir daño (práctica). */
   calmTicks: number;
+  /** Índice en `def.extraSpecials` del especial extra en curso, o null. */
+  extraSpecial: number | null;
+  /** Id del especial en curso (`special` o el del extra), o null. */
+  specialId: string | null;
+  /** Señal de este tick para que `step` suelte el proyectil del especial extra (su índice). */
+  projectileSignal: number | null;
+  /** Está en el piso por resbalarse en una mancha: se le puede pegar con un golpe bajo (OTG). */
+  slipped: boolean;
 }
 
 /** Qué hace H este tick; lo decide `step` mirando al rival y los objetos. */
@@ -202,7 +219,8 @@ export const createFighter = (
     hitConfirmTicks: 0,
     pushBox,
     walkSpeed: def.walkSpeed ?? WALK_SPEED * (0.6 + speed / 12.5),
-    jumpSpeed: def.jumpSpeed ?? JUMP_SPEED * (0.6 + (def.stats.agility ?? speed) / 12.5),
+    jumpSpeed:
+      def.jumpSpeed ?? JUMP_SPEED * (1 + ((def.stats.agility ?? speed) - 5) * JUMP_AGILITY_STEP),
     gravity: def.gravity ?? arena.gravity,
     grabTick: 0,
     consumed: new Set(),
@@ -225,6 +243,10 @@ export const createFighter = (
     getupSignal: false,
     guardIdleTicks: 0,
     calmTicks: 0,
+    extraSpecial: null,
+    specialId: null,
+    projectileSignal: null,
+    slipped: false,
   };
 };
 export const cloneFighter = (f: Fighter): Fighter => ({
@@ -272,6 +294,7 @@ export const fighterSnapshot = (f: Fighter): FighterSnapshot => ({
   getupKind: f.state === 'getup' ? f.getupKind : null,
   heldProp: f.heldProp,
   grabbed: f.grabbed,
+  specialId: f.state === 'attack' && f.attackSlot === 'special' ? f.specialId : null,
 });
 
 const enterState = (f: Fighter, state: FighterState): void => {
@@ -293,6 +316,10 @@ export const attackPhase = (
 
 export const currentAttack = (f: Fighter, def: FighterDefinition): AttackData | null => {
   if (f.state === 'getup' && f.getupKind === 'attack') return GETUP_ATTACK;
+  if (f.attackSlot === 'special' && f.extraSpecial !== null) {
+    const extra = def.extraSpecials?.[f.extraSpecial];
+    if (extra) return extra.attack;
+  }
   return f.attackSlot === null ? null : (def.attacks[f.attackSlot] ?? null);
 };
 
@@ -394,7 +421,7 @@ export const chooseAttackSlot = (
 ): AttackSlot | null => {
   if (f.hitstun > 0 || f.blockstun > 0 || f.attackSlot !== null) return null;
   const crouching = input.down && f.y === 0;
-  if (motionSpecial(f, def, input, prev)) return 'special';
+  if (motionSpecial(f, def, input, prev) !== null) return 'special';
   const order = f.y > 0 ? AIR_ORDER : crouching ? CROUCH_ORDER : GROUND_ORDER;
   for (const slot of order) {
     if (!hasAttack(def, slot) || (slot === 'special' && def.specialInput)) continue;
@@ -403,16 +430,37 @@ export const chooseAttackSlot = (
   return null;
 };
 
-/** Especial por secuencia (S1): tiene prioridad sobre el golpe normal del mismo botón. */
-const motionSpecial = (
+/**
+ * Especial por secuencia (S1): tiene prioridad sobre el golpe normal del mismo botón.
+ * Devuelve -1 para el especial de la ranura, el índice del extra que sale, o null.
+ * Si coinciden varios gana la secuencia más larga; a igual largo, la que terminó más reciente;
+ * a igualdad, el de la ranura y después el orden de `extraSpecials`.
+ */
+export const motionSpecial = (
   f: Fighter,
   def: FighterDefinition,
   input: InputFrame,
   prev: InputFrame,
-): boolean =>
-  f.y === 0 &&
-  hasAttack(def, 'special') &&
-  specialTriggered(def.specialInput, f.motionHistory, input, prev);
+): number | null => {
+  if (f.y !== 0) return null;
+  let best: number | null = null;
+  let bestLen = -1;
+  let bestTick = -1;
+  const consider = (index: number, special: SpecialInput | undefined): void => {
+    if (special === undefined || !buttonPressed(special.button, input, prev)) return;
+    const at = motionMatchTick(f.motionHistory, special.motion);
+    if (at < 0) return;
+    const len = special.motion.length;
+    if (len > bestLen || (len === bestLen && at > bestTick)) {
+      best = index;
+      bestLen = len;
+      bestTick = at;
+    }
+  };
+  if (hasAttack(def, 'special')) consider(-1, def.specialInput);
+  def.extraSpecials?.forEach((extra, i) => consider(i, extra.input));
+  return best;
+};
 
 const hasAttack = (def: FighterDefinition, slot: AttackSlot): boolean => def.attacks[slot] != null;
 
@@ -445,7 +493,7 @@ const pressedAttackSlot = (
   input: InputFrame,
   prev: InputFrame,
 ): AttackSlot | null => {
-  if (motionSpecial(f, def, input, prev)) return 'special';
+  if (motionSpecial(f, def, input, prev) !== null) return 'special';
   const order = f.y > 0 ? AIR_ORDER : input.down ? CROUCH_ORDER : GROUND_ORDER;
   for (const slot of order) {
     if (slot === 'special' && def.specialInput) continue;
@@ -488,11 +536,31 @@ export const beginAttack = (f: Fighter, slot: AttackSlot, startTick = 0): void =
   f.blockstun = 0;
   f.vx = 0;
   f.specialSignal = slot === 'special';
+  f.extraSpecial = null;
+  f.specialId = slot === 'special' ? 'special' : null;
   enterState(f, 'attack');
+};
+
+/** Arranca `slot`; si es `special` y salió un especial extra por secuencia, usa ese. */
+const beginSlot = (
+  f: Fighter,
+  def: FighterDefinition,
+  slot: AttackSlot,
+  pick: number | null,
+  startTick = 0,
+): void => {
+  beginAttack(f, slot, startTick);
+  const extra = slot === 'special' && pick !== null && pick >= 0 ? def.extraSpecials?.[pick] : null;
+  if (extra) {
+    f.extraSpecial = pick;
+    f.specialId = extra.id;
+  }
 };
 
 const endAttack = (f: Fighter): void => {
   f.attackSlot = null;
+  f.extraSpecial = null;
+  f.specialId = null;
   f.attackTick = 0;
   f.activeAttackId = null;
   f.grabTick = 0;
@@ -516,6 +584,7 @@ export const advanceFighter = (
   f.specialSignal = false;
   f.getupSignal = false;
   f.propRequest = null;
+  f.projectileSignal = null;
   f.motionHistory = pushMotion(f.motionHistory, relativeDirection(input, f.facing));
   f.guardIdleTicks += 1;
   if (f.guardIdleTicks >= GUARD_RESET_TICKS && !f.guard.broken) f.guard.value = f.guard.max;
@@ -604,9 +673,17 @@ export const advanceFighter = (
   if (attack !== null) {
     f.attackTick += 1;
     if (f.attackSlot === 'grab') f.grabTick += 1;
+    const extra = f.extraSpecial === null ? undefined : def.extraSpecials?.[f.extraSpecial];
+    if (
+      extra?.projectile &&
+      f.attackTick === (extra.projectile.releaseTick ?? extra.attack.frames.startup)
+    )
+      f.projectileSignal = f.extraSpecial;
     // Cadenas (S8): guardar el botón unos ticks y cancelar apenas se pueda.
+    const pick = motionSpecial(f, def, input, prev);
     const pressed = pressedAttackSlot(f, def, input, prev);
-    if (pressed !== null) f.chainBuffer = { slot: pressed, ticks: CHAIN_BUFFER_TICKS };
+    if (pressed !== null)
+      f.chainBuffer = { slot: pressed, ticks: CHAIN_BUFFER_TICKS, pick: pick ?? undefined };
     const cancel = f.chainBuffer !== null && canCancelInto(f, def, f.chainBuffer.slot);
     if (!cancel && f.chainBuffer !== null && pressed === null) {
       f.chainBuffer.ticks -= 1;
@@ -615,9 +692,14 @@ export const advanceFighter = (
     if (cancel && f.chainBuffer !== null) {
       const next = f.chainBuffer.slot;
       const used = [...f.chainUsed, next];
-      const skip = Math.min(CHAIN_STARTUP_SKIP, def.attacks[next].frames.startup);
+      const nextPick = next === 'special' ? (pick ?? f.chainBuffer.pick ?? null) : null;
+      const nextAttack =
+        nextPick !== null && nextPick >= 0
+          ? (def.extraSpecials?.[nextPick]?.attack ?? def.attacks[next])
+          : def.attacks[next];
+      const skip = Math.min(CHAIN_STARTUP_SKIP, nextAttack.frames.startup);
       endAttack(f);
-      beginAttack(f, next, skip);
+      beginSlot(f, def, next, nextPick, skip);
       f.chainUsed = used;
       applyGravity(f, arena);
       return;
@@ -671,7 +753,7 @@ export const advanceFighter = (
     f.xrayPending = { slot, ticks: 0 };
     f.vx = 0;
   } else if (slot !== null) {
-    beginAttack(f, slot);
+    beginSlot(f, def, slot, slot === 'special' ? motionSpecial(f, def, input, prev) : null);
   } else {
     applyMovement(f, input);
   }
@@ -681,6 +763,7 @@ export const advanceFighter = (
 
 /** Fin de la caída (S8): normal, rodando o con ataque, según lo elegido. */
 const startGetup = (f: Fighter): void => {
+  f.slipped = false;
   f.getupKind = f.getupChoice ?? 'normal';
   f.getupChoice = null;
   f.getupSignal = true;
@@ -795,7 +878,7 @@ const applyMovement = (f: Fighter, input: InputFrame): void => {
     f.vy = f.jumpSpeed;
     f.y = 0.0001;
     f.airborne = true;
-    f.vx = d * f.walkSpeed * 0.5;
+    f.vx = d * f.walkSpeed * JUMP_FORWARD_FACTOR;
     enterState(f, 'jump');
     return;
   }

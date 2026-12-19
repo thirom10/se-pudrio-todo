@@ -178,7 +178,8 @@ export const resolveAttack = (
     if (attacker.holding === null) resolveGrab(attacker, attackerDef, defender, defenderDef);
     return;
   }
-  if (!canBeHit(defender)) return;
+  const otg = isOtg(defender, attacker, attack);
+  if (!canBeHit(defender) && !otg) return;
 
   const hitboxes = activeHitboxesWorld(attacker, attackerDef);
   if (hitboxes.length === 0) return;
@@ -281,6 +282,18 @@ const applyBlock = (
   }
 };
 
+/**
+ * Golpe en el piso (OTG): solo a un luchador que se cayó por resbalarse en una mancha (`slipped`),
+ * mientras sigue tirado, y solo con golpes bajos (`level: 'low'` o las ranuras agachadas). Una caída
+ * por golpe sigue siendo invulnerable. Entra un solo golpe por resbalón (ver `applyHit`).
+ */
+export const isOtg = (defender: Fighter, attacker: Fighter, attack: AttackData): boolean =>
+  defender.slipped &&
+  defender.state === 'knockdown' &&
+  (attack.level === 'low' ||
+    attacker.attackSlot === 'crouch_punch' ||
+    attacker.attackSlot === 'crouch_kick');
+
 const applyHit = (
   attacker: Fighter,
   attackerNum: 1 | 2,
@@ -304,7 +317,10 @@ const applyHit = (
   const quality = defender.comboCount > 1 ? 'combo' : counter ? 'counter' : 'hit';
   defender.guard.crouching = false;
 
-  if (attack.knockdown || defender.health <= 0) {
+  if (defender.slipped && defender.state === 'knockdown' && defender.health > 0) {
+    // OTG: sigue tirado (no se reinicia la caída) y no se le puede volver a pegar en este resbalón.
+    defender.slipped = false;
+  } else if (attack.knockdown || defender.health <= 0) {
     defender.state = 'knockdown';
     defender.stateTicks = 0;
     defender.hitstun = 0;
