@@ -552,6 +552,10 @@ export const advanceFighter = (
     return;
   }
   if (f.state === 'knockdown') {
+    // La caída se frena con la misma fricción que el suelo, también en el aire del rebote: si no,
+    // el rival se desliza hasta la pared y el viaje deja de ser ~1x `attack.pushback`.
+    f.vx *= GROUND_FRICTION;
+    if (Math.abs(f.vx) < 0.0005) f.vx = 0;
     applyGravity(f, arena);
     // S8: en los últimos ticks de la caída se elige cómo levantarse.
     if (f.getupChoice === null && f.stateTicks > KNOCKDOWN_TICKS - GETUP_CHOICE_TICKS) {

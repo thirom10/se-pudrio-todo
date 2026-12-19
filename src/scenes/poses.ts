@@ -151,6 +151,44 @@ function caminar(fase: number, guardia: boolean): Pose {
   };
 }
 
+/**
+ * Embestida con el hombro (`especial.pose: 'embestida'`): en startup baja el cuerpo y carga; en
+ * la fase activa va inclinado adelante con el hombro de adelante (izq.) al frente y bajo, los
+ * brazos recogidos y las piernas empujando como corriendo; en recovery se endereza.
+ */
+function poseEmbestida(wind: boolean, act: boolean, P: Pose): Pose {
+  const brazos: Pose = { lS: [-0.45, 0, 0.55], lE: [-2.0], rS: [-1.2, 0, -0.35], rE: [-2.1] };
+  if (wind)
+    return {
+      ...brazos,
+      lH: [-0.75, 0, 0.06],
+      lK: [1.1],
+      rH: [0.45, 0, -0.06],
+      rK: [0.7],
+      torso: [0.5, -0.45],
+      head: [-0.3],
+      hy: -0.22,
+    };
+  if (act)
+    return {
+      ...brazos,
+      lH: [-1.0, 0, 0.06],
+      lK: [0.85],
+      rH: [0.85, 0, -0.06],
+      rK: [0.25],
+      torso: [0.75, -0.7],
+      head: [-0.45],
+      hy: -0.24,
+    };
+  return { ...P, torso: [0.25, -0.2], hy: -0.1 };
+}
+
+/** Barrida baja (`especial.pose: 'barrida'`): al ras del piso con la pierna estirada adelante. */
+function poseBarrida(act: boolean): Pose {
+  const base: Pose = { ...GUARD, ...CROUCH, hy: -0.5, torso: [0.55] };
+  return act ? { ...base, rH: [-1.5, 0, -0.5], rK: [0], lK: [2.2], lH: [-1.15, 0, 0.12] } : base;
+}
+
 /** Pose de ataque: `wind` en startup, `act` en la fase activa (+4 ticks para que se lea). */
 function poseAtaque(s: FighterSnapshot, ficha: Ficha | undefined): Pose {
   const slot = s.attackSlot;
@@ -178,8 +216,16 @@ function poseAtaque(s: FighterSnapshot, ficha: Ficha | undefined): Pose {
         : act
           ? { ...P, rH: [-1.55], rK: [0.05], lH: [0.15], lK: [0.15], torso: [-0.32] }
           : P;
-    case 'kick_heavy':
     case 'special':
+      if (ficha?.especial.pose === 'embestida') return poseEmbestida(wind, act, P);
+      if (ficha?.especial.pose === 'barrida') return poseBarrida(act);
+      // Sin pose (o `patada`): la patada alta de siempre.
+      return wind
+        ? { ...P, rH: [-1.1], rK: [1.6], torso: [-0.15] }
+        : act
+          ? { ...P, rH: [-2.1, 0, -0.1], rK: [0], lH: [0.2], lK: [0.1], torso: [-0.5], head: [0.3] }
+          : P;
+    case 'kick_heavy':
       return wind
         ? { ...P, rH: [-1.1], rK: [1.6], torso: [-0.15] }
         : act

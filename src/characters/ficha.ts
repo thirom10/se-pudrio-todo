@@ -64,7 +64,16 @@ export interface FichaEspecial {
   datos?: AttackData;
   /** Secuencia de entrada, por ejemplo `{ motion: ['down', 'forward'], button: 'punch' }` (↓ → + puño). */
   entrada?: SpecialInput;
+  /**
+   * Cómo se ve en pelea (solo la escena, el motor no lo usa): `embestida` (carga con el hombro),
+   * `barrida` (barrida baja al ras del piso) o `patada` (patada alta). Si falta, `patada`.
+   */
+  pose?: PoseEspecial;
 }
+
+/** Animaciones disponibles para el especial (`FichaEspecial.pose`). */
+export type PoseEspecial = 'embestida' | 'barrida' | 'patada';
+export const POSES_ESPECIAL: readonly PoseEspecial[] = ['embestida', 'barrida', 'patada'];
 
 /** La cinemática que se dispara con la barra llena. */
 export interface FichaXray {
@@ -648,6 +657,9 @@ function validarEspecial(ficha: Ficha, errores: string[]): void {
   }
   if (e.datos) validarAtaque('especial', e.datos, errores);
   if (e.entrada) validarEntrada(e.entrada, errores);
+  if (e.pose !== undefined && !POSES_ESPECIAL.includes(e.pose)) {
+    errores.push(`especial.pose desconocida «${e.pose}» (${POSES_ESPECIAL.join(', ')})`);
+  }
 }
 
 function validarEntrada(entrada: SpecialInput, errores: string[]): void {

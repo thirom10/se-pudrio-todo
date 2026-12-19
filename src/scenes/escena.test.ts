@@ -62,6 +62,46 @@ describe('poses nuevas', () => {
     expect(barre.rK).toEqual([0]);
     expect(poseDe(g, undefined, 0)).toEqual(normal);
   });
+  it('especial: Thiago embiste con el hombro, Juan barre bajo, sin pose queda la patada', () => {
+    const thiago = obtenerPersonaje('thiago')!;
+    const juan = obtenerPersonaje('juan')!;
+    const especial = (attackTick: number): FighterSnapshot => ({
+      ...base(),
+      state: 'attack',
+      attackSlot: 'special',
+      attackTick,
+    });
+    const activo = (f: typeof thiago) => f.ataques.special.frames.startup + 1;
+
+    // Embestida: torso inclinado adelante, hombro de adelante (izq.) girado al frente y bajo,
+    // brazos recogidos, piernas empujando; nada de pierna arriba como en la patada.
+    for (const t of [2, activo(thiago)]) {
+      const p = poseDe(especial(t), thiago, 0);
+      expect(p.torso![0]).toBeGreaterThan(0.4);
+      expect(p.torso![1]!).toBeLessThan(-0.3);
+      expect(p.lE![0]).toBeLessThan(-1.5);
+      expect(p.rE![0]).toBeLessThan(-1.5);
+      expect(p.rH![0]).toBeGreaterThan(-1.2);
+      expect(p.lH![0]).toBeGreaterThan(-1.2);
+      expect(p.hy!).toBeLessThan(-0.1);
+    }
+    // En recovery se endereza.
+    const { startup, active, recovery } = thiago.ataques.special.frames;
+    const rec = poseDe(especial(startup + active + recovery - 2), thiago, 0);
+    expect(rec.torso![0]).toBeLessThan(0.4);
+
+    // Barrida: agachado al ras del piso con una pierna estirada adelante.
+    const b = poseDe(especial(activo(juan)), juan, 0);
+    expect(b.hy!).toBeLessThan(-0.3);
+    expect(b.rK).toEqual([0]);
+    expect(b.rH![0]).toBeLessThan(-1.2);
+
+    // Sin `especial.pose` sigue la patada de siempre.
+    const sinPose = { ...thiago, especial: { ...thiago.especial, pose: undefined } };
+    const kick = poseDe(especial(activo(thiago)), sinPose, 0);
+    expect(kick.rH![0]).toBeLessThan(-2);
+    expect(kick.torso![0]).toBeLessThan(0);
+  });
   it('con un objeto en la mano levanta los brazos', () => {
     const p = poseDe({ ...base(), heldProp: 'taza' }, undefined, 0);
     expect(p.lS?.[0]).toBeLessThan(-2.5);

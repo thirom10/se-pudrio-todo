@@ -116,6 +116,7 @@ const ficha: Ficha = {
     nombre: 'Barrida rápida',
     descripcion: 'Se tira al piso y le barre los tobillos antes de que termine el deploy.',
     ranura: 'special',
+    pose: 'barrida',
     // ↓ → + patada (U o I).
     entrada: { motion: ['down', 'forward'], button: 'kick' },
   },
