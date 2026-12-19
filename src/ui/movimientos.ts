@@ -83,13 +83,12 @@ function nombreRanura(ficha: Ficha, slot: AttackSlot): string {
 export type EspecialExtra = Pick<FichaEspecial, 'nombre' | 'entrada' | 'datos'>;
 
 /**
- * `extras`: especiales extra de la ficha, uno por fila después del especial. Punto de
- * integración: cuando la ficha traiga su lista (p. ej. `ficha.especiales`), el panel la pasa acá.
+ * `extras`: especiales extra, uno por fila después del especial; por defecto `ficha.especiales`.
  */
 export function listaDeMovimientos(
   ficha: Ficha,
   facing: 1 | -1 = 1,
-  extras: readonly EspecialExtra[] = [],
+  extras: readonly EspecialExtra[] = ficha.especiales ?? [],
 ): ListaMovimientos {
   const movimientos: Movimiento[] = NORMALES.map(([slot, nombre, teclas]) => ({
     nombre,

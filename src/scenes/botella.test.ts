@@ -110,8 +110,7 @@ describe('mancha de cerveza (S6)', () => {
       { nombre: 'Botellazo', entrada: { motion: ['down', 'back'], button: 'punch' } },
     ]);
     expect(l.movimientos.find((m) => m.nombre === 'Botellazo')?.teclas).toBe('↓ ← + J/K');
-    expect(listaDeMovimientos(thiago).movimientos.some((m) => m.nombre === 'Botellazo')).toBe(
-      false,
-    );
+    // Sin tercer argumento toma `ficha.especiales`: la botella de Thiago aparece igual.
+    expect(listaDeMovimientos(thiago).movimientos.some((m) => m.nombre === 'Botellazo')).toBe(true);
   });
 });
