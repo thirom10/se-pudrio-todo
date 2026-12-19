@@ -28,6 +28,8 @@ export interface Pose extends Partial<Record<Articulacion, Rot>> {
   lie?: boolean;
   /** Boca abierta. */
   open?: boolean;
+  /** No apoya los pies en el piso (lo sostiene otro): ver `pies.ts`. */
+  suelto?: boolean;
 }
 
 /** Poses fuera de pelea: cinemáticas y finales. */
@@ -189,6 +191,35 @@ function poseBarrida(act: boolean): Pose {
   return act ? { ...base, rH: [-1.5, 0, -0.5], rK: [0], lK: [2.2], lH: [-1.15, 0, 0.12] } : base;
 }
 
+/**
+ * Tiro de la botella (`specialId: 'botella'`, S4): en startup lleva el brazo derecho atrás y
+ * arriba con el torso echado hacia atrás; en la fase activa la suelta por arriba (brazo
+ * estirado adelante, torso que acompaña); en recovery sigue el movimiento hacia abajo.
+ */
+function poseBotella(wind: boolean, act: boolean, P: Pose): Pose {
+  if (wind)
+    return {
+      ...P,
+      rS: [-2.7, 0, -0.35],
+      rE: [-1.5],
+      lS: [-1.2, 0, 0.4],
+      lE: [-0.6],
+      torso: [-0.25, -0.5],
+      head: [-0.1],
+    };
+  if (act)
+    return {
+      ...P,
+      rS: [-1.45, 0, 0.05],
+      rE: [-0.1],
+      lS: [-0.5, 0, 0.5],
+      lE: [-0.9],
+      torso: [0.35, 0.45],
+      hy: -0.1,
+    };
+  return { ...P, rS: [-0.35, 0, 0.35], rE: [-0.3], torso: [0.3, 0.3], hy: -0.08 };
+}
+
 /** Pose de ataque: `wind` en startup, `act` en la fase activa (+4 ticks para que se lea). */
 function poseAtaque(s: FighterSnapshot, ficha: Ficha | undefined): Pose {
   const slot = s.attackSlot;
@@ -197,6 +228,8 @@ function poseAtaque(s: FighterSnapshot, ficha: Ficha | undefined): Pose {
   const wind = s.attackTick < frames.startup;
   const act = !wind && s.attackTick < frames.startup + frames.active + 4;
   const P: Pose = { ...GUARD, ...STANCE, hy: -0.06, torso: [0.1] };
+  // Especial extra en curso (el motor manda `specialId`); sin él, lo de siempre por ranura.
+  if (s.specialId === 'botella') return poseBotella(wind, act, P);
   switch (slot) {
     case 'punch_light':
       return wind
@@ -273,6 +306,7 @@ const AGARRADO: Pose = {
   rK: [0.6],
   hy: 0.08,
   open: true,
+  suelto: true,
 };
 
 function levantarse(s: FighterSnapshot): Pose {
@@ -489,6 +523,7 @@ export function poseEscena(p: PoseEscena, t: number): Pose {
         rK: [0.5],
         hy: 0.45,
         open: true,
+        suelto: true,
       };
     case 'tirar':
       return {

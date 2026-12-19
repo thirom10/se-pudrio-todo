@@ -58,6 +58,15 @@ pantalla**; el motor decide adelante/atrás según el `facing`.
 - `hit` dura `attack.hitstun`; si el rival estaba en el aire, cae primero.
 - `knockdown` dura `KNOCKDOWN_TICKS` y sigue `getup` (normal, rodando o con ataque); `ko` es terminal.
 - El `facing` se actualiza solo (mira al rival) salvo en el aire o a mitad de ataque.
+- **Salto** (S2): impulso `JUMP_SPEED` (0.24 m/tick, ±`JUMP_AGILITY_STEP` 2% por punto de agilidad
+  respecto de 5) con `GRAVITY` 0.02 → altura máxima ~1.32 m (Thiago ~1.37, Juan/Esmeralda ~1.5;
+  los tests exigen `JUMP_APEX_MIN`..`JUMP_APEX_MAX` = 1.1..1.6 m), ~23 ticks en el aire. La
+  velocidad horizontal es `walkSpeed * JUMP_FORWARD_FACTOR` (1.8): desde ~1.5 m pasa al rival.
+- **Cruce** (S3): en el aire no hay choque de cajas de empuje (`separate` no hace nada si alguno
+  tiene `y > 0`), así que se puede saltar por encima del rival. Al caer, si quedaron superpuestos,
+  `separate` los separa hacia el lado en que ya está cada uno (contra la pared empuja al otro) y el
+  `facing` de los dos se actualiza apenas están en el piso. Adelante/atrás (secuencias, caminar,
+  bloquear manteniendo atrás) siempre se leen contra el `facing` actual (S7).
 
 ## Cajas y golpes (S8)
 
@@ -111,7 +120,15 @@ las direcciones de los últimos `MOTION_HISTORY_TICKS` (20) ticks **relativas al
 - `punch` = J o K, `kick` = U o I. El especial gana sobre el golpe normal del mismo botón y
   también sirve para cancelar (cadenas).
 
-Sin `specialInput` queda el atajo viejo L + I. `AttackData.advance` (m/tick) hace avanzar al
+Sin `specialInput` queda el atajo viejo L + I.
+
+**Especiales extra** (`FighterDefinition.extraSpecials`, en la ficha `especiales`): cada uno con
+`id`, `input` (secuencia), `attack` (frame data) y opcionalmente `projectile`. Corren en la ranura
+`special` (`attackSlot: 'special'`, mismo evento `special`) con su propio ataque;
+`FighterSnapshot.specialId` dice cuál (`'special'` para el de la ranura, el `id` del extra si no;
+`null` fuera de un especial). Si varias secuencias coinciden en el mismo tick gana la más larga; a
+igual largo, la que terminó más reciente; a igualdad, el de la ranura y después el orden de la
+lista. ↓ → y ↓ ← nunca coinciden (→ no cumple `back`). `AttackData.advance` (m/tick) hace avanzar al
 atacante durante startup y activo hasta que conecta (embestida de Thiago, barrida de Juan).
 
 ## Objetos tirables (issue #8)
@@ -127,6 +144,30 @@ aparecen en el piso al empezar **cada** round. `state.props` siempre es un array
   `PROP_DAMAGE` (8) y `PROP_HITSTUN`, o chip 25% y `quality: 'blocked'` si bloquea mirándolo;
   después queda `gone`. Si no toca a nadie cae al piso (`ground`) y se puede volver a levantar.
 - Al que le pegan, agarran o tiran con un objeto en la mano se le cae al piso.
+- `PropSnapshot.kind` siempre está: los del escenario usan su `id`, los proyectiles su tipo.
+
+### Botella y mancha de cerveza (S4-S6)
+
+- Un especial extra con `projectile` (Thiago: `botella`, ↓ ← + puño, startup 14, recovery 20)
+  suelta en el tick `projectile.releaseTick` (por defecto el primero activo) un objeto nuevo
+  (`id` `botella-N`, `kind: 'botella'`, `holder` = el que la tira) ya `flying`, con el mismo
+  `launchProp` y la misma física/golpe que un objeto del escenario: `prop_throw`, y si toca al
+  rival `prop_hit` (8, 2 bloqueada) y queda `gone`. El especial en sí no tiene hitbox.
+- Si toca el piso (o la pared) sin pegarle a nadie y tiene `projectile.hazard`, queda `gone` y deja
+  una mancha en `state.hazards` (`{ id: 'cerveza-N', kind: 'cerveza', x, halfWidth: 0.45,
+  ticksLeft: 180 }`, `HAZARD_TICKS`/`HAZARD_HALF_WIDTH`) con el evento `hazard_spawn`
+  (`prop` = id de la mancha). `ticksLeft` baja 1 por tick y desaparece al llegar a 0: está en
+  exactamente 180 estados. `state.hazards` siempre es un array (`[]` sin manchas).
+- Un luchador en el piso (`y === 0`) en `idle`/`walk`/`crouch`/`block`/`attack` cuyos pies
+  (`FOOT_HALF_WIDTH` 0.2 m a cada lado de `x`) tocan la mancha se resbala: evento `slip`
+  (`player` = `target` = el que cae), `knockdown` sin daño, corta su ataque y suelta el objeto que
+  tenía. Cualquiera, también el que la tiró. Para que no haya loop, después de resbalarse queda
+  inmune a **esa** mancha hasta que sale de ella estando de pie; si vuelve a entrar, se cae de nuevo.
+- **Golpe en el piso (OTG)**: solo en una caída por resbalón, mientras sigue en `knockdown`, entran
+  los golpes bajos (`level: 'low'` o las ranuras `crouch_punch`/`crouch_kick`) si sus hitboxes
+  tocan la hurtbox de tirado. Entra uno solo por resbalón y no reinicia la caída. Una caída por
+  golpe sigue siendo invulnerable como siempre (los objetos tampoco le pegan al caído).
+- Al empezar cada round no quedan manchas ni botellas. En práctica funciona igual.
 
 ## Levantarse (issue #9)
 

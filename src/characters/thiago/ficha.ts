@@ -119,6 +119,29 @@ const ficha: Ficha = {
     // ↓ → + puño (J o K).
     entrada: { motion: ['down', 'forward'], button: 'punch' },
   },
+  especiales: [
+    {
+      id: 'botella',
+      nombre: 'Botellazo',
+      descripcion:
+        'Saca una botella de cerveza y se la revolea. Si no le pega, deja el piso mojado.',
+      // ↓ ← + puño (J o K), relativo a hacia dónde mira.
+      entrada: { motion: ['down', 'back'], button: 'punch' },
+      pose: 'lanzar',
+      // Pega la botella (como un objeto: 8, 2 bloqueada), no el cuerpo: sin hitbox.
+      // Sale de la mano en el tick 14 (primero activo).
+      datos: ataque({
+        startup: 14,
+        active: 2,
+        recovery: 20,
+        damage: 8,
+        pushback: 0,
+        hitstun: 0,
+        blockstun: 0,
+      }),
+      proyectil: { tipo: 'botella', mancha: 'cerveza' },
+    },
+  ],
   xray: {
     nombre: 'Agarre al cuello + barril de cerveza',
     descripcion:

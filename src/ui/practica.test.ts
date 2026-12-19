@@ -128,6 +128,8 @@ describe('lista de movimientos', () => {
       ...base,
       especial: { ...base.especial, entrada: { motion: ['down', 'forward'], button: 'kick' } },
       cadenas: { punch_light: ['punch_heavy', 'kick_heavy'] },
+      // Sin especiales extra: este caso mira solo los 8 ataques, el especial y el X-ray.
+      especiales: [],
     };
     const l = listaDeMovimientos(ficha);
     const teclas = l.movimientos.map((m) => m.teclas);
@@ -181,5 +183,14 @@ describe('carteles de eventos', () => {
     expect(textoDeEvento(ev('xray_denied'), p1, p2)).toBe('¡ACERCATE!');
     expect(textoDeEvento(ev('xray_whiff'), p1, p2)).toBe('¡ESQUIVÓ!');
     expect(textoDeEvento(ev('xray_start'), p1, p2)).toBeNull();
+  });
+});
+
+describe('lista de movimientos con especiales extra', () => {
+  it('Thiago muestra la botella con su secuencia ↓ ← + puño', () => {
+    const l = listaDeMovimientos(obtenerPersonaje('thiago')!);
+    const botella = l.movimientos.find((m) => m.nombre === 'Botellazo');
+    expect(botella).toBeDefined();
+    expect(botella!.teclas).toContain('↓ ←');
   });
 });

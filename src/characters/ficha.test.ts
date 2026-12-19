@@ -728,3 +728,77 @@ describe('S8/S9: guiones de X-ray de Thiago y Juan', () => {
     });
   }
 });
+
+describe('especiales extra (botella de Thiago, S4/D1)', () => {
+  const botella = () => ({
+    id: 'botella',
+    nombre: 'Botellazo',
+    descripcion: 'La revolea.',
+    entrada: { motion: ['down', 'back'] as const, button: 'punch' as const },
+    datos: ataque({
+      startup: 14,
+      active: 2,
+      recovery: 20,
+      damage: 8,
+      pushback: 0,
+      hitstun: 0,
+      blockstun: 0,
+    }),
+    pose: 'lanzar' as const,
+    proyectil: { tipo: 'botella', mancha: 'cerveza' as const },
+  });
+
+  it('fichaAFighter los pasa al motor como extraSpecials (con el proyectil)', () => {
+    const f = base();
+    f.especiales = [botella()];
+    expect(validarFicha(f)).toEqual([]);
+    const d = fichaAFighter(f);
+    expect(d.extraSpecials).toHaveLength(1);
+    expect(d.extraSpecials![0]).toMatchObject({
+      id: 'botella',
+      input: { motion: ['down', 'back'], button: 'punch' },
+      projectile: { kind: 'botella', hazard: 'cerveza' },
+    });
+    expect(d.extraSpecials![0]!.attack.frames.startup).toBe(14);
+    expect(fichaAFighter(base()).extraSpecials).toBeUndefined();
+  });
+
+  it('valida id, entrada, datos, pose y que no choque con otro especial', () => {
+    const f = base();
+    f.especial = { ...f.especial, entrada: { motion: ['down', 'back'], button: 'punch' } };
+    f.especiales = [
+      botella(),
+      { ...botella(), id: 'botella' },
+      { ...botella(), id: 'special', entrada: { motion: ['up'], button: 'kick' } },
+      {
+        ...botella(),
+        id: 'raro',
+        entrada: { motion: [], button: 'punch' },
+        pose: 'vuela' as never,
+      },
+      {
+        ...botella(),
+        id: 'sincaja',
+        entrada: { motion: ['back'], button: 'kick' },
+        proyectil: undefined,
+      },
+    ];
+    const e = validarFicha(f);
+    expect(hayError(e, 'especiales.botella', 'choca')).toBe(true);
+    expect(hayError(e, 'especiales.botella', 'repetido')).toBe(true);
+    expect(hayError(e, 'especiales.special', 'id')).toBe(true);
+    expect(hayError(e, 'especiales.raro.entrada')).toBe(true);
+    expect(hayError(e, 'especiales.raro.pose', 'vuela')).toBe(true);
+    // Sin proyectil necesita hitbox (pega con el cuerpo).
+    expect(hayError(e, 'especiales.sincaja', 'hitbox')).toBe(true);
+  });
+
+  it('Thiago trae la botella con ↓ ← + puño, startup 14, recovery 20', () => {
+    const thiago = obtenerPersonaje('thiago')!;
+    const b = thiago.especiales!.find((e) => e.id === 'botella')!;
+    expect(b.entrada).toEqual({ motion: ['down', 'back'], button: 'punch' });
+    expect(b.datos.frames).toMatchObject({ startup: 14, recovery: 20 });
+    expect(b.proyectil).toEqual({ tipo: 'botella', mancha: 'cerveza' });
+    expect(b.pose).toBe('lanzar');
+  });
+});

@@ -28,8 +28,19 @@ export const GRAB_RANGE = 0.6;
 export const WALK_SPEED = 0.06;
 /** Caminata hacia atrás: `BACKWARD_SPEED / WALK_SPEED` es la fracción de velocidad. */
 export const BACKWARD_SPEED = 0.045;
-/** Impulso vertical inicial en m/tick (referencia del stat `speed`). */
-export const JUMP_SPEED = 0.35;
+/**
+ * Impulso vertical inicial en m/tick (referencia: agilidad/`speed` 5). Con `GRAVITY` da una altura
+ * máxima de ~1.3 m (antes 0.35 → ~2.9 m, se salía de la pantalla): alcanza para pasar por encima
+ * del rival porque en el aire no hay choque de cajas de empuje (ver `separate`).
+ */
+export const JUMP_SPEED = 0.24;
+/** Cuánto cambia el impulso del salto por punto de agilidad (5 = 1x, 10 = 1.1x, 1 = 0.92x). */
+export const JUMP_AGILITY_STEP = 0.02;
+/** Rango de altura máxima del salto que garantizan los tests (metros). */
+export const JUMP_APEX_MIN = 1.1;
+export const JUMP_APEX_MAX = 1.6;
+/** Velocidad horizontal del salto como múltiplo de la caminata: desde ~1.5 m pasa al rival. */
+export const JUMP_FORWARD_FACTOR = 1.8;
 /** Gravedad en m/tick². */
 export const GRAVITY = 0.02;
 /** Altura mínima de una hitbox para que un agachado la esquive (golpes `high`). */
@@ -147,6 +158,11 @@ export const PROP_GRAVITY = 0.004;
 export const PROP_HAND_HEIGHT = 1.2;
 /** Radio del objeto para tocar la hurtbox del rival. */
 export const PROP_RADIUS = 0.15;
+/** Mancha de cerveza que deja la botella al caer sin pegarle a nadie: 3 s y su semiancho. */
+export const HAZARD_TICKS = 180;
+export const HAZARD_HALF_WIDTH = 0.45;
+/** Semiancho de los pies: se resbala si los pies tocan la mancha. */
+export const FOOT_HALF_WIDTH = 0.2;
 /** Ticks sin bloquear tras los que la guardia vuelve a llenarse (prototipo: 1.8 s). */
 export const GUARD_RESET_TICKS = 108;
 /** Últimos ticks de la caída en los que se elige cómo levantarse. */

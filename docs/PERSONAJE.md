@@ -79,6 +79,37 @@ especial: {
 Thiago: embestida con el hombro (↓ → + puño, `pose: 'embestida'`, avanza, tira, castigable en
 bloqueo). Juan: barrida rápida (↓ → + patada, `pose: 'barrida'`, baja, rápida, tira).
 
+## Especiales extra (con proyectil)
+
+Además del `especial`, una ficha puede declarar `especiales`: una lista de especiales con su
+propia secuencia. `fichaAFighter` los pasa al motor como `extraSpecials`; en pelea corren en la
+ranura `special` con su propio frame data y `FighterSnapshot.specialId` vale su `id`.
+
+```ts
+especiales: [
+  {
+    id: 'botella', // minúscula, único, distinto de 'special'
+    nombre: 'Botellazo',
+    descripcion: 'Saca una botella de cerveza y se la revolea.',
+    entrada: { motion: ['down', 'back'], button: 'punch' }, // ↓ ← + puño (relativo al facing)
+    pose: 'lanzar', // solo visual: 'embestida' | 'barrida' | 'patada' | 'lanzar'
+    datos: ataque({ startup: 14, active: 2, recovery: 20, damage: 8, pushback: 0, hitstun: 0, blockstun: 0 }),
+    proyectil: { tipo: 'botella', mancha: 'cerveza' },
+  },
+],
+```
+
+- `entrada` y `datos` son obligatorios. La entrada no puede repetir la de otro especial (ni la de
+  `especial.entrada`). Si dos secuencias coinciden a la vez gana la más larga.
+- Con `proyectil`, en el primer tick activo sale un objeto de la mano (`kind` = `tipo`) que vuela y
+  pega exactamente como los objetos del escenario (8 de daño, 2 bloqueado). Por eso `datos` puede
+  no tener hitbox. Con `mancha: 'cerveza'`, si toca el piso sin pegarle a nadie deja una mancha de
+  3 s: el que la pisa (cualquiera, también el que la tiró) se resbala y queda en el piso, donde
+  el rival le puede pegar una vez con un golpe bajo.
+- Sin `proyectil`, `datos` necesita hitbox como cualquier ataque.
+
+Thiago: `botella` (↓ ← + puño).
+
 ## Frame data de un ataque
 
 Cada ranura es un `AttackData` del motor. `ataque()` es un atajo para no escribir la estructura

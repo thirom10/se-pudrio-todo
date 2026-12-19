@@ -13,7 +13,10 @@ import {
   xrayPlan,
 } from './combat';
 import {
+  FOOT_HALF_WIDTH,
   GRAVITY,
+  HAZARD_HALF_WIDTH,
+  HAZARD_TICKS,
   PRACTICE_REFILL_TICKS,
   PROP_GRAVITY,
   PROP_HAND_HEIGHT,
@@ -35,6 +38,7 @@ import {
   fighterSnapshot,
   canBeHit,
   hurtboxesWorld,
+  interruptAttack,
   updateFacing,
   type ArenaBounds,
   type Fighter,
@@ -46,6 +50,7 @@ import type {
   EngineEvent,
   EngineEvents,
   FighterDefinition,
+  HazardSnapshot,
   InputFrame,
   MatchOptions,
   MatchResult,
@@ -56,7 +61,16 @@ import type {
 } from './types';
 
 /** Objeto tirable interno (mutable dentro de un `step`; el estado público lleva copias). */
-type Prop = { -readonly [K in keyof PropSnapshot]: PropSnapshot[K] };
+type Prop = { -readonly [K in keyof PropSnapshot]: PropSnapshot[K] } & {
+  kind: string;
+  /** Mancha que deja si toca el piso sin pegarle a nadie (la botella). */
+  hazard?: 'cerveza';
+};
+
+/** Mancha interna: `immune[i]` = el jugador i+1 ya se resbaló y todavía no salió de la mancha. */
+type Hazard = { -readonly [K in keyof HazardSnapshot]: HazardSnapshot[K] } & {
+  immune: [boolean, boolean];
+};
 
 const spawnProps = (spawns: readonly PropSpawn[]): Prop[] =>
   spawns.map((p) => ({
@@ -67,9 +81,29 @@ const spawnProps = (spawns: readonly PropSpawn[]): Prop[] =>
     vy: 0,
     state: 'ground',
     holder: null,
+    kind: p.id,
   }));
 
-const propSnapshots = (props: readonly Prop[]): PropSnapshot[] => props.map((p) => ({ ...p }));
+const propSnapshots = (props: readonly Prop[]): PropSnapshot[] =>
+  props.map((p) => ({
+    id: p.id,
+    x: p.x,
+    y: p.y,
+    vx: p.vx,
+    vy: p.vy,
+    state: p.state,
+    holder: p.holder,
+    kind: p.kind,
+  }));
+
+const hazardSnapshots = (hazards: readonly Hazard[]): HazardSnapshot[] =>
+  hazards.map((h) => ({
+    id: h.id,
+    kind: h.kind,
+    x: h.x,
+    halfWidth: h.halfWidth,
+    ticksLeft: h.ticksLeft,
+  }));
 
 /** Round sin reloj (práctica). */
 const NO_TIME_LIMIT = Number.MAX_SAFE_INTEGER;
@@ -87,6 +121,9 @@ interface Internals {
   readonly startDistance: number;
   readonly propSpawns: readonly PropSpawn[];
   readonly props: readonly Prop[];
+  readonly hazards: readonly Hazard[];
+  /** Contador para los ids de objetos y manchas creados en la pelea (determinístico). */
+  readonly spawnSeq: number;
 }
 
 interface InternalState extends MatchState {
@@ -149,6 +186,7 @@ export const createMatch = (
       events: emptyEvents,
       cinematic: null,
       props: propSnapshots(props),
+      hazards: [],
       practice,
     },
     {
@@ -161,6 +199,8 @@ export const createMatch = (
       startDistance,
       propSpawns,
       props,
+      hazards: [],
+      spawnSeq: 0,
     },
   );
 };
@@ -295,6 +335,15 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   const events: EngineEvent[] = [];
   const props = s.internals.props.map((p) => ({ ...p }));
   const prev = s.internals.prevInputs;
+  // Las manchas cuentan hacia atrás y desaparecen en 0 (S6: 180 ticks).
+  const hazards = s.internals.hazards
+    .map((h) => ({
+      ...h,
+      immune: [h.immune[0], h.immune[1]] as [boolean, boolean],
+      ticksLeft: h.ticksLeft - 1,
+    }))
+    .filter((h) => h.ticksLeft > 0);
+  const seq = { next: s.internals.spawnSeq };
 
   updateFacing(f1, f2.x);
   updateFacing(f2, f1.x);
@@ -336,6 +385,25 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
         quality: f.getupKind,
       });
     handlePropRequest(f, player, props, events, base);
+    if (f.projectileSignal !== null) {
+      const projectile =
+        defs[player === 1 ? 'p1' : 'p2'].extraSpecials?.[f.projectileSignal]?.projectile;
+      if (projectile) {
+        const p: Prop = {
+          id: `${projectile.kind}-${seq.next++}`,
+          x: f.x,
+          y: PROP_HAND_HEIGHT,
+          vx: 0,
+          vy: 0,
+          state: 'held',
+          holder: player,
+          kind: projectile.kind,
+          ...(projectile.hazard ? { hazard: projectile.hazard } : {}),
+        };
+        props.push(p);
+        launchProp(p, f, player, events, base);
+      }
+    }
   }
 
   resolveThrowHold(
@@ -376,7 +444,9 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     events,
   );
 
-  advanceProps(props, f1, f2, defs, input1, input2, arena, events, base);
+  advanceProps(props, hazards, seq, f1, f2, defs, input1, input2, arena, events, base);
+  slipOnHazards(f1, 1, hazards, events, base);
+  slipOnHazards(f2, 2, hazards, events, base);
   dropPropsOnHit(f1, props);
   dropPropsOnHit(f2, props);
 
@@ -387,7 +457,7 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   updateFacing(f2, f1.x);
 
   return finishTick(
-    { ...s, cinematic, internals: { ...s.internals, props } },
+    { ...s, cinematic, internals: { ...s.internals, props, hazards, spawnSeq: seq.next } },
     f1,
     f2,
     events,
@@ -481,6 +551,7 @@ const finishTick = (
       inputs: { p1: input1, p2: input2 },
       events: events.map((e, i) => ({ ...e, index: i })),
       props: propSnapshots(s.internals.props),
+      hazards: hazardSnapshots(s.internals.hazards),
     },
     {
       ...s.internals,
@@ -528,6 +599,7 @@ const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
       inputs: { p1: NEUTRAL_INPUT, p2: NEUTRAL_INPUT },
       events: emptyEvents,
       props: propSnapshots(props),
+      hazards: [],
     },
     {
       ...s.internals,
@@ -539,6 +611,8 @@ const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
       roundOverTicks: 0,
       startDistance,
       props,
+      // Las manchas y las botellas en vuelo no pasan al round siguiente.
+      hazards: [],
     },
   );
 };
@@ -587,14 +661,28 @@ const handlePropRequest = (
     const p = props.find((q) => q.id === f.heldProp);
     f.heldProp = null;
     if (!p) return;
-    p.state = 'flying';
-    p.holder = player;
-    p.x = f.x + f.facing * f.pushBox.halfWidth;
-    p.y = PROP_HAND_HEIGHT;
-    p.vx = f.facing * PROP_THROW_SPEED;
-    p.vy = PROP_THROW_LIFT;
-    events.push({ ...base, index: events.length, player, type: 'prop_throw', prop: p.id });
+    launchProp(p, f, player, events, base);
   }
+};
+
+/**
+ * Tira un objeto desde la mano de `f` hacia donde mira (`prop_throw`). Lo usan los objetos del
+ * escenario (H) y los proyectiles de los especiales (la botella): misma velocidad y arco (S5).
+ */
+const launchProp = (
+  p: Prop,
+  f: Fighter,
+  player: 1 | 2,
+  events: EngineEvent[],
+  base: TickBase,
+): void => {
+  p.state = 'flying';
+  p.holder = player;
+  p.x = f.x + f.facing * f.pushBox.halfWidth;
+  p.y = PROP_HAND_HEIGHT;
+  p.vx = f.facing * PROP_THROW_SPEED;
+  p.vy = PROP_THROW_LIFT;
+  events.push({ ...base, index: events.length, player, type: 'prop_throw', prop: p.id });
 };
 
 const dropProp = (p: Prop, x: number): void => {
@@ -618,6 +706,8 @@ const dropPropsOnHit = (f: Fighter, props: Prop[]): void => {
 /** Mueve los objetos: en la mano siguen al luchador, en vuelo caen en arco y pueden pegar. */
 const advanceProps = (
   props: Prop[],
+  hazards: Hazard[],
+  seq: { next: number },
   f1: Fighter,
   f2: Fighter,
   defs: Internals['defs'],
@@ -659,7 +749,83 @@ const advanceProps = (
       continue;
     }
     const wall = arena.halfWidth;
-    if (p.y <= 0 || Math.abs(p.x) >= wall) dropProp(p, clamp(p.x, -wall, wall));
+    if (p.y > 0 && Math.abs(p.x) < wall) continue;
+    const x = clamp(p.x, -wall, wall);
+    if (!p.hazard) {
+      dropProp(p, x);
+      continue;
+    }
+    // La botella que no le pegó a nadie se rompe y deja una mancha (S6, D3).
+    const h: Hazard = {
+      id: `${p.hazard}-${seq.next++}`,
+      kind: p.hazard,
+      x: clamp(x, -wall + HAZARD_HALF_WIDTH, wall - HAZARD_HALF_WIDTH),
+      halfWidth: HAZARD_HALF_WIDTH,
+      ticksLeft: HAZARD_TICKS,
+      immune: [false, false],
+    };
+    hazards.push(h);
+    events.push({
+      ...base,
+      index: events.length,
+      player: thrower,
+      type: 'hazard_spawn',
+      prop: h.id,
+    });
+    p.state = 'gone';
+    p.holder = null;
+    p.x = x;
+    p.y = 0;
+    p.vx = 0;
+    p.vy = 0;
+  }
+};
+
+/** Estados en los que pisar una mancha hace caer (en el piso y en pie). */
+const SLIPPABLE = new Set(['idle', 'walk', 'crouch', 'block', 'attack']);
+
+/**
+ * Mancha de cerveza (S6, D2): un luchador en el piso y en pie cuyos pies (`FOOT_HALF_WIDTH`) tocan
+ * una mancha se resbala (`slip`): cae (`knockdown`, sin daño) y queda golpeable con golpes bajos
+ * (`slipped`, ver `isOtg`). Cualquiera se resbala, también el que la tiró. Para que no haya loop,
+ * queda inmune a esa mancha hasta que salga de ella estando de pie.
+ */
+const slipOnHazards = (
+  f: Fighter,
+  player: 1 | 2,
+  hazards: Hazard[],
+  events: EngineEvent[],
+  base: TickBase,
+): void => {
+  const i = player - 1;
+  for (const h of hazards) {
+    const touching = Math.abs(f.x - h.x) < h.halfWidth + FOOT_HALF_WIDTH;
+    const standing = f.state !== 'knockdown' && f.state !== 'getup' && f.state !== 'ko';
+    if (h.immune[i]) {
+      if (!touching && standing) h.immune[i] = false;
+      continue;
+    }
+    const canSlip =
+      touching &&
+      f.y === 0 &&
+      SLIPPABLE.has(f.state) &&
+      !f.grabbed &&
+      f.holding === null &&
+      f.xrayTick === null;
+    if (!canSlip) continue;
+    h.immune[i] = true;
+    interruptAttack(f);
+    f.state = 'knockdown';
+    f.stateTicks = 0;
+    f.hitstun = 0;
+    f.blockstun = 0;
+    f.vx = 0;
+    f.vy = 0;
+    f.comboCount = 0;
+    f.getupChoice = null;
+    f.slipped = true;
+    events.push({ ...base, index: events.length, player, target: player, type: 'slip' });
+    return;
   }
 };
 
@@ -682,6 +848,9 @@ const practiceRules = (f: Fighter, healthBefore: number): void => {
 
 /** Los luchadores no se atraviesan: se separa la caja de empuje y se ajusta al escenario (S11). */
 export const separate = (a: Fighter, b: Fighter, arena: ArenaBounds): void => {
+  // En el aire no hay choque (S3): el que salta pasa por encima del rival. Al caer, si quedaron
+  // superpuestos, se separan hacia el lado en que ya está cada uno (empujando al otro en la pared).
+  if (a.y > 0 || b.y > 0) return;
   const minGap = a.pushBox.halfWidth + b.pushBox.halfWidth;
   const limitA = arena.halfWidth - a.pushBox.halfWidth;
   const limitB = arena.halfWidth - b.pushBox.halfWidth;
