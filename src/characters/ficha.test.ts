@@ -455,6 +455,16 @@ describe('especial.entrada (issue #7)', () => {
     expect(fichaAFighter(base()).specialInput).toBeUndefined();
   });
 
+  it('especial.pose: acepta embestida/barrida/patada y rechaza otras', () => {
+    const f = base();
+    f.especial = { ...f.especial, pose: 'embestida' };
+    expect(hayError(validarFicha(f), 'pose')).toBe(false);
+    f.especial = { ...f.especial, pose: 'voladora' as never };
+    expect(hayError(validarFicha(f), 'especial.pose', 'voladora')).toBe(true);
+    expect(obtenerPersonaje('thiago')!.especial.pose).toBe('embestida');
+    expect(obtenerPersonaje('juan')!.especial.pose).toBe('barrida');
+  });
+
   it('valida direcciones y botón de la entrada', () => {
     const f = base();
     f.especial = { ...f.especial, entrada: { motion: [], button: 'punch' } };

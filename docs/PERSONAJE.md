@@ -56,6 +56,7 @@ especial: {
   nombre: 'Embestida con el hombro',
   descripcion: 'Baja el hombro y se lleva puesto al rival.',
   ranura: 'special',
+  pose: 'embestida', // cómo se ve en pelea (opcional)
   entrada: { motion: ['down', 'forward'], button: 'punch' }, // ↓ → + puño
 },
 ```
@@ -68,9 +69,15 @@ especial: {
   del último paso. La validación rechaza direcciones o botones que no existen.
 - Si el especial tiene que avanzar (una embestida, una barrida), poné `advance` en su frame data:
   metros por tick que avanza durante el startup y la fase activa.
+- `especial.pose` (opcional, solo visual) elige la animación del especial en pelea:
+  `'embestida'` (inclinado, hombro de adelante al frente y bajo, brazos recogidos, piernas
+  empujando; se endereza en el recovery), `'barrida'` (al ras del piso con la pierna estirada) o
+  `'patada'` (patada alta, la que se usa si falta). La validación rechaza otros valores.
+- Un ataque con `knockdown` tira al rival y la caída se frena con la fricción del piso: viaja
+  ~1x su `pushback`, no hasta la pared.
 
-Thiago: embestida con el hombro (↓ → + puño, avanza, tira, castigable en bloqueo). Juan: barrida
-rápida (↓ → + patada, baja, rápida, tira).
+Thiago: embestida con el hombro (↓ → + puño, `pose: 'embestida'`, avanza, tira, castigable en
+bloqueo). Juan: barrida rápida (↓ → + patada, `pose: 'barrida'`, baja, rápida, tira).
 
 ## Frame data de un ataque
 

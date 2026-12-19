@@ -96,17 +96,18 @@ const ficha: Ficha = {
       hitbox: { x: 0.25, y: 1.15, w: 0.6, h: 0.75 },
     }),
     special: ataque({
-      // Embestida con el hombro: avanza ~1.7 m, empuja mucho y tira; castigable si la bloquean.
+      // Embestida con el hombro: avanza ~1.3 m, empuja y tira (el rival cae a ~1 m); castigable
+      // si la bloquean.
       startup: 14,
       active: 8,
       recovery: 26,
-      damage: 10,
-      pushback: 1.4,
+      damage: 9,
+      pushback: 1.0,
       hitstun: 28,
       blockstun: 14,
       heavy: true,
       knockdown: true,
-      advance: 0.08,
+      advance: 0.06,
       hitbox: { x: 0.3, y: 0.6, w: 0.7, h: 0.9 },
     }),
   },
@@ -114,6 +115,7 @@ const ficha: Ficha = {
     nombre: 'Embestida con el hombro',
     descripcion: 'Baja el hombro y se lleva puesto al rival como un ropero en mudanza.',
     ranura: 'special',
+    pose: 'embestida',
     // ↓ → + puño (J o K).
     entrada: { motion: ['down', 'forward'], button: 'punch' },
   },
