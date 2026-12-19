@@ -59,6 +59,11 @@ export function textoDeEvento(ev: EngineEvent, p1: Ficha, p2: Ficha): string | n
       return '¡ZAFÓ!';
     case 'prop_hit':
       return ev.quality === 'blocked' ? '¡BLOQUEADO!' : '¡OBJETAZO!';
+    // S6: la botella dejó una mancha de cerveza / alguien la pisó y se cayó.
+    case 'hazard_spawn':
+      return '¡CERVEZA EN EL PISO!';
+    case 'slip':
+      return '¡RESBALÓ!';
     // S7: el X-ray no se activó (lejos o rival en el piso) o lo esquivó saltando.
     case 'xray_denied':
     case 'xray_whiff':

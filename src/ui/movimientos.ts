@@ -9,7 +9,7 @@ import type {
   MotionDirection,
   SpecialInput,
 } from '../engine/types';
-import type { Ficha } from '../characters/ficha';
+import type { Ficha, FichaEspecial } from '../characters/ficha';
 
 export interface Movimiento {
   nombre: string;
@@ -79,7 +79,18 @@ function nombreRanura(ficha: Ficha, slot: AttackSlot): string {
   return NORMALES.find(([s]) => s === slot)?.[1] ?? slot;
 }
 
-export function listaDeMovimientos(ficha: Ficha, facing: 1 | -1 = 1): ListaMovimientos {
+/** Especial extra de la ficha (por ejemplo la botella de Thiago): nombre, entrada y datos. */
+export type EspecialExtra = Pick<FichaEspecial, 'nombre' | 'entrada' | 'datos'>;
+
+/**
+ * `extras`: especiales extra de la ficha, uno por fila después del especial. Punto de
+ * integración: cuando la ficha traiga su lista (p. ej. `ficha.especiales`), el panel la pasa acá.
+ */
+export function listaDeMovimientos(
+  ficha: Ficha,
+  facing: 1 | -1 = 1,
+  extras: readonly EspecialExtra[] = [],
+): ListaMovimientos {
   const movimientos: Movimiento[] = NORMALES.map(([slot, nombre, teclas]) => ({
     nombre,
     teclas,
@@ -91,6 +102,12 @@ export function listaDeMovimientos(ficha: Ficha, facing: 1 | -1 = 1): ListaMovim
     teclas: esp.entrada ? teclasDeEntrada(esp.entrada, facing) : '—',
     ...datosDe(esp.datos ?? ficha.ataques[esp.ranura]),
   });
+  for (const x of extras)
+    movimientos.push({
+      nombre: x.nombre,
+      teclas: x.entrada ? teclasDeEntrada(x.entrada, facing) : '—',
+      ...(x.datos ? datosDe(x.datos) : {}),
+    });
   movimientos.push({ nombre: `X-ray: ${ficha.xray.nombre}`, teclas: 'K + I' });
   const cadenas = Object.entries(ficha.cadenas ?? {})
     .filter(([, a]) => a && a.length > 0)

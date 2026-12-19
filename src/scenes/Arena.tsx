@@ -7,6 +7,7 @@ import { obtenerEscenario } from '../stages/registro';
 import { useGameStore } from '../ui/store';
 import { EscenaIntro, EscenaMenu, EscenaPelea } from './Escenas';
 import { EscenaVictoria } from './EscenaVictoria';
+import { FOV_PELEA } from './encuadres';
 
 const ESCENARIO = 'oficina';
 
@@ -37,7 +38,7 @@ export function Arena() {
   }
 
   return (
-    <Canvas shadows camera={{ position: [0, 1.65, 6], fov: 45 }} className="arena">
+    <Canvas shadows camera={{ position: [0, 1.65, 6], fov: FOV_PELEA }} className="arena">
       {contenido}
     </Canvas>
   );
