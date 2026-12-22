@@ -118,6 +118,11 @@ export const DEFAULT_CHAINS: Readonly<Partial<Record<AttackSlot, readonly Attack
 export const CHAIN_CANCEL_RECOVERY_TICKS = 8;
 /** Ticks que se guarda un botón apretado durante un ataque, esperando a poder cancelar. */
 export const CHAIN_BUFFER_TICKS = 4;
+/**
+ * Ticks que se guarda un golpe apretado cuando todavía no se puede pegar (recuperación, aturdido,
+ * bloqueando o levantándose): sale apenas el luchador queda libre (issue #36).
+ */
+export const INPUT_BUFFER_TICKS = 8;
 /** Ticks de startup que se ahorra un ataque que sale por cancelación (ya viene armado). */
 export const CHAIN_STARTUP_SKIP = 2;
 
