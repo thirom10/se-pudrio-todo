@@ -18,11 +18,32 @@ export interface Teclado {
 
 export function crearTeclado(): Teclado {
   const apretadas = new Set<string>();
-  const input = () => inputFromKeyCodes(apretadas);
+  /** Teclas apretadas que todavía no salieron en ningún tick (un toque corto no se pierde). */
+  const nuevas = new Set<string>();
+  /** Las que salieron en el tick anterior: para volver a pegar hace falta un tick suelta. */
+  let antes = new Set<string>();
+  const input = () => {
+    const salen = new Set<string>();
+    for (const code of apretadas) if (!nuevas.has(code)) salen.add(code);
+    for (const code of nuevas) {
+      if (antes.has(code)) continue; // se soltó y se volvió a apretar: este tick va suelta
+      salen.add(code);
+      nuevas.delete(code);
+    }
+    antes = salen;
+    return inputFromKeyCodes(salen);
+  };
   return {
-    abajo: (code) => void apretadas.add(code),
+    abajo: (code) => {
+      if (apretadas.has(code)) return; // repetición automática del teclado
+      apretadas.add(code);
+      nuevas.add(code);
+    },
     arriba: (code) => void apretadas.delete(code),
-    limpiar: () => apretadas.clear(),
+    limpiar: () => {
+      apretadas.clear();
+      nuevas.clear();
+    },
     input,
     fuente: () => input(),
   };

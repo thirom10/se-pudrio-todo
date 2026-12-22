@@ -5,6 +5,7 @@
  */
 import { useEffect } from 'react';
 import { createMatch } from '../engine/match';
+import { NEUTRAL_INPUT } from '../engine/types';
 import type { EngineEvent, InputSource } from '../engine/types';
 import type { Ficha } from '../characters/ficha';
 import { fichaAFighter } from '../characters/ficha';
@@ -57,7 +58,10 @@ export function usePelea(
       if (avance.ticks === 0) return;
       const nuevos: EngineEvent[] = [];
       for (let i = 0; i < avance.ticks; i++) {
-        partida = tickPartida(partida, teclado.input(), rival(partida.match, 2));
+        // En la pausa del golpe no se leen controles: lo que se apriete queda para el próximo tick.
+        partida = partida.pausa
+          ? tickPartida(partida, NEUTRAL_INPUT, NEUTRAL_INPUT)
+          : tickPartida(partida, teclado.input(), rival(partida.match, 2));
         nuevos.push(...partida.eventos);
       }
       nuevos.forEach(sonarEvento);
