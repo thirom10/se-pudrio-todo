@@ -39,7 +39,7 @@ export function usePelea(
     store().publicar(partida, []);
     const teclado = crearTeclado();
     const soltar = escucharTeclado(teclado);
-    const cpu = crearRival(dificultad);
+    const cpu = crearRival(dificultad, undefined, p2);
     // En práctica el muñeco se relee cada tick: se cambia desde la pausa.
     const rival: InputSource = practica ? (m, j) => crearMuneco(store().muneco)(m, j) : cpu;
     let acumulado = 0;
