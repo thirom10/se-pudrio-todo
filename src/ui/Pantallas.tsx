@@ -2,14 +2,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Ficha } from '../characters/ficha';
 import { personajesJugables } from '../characters/registro';
-import { Ayuda } from './Ayuda';
+import { Ayuda, AyudaDeADos } from './Ayuda';
 import { NOMBRE_DIFICULTAD, elegirRival } from './flujo';
 import type { Dificultad } from './flujo';
 import { PanelMovimientos } from './PanelMovimientos';
 import { NOMBRE_MUNECO } from './practica';
 import { armarGuion, lineaEn } from './intro';
 import { useGameStore } from './store';
-import { Volumen } from './Volumen';
+import { Radio } from './Radio';
 
 export function Menu() {
   const despachar = useGameStore((s) => s.despachar);
@@ -34,10 +34,15 @@ export function Menu() {
           </button>
         ))}
       </div>
-      <button className="secundario" onClick={() => despachar({ tipo: 'practicar' })}>
-        Práctica
-      </button>
-      <Volumen />
+      <div className="modos">
+        <button className="secundario" onClick={() => despachar({ tipo: 'dosJugadores' })}>
+          2 jugadores
+        </button>
+        <button className="secundario" onClick={() => despachar({ tipo: 'practicar' })}>
+          Práctica
+        </button>
+      </div>
+      <Radio />
       <h2>Controles</h2>
       <Ayuda />
     </div>
@@ -46,18 +51,30 @@ export function Menu() {
 
 export function Seleccion() {
   const despachar = useGameStore((s) => s.despachar);
-  const practica = useGameStore((s) => s.flujo.modo === 'practica');
-  // En práctica se elige primero el jugador y después el muñeco.
+  const modo = useGameStore((s) => s.flujo.modo);
+  // De a dos y en práctica se elige dos veces: primero J1 y después J2 o el muñeco.
   const [jugador, setJugador] = useState<string | null>(null);
   const ids = personajesJugables.map((f) => f.id);
   const elegir = (f: Ficha) => {
-    if (!practica) return despachar({ tipo: 'elegir', p1: f.id, p2: elegirRival(ids, f.id) });
+    if (modo === 'versus')
+      return despachar({ tipo: 'elegir', p1: f.id, p2: elegirRival(ids, f.id) });
     if (!jugador) return setJugador(f.id);
     despachar({ tipo: 'elegir', p1: jugador, p2: f.id });
   };
   return (
     <div className="panel seleccion">
-      <h2>{practica && jugador ? 'Elegí el muñeco de práctica' : 'Elegí tu luchador'}</h2>
+      <h2>
+        {modo === 'dos'
+          ? `Jugador ${jugador ? 2 : 1}: elegí tu luchador`
+          : jugador
+            ? 'Elegí el muñeco de práctica'
+            : 'Elegí tu luchador'}
+      </h2>
+      {modo === 'dos' && jugador && (
+        <p className="bajada">
+          J1 va con {personajesJugables.find((f) => f.id === jugador)?.nombre}
+        </p>
+      )}
       <div className="tarjetas" key={jugador ?? ''}>
         {personajesJugables.map((f, i) => (
           <button
@@ -75,7 +92,11 @@ export function Seleccion() {
           </button>
         ))}
       </div>
-      <button className="secundario" onClick={() => despachar({ tipo: 'volver' })}>
+      {modo === 'dos' && <AyudaDeADos />}
+      <button
+        className="secundario"
+        onClick={() => (jugador ? setJugador(null) : despachar({ tipo: 'volver' }))}
+      >
         Volver
       </button>
     </div>
@@ -133,7 +154,11 @@ export function Pausa({ ficha }: { ficha: Ficha }) {
     <div className="panel pausa">
       <h2>Pausa</h2>
       <p className="bajada">
-        {practica ? 'Práctica' : `CPU: ${NOMBRE_DIFICULTAD[flujo.dificultad]}`}
+        {practica
+          ? 'Práctica'
+          : flujo.modo === 'dos'
+            ? '2 jugadores'
+            : `CPU: ${NOMBRE_DIFICULTAD[flujo.dificultad]}`}
       </p>
       <button autoFocus onClick={alternar}>
         Seguir (Esc)
@@ -146,9 +171,15 @@ export function Pausa({ ficha }: { ficha: Ficha }) {
       <button className="secundario" onClick={() => despachar({ tipo: 'volver' })}>
         Volver al menú
       </button>
-      <Volumen />
-      <PanelMovimientos ficha={ficha} />
-      <Ayuda />
+      <Radio />
+      {flujo.modo === 'dos' ? (
+        <AyudaDeADos />
+      ) : (
+        <>
+          <PanelMovimientos ficha={ficha} />
+          <Ayuda />
+        </>
+      )}
     </div>
   );
 }

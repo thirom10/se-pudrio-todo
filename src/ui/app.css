@@ -490,7 +490,172 @@ kbd {
   text-shadow: 0 0 12px #7fe3ff;
 }
 
-/* Volumen (menú y pausa) */
+.seleccion .tarjetas {
+  width: 100%;
+  gap: 0.7rem;
+}
+.seleccion .tarjeta {
+  flex: 1 1 11rem;
+  width: auto;
+  max-width: 16rem;
+  padding: 0.7rem 0.9rem;
+}
+
+.modos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.ayuda-dos {
+  font-size: 0.85rem;
+}
+.ayuda-dos th,
+.ayuda-dos td {
+  padding: 0.12rem 0.4rem;
+  text-align: left;
+}
+.ayuda-dos tbody th {
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+/* Mini radio (menú y pausa) */
+.radio {
+  width: 100%;
+  max-width: 26rem;
+  box-sizing: border-box;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.7rem;
+  background: #1b1622;
+  border: 1px solid #ffffff1f;
+  border-radius: 10px;
+}
+.radio-frente {
+  display: flex;
+  gap: 0.5rem;
+}
+.radio button,
+.radio-archivo {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.9rem;
+}
+.radio-visor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 6px;
+  background: #2a1206;
+  color: #ffb057;
+  text-align: left;
+}
+.radio-visor.apagado {
+  background: #14121a;
+  color: #8d8797;
+}
+.radio-dial {
+  font:
+    700 1.25rem ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.radio-texto {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+.radio-texto strong,
+.radio-texto small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.radio-barras {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 1.3rem;
+}
+.radio-barras i {
+  width: 4px;
+  height: 100%;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: barras 0.7s ease-in-out infinite alternate;
+}
+.radio-barras i:nth-child(2) {
+  animation-duration: 0.45s;
+}
+.radio-barras i:nth-child(3) {
+  animation-duration: 0.9s;
+}
+.radio-barras i:nth-child(4) {
+  animation-duration: 0.55s;
+}
+.radio-visor.apagado .radio-barras i {
+  animation: none;
+  transform: scaleY(0.12);
+}
+@keyframes barras {
+  from {
+    transform: scaleY(0.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radio-barras i {
+    animation: none;
+    transform: scaleY(0.6);
+  }
+}
+.radio-teclas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.radio select {
+  flex: 1 1 10rem;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.4rem 0.5rem;
+  color: inherit;
+  background: #2b2534;
+  border: 1px solid #ffffff2e;
+  border-radius: 8px;
+}
+.radio-archivo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #ffffff22;
+  font-weight: 700;
+  cursor: pointer;
+}
+.radio-archivo input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.radio-archivo:focus-within,
+.radio select:focus-visible {
+  outline: 3px solid #4cc9f0;
+}
+.radio-aviso {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #ffb3a0;
+}
+
+/* Volumen */
 .volumen {
   display: flex;
   flex-wrap: wrap;

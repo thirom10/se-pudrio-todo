@@ -86,7 +86,7 @@ function Barril({ roto, rotoTicks, reloj }: PropsModelo) {
           {tablas.map((_, i) => (
             <mesh key={i}>
               <boxGeometry args={[0.07, 0.36, 0.025]} />
-              <meshStandardMaterial color="#8a5a2b" roughness={0.85} />
+              <meshLambertMaterial color="#8a5a2b" />
             </mesh>
           ))}
         </group>
@@ -94,7 +94,7 @@ function Barril({ roto, rotoTicks, reloj }: PropsModelo) {
           {espuma.map((_, i) => (
             <mesh key={i}>
               <sphereGeometry args={[0.035, 6, 5]} />
-              <meshStandardMaterial color={i % 3 ? '#fff8e6' : '#e8b33a'} roughness={0.6} />
+              <meshLambertMaterial color={i % 3 ? '#fff8e6' : '#e8b33a'} />
             </mesh>
           ))}
         </group>
@@ -105,12 +105,12 @@ function Barril({ roto, rotoTicks, reloj }: PropsModelo) {
     <group>
       <mesh>
         <cylinderGeometry args={[0.2, 0.2, 0.42, 16]} />
-        <meshStandardMaterial color="#8a5a2b" roughness={0.8} />
+        <meshLambertMaterial color="#8a5a2b" />
       </mesh>
       {[-0.13, 0.13].map((y) => (
         <mesh key={y} position-y={y}>
           <cylinderGeometry args={[0.215, 0.215, 0.035, 16]} />
-          <meshStandardMaterial color="#555" metalness={0.6} roughness={0.4} />
+          <meshLambertMaterial color="#555" />
         </mesh>
       ))}
     </group>
@@ -133,11 +133,11 @@ function BolsaPapas({ roto, rotoTicks, reloj }: PropsModelo) {
       <group ref={b}>
         <mesh scale={roto ? [1.15, 0.35, 1] : 1}>
           <boxGeometry args={[0.26, 0.34, 0.1]} />
-          <meshStandardMaterial color="#e0262b" roughness={0.5} />
+          <meshLambertMaterial color="#e0262b" />
         </mesh>
         <mesh position-z={0.051} scale={roto ? [1.15, 0.35, 1] : 1}>
           <boxGeometry args={[0.16, 0.12, 0.002]} />
-          <meshStandardMaterial color="#ffd23f" roughness={0.5} />
+          <meshLambertMaterial color="#ffd23f" />
         </mesh>
       </group>
       {roto && (
@@ -145,7 +145,7 @@ function BolsaPapas({ roto, rotoTicks, reloj }: PropsModelo) {
           {papas.map((_, i) => (
             <mesh key={i}>
               <boxGeometry args={[0.05, 0.008, 0.04]} />
-              <meshStandardMaterial color="#f2c14e" roughness={0.6} />
+              <meshLambertMaterial color="#f2c14e" />
             </mesh>
           ))}
         </group>
@@ -172,7 +172,7 @@ function GotasCerveza() {
       {Array.from({ length: 8 }, (_, i) => (
         <mesh key={i}>
           <sphereGeometry args={[0.018, 6, 5]} />
-          <meshStandardMaterial color="#e8b33a" transparent opacity={0.85} />
+          <meshLambertMaterial color="#e8b33a" transparent opacity={0.85} />
         </mesh>
       ))}
     </group>
@@ -185,7 +185,7 @@ function Cerveza({ roto }: PropsModelo) {
     return (
       <mesh scale={[1.3, 0.3, 1.3]}>
         <cylinderGeometry args={[0.033, 0.033, 0.12, 14]} />
-        <meshStandardMaterial color="#c9ccd1" metalness={0.7} roughness={0.35} />
+        <meshLambertMaterial color="#c9ccd1" />
       </mesh>
     );
   }
@@ -193,11 +193,11 @@ function Cerveza({ roto }: PropsModelo) {
     <group>
       <mesh>
         <cylinderGeometry args={[0.033, 0.033, 0.12, 14]} />
-        <meshStandardMaterial color="#c9ccd1" metalness={0.7} roughness={0.35} />
+        <meshLambertMaterial color="#c9ccd1" />
       </mesh>
       <mesh>
         <cylinderGeometry args={[0.0335, 0.0335, 0.06, 14]} />
-        <meshStandardMaterial color="#d4a017" roughness={0.5} />
+        <meshLambertMaterial color="#d4a017" />
       </mesh>
     </group>
   );
@@ -207,7 +207,7 @@ function Caja({ roto }: PropsModelo) {
   return (
     <mesh scale={roto ? [1.2, 0.3, 1.2] : 1}>
       <boxGeometry args={[0.15, 0.15, 0.15]} />
-      <meshStandardMaterial color="#8a6a43" roughness={0.8} />
+      <meshLambertMaterial color="#8a6a43" />
     </mesh>
   );
 }

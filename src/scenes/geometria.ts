@@ -1,6 +1,7 @@
 /** Geometrías compartidas del modelo de bloques: se crean una vez por medida y se reutilizan. */
-import { BufferGeometry, CapsuleGeometry } from 'three';
+import { BufferGeometry, CapsuleGeometry, Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const cache = new Map<string, BufferGeometry>();
 
@@ -48,5 +49,27 @@ export function tramo(r0: number, r1: number, largo: number): BufferGeometry {
     }
     g.computeVertexNormals();
     return g;
+  });
+}
+
+/** Una pieza de una geometría compuesta. */
+export interface Pieza {
+  g: BufferGeometry;
+  pos: readonly [number, number, number];
+  rot?: readonly [number, number, number];
+}
+
+/** Junta varias piezas del mismo material en una sola geometría: un dibujo en vez de muchos. */
+export function unir(clave: string, piezas: () => readonly Pieza[]): BufferGeometry {
+  return unaVez(clave, () => {
+    const sueltas = piezas().map(({ g, pos, rot }) => {
+      const copia = g.index ? g.toNonIndexed() : g.clone();
+      const giro = new Quaternion().setFromEuler(new Euler(...(rot ?? [0, 0, 0])));
+      copia.clearGroups();
+      return copia.applyMatrix4(
+        new Matrix4().compose(new Vector3(...pos), giro, new Vector3(1, 1, 1)),
+      );
+    });
+    return mergeGeometries(sueltas) ?? new BufferGeometry();
   });
 }

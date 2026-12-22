@@ -3,8 +3,11 @@
  * tabla del motor (`inputFromKeyCodes`). La parte pura (`crearTeclado`) se prueba sin DOM;
  * `escucharTeclado` la engancha a `window`.
  */
-import { inputFromKeyCodes } from '../engine/input';
+import { KEYBOARD_MAP, inputFromKeyCodes } from '../engine/input';
 import type { InputFrame, InputSource } from '../engine/types';
+
+/** Qué hace cada tecla (o botón del joystick, ver `mandos.ts`). */
+export type Mapa = Readonly<Record<string, keyof InputFrame>>;
 
 export interface Teclado {
   abajo: (code: string) => void;
@@ -16,7 +19,7 @@ export interface Teclado {
   fuente: InputSource;
 }
 
-export function crearTeclado(): Teclado {
+export function crearTeclado(mapa: Mapa = KEYBOARD_MAP): Teclado {
   const apretadas = new Set<string>();
   /** Teclas apretadas que todavía no salieron en ningún tick (un toque corto no se pierde). */
   const nuevas = new Set<string>();
@@ -31,7 +34,7 @@ export function crearTeclado(): Teclado {
       nuevas.delete(code);
     }
     antes = salen;
-    return inputFromKeyCodes(salen);
+    return inputFromKeyCodes(salen, mapa);
   };
   return {
     abajo: (code) => {
@@ -49,11 +52,21 @@ export function crearTeclado(): Teclado {
   };
 }
 
-/** Engancha el teclado a la ventana; devuelve la función para soltarlo. */
-export function escucharTeclado(teclado: Teclado, ventana: Window = window): () => void {
-  const abajo = (e: KeyboardEvent) => teclado.abajo(e.code);
-  const arriba = (e: KeyboardEvent) => teclado.arriba(e.code);
-  const blur = () => teclado.limpiar();
+/** Teclas que el navegador usa para otra cosa (mover la página, apretar el botón enfocado). */
+const DEL_NAVEGADOR = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+
+/** Engancha los teclados (uno por jugador) a la ventana; devuelve la función para soltarlos. */
+export function escucharTeclado(
+  teclados: readonly Teclado[],
+  jugando: () => boolean = () => true,
+  ventana: Window = window,
+): () => void {
+  const abajo = (e: KeyboardEvent) => {
+    if (jugando() && DEL_NAVEGADOR.includes(e.code)) e.preventDefault();
+    for (const t of teclados) t.abajo(e.code);
+  };
+  const arriba = (e: KeyboardEvent) => teclados.forEach((t) => t.arriba(e.code));
+  const blur = () => teclados.forEach((t) => t.limpiar());
   ventana.addEventListener('keydown', abajo);
   ventana.addEventListener('keyup', arriba);
   ventana.addEventListener('blur', blur);
