@@ -1,7 +1,7 @@
 /**
  * El loop de la pelea: requestAnimationFrame acumula tiempo y avanza la partida a 60 Hz fijos.
- * Jugador 1 = teclado; jugador 2 = `crearRival` con la dificultad elegida, o el muñeco en
- * práctica. Publica cada frame en el store y avisa al terminar la partida.
+ * Jugador 1 = teclado o joystick; jugador 2 = `crearRival` con la dificultad elegida, la otra
+ * persona en el modo de a dos, o el muñeco en práctica. Publica cada frame en el store y avisa al terminar la partida.
  */
 import { useEffect } from 'react';
 import { createMatch } from '../engine/match';
@@ -17,6 +17,8 @@ import { crearPartida, tickPartida } from './partida';
 import { crearMuneco, opcionesDePartida } from './practica';
 import { crearRival } from './rival';
 import { useGameStore } from './store';
+import { mapaDe } from './controles';
+import { crearLectorDeMandos } from './mandos';
 import { crearTeclado, escucharTeclado } from './teclado';
 
 export function usePelea(
@@ -37,11 +39,18 @@ export function usePelea(
       practica,
     );
     store().publicar(partida, []);
-    const teclado = crearTeclado();
-    const soltar = escucharTeclado(teclado);
+    const teclado = crearTeclado(mapaDe(modo, 1));
+    const teclado2 = crearTeclado(mapaDe(modo, 2));
+    const teclados = modo === 'dos' ? [teclado, teclado2] : [teclado];
+    const soltar = escucharTeclado(teclados, () => !store().pausado);
+    const leerMandos = crearLectorDeMandos(teclados);
     const cpu = crearRival(dificultad, undefined, p2);
     // En práctica el muñeco se relee cada tick: se cambia desde la pausa.
-    const rival: InputSource = practica ? (m, j) => crearMuneco(store().muneco)(m, j) : cpu;
+    const rival: InputSource = practica
+      ? (m, j) => crearMuneco(store().muneco)(m, j)
+      : modo === 'dos'
+        ? teclado2.fuente
+        : cpu;
     let acumulado = 0;
     let antes = performance.now();
     let avisado = false;
@@ -49,6 +58,7 @@ export function usePelea(
       frame = requestAnimationFrame(cuadro);
       const dt = (ahora - antes) / 1000;
       antes = ahora;
+      leerMandos();
       if (store().pausado) {
         acumulado = 0;
         return;

@@ -1,3 +1,5 @@
+import { AYUDA_DE_A_DOS } from './controles';
+
 /** Tabla de controles de docs/PLAN.md (1 jugador). */
 const CONTROLES: readonly [string, string][] = [
   ['A / D', 'moverse'],
@@ -10,6 +12,7 @@ const CONTROLES: readonly [string, string][] = [
   ['Liviano → fuerte', 'combo: encadená J o U con K o I cuando el golpe conecta'],
   ['K + I juntos', 'X-ray (con la barra llena)'],
   ['Esc', 'pausa'],
+  ['Joystick', 'X Y puños · A B patadas · RB bloquear · LB objeto · RT X-ray · Start pausa'],
   ['Tab', 'práctica: mostrar u ocultar los movimientos'],
 ];
 
@@ -23,6 +26,32 @@ export function Ayuda() {
               <kbd>{tecla}</kbd>
             </td>
             <td>{accion}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Controles de los dos jugadores y del joystick, lado a lado. */
+export function AyudaDeADos() {
+  return (
+    <table className="ayuda ayuda-dos">
+      <thead>
+        <tr>
+          <th />
+          <th>J1</th>
+          <th>J2</th>
+          <th>Joystick</th>
+        </tr>
+      </thead>
+      <tbody>
+        {AYUDA_DE_A_DOS.map(([accion, ...teclas]) => (
+          <tr key={accion}>
+            <th scope="row">{accion}</th>
+            {teclas.map((t, i) => (
+              <td key={i}>{t}</td>
+            ))}
           </tr>
         ))}
       </tbody>

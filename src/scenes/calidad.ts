@@ -10,7 +10,7 @@ export interface Nivel {
 }
 
 export const NIVELES: readonly Nivel[] = [
-  { dpr: 1.75, efectos: true },
+  { dpr: 1.5, efectos: true },
   { dpr: 1.25, efectos: true },
   { dpr: 1, efectos: true },
   { dpr: 1, efectos: false },
