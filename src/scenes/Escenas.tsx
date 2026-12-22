@@ -3,7 +3,7 @@
  * `EscenaVictoria.tsx`).
  */
 import { useMemo, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import type { Ficha } from '../characters/ficha';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import { armarGuion, lineaEn } from '../ui/intro';
@@ -40,6 +40,8 @@ export function EscenaMenu({
   fichas: readonly Ficha[];
   escenario: FichaEscenario;
 }) {
+  // En pantallas anchas el panel va a la izquierda (`app.css`) y los personajes a la derecha.
+  const corrida = useThree((s) => (s.size.width >= 900 ? -0.95 : 0));
   return (
     <>
       <Oficina ficha={escenario} escritoriosEnPie produccionCaida={false} />
@@ -54,7 +56,11 @@ export function EscenaMenu({
         );
       })}
       <Camara
-        encuadre={(t) => ({ pos: [Math.sin(t * 0.2) * 0.8, 1.6, 4.6], mira: [0, 1.2, 1.35], k: 2 })}
+        encuadre={(t) => ({
+          pos: [corrida + Math.sin(t * 0.2) * 0.5, 1.5, corrida ? 5.4 : 4.7],
+          mira: [corrida, 1.15, 1.35],
+          k: 2,
+        })}
       />
     </>
   );
