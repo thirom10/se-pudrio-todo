@@ -8,6 +8,7 @@ import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending, CanvasTexture, Object3D, RepeatWrapping, SRGBColorSpace } from 'three';
 import type { InstancedMesh, MeshBasicMaterial } from 'three';
 import type { FichaEscenario } from '../stages/fichaEscenario';
+import { Fundido } from './Fundido';
 import { bloque } from './geometria';
 import { Luces } from './Luces';
 
@@ -139,6 +140,14 @@ function useTexturas() {
       tubo('Hola', 105, '#ff3d8b', 104);
       tubo('MUNDO;', 205, '#35c8ff', 88);
     });
+    const halo = textura(128, 128, (g, w, h) => {
+      const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+      gr.addColorStop(0, '#fff');
+      gr.addColorStop(0.4, '#666');
+      gr.addColorStop(1, '#000');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+    });
     const servidor = textura(128, 320, (g, w, h) => {
       g.fillStyle = '#0a0c11';
       g.fillRect(0, 0, w, h);
@@ -234,6 +243,7 @@ function useTexturas() {
       madera,
       cieloraso,
       neon,
+      halo,
       servidor,
       leds,
       ciudad,
@@ -246,8 +256,8 @@ function useTexturas() {
 type Texturas = ReturnType<typeof useTexturas>;
 
 /** Más de 1 a propósito: las pantallas y las ventanas brillan en el posproceso. */
-const PANTALLA: [number, number, number] = [1.5, 1.5, 1.5];
-const VENTANA: [number, number, number] = [1.5, 1.5, 1.6];
+const PANTALLA: [number, number, number] = [1.15, 1.15, 1.15];
+const VENTANA: [number, number, number] = [1.15, 1.15, 1.2];
 
 function Escritorio({
   posicion,
@@ -264,7 +274,7 @@ function Escritorio({
     <group position={posicion} rotation-y={rotacion}>
       <mesh position-y={0.74} castShadow receiveShadow>
         <primitive object={bloque(1.5, 0.05, 0.8, 0.012)} attach="geometry" />
-        <meshStandardMaterial color="#a8733f" roughness={0.45} />
+        <meshLambertMaterial color="#a8733f" />
       </mesh>
       {[
         [-0.7, -0.35],
@@ -274,17 +284,17 @@ function Escritorio({
       ].map(([a, b]) => (
         <mesh key={`${a}${b}`} position={[a ?? 0, 0.36, b ?? 0]}>
           <boxGeometry args={[0.05, 0.72, 0.05]} />
-          <meshStandardMaterial color="#2b2f3a" metalness={0.4} roughness={0.5} />
+          <meshLambertMaterial color="#2b2f3a" />
         </mesh>
       ))}
       <group position={[0, 0.77, -0.2]}>
         <mesh position-y={0.12}>
           <boxGeometry args={[0.04, 0.24, 0.04]} />
-          <meshStandardMaterial color="#2b2f3a" />
+          <meshLambertMaterial color="#2b2f3a" />
         </mesh>
         <mesh position-y={0.44}>
           <boxGeometry args={[0.74, 0.44, 0.04]} />
-          <meshStandardMaterial color="#2b2f3a" />
+          <meshLambertMaterial color="#2b2f3a" />
         </mesh>
         <mesh position={[0, 0.44, 0.021]}>
           <planeGeometry args={[0.7, 0.4]} />
@@ -293,11 +303,11 @@ function Escritorio({
       </group>
       <mesh position={[0, 0.785, 0.18]}>
         <boxGeometry args={[0.5, 0.025, 0.16]} />
-        <meshStandardMaterial color="#22252e" />
+        <meshLambertMaterial color="#22252e" />
       </mesh>
       <mesh position={[-0.55, 0.82, 0.05]}>
         <cylinderGeometry args={[0.04, 0.035, 0.1, 12]} />
-        <meshStandardMaterial color="#e5383b" />
+        <meshLambertMaterial color="#e5383b" />
       </mesh>
       <Silla posicion={[0, 0, 0.78]} />
     </group>
@@ -309,20 +319,20 @@ function Silla({ posicion }: { posicion: [number, number, number] }) {
     <group position={posicion}>
       <mesh position-y={0.25}>
         <cylinderGeometry args={[0.025, 0.025, 0.38, 8]} />
-        <meshStandardMaterial color="#555b66" metalness={0.5} />
+        <meshLambertMaterial color="#555b66" />
       </mesh>
       <mesh position-y={0.47} castShadow>
         <primitive object={bloque(0.48, 0.08, 0.46, 0.03)} attach="geometry" />
-        <meshStandardMaterial color="#2a3142" roughness={0.85} />
+        <meshLambertMaterial color="#2a3142" />
       </mesh>
       <mesh position={[0, 0.78, 0.22]} castShadow>
         <primitive object={bloque(0.46, 0.5, 0.07, 0.03)} attach="geometry" />
-        <meshStandardMaterial color="#2a3142" roughness={0.85} />
+        <meshLambertMaterial color="#2a3142" />
       </mesh>
       {[0, 1, 2, 3, 4].map((i) => (
         <mesh key={i} position-y={0.05} rotation-y={(i * Math.PI * 2) / 5}>
           <boxGeometry args={[0.04, 0.035, 0.5]} />
-          <meshStandardMaterial color="#555b66" metalness={0.6} roughness={0.4} />
+          <meshLambertMaterial color="#555b66" />
         </mesh>
       ))}
     </group>
@@ -334,7 +344,7 @@ function Planta({ x, z }: { x: number; z: number }) {
     <group position={[x, 0, z]}>
       <mesh position-y={0.22}>
         <cylinderGeometry args={[0.22, 0.16, 0.45, 12]} />
-        <meshStandardMaterial color="#b5651d" />
+        <meshLambertMaterial color="#b5651d" />
       </mesh>
       {Array.from({ length: 13 }, (_, i) => (
         <group key={i} position-y={0.42} rotation-y={i * 2.4}>
@@ -345,7 +355,7 @@ function Planta({ x, z }: { x: number; z: number }) {
             castShadow
           >
             <coneGeometry args={[0.075, 0.62 + (i % 3) * 0.12, 6]} />
-            <meshStandardMaterial color={i % 2 ? '#2f8f4e' : '#3fae62'} roughness={0.6} />
+            <meshLambertMaterial color={i % 2 ? '#2f8f4e' : '#3fae62'} />
           </mesh>
         </group>
       ))}
@@ -373,93 +383,150 @@ export function Oficina({ ficha, escritoriosEnPie, produccionCaida }: PropsOfici
       <Luces ficha={ficha} alarma={produccionCaida} />
       <mesh rotation-x={-Math.PI / 2} position-z={0.5} receiveShadow>
         <planeGeometry args={[18, 12]} />
-        <meshStandardMaterial map={tex.alfombra} roughness={0.95} envMapIntensity={0.4} />
+        <meshLambertMaterial map={tex.alfombra} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0.1]} receiveShadow>
         <planeGeometry args={[17, 3.3]} />
-        <meshStandardMaterial map={tex.madera} roughness={0.42} envMapIntensity={1.1} />
+        <meshLambertMaterial map={tex.madera} />
       </mesh>
-      {[-1.55, 1.75].map((z) => (
-        <mesh key={z} position={[0, 0.008, z]}>
-          <boxGeometry args={[17, 0.02, 0.05]} />
-          <meshStandardMaterial color="#8d8f98" metalness={0.8} roughness={0.35} />
-        </mesh>
-      ))}
-      <mesh position={[0, 2, -5.1]} receiveShadow>
-        <boxGeometry args={[18, 4, 0.2]} />
-        <meshStandardMaterial color={PARED} roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.45, -5.08]} receiveShadow>
-        <boxGeometry args={[18, 0.9, 0.22]} />
-        <meshStandardMaterial color={BORDE} roughness={0.6} />
-      </mesh>
-      <mesh position={[0, 0.92, -4.95]}>
-        <boxGeometry args={[18, 0.05, 0.06]} />
-        <meshStandardMaterial color="#c08a4e" roughness={0.5} />
-      </mesh>
-      {[-8.5, 8.5].map((x) => (
-        <group key={x}>
-          <mesh position={[x, 2, -0.5]} receiveShadow>
-            <boxGeometry args={[0.2, 4, 12]} />
-            <meshStandardMaterial color={PARED} roughness={0.9} />
-          </mesh>
-          <mesh position={[x, 0.45, -0.5]}>
-            <boxGeometry args={[0.24, 0.9, 12]} />
-            <meshStandardMaterial color={BORDE} roughness={0.6} />
-          </mesh>
-        </group>
-      ))}
       <mesh rotation-x={Math.PI / 2} position={[0, 3.8, 0.5]}>
         <planeGeometry args={[18, 12]} />
-        <meshStandardMaterial
-          map={tex.cieloraso}
-          emissiveMap={tex.cieloraso}
-          emissive="#232838"
-          roughness={0.95}
-        />
+        <meshLambertMaterial map={tex.cieloraso} emissiveMap={tex.cieloraso} emissive="#232838" />
       </mesh>
-      {[-3.7, 3.7].map((x) => (
-        <Ventana key={x} x={x} tex={tex} />
-      ))}
-      <mesh position={[0, 2.25, -4.96]}>
-        <primitive object={bloque(2.52, 1.32, 0.05, 0.02)} attach="geometry" />
-        <meshStandardMaterial color="#c9ccd3" metalness={0.7} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, 2.25, -4.93]}>
-        <planeGeometry args={[2.4, 1.2]} />
-        <meshStandardMaterial map={tex.pizarron} color="#c9ccd6" roughness={0.45} />
-      </mesh>
-      <mesh position={[-1.8, 2.2, -4.985]}>
-        <planeGeometry args={[0.55, 0.77]} />
-        <meshStandardMaterial map={tex.poster} roughness={0.7} />
-      </mesh>
+      {/* Cambia de clave con los escritorios para volver a fundir lo que quedó en escena. */}
+      <Fundido key={escritoriosEnPie ? 'en-pie' : 'volcados'}>
+        <Fijos tex={tex} produccionCaida={produccionCaida} escritoriosEnPie={escritoriosEnPie} />
+      </Fundido>
+      <Resplandor tex={tex} posicion={[6.7, 2.6, -4.93]} tam={[5.2, 3.6]} color="#ff4f9a" k={0.3} />
       <mesh position={[6.7, 2.6, -4.9]}>
         <planeGeometry args={[2.1, 1.05]} />
         <meshBasicMaterial
           map={tex.neon}
-          color={[1.25, 1.25, 1.25]}
+          color={[1.1, 1.1, 1.1]}
           transparent
           depthWrite={false}
           blending={AdditiveBlending}
         />
       </mesh>
+      {produccionCaida &&
+        [-3.55, 3.55].map((x) => (
+          <Resplandor
+            key={x}
+            tex={tex}
+            posicion={[x, 1.2, -4.9]}
+            tam={[4.6, 2.2]}
+            color="#ff2a1f"
+            k={0.34}
+          />
+        ))}
+      <mesh position={[-1.3, 1.23, -4.65]}>
+        <cylinderGeometry args={[0.16, 0.16, 0.45, 20]} />
+        <meshLambertMaterial color="#5fb8ff" transparent opacity={0.6} />
+      </mesh>
+      {!escritoriosEnPie && <Papeles />}
+    </group>
+  );
+}
+
+/** Halo pintado sobre la pared: hace de luz de color sin sumar una luz de verdad. */
+function Resplandor({
+  tex,
+  posicion,
+  tam,
+  color,
+  k,
+}: {
+  tex: Texturas;
+  posicion: [number, number, number];
+  tam: [number, number];
+  color: string;
+  k: number;
+}) {
+  return (
+    <mesh position={posicion}>
+      <planeGeometry args={tam} />
+      <meshBasicMaterial
+        map={tex.halo}
+        color={color}
+        transparent
+        opacity={k}
+        depthWrite={false}
+        blending={AdditiveBlending}
+      />
+    </mesh>
+  );
+}
+
+/** Todo lo que no se mueve. Lo funde `Fundido` en una sola malla. */
+function Fijos({
+  tex,
+  produccionCaida,
+  escritoriosEnPie,
+}: {
+  tex: Texturas;
+  produccionCaida: boolean;
+  escritoriosEnPie: boolean;
+}) {
+  return (
+    <>
+      {[-1.55, 1.75].map((z) => (
+        <mesh key={z} position={[0, 0.008, z]}>
+          <boxGeometry args={[17, 0.02, 0.05]} />
+          <meshLambertMaterial color="#8d8f98" />
+        </mesh>
+      ))}
+      <mesh position={[0, 2, -5.1]}>
+        <boxGeometry args={[18, 4, 0.2]} />
+        <meshLambertMaterial color={PARED} />
+      </mesh>
+      <mesh position={[0, 0.45, -5.08]}>
+        <boxGeometry args={[18, 0.9, 0.22]} />
+        <meshLambertMaterial color={BORDE} />
+      </mesh>
+      <mesh position={[0, 0.92, -4.95]}>
+        <boxGeometry args={[18, 0.05, 0.06]} />
+        <meshLambertMaterial color="#c08a4e" />
+      </mesh>
+      {[-8.5, 8.5].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 2, -0.5]}>
+            <boxGeometry args={[0.2, 4, 12]} />
+            <meshLambertMaterial color={PARED} />
+          </mesh>
+          <mesh position={[x, 0.45, -0.5]}>
+            <boxGeometry args={[0.24, 0.9, 12]} />
+            <meshLambertMaterial color={BORDE} />
+          </mesh>
+        </group>
+      ))}
+      {[-3.7, 3.7].map((x) => (
+        <Ventana key={x} x={x} tex={tex} />
+      ))}
+      <mesh position={[0, 2.25, -4.96]}>
+        <primitive object={bloque(2.52, 1.32, 0.05, 0.02)} attach="geometry" />
+        <meshLambertMaterial color="#aeb2bb" />
+      </mesh>
+      <mesh position={[0, 2.25, -4.93]}>
+        <planeGeometry args={[2.4, 1.2]} />
+        <meshLambertMaterial map={tex.pizarron} color="#c9ccd6" />
+      </mesh>
+      <mesh position={[-1.8, 2.2, -4.985]}>
+        <planeGeometry args={[0.55, 0.77]} />
+        <meshLambertMaterial map={tex.poster} />
+      </mesh>
       <Servidores x={-6.6} tex={tex} />
       {/* Dispenser de agua y fotocopiadora */}
       <mesh position={[-1.3, 0.5, -4.65]} castShadow>
         <primitive object={bloque(0.38, 1, 0.38, 0.04)} attach="geometry" />
-        <meshStandardMaterial color="#dfe3e8" roughness={0.35} />
-      </mesh>
-      <mesh position={[-1.3, 1.23, -4.65]}>
-        <cylinderGeometry args={[0.16, 0.16, 0.45, 20]} />
-        <meshStandardMaterial color="#5fb8ff" roughness={0.08} transparent opacity={0.6} />
+        <meshLambertMaterial color="#cfd3d9" />
       </mesh>
       <mesh position={[1.4, 0.45, -4.7]} castShadow>
         <primitive object={bloque(0.9, 0.9, 0.5, 0.03)} attach="geometry" />
-        <meshStandardMaterial color="#4a5060" roughness={0.5} />
+        <meshLambertMaterial color="#4a5060" />
       </mesh>
       <mesh position={[1.4, 0.93, -4.7]}>
         <primitive object={bloque(0.86, 0.07, 0.48, 0.02)} attach="geometry" />
-        <meshStandardMaterial color="#cfd3da" roughness={0.4} />
+        <meshLambertMaterial color="#cfd3da" />
       </mesh>
       {[-7.6, 7.6].flatMap((x) => [-4.2, 2.2].map((z) => <Planta key={`${x}${z}`} x={x} z={z} />))}
       {[-4.4, -2.7, 2.7, 4.4].map((x) => (
@@ -489,15 +556,14 @@ export function Oficina({ ficha, escritoriosEnPie, produccionCaida }: PropsOfici
           <group position={[6.4, 0.4, -2.6]} rotation={[0, -0.5, -1.6]}>
             <Escritorio posicion={[0, 0, 0]} tex={tex} error />
           </group>
-          <Papeles />
         </>
       )}
-    </group>
+    </>
   );
 }
 
 function Ventana({ x, tex }: { x: number; tex: Texturas }) {
-  const marco = <meshStandardMaterial color={BORDE} roughness={0.45} />;
+  const marco = <meshLambertMaterial color={BORDE} />;
   return (
     <group position={[x, 2.25, -4.98]}>
       <mesh position-z={0.03}>
@@ -518,7 +584,7 @@ function Ventana({ x, tex }: { x: number; tex: Texturas }) {
       ))}
       <mesh position={[0, -0.8, 0.1]}>
         <boxGeometry args={[2.6, 0.05, 0.24]} />
-        <meshStandardMaterial color="#c08a4e" roughness={0.5} />
+        <meshLambertMaterial color="#c08a4e" />
       </mesh>
     </group>
   );
@@ -535,11 +601,11 @@ function Servidores({ x, tex }: { x: number; tex: Texturas }) {
     <group position={[x, 1.05, -4.6]}>
       <mesh castShadow>
         <primitive object={bloque(0.84, 2.1, 0.6, 0.02)} attach="geometry" />
-        <meshStandardMaterial color="#12151d" metalness={0.5} roughness={0.4} />
+        <meshLambertMaterial color="#12151d" />
       </mesh>
       <mesh position-z={0.303}>
         <planeGeometry args={[0.76, 1.98]} />
-        <meshStandardMaterial map={tex.servidor} roughness={0.5} />
+        <meshLambertMaterial map={tex.servidor} />
       </mesh>
       <mesh position-z={0.306}>
         <planeGeometry args={[0.76, 1.98]} />

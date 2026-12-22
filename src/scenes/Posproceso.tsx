@@ -1,11 +1,10 @@
 /**
  * Dibuja la escena con brillo en las luces, suavizado de bordes y viñeta, y baja la calidad
- * sola si el equipo no llega (`calidad.ts`). También pone el entorno que reflejan los materiales.
+ * sola si el equipo no llega (`calidad.ts`). Los materiales son mate: no hay reflejos que calcular.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { HalfFloatType, PMREMGenerator, Vector2, WebGLRenderTarget } from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { HalfFloatType, Vector2, WebGLRenderTarget } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -39,27 +38,15 @@ export function Posproceso() {
   const medidor = useRef(MEDIDOR_INICIAL);
   const { dpr, efectos } = NIVELES[nivel]!;
 
-  const get = useThree((s) => s.get);
-  useEffect(() => {
-    const scene = get().scene;
-    const pmrem = new PMREMGenerator(gl);
-    const sala = new RoomEnvironment();
-    const entorno = pmrem.fromScene(sala, 0.04);
-    scene.environment = entorno.texture;
-    scene.environmentIntensity = 0.24;
-    return () => {
-      scene.environment = null;
-      entorno.dispose();
-      sala.dispose();
-      pmrem.dispose();
-    };
-  }, [gl, get]);
-
   const compositor = useMemo(() => {
     const destino = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
     const c = new EffectComposer(gl, destino);
     c.addPass(new RenderPass(scene, camera));
-    c.addPass(new UnrealBloomPass(new Vector2(4, 4), 0.16, 0.4, 1.05));
+    // El brillo es difuso: a media resolución se ve igual y cuesta la cuarta parte.
+    const brillo = new UnrealBloomPass(new Vector2(4, 4), 0.1, 0.35, 1.04);
+    const medir = brillo.setSize.bind(brillo);
+    brillo.setSize = (w, h) => medir(Math.ceil(w / 2), Math.ceil(h / 2));
+    c.addPass(brillo);
     c.addPass(new OutputPass());
     c.addPass(new ShaderPass(VINETA));
     return c;

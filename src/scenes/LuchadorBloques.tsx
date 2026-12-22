@@ -9,17 +9,20 @@ import { useFrame } from '@react-three/fiber';
 import {
   CanvasTexture,
   Color,
+  IcosahedronGeometry,
   MeshBasicMaterial,
-  MeshStandardMaterial,
+  MeshLambertMaterial,
   RepeatWrapping,
   SRGBColorSpace,
+  TorusGeometry,
 } from 'three';
 import type { Group, Mesh } from 'three';
 import type { Ficha, HuesoGuion } from '../characters/ficha';
 import { cuerpoDe } from './cuerpo';
 import type { Cuerpo } from './cuerpo';
 import { Estela } from './Estela';
-import { bloque, torso, tramo } from './geometria';
+import { bloque, torso, tramo, unir } from './geometria';
+import type { Pieza } from './geometria';
 import { apoyo, CADERA_Y, INCLINACION_ACOSTADO } from './pies';
 import type { Esqueleto } from './pies';
 import { ARTICULACIONES } from './poses';
@@ -98,47 +101,45 @@ function estampado(texto: string, color: string): CanvasTexture {
 }
 
 function crearMateriales(ficha: Ficha) {
-  const m = (color: string, roughness = 0.6) => new MeshStandardMaterial({ color, roughness });
+  const m = (color: string) => new MeshLambertMaterial({ color });
   const ropa = (color: string, luz = 0) => {
     const c = new Color(color);
     if (luz) c.lerp(new Color('#ffffff'), luz);
-    return new MeshStandardMaterial({
+    return new MeshLambertMaterial({
       color: c,
-      roughness: 0.82,
       bumpMap: tela(),
       bumpScale: 0.22,
     });
   };
   const cuerpo = cuerpoDe(ficha);
   return {
-    piel: m(ficha.colores.piel, 0.55),
-    ropa: ropa(ficha.colores.primario, 0.03),
+    piel: m(ficha.colores.piel),
+    ropa: ropa(ficha.colores.primario, 0.07),
     /** Puños, cuello y bolsillos: la misma ropa un poco más clara. */
-    ribete: ropa(ficha.colores.primario, 0.12),
+    ribete: ropa(ficha.colores.primario, 0.17),
     pantalon: ropa(ficha.colores.secundario, 0.03),
-    pelo: m(ficha.colores.pelo ?? '#1a120e', 0.5),
-    iris: m('#2b1a10', 0.15),
-    suela: m('#d9d6cf', 0.7),
-    acento: m(ficha.colores.acento ?? '#ffffff', 0.5),
-    estampa: new MeshStandardMaterial({
+    pelo: m(ficha.colores.pelo ?? '#1a120e'),
+    iris: m('#2b1a10'),
+    suela: m('#d9d6cf'),
+    acento: m(ficha.colores.acento ?? '#ffffff'),
+    estampa: new MeshLambertMaterial({
       map: cuerpo.estampa ? estampado(cuerpo.estampa, ficha.colores.acento ?? '#ffffff') : null,
       transparent: true,
-      roughness: 0.8,
       polygonOffset: true,
       polygonOffsetFactor: -2,
     }),
     zapato: m('#161616'),
     oscuro: m('#120c0c'),
-    blanco: m('#f2efe8', 0.25),
+    blanco: m('#f2efe8'),
     boca: m('#5a2222'),
-    oro: new MeshStandardMaterial({ color: '#d4a017', metalness: 0.8, roughness: 0.3 }),
+    oro: m('#d4a017'),
   };
 }
 type Lista = ReturnType<typeof crearMateriales>;
 
 interface Materiales {
   lista: Lista;
-  originales: (readonly [MeshStandardMaterial, Color, boolean])[];
+  originales: (readonly [MeshLambertMaterial, Color, boolean])[];
 }
 
 /**
@@ -147,7 +148,7 @@ interface Materiales {
  */
 const cache = new Map<string, Materiales>();
 function materialesDe(ficha: Ficha, clave: string): Materiales {
-  const id = `${clave}:${ficha.id}`;
+  const id = `${clave}:${ficha.id}:${ficha.colores.primario}`;
   const previo = cache.get(id);
   if (previo) return previo;
   const lista = crearMateriales(ficha);
@@ -559,29 +560,23 @@ function mancha(): CanvasTexture {
   return difusa;
 }
 
-type Mat = MeshStandardMaterial;
+type Mat = MeshLambertMaterial;
 
 /** Puño cerrado de bloques: palma, cuatro nudillos y el pulgar cruzado. */
 function Puno({ r, mat, lado }: { r: number; mat: Mat; lado: 1 | -1 }) {
-  return (
-    <group position-y={-0.29}>
-      <mesh material={mat} geometry={bloque(r * 1.7, r * 1.9, r * 1.9, r * 0.45)} castShadow />
-      {[-1.5, -0.5, 0.5, 1.5].map((i) => (
-        <mesh
-          key={i}
-          material={mat}
-          geometry={bloque(r * 0.42, r * 0.95, r * 0.6, r * 0.2)}
-          position={[i * r * 0.42, -r * 0.5, r * 0.85]}
-        />
-      ))}
-      <mesh
-        material={mat}
-        geometry={bloque(r * 0.5, r * 1.1, r * 0.5, r * 0.22)}
-        position={[-lado * r * 0.75, 0, r * 0.75]}
-        rotation-z={lado * 0.5}
-      />
-    </group>
-  );
+  const geo = unir(`puno${r}|${lado}`, () => [
+    { g: bloque(r * 1.7, r * 1.9, r * 1.9, r * 0.45), pos: [0, 0, 0] },
+    ...[-1.5, -0.5, 0.5, 1.5].map((i) => ({
+      g: bloque(r * 0.42, r * 0.95, r * 0.6, r * 0.2),
+      pos: [i * r * 0.42, -r * 0.5, r * 0.85] as const,
+    })),
+    {
+      g: bloque(r * 0.5, r * 1.1, r * 0.5, r * 0.22),
+      pos: [-lado * r * 0.75, 0, r * 0.75],
+      rot: [0, 0, lado * 0.5],
+    },
+  ]);
+  return <mesh material={mat} geometry={geo} position-y={-0.29} castShadow />;
 }
 
 /** Capucha caída, bolsillo canguro y cordones. */
@@ -618,29 +613,53 @@ function Buzo({ c, ropa, ribete, cordon }: { c: Cuerpo; ropa: Mat; ribete: Mat; 
 }
 
 function Barba({ mat, hw, hd }: { mat: Mat; hw: number; hd: number }) {
-  return (
-    <>
-      <mesh
-        material={mat}
-        geometry={bloque(hw + 0.02, 0.075, hd * 0.72, 0.02)}
-        position={[0, 0.018, hd * 0.18]}
-        castShadow
-      />
-      {[1, -1].map((s) => (
-        <mesh
-          key={s}
-          material={mat}
-          geometry={bloque(0.03, 0.13, 0.1, 0.01)}
-          position={[s * (hw / 2 + 0.002), 0.085, 0.065]}
-        />
-      ))}
-      <mesh
-        material={mat}
-        geometry={bloque(0.125, 0.022, 0.024, 0.008)}
-        position={[0, 0.088, hd / 2 + 0.008]}
-      />
-    </>
-  );
+  const geo = unir(`barba${hw}|${hd}`, () => [
+    { g: bloque(hw + 0.02, 0.075, hd * 0.72, 0.02), pos: [0, 0.018, hd * 0.18] },
+    ...[1, -1].map((s) => ({
+      g: bloque(0.03, 0.13, 0.1, 0.01),
+      pos: [s * (hw / 2 + 0.002), 0.085, 0.065] as const,
+    })),
+    { g: bloque(0.125, 0.022, 0.024, 0.008), pos: [0, 0.088, hd / 2 + 0.008] },
+  ]);
+  return <mesh material={mat} geometry={geo} castShadow />;
+}
+
+function piezasDePelo(c: Cuerpo['peinado'], hw: number, hh: number, hd: number): Pieza[] {
+  if (c === 'rodete')
+    return [
+      { g: bloque(hw + 0.026, 0.075, hd + 0.026, 0.028), pos: [0, hh + 0.005, 0] },
+      { g: bloque(hw + 0.026, 0.2, 0.06, 0.02), pos: [0, 0.215, -hd / 2] },
+      // Mechones tirantes hacia atrás.
+      ...[-0.09, -0.045, 0, 0.045, 0.09].map((x) => ({
+        g: bloque(0.03, 0.02, hd * 0.95, 0.009),
+        pos: [x, hh + 0.043, 0] as const,
+      })),
+      { g: new IcosahedronGeometry(0.076, 2), pos: [0, 0.31, -hd / 2 - 0.065] },
+      {
+        g: new TorusGeometry(0.036, 0.014, 8, 18),
+        pos: [0, 0.29, -hd / 2 - 0.02],
+        rot: [0.25, 0, 0],
+      },
+    ];
+  if (c === 'largo')
+    return [
+      { g: bloque(hw + 0.034, 0.08, hd + 0.034, 0.03), pos: [0, hh + 0.008, 0] },
+      { g: bloque(hw + 0.05, 0.5, 0.07, 0.025), pos: [0, 0.08, -hd / 2 - 0.012] },
+      ...[1, -1].map((s) => ({
+        g: bloque(0.035, 0.38, hd * 0.7, 0.014),
+        pos: [s * (hw / 2 + 0.014), 0.13, -0.05] as const,
+      })),
+    ];
+  return [
+    { g: bloque(hw + 0.018, 0.055, hd + 0.018, 0.02), pos: [0, hh - 0.002, 0] },
+    { g: bloque(hw + 0.016, 0.17, 0.05, 0.015), pos: [0, 0.225, -hd / 2 + 0.012] },
+    // Jopo corto y desprolijo.
+    ...[-0.095, -0.055, -0.015, 0.025, 0.065, 0.1].map((x, i) => ({
+      g: bloque(0.046, 0.04, 0.15, 0.01),
+      pos: [x, hh + 0.016 + (i % 2) * 0.012, 0.07 - (i % 3) * 0.014] as const,
+      rot: [-0.32 - (i % 3) * 0.12, (i - 2.5) * 0.08, 0] as const,
+    })),
+  ];
 }
 
 function Pelo({
@@ -656,87 +675,6 @@ function Pelo({
   hh: number;
   hd: number;
 }) {
-  if (c === 'rodete') {
-    return (
-      <>
-        <mesh
-          material={mat}
-          geometry={bloque(hw + 0.026, 0.075, hd + 0.026, 0.028)}
-          position-y={hh + 0.005}
-          castShadow
-        />
-        <mesh
-          material={mat}
-          geometry={bloque(hw + 0.026, 0.2, 0.06, 0.02)}
-          position={[0, 0.215, -hd / 2]}
-        />
-        {/* Mechones tirantes hacia atrás. */}
-        {[-0.09, -0.045, 0, 0.045, 0.09].map((x) => (
-          <mesh
-            key={x}
-            material={mat}
-            geometry={bloque(0.03, 0.02, hd * 0.95, 0.009)}
-            position={[x, hh + 0.043, 0]}
-          />
-        ))}
-        <mesh material={mat} position={[0, 0.31, -hd / 2 - 0.065]} castShadow>
-          <icosahedronGeometry args={[0.076, 2]} />
-        </mesh>
-        <mesh material={mat} position={[0, 0.29, -hd / 2 - 0.02]} rotation-x={0.25}>
-          <torusGeometry args={[0.036, 0.014, 8, 18]} />
-        </mesh>
-      </>
-    );
-  }
-  if (c === 'largo') {
-    return (
-      <>
-        <mesh
-          material={mat}
-          geometry={bloque(hw + 0.034, 0.08, hd + 0.034, 0.03)}
-          position-y={hh + 0.008}
-          castShadow
-        />
-        <mesh
-          material={mat}
-          geometry={bloque(hw + 0.05, 0.5, 0.07, 0.025)}
-          position={[0, 0.08, -hd / 2 - 0.012]}
-          castShadow
-        />
-        {[1, -1].map((s) => (
-          <mesh
-            key={s}
-            material={mat}
-            geometry={bloque(0.035, 0.38, hd * 0.7, 0.014)}
-            position={[s * (hw / 2 + 0.014), 0.13, -0.05]}
-          />
-        ))}
-      </>
-    );
-  }
-  return (
-    <>
-      <mesh
-        material={mat}
-        geometry={bloque(hw + 0.018, 0.055, hd + 0.018, 0.02)}
-        position-y={hh - 0.002}
-        castShadow
-      />
-      <mesh
-        material={mat}
-        geometry={bloque(hw + 0.016, 0.17, 0.05, 0.015)}
-        position={[0, 0.225, -hd / 2 + 0.012]}
-      />
-      {/* Jopo corto y desprolijo. */}
-      {[-0.095, -0.055, -0.015, 0.025, 0.065, 0.1].map((x, i) => (
-        <mesh
-          key={x}
-          material={mat}
-          geometry={bloque(0.046, 0.04, 0.15, 0.01)}
-          position={[x, hh + 0.016 + (i % 2) * 0.012, 0.07 - (i % 3) * 0.014]}
-          rotation={[-0.32 - (i % 3) * 0.12, (i - 2.5) * 0.08, 0]}
-        />
-      ))}
-    </>
-  );
+  const geo = unir(`pelo${c}|${hw}|${hh}|${hd}`, () => piezasDePelo(c, hw, hh, hd));
+  return <mesh material={mat} geometry={geo} castShadow />;
 }

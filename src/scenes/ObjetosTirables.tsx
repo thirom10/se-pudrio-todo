@@ -6,7 +6,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { MeshBasicMaterial } from 'three';
-import type { Group, Mesh, MeshStandardMaterial } from 'three';
+import type { Group, Mesh, MeshLambertMaterial } from 'three';
 import { useGameStore } from '../ui/store';
 import { bloque } from './geometria';
 import { efectoDeBotella, formaDeObjeto, opacidadMancha, ubicarObjeto } from './objetos';
@@ -19,19 +19,19 @@ function Botella({ forma }: { forma: Forma }) {
     <group>
       <mesh position-y={-forma.h / 2 + cuerpo / 2} castShadow>
         <boxGeometry args={[forma.w, cuerpo, forma.d]} />
-        <meshStandardMaterial color={forma.color} roughness={0.25} metalness={0.1} />
+        <meshLambertMaterial color={forma.color} />
       </mesh>
       <mesh position-y={-forma.h / 2 + cuerpo * 0.45}>
         <boxGeometry args={[forma.w * 1.04, cuerpo * 0.4, forma.d * 1.04]} />
-        <meshStandardMaterial color="#c9a227" roughness={0.6} />
+        <meshLambertMaterial color="#c9a227" />
       </mesh>
       <mesh position-y={-forma.h / 2 + cuerpo + forma.h * 0.15}>
         <boxGeometry args={[forma.w * 0.4, forma.h * 0.3, forma.d * 0.4]} />
-        <meshStandardMaterial color="#4a3317" roughness={0.3} />
+        <meshLambertMaterial color="#4a3317" />
       </mesh>
       <mesh position-y={forma.h / 2 - 0.012}>
         <boxGeometry args={[forma.w * 0.5, 0.025, forma.d * 0.5]} />
-        <meshStandardMaterial color="#d8d8d8" metalness={0.6} roughness={0.3} />
+        <meshLambertMaterial color="#d8d8d8" />
       </mesh>
     </group>
   );
@@ -42,7 +42,7 @@ function Monitor({ forma: f }: { forma: Forma }) {
   return (
     <group>
       <mesh geometry={bloque(f.w, f.h * 0.82, 0.05, 0.015)} position-y={f.h * 0.09} castShadow>
-        <meshStandardMaterial color="#2a2f3b" roughness={0.45} />
+        <meshLambertMaterial color="#2a2f3b" />
       </mesh>
       <mesh position={[0, f.h * 0.09, 0.027]}>
         <planeGeometry args={[f.w * 0.92, f.h * 0.7]} />
@@ -55,10 +55,10 @@ function Monitor({ forma: f }: { forma: Forma }) {
         </mesh>
       ))}
       <mesh position-y={-f.h * 0.38} geometry={bloque(0.05, f.h * 0.2, 0.04, 0.01)}>
-        <meshStandardMaterial color="#3a4050" metalness={0.5} roughness={0.4} />
+        <meshLambertMaterial color="#3a4050" />
       </mesh>
       <mesh position-y={-f.h / 2 + 0.01} geometry={bloque(0.24, 0.02, 0.17, 0.008)} castShadow>
-        <meshStandardMaterial color="#3a4050" metalness={0.5} roughness={0.4} />
+        <meshLambertMaterial color="#3a4050" />
       </mesh>
     </group>
   );
@@ -66,8 +66,8 @@ function Monitor({ forma: f }: { forma: Forma }) {
 
 /** Silla de oficina: asiento, respaldo, columna y estrella con ruedas. */
 function SillaTirable({ forma: f }: { forma: Forma }) {
-  const tela = <meshStandardMaterial color="#39435c" roughness={0.85} />;
-  const metal = <meshStandardMaterial color="#6b7280" metalness={0.6} roughness={0.35} />;
+  const tela = <meshLambertMaterial color="#39435c" />;
+  const metal = <meshLambertMaterial color="#6b7280" />;
   return (
     <group position-y={-f.h / 2}>
       <mesh position-y={0.3} geometry={bloque(f.w, 0.07, f.d, 0.03)} castShadow>
@@ -92,7 +92,7 @@ function SillaTirable({ forma: f }: { forma: Forma }) {
           </mesh>
           <mesh position={[0, 0.03, 0.21]}>
             <sphereGeometry args={[0.03, 10, 8]} />
-            <meshStandardMaterial color="#15171c" />
+            <meshLambertMaterial color="#15171c" />
           </mesh>
         </group>
       ))}
@@ -105,15 +105,15 @@ function Taza({ forma: f }: { forma: Forma }) {
     <group>
       <mesh castShadow>
         <cylinderGeometry args={[f.w * 0.5, f.w * 0.44, f.h, 20]} />
-        <meshStandardMaterial color="#e5383b" roughness={0.3} />
+        <meshLambertMaterial color="#e5383b" />
       </mesh>
       <mesh position-y={f.h / 2 + 0.001}>
         <cylinderGeometry args={[f.w * 0.43, f.w * 0.43, 0.002, 20]} />
-        <meshStandardMaterial color="#2b1508" roughness={0.2} />
+        <meshLambertMaterial color="#2b1508" />
       </mesh>
       <mesh position-x={f.w * 0.55}>
         <torusGeometry args={[f.h * 0.27, 0.009, 8, 18]} />
-        <meshStandardMaterial color="#e5383b" roughness={0.3} />
+        <meshLambertMaterial color="#e5383b" />
       </mesh>
     </group>
   );
@@ -152,7 +152,7 @@ function Objeto({ id }: { id: string }) {
       ) : (
         <mesh castShadow>
           <boxGeometry args={[forma.w, forma.h, forma.d]} />
-          <meshStandardMaterial color={forma.color} roughness={0.7} />
+          <meshLambertMaterial color={forma.color} />
         </mesh>
       )}
     </group>
@@ -170,18 +170,16 @@ function Mancha({ id }: { id: string }) {
     if (!h) return;
     g.position.set(h.x, 0.006, 0);
     g.scale.set(h.halfWidth, h.halfWidth * 0.55, 1);
-    (g.material as MeshStandardMaterial).opacity = opacidadMancha(h);
+    (g.material as MeshLambertMaterial).opacity = opacidadMancha(h);
   });
   return (
     <mesh ref={malla} rotation-x={-Math.PI / 2} visible={false} renderOrder={1}>
       <circleGeometry args={[1, 24]} />
-      <meshStandardMaterial
+      <meshLambertMaterial
         color="#e0a526"
         transparent
         opacity={0.6}
         depthWrite={false}
-        roughness={0.15}
-        metalness={0.1}
         polygonOffset
         polygonOffsetFactor={-1}
       />
