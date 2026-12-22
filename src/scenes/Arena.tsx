@@ -1,9 +1,11 @@
 /**
  * El Canvas 3D: una sola escena montada todo el tiempo que cambia de contenido según la pantalla.
  */
+import { useMemo } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { obtenerPersonaje, personajesJugables } from '../characters/registro';
 import { obtenerEscenario } from '../stages/registro';
+import { ropaAlternativa } from '../ui/flujo';
 import { useGameStore } from '../ui/store';
 import { EscenaIntro, EscenaMenu, EscenaPelea } from './Escenas';
 import { EscenaVictoria } from './EscenaVictoria';
@@ -17,7 +19,12 @@ export function Arena() {
   const escenario = obtenerEscenario(ESCENARIO);
   if (!escenario) throw new Error(`Falta el escenario «${ESCENARIO}»`);
   const p1 = flujo.p1 ? obtenerPersonaje(flujo.p1) : undefined;
-  const p2 = flujo.p2 ? obtenerPersonaje(flujo.p2) : undefined;
+  const elegido2 = flujo.p2 ? obtenerPersonaje(flujo.p2) : undefined;
+  // Mismo personaje para los dos: el segundo sale con otra ropa.
+  const p2 = useMemo(
+    () => (elegido2 && flujo.p1 === flujo.p2 ? ropaAlternativa(elegido2) : elegido2),
+    [elegido2, flujo.p1, flujo.p2],
+  );
 
   let contenido;
   if (flujo.pantalla === 'intro' && p1 && p2) {

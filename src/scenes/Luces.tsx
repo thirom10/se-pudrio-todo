@@ -1,6 +1,7 @@
 /**
  * Luces de la oficina de noche: principal cálida con sombra, contraluces que despegan a los
- * luchadores del fondo, los tubos del techo y, con producción caída, el rojo de las pantallas.
+ * luchadores del fondo y los tubos del techo. El rojo de las pantallas y el neón son halos pintados
+ * (`Oficina.tsx`), que no cuestan nada.
  */
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -9,19 +10,19 @@ import type { MeshBasicMaterial, SpotLight } from 'three';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 
 const TUBOS = [-4, 0, 4] as const;
-const BRILLO_TUBO = 1.35;
+const BRILLO_TUBO = 1.12;
 
 export function Luces({ ficha, alarma }: { ficha: FichaEscenario; alarma: boolean }) {
   const { ambiental, direccional, posicion } = ficha.luz;
   return (
     <>
-      <hemisphereLight args={['#a9bbe6', '#4a3527', ambiental * 0.85]} />
+      <hemisphereLight args={['#b9c4e2', '#6b5546', ambiental * 1.75]} />
       <directionalLight
         position={[posicion.x, posicion.y, posicion.z]}
         color="#ffe2bd"
         intensity={direccional * 1.75}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1536, 1536]}
         shadow-camera-left={-8}
         shadow-camera-right={8}
         shadow-camera-top={6}
@@ -37,13 +38,6 @@ export function Luces({ ficha, alarma }: { ficha: FichaEscenario; alarma: boolea
       {TUBOS.map((x, i) => (
         <Tubo key={x} x={x} falla={alarma && i === 2} />
       ))}
-      <pointLight position={[6.6, 2.4, -4.2]} color="#ff4f9a" intensity={3} distance={5} />
-      {alarma && (
-        <>
-          <pointLight position={[-3.5, 1.25, -3.4]} color="#ff2a1f" intensity={4} distance={4.5} />
-          <pointLight position={[3.5, 1.25, -3.4]} color="#ff2a1f" intensity={4} distance={4.5} />
-        </>
-      )}
     </>
   );
 }

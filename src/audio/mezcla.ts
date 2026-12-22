@@ -43,6 +43,8 @@ export function volumenes(): Volumenes {
 export interface Mesa {
   ac: AudioContext;
   musica: GainNode;
+  /** Baja la música en la pausa sin tocar el volumen elegido. */
+  fondo: GainNode;
   efectos: GainNode;
   ruido: AudioBuffer;
 }
@@ -67,16 +69,23 @@ export function abrirMesa(): Mesa | null {
     margen.gain.value = 0.62;
     salida.connect(margen).connect(ac.destination);
     const v = volumenes();
-    const canal = (volumen: number) => {
+    const canal = (volumen: number, destino: AudioNode) => {
       const g = ac.createGain();
       g.gain.value = volumen * volumen;
-      g.connect(salida);
+      g.connect(destino);
       return g;
     };
+    const fondo = canal(1, salida);
     const ruido = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const datos = ruido.getChannelData(0);
     for (let i = 0; i < datos.length; i++) datos[i] = Math.random() * 2 - 1;
-    mesa = { ac, musica: canal(v.musica), efectos: canal(v.efectos), ruido };
+    mesa = {
+      ac,
+      musica: canal(v.musica, fondo),
+      fondo,
+      efectos: canal(v.efectos, salida),
+      ruido,
+    };
   }
   if (mesa.ac.state === 'suspended') void mesa.ac.resume().catch(() => undefined);
   return mesa;

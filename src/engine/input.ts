@@ -104,8 +104,11 @@ export const keyCodesPressed = (codes: Iterable<string>): Set<keyof InputFrame> 
   return out;
 };
 
-/** Input de un tick a partir de las teclas actualmente presionadas. */
-export const inputFromKeyCodes = (codes: Iterable<string>): InputFrame => {
+/** Input de un tick a partir de las teclas presionadas; `map` cambia según el jugador. */
+export const inputFromKeyCodes = (
+  codes: Iterable<string>,
+  map: Readonly<Record<string, keyof InputFrame>> = KEYBOARD_MAP,
+): InputFrame => {
   const input: Record<keyof InputFrame, boolean> = {
     left: false,
     right: false,
@@ -119,7 +122,7 @@ export const inputFromKeyCodes = (codes: Iterable<string>): InputFrame => {
     grab: false,
   };
   for (const code of codes) {
-    const field = KEYBOARD_MAP[code];
+    const field = map[code];
     if (field) input[field] = true;
   }
   return input;

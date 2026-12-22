@@ -1,58 +1,22 @@
 /**
- * Música por código: un riff original en mi menor frigio con bombo, redoblante, platillo, bajo
- * sucio y un arpegio. El menú suena tranquilo; la pelea va completa y se acelera al final del
- * round o cuando a alguien le queda poca vida.
+ * Toca lo que está sintonizado: una estación escrita por código (`estaciones.ts`) o un archivo del
+ * jugador (`propias.ts`). Las estaciones se aceleran un poco cuando la pelea se pone tensa.
  */
+import { ESTACIONES, notasEn } from './estaciones';
+import type { Capa, Estacion, Instrumento } from './estaciones';
 import { abrirMesa, soplido, tono } from './mezcla';
 import type { Mesa } from './mezcla';
+import { buscarPropia } from './propias';
 
-export type Tema = 'menu' | 'pelea' | 'tension';
+/** Cómo suena según lo que pasa en el juego. */
+export type Clima = 'normal' | 'tension' | 'bajo';
 
-const PASOS = 16;
-/** Semitonos sobre mi (41,2 Hz) por semicorchea; `null` es silencio. Un compás por fila. */
-const BAJO: readonly (readonly (number | null)[])[] = [
-  [0, null, 0, 0, null, 0, null, 0, 1, null, 0, null, 0, 0, null, 3],
-  [0, null, 0, 0, null, 0, null, 0, 5, null, 3, null, 1, null, 0, null],
-  [0, null, 0, 0, null, 0, null, 0, 1, null, 0, null, 0, 0, null, 3],
-  [8, null, 8, 8, null, 7, null, 7, 5, null, 3, null, 1, 1, 1, 1],
-];
-const ARPEGIO = [0, 7, 12, 15, 12, 7, 13, 12] as const;
-const BOMBO = [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0] as const;
-const CAJA = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1] as const;
+/** Cuánto se acelera con la tensión. */
+export const APURO = 1.14;
 
-const RITMO: Readonly<Record<Tema, number>> = { menu: 92, pelea: 132, tension: 152 };
-const hz = (semitono: number, octava = 0) => 41.2 * 2 ** (semitono / 12 + octava);
-
-/** Tema que corresponde a la pelea: tensión con 15 s o menos, o con alguien por el piso. */
-export function temaDePelea(segundos: number, vida1: number, vida2: number): Tema {
-  return segundos <= 15 || Math.min(vida1, vida2) <= 25 ? 'tension' : 'pelea';
-}
-
-export interface Golpe {
-  bajo: number | null;
-  arpegio: number | null;
-  bombo: boolean;
-  caja: boolean;
-  platillo: number;
-}
-
-/** Qué suena en la semicorchea `n` del tema. Puro. */
-export function golpeEn(tema: Tema, n: number): Golpe {
-  const paso = n % PASOS;
-  const compas = Math.floor(n / PASOS) % BAJO.length;
-  const menu = tema === 'menu';
-  return {
-    bajo: menu ? (paso % 8 === 0 ? BAJO[compas]![paso]! : null) : BAJO[compas]![paso]!,
-    arpegio:
-      menu || tema === 'tension'
-        ? paso % 2 === 0
-          ? ARPEGIO[(paso / 2 + compas) % ARPEGIO.length]!
-          : null
-        : null,
-    bombo: menu ? paso === 0 : BOMBO[paso] === 1,
-    caja: !menu && CAJA[paso] === 1,
-    platillo: menu ? (paso % 4 === 2 ? 0.3 : 0) : paso % 2 === 0 ? (paso % 4 === 2 ? 1 : 0.55) : 0,
-  };
+/** Tensión con 15 s o menos, o con alguien con un cuarto de vida. */
+export function climaDePelea(segundos: number, vida1: number, vida2: number): Clima {
+  return segundos <= 15 || Math.min(vida1, vida2) <= 25 ? 'tension' : 'normal';
 }
 
 /** Bajo con distorsión suave; se crea una vez por mesa. */
@@ -72,58 +36,144 @@ function distorsion(m: Mesa): AudioNode {
   return forma;
 }
 
-function tocar(m: Mesa, tema: Tema, n: number, t: number): void {
-  const g = golpeEn(tema, n);
-  const sal = m.musica;
-  if (g.bombo) {
-    tono(m, sal, { de: 150, a: 42, dura: 0.2, vol: 0.62 }, t);
-    soplido(m, sal, { filtro: 'lowpass', de: 1800, dura: 0.02, vol: 0.1 }, t);
+type Toque = (m: Mesa, hz: number, vol: number, t: number, paso: number) => void;
+
+/** Cada instrumento: `paso` es lo que dura una semicorchea, en segundos. */
+const INSTRUMENTOS: Readonly<Record<Instrumento, Toque>> = {
+  bombo: (m, _, v, t) => {
+    tono(m, m.musica, { de: 150, a: 42, dura: 0.2, vol: 0.5 * v }, t);
+    soplido(m, m.musica, { filtro: 'lowpass', de: 1800, dura: 0.02, vol: 0.08 * v }, t);
+  },
+  caja: (m, _, v, t) => {
+    soplido(m, m.musica, { filtro: 'bandpass', de: 1900, q: 0.7, dura: 0.16, vol: 0.15 * v }, t);
+    tono(m, m.musica, { tipo: 'triangle', de: 210, a: 130, dura: 0.1, vol: 0.2 * v }, t);
+  },
+  palmas: (m, _, v, t) =>
+    [0, 0.012, 0.026].forEach((en) =>
+      soplido(
+        m,
+        m.musica,
+        { filtro: 'bandpass', de: 1500, q: 1.4, dura: 0.13, vol: 0.09 * v, en },
+        t,
+      ),
+    ),
+  platillo: (m, _, v, t) =>
+    soplido(m, m.musica, { filtro: 'highpass', de: 8200, dura: 0.045, vol: 0.035 * v }, t),
+  guira: (m, _, v, t) =>
+    soplido(m, m.musica, { filtro: 'bandpass', de: 5600, q: 2.2, dura: 0.055, vol: 0.05 * v }, t),
+  conga: (m, _, v, t) =>
+    tono(m, m.musica, { tipo: 'triangle', de: 330, a: 250, dura: 0.13, vol: 0.2 * v }, t),
+  bajoSucio: (m, hz, v, t, paso) => {
+    const s = distorsion(m);
+    tono(m, s, { tipo: 'sawtooth', de: hz * 2, dura: paso * 1.3, vol: 0.3 * v }, t);
+    tono(m, s, { tipo: 'square', de: hz, dura: paso * 1.3, vol: 0.22 * v }, t);
+  },
+  bajo: (m, hz, v, t, paso) => {
+    tono(m, m.musica, { de: hz, dura: paso * 3.4, vol: 0.34 * v }, t);
+    tono(m, m.musica, { tipo: 'triangle', de: hz * 2, dura: paso * 2.6, vol: 0.13 * v }, t);
+  },
+  piano: (m, hz, v, t, paso) => {
+    tono(m, m.musica, { tipo: 'triangle', de: hz, dura: paso * 6, vol: 0.075 * v }, t);
+    tono(m, m.musica, { de: hz * 2, dura: paso * 3, vol: 0.022 * v }, t);
+  },
+  cuadrada: (m, hz, v, t, paso) =>
+    tono(m, m.musica, { tipo: 'square', de: hz, dura: paso * 1.2, vol: 0.055 * v }, t),
+  colchon: (m, hz, v, t, paso) => {
+    tono(m, m.musica, { tipo: 'sawtooth', de: hz * 0.997, dura: paso * 15, vol: 0.02 * v }, t);
+    tono(m, m.musica, { tipo: 'triangle', de: hz * 1.003, dura: paso * 15, vol: 0.05 * v }, t);
+  },
+  organito: (m, hz, v, t, paso) => {
+    tono(m, m.musica, { tipo: 'square', de: hz, dura: paso * 0.9, vol: 0.028 * v }, t);
+    tono(m, m.musica, { de: hz * 2, dura: paso * 0.9, vol: 0.04 * v }, t);
+  },
+  campana: (m, hz, v, t, paso) => {
+    tono(m, m.musica, { tipo: 'triangle', de: hz, dura: paso * 3.2, vol: 0.085 * v }, t);
+    tono(m, m.musica, { de: hz * 3, dura: paso * 1.2, vol: 0.014 * v }, t);
+  },
+};
+
+function tocarCapa(m: Mesa, e: Estacion, c: Capa, n: number, t: number, paso: number): void {
+  for (const nota of notasEn(c, n)) {
+    const hz = e.tonica * 2 ** (nota.semitono / 12 + (c.octava ?? 0));
+    INSTRUMENTOS[c.toca](m, hz, nota.fuerza * (c.vol ?? 1) * e.nivel, t, paso);
   }
-  if (g.caja) {
-    soplido(m, sal, { filtro: 'bandpass', de: 1900, q: 0.7, dura: 0.16, vol: 0.2 }, t);
-    tono(m, sal, { tipo: 'triangle', de: 210, a: 130, dura: 0.1, vol: 0.24 }, t);
-  }
-  if (g.platillo)
-    soplido(m, sal, { filtro: 'highpass', de: 8200, dura: 0.045, vol: 0.05 * g.platillo }, t);
-  if (g.bajo !== null) {
-    const menu = tema === 'menu';
-    const destino = menu ? sal : distorsion(m);
-    const dura = menu ? 1.1 : 0.15;
-    tono(m, destino, { tipo: 'sawtooth', de: hz(g.bajo, 1), dura, vol: menu ? 0.2 : 0.3 }, t);
-    tono(m, destino, { tipo: 'square', de: hz(g.bajo, 0), dura, vol: menu ? 0.16 : 0.22 }, t);
-  }
-  if (g.arpegio !== null)
-    tono(m, sal, { tipo: 'triangle', de: hz(g.arpegio, 3), dura: 0.26, vol: 0.13 }, t);
+}
+
+/** Toca el paso `n` de una estación en el tiempo `t` del contexto; `paso` es su duración. */
+export function tocarPaso(m: Mesa, e: Estacion, n: number, t: number, paso: number): void {
+  const atraso = n % 2 ? (e.swing ?? 0) * paso : 0;
+  for (const c of e.capas) tocarCapa(m, e, c, n, t + atraso, paso);
 }
 
 let reloj: ReturnType<typeof setInterval> | null = null;
-let tema: Tema = 'menu';
-let paso = 0;
+let estacion: Estacion | null = null;
+let clima: Clima = 'normal';
+let n = 0;
 let proximo = 0;
-
-/** Adelanto con el que se agenda la música, para que no la afecten los tirones del juego. */
+/** Adelanto con el que se agenda, para que no la afecten los tirones del juego. */
 const ADELANTO = 0.18;
 
 function agendar(): void {
   const m = abrirMesa();
-  if (!m || m.ac.state !== 'running') return;
+  if (!m || !estacion || m.ac.state !== 'running') return;
   const ahora = m.ac.currentTime;
   if (proximo < ahora) proximo = ahora + 0.05;
   while (proximo < ahora + ADELANTO) {
-    tocar(m, tema, paso, proximo);
-    paso += 1;
-    proximo += 60 / RITMO[tema] / 4;
+    const paso = 60 / (estacion.bpm * (clima === 'tension' ? APURO : 1)) / 4;
+    tocarPaso(m, estacion, n, proximo, paso);
+    n += 1;
+    proximo += paso;
   }
 }
 
-/** Pone el tema (arranca si estaba callada). Entre pelea y tensión no corta el compás. */
-export function ponerMusica(nuevo: Tema): void {
-  if ((nuevo === 'menu') !== (tema === 'menu')) paso = 0;
-  tema = nuevo;
-  reloj ??= setInterval(agendar, 60);
+/** Reproductor de los archivos propios, conectado al mismo volumen que las estaciones. */
+let parlante: { audio: HTMLAudioElement; id: string | null; url: string | null } | null = null;
+
+function ponerArchivo(id: string): boolean {
+  const cancion = buscarPropia(id);
+  const m = abrirMesa();
+  if (!cancion || !m) return false;
+  if (!parlante) {
+    const audio = new Audio();
+    audio.loop = true;
+    m.ac.createMediaElementSource(audio).connect(m.musica);
+    parlante = { audio, id: null, url: null };
+  }
+  if (parlante.id !== id) {
+    if (parlante.url) URL.revokeObjectURL(parlante.url);
+    parlante.id = id;
+    parlante.url = URL.createObjectURL(cancion.archivo);
+    parlante.audio.src = parlante.url;
+  }
+  void parlante.audio.play().catch(() => undefined);
+  return true;
+}
+
+let sonando: string | null = null;
+/** Lo último que sonó: después de un X-ray el tema sigue donde estaba. */
+let anterior: string | null = null;
+
+/** Sintoniza `id` (estación o archivo propio). Si ya está sonando, solo cambia el clima. */
+export function ponerMusica(id: string, nuevo: Clima): void {
+  clima = nuevo;
+  const m = abrirMesa();
+  m?.fondo.gain.setTargetAtTime(nuevo === 'bajo' ? 0.35 : 1, m.ac.currentTime, 0.08);
+  if (sonando === id) return;
+  callarMusica();
+  estacion = ESTACIONES.find((e) => e.id === id) ?? null;
+  if (estacion) {
+    if (anterior !== id) n = 0;
+    proximo = 0;
+    reloj = setInterval(agendar, 60);
+  } else if (!ponerArchivo(id)) return;
+  sonando = id;
+  anterior = id;
 }
 
 export function callarMusica(): void {
   if (reloj !== null) clearInterval(reloj);
   reloj = null;
+  estacion = null;
+  sonando = null;
+  parlante?.audio.pause();
 }

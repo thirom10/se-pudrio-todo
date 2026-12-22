@@ -32,6 +32,25 @@ En el menú elegís la dificultad de la CPU (Fácil, Normal, Difícil) o el **mo
 | Esc | pausa |
 | Tab | lista de movimientos (modo práctica) |
 
+### 2 jugadores
+
+En el menú, **2 jugadores**: elige J1 y después J2 (si eligen el mismo, el segundo va con otra ropa).
+
+| Acción | J1 | J2 | Joystick |
+|---|---|---|---|
+| Moverse | A D | ← → | stick o cruceta |
+| Saltar / agacharse | W / S | ↑ / ↓ | arriba / abajo |
+| Puño / fuerte | F / G | J / K (o 1 / 2 del numérico) | X / Y |
+| Patada / fuerte | R / T | U / I (o 4 / 5) | A / B |
+| Bloquear | Espacio | L (o 0) | RB |
+| Objeto | H | O (o 3) | LB |
+| X-ray | G + T | K + I (o 2 + 5) | RT |
+
+El primer joystick conectado es de J1 y el segundo de J2; también sirven contra la CPU y en los menús
+(A elige, Start pausa). El teclado sigue andando al mismo tiempo.
+
+### Reglas
+
 - **Golpe fuerte**: sale más lento, pega más, empuja más y, si te lo bloquean, quedás castigable.
 - **Combos**: un golpe liviano que conecta (J o U) se encadena con el otro liviano o con un fuerte (K o I).
 - **Escalado**: cada golpe de un combo saca menos (100%, 90%, 80%… mínimo 40%).
@@ -56,7 +75,11 @@ En el menú elegís la dificultad de la CPU (Fácil, Normal, Difícil) o el **mo
 - **Pausa de impacto** (`src/ui/impacto.ts`): al conectar, la pelea se frena unos ticks (2 a 4 al bloquear,
   4 el liviano, 8 el fuerte, 18 el K.O.). Es de la partida, no del motor, que sigue determinístico.
 - **Balance** (`src/ui/balance.test.ts`): CPU contra CPU con semillas fijas; avisa si alguien queda sin chances.
-- **Sonido** (`src/audio/`): efectos y música por código. El volumen se cambia en el menú y en la pausa.
+- **Sonido** (`src/audio/`): efectos por código y una radio en el menú y la pausa, con cinco
+  estaciones originales (`estaciones.ts`), "al azar" y archivos propios. Los archivos quedan guardados en
+  el navegador de cada uno, no se suben a ningún lado.
+- **Rendimiento**: los materiales son mate (sin reflejos) y `src/scenes/Fundido.tsx` junta los muebles en
+  una sola malla.
 
 ## Más
 
