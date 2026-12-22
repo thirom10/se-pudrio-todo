@@ -6,6 +6,8 @@ import { useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Ficha } from '../characters/ficha';
 import type { FichaEscenario } from '../stages/fichaEscenario';
+import type { FighterSnapshot } from '../engine/types';
+import { vueloKO } from '../ui/impacto';
 import { armarGuion, lineaEn } from '../ui/intro';
 import { useGameStore } from '../ui/store';
 import { Camara } from './Camara';
@@ -116,9 +118,15 @@ export function EscenaIntro({
       return { pos: [0, 2.5 - k * 0.4, 5.6 - k * 1.3], mira: [0, 0.95, 0], k: 3 };
     }
     const linea = lineaEn(guion, s);
-    if (!linea || linea.hablante === 0) return { pos: [0, 1.55, 4.4], mira: [0, 1.15, 0], k: 2 };
+    // Cortes en vez de barridos: así la cámara nunca atraviesa los escritorios (#33, #34).
+    if (!linea || linea.hablante === 0) return { pos: [0, 1.65, 5], mira: [0, 1.2, 0], k: 60 };
     const x = linea.hablante === 1 ? -2.33 : 2.33;
-    return { pos: [x * 0.32, 1.45, 1.4], mira: [x, 1.25, 0], k: 3 };
+    const avance = (s - linea.desde) * 0.06;
+    return {
+      pos: [x * (0.36 + avance * 0.2), 1.62, 2.15 - avance],
+      mira: [x * 0.96, 1.22, 0],
+      k: 60,
+    };
   };
 
   return (
@@ -153,6 +161,18 @@ function OficinaIntro({
   return <Oficina ficha={escenario} escritoriosEnPie={fase < 2} produccionCaida={fase >= 1} />;
 }
 
+/** Con qué pega cada ranura, para la estela; `null` fuera de la fase activa. */
+function extremidad(s: FighterSnapshot, ficha: Ficha): Lectura['estela'] {
+  const slot = s.state === 'attack' ? s.attackSlot : null;
+  if (!slot || slot === 'grab' || s.specialId === 'botella') return null;
+  const { startup, active } = ficha.ataques[slot].frames;
+  if (s.attackTick < startup - 2 || s.attackTick > startup + active + 2) return null;
+  if (slot === 'punch_heavy') return 'lE';
+  if (slot === 'punch_light' || slot === 'crouch_punch') return 'rE';
+  if (slot === 'special' && ficha.especial.pose === 'embestida') return null;
+  return 'rK';
+}
+
 export function EscenaPelea({
   p1,
   p2,
@@ -166,38 +186,64 @@ export function EscenaPelea({
   const atacante = useGameStore((s) => s.partida?.match.cinematic?.attacker ?? 0);
   const fichaAtacante = atacante === 1 ? p1 : atacante === 2 ? p2 : null;
   const guionXray = fichaAtacante?.xray.guion;
+  /** Desde cuándo está K.O. cada uno (reloj de la escena). */
+  const caida = useRef<[number | null, number | null]>([null, null]);
   const leer =
     (jugador: 1 | 2, ficha: Ficha) =>
     (t: number): Lectura => {
-      const m = useGameStore.getState().partida?.match;
-      if (!m) return quieto(jugador === 1 ? -2 : 2, jugador === 1 ? 1 : -1, 'stand', t);
+      const partida = useGameStore.getState().partida;
+      const m = partida?.match;
+      if (!partida || !m) return quieto(jugador === 1 ? -2 : 2, jugador === 1 ? 1 : -1, 'stand', t);
       const s = jugador === 1 ? m.p1 : m.p2;
       const cin = m.cinematic;
       const ganó = m.phase !== 'fighting' && m.winner === jugador && s.state !== 'ko';
+      const impacto = partida.impactos?.[jugador - 1];
+      const pausa = partida.pausa ?? 0;
+      const recibe = pausa > 0 && partida.impacto?.blanco === jugador;
+      // K.O.: sale volando recién cuando termina la pausa del golpe.
+      const fuera = m.phase !== 'fighting' && (s.state === 'ko' || s.health <= 0);
+      if (!fuera) caida.current[jugador - 1] = null;
+      else if (pausa === 0) caida.current[jugador - 1] ??= t;
+      const inicioCaida = caida.current[jugador - 1];
+      const vuelo = inicioCaida != null ? vueloKO(m, jugador, t - inicioCaida) : null;
+      // Mientras dura la pausa, el que recibe tiembla (menos si bloqueó).
+      const temblor = recibe
+        ? Math.sin(t * 110) * (partida.impacto?.bloqueado ? 0.012 : 0.035) * (0.4 + pausa / 12)
+        : 0;
       return {
-        x: s.x,
-        y: s.y,
+        x: s.x + temblor + (vuelo?.dx ?? 0),
+        y: s.y + (vuelo?.dy ?? 0),
         facing: s.facing,
-        pose: ganó && m.phase === 'match_over' ? poseEscena('win', t) : poseDe(s, ficha, t),
+        pose:
+          ganó && m.phase === 'match_over'
+            ? poseEscena('win', t)
+            : poseDe(s, ficha, t, impacto?.zona),
+        destello: recibe && !partida.impacto?.bloqueado ? Math.min(1, pausa / 5) : 0,
+        estela: extremidad(s, ficha),
         rapidez:
           s.state === 'attack' || s.getupKind === 'roll' || s.grabbed
-            ? 30
+            ? 40
             : s.state === 'ko' || s.state === 'knockdown'
-              ? 7
-              : 14,
+              ? 9
+              : s.state === 'hit'
+                ? 38
+                : 14,
         rayos: !!cin && cin.attacker !== jugador,
         visible: !guionXray,
       };
     };
   const encuadre = (): Encuadre => {
-    const m = useGameStore.getState().partida?.match;
+    const partida = useGameStore.getState().partida;
+    const m = partida?.match;
+    // Con el cartel del round la cámara ya está puesta en su lugar, sin barrido (issue #33).
+    if (partida && m && partida.espera > 0) return { ...encuadrePelea(m), k: 40 };
     return m ? encuadrePelea(m) : { pos: [0, 1.65, 6], mira: [0, 1.2, 0], k: 3 };
   };
   return (
     <>
       <Oficina ficha={escenario} escritoriosEnPie={false} produccionCaida />
-      <Luchador ficha={p1} leer={leer(1, p1)} />
-      <Luchador ficha={p2} leer={leer(2, p2)} />
+      <Luchador ficha={p1} clave="p1" leer={leer(1, p1)} />
+      <Luchador ficha={p2} clave="p2" leer={leer(2, p2)} />
       <Objetos />
       <Chispas />
       {guionXray && fichaAtacante ? (

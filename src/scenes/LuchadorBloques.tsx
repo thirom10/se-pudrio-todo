@@ -18,6 +18,7 @@ import type { Group, Mesh } from 'three';
 import type { Ficha, HuesoGuion } from '../characters/ficha';
 import { cuerpoDe } from './cuerpo';
 import type { Cuerpo } from './cuerpo';
+import { Estela } from './Estela';
 import { bloque, torso, tramo } from './geometria';
 import { apoyo, CADERA_Y, INCLINACION_ACOSTADO } from './pies';
 import type { Esqueleto } from './pies';
@@ -37,6 +38,10 @@ export interface Lectura {
   /** En rayos X, el hueso golpeado que se pone rojo. */
   hueso?: HuesoGuion | null;
   visible?: boolean;
+  /** Fogonazo blanco al recibir un golpe, 0 a 1. */
+  destello?: number;
+  /** Codo o rodilla que está pegando: deja una estela. */
+  estela?: 'lE' | 'rE' | 'lK' | 'rK' | null;
 }
 
 interface Props {
@@ -184,6 +189,8 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
   const rayosAntes = useRef(false);
   const huesoAntes = useRef<HuesoGuion | null>(null);
   const primerFrame = useRef(true);
+  const pegando = useRef<Lectura['estela']>(null);
+  const brillo = useRef(0);
   const esqueleto = useRef<Esqueleto>({ rot: {}, hy: 0, inclinacion: 0 });
   const craneo = useRef<Mesh>(null);
   const costillas = useRef<Group>(null);
@@ -221,6 +228,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
     }
     raiz.current.visible = l.visible !== false;
     raiz.current.position.set(l.x, l.y, l.z ?? 0);
+    pegando.current = l.visible === false ? null : l.estela;
     // S2: al cambiar de lado gira rápido (pasando de frente a cámara), sin vuelta larga.
     const giro = (l.facing * Math.PI) / 2;
     const kg = primerFrame.current ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 22);
@@ -250,7 +258,14 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
     cuerpo.current.position.y = l.pose.suelto
       ? cuerpo.current.position.y + (alto - cuerpo.current.position.y) * k
       : alto;
+    cuerpo.current.position.z += ((l.pose.av ?? 0) - cuerpo.current.position.z) * k;
     primerFrame.current = false;
+    const fogonazo = l.destello ?? 0;
+    if (fogonazo !== brillo.current) {
+      brillo.current = fogonazo;
+      for (const [mat] of materiales.originales)
+        mat.emissive.setRGB(0.3 * fogonazo, 0.24 * fogonazo, 0.18 * fogonazo);
+    }
     if (boca.current) {
       const alto = l.pose.open ? 4 : l.pose.gesto === 'feliz' ? 1.8 : 1;
       boca.current.scale.y += (alto - boca.current.scale.y) * k;
@@ -301,211 +316,227 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
   const frente = c.d / 2;
 
   return (
-    <group ref={raiz}>
-      <mesh ref={sombra} rotation-x={-Math.PI / 2} renderOrder={1}>
-        <planeGeometry args={[c.w * 2.3, 1]} />
-        <meshBasicMaterial map={mancha()} transparent depthWrite={false} toneMapped={false} />
-      </mesh>
-      <group ref={cuerpo}>
-        <group ref={cadera} position-y={CADERA_Y}>
-          <mesh material={mats.pantalon} geometry={bloque(c.w * 0.9, 0.2, c.d, 0.04)} castShadow />
-          <mesh
-            material={mats.oscuro}
-            geometry={bloque(c.w * 0.92, 0.045, c.d * 1.03, 0.01)}
-            position-y={0.075}
-          />
-          <mesh
-            material={mats.oro}
-            geometry={bloque(0.05, 0.036, 0.012, 0.004)}
-            position={[0, 0.075, frente * 1.04]}
-          />
-          <group name="torso" position-y={0.08}>
+    <>
+      <Estela
+        color={ficha.colores.acento ?? '#ffffff'}
+        leer={() => {
+          const cual = pegando.current;
+          const g = cual ? j.current[cual] : undefined;
+          return g && cual ? { desde: g, largo: cual.endsWith('E') ? 0.33 : 0.5 } : null;
+        }}
+      />
+      <group ref={raiz}>
+        <mesh ref={sombra} rotation-x={-Math.PI / 2} renderOrder={1}>
+          <planeGeometry args={[c.w * 2.3, 1]} />
+          <meshBasicMaterial map={mancha()} transparent depthWrite={false} toneMapped={false} />
+        </mesh>
+        <group ref={cuerpo}>
+          <group ref={cadera} position-y={CADERA_Y}>
             <mesh
-              material={mats.ropa}
-              geometry={torso(c.w * 1.03, 0.5, c.d, c.panza ? 0.9 : 0.82)}
-              position-y={0.28}
+              material={mats.pantalon}
+              geometry={bloque(c.w * 0.9, 0.2, c.d, 0.04)}
               castShadow
-              receiveShadow
             />
             <mesh
-              material={mats.ribete}
-              geometry={bloque(c.w * (c.panza ? 0.95 : 0.87), 0.045, c.d * 0.97, 0.015)}
-              position-y={0.05}
+              material={mats.oscuro}
+              geometry={bloque(c.w * 0.92, 0.045, c.d * 1.03, 0.01)}
+              position-y={0.075}
             />
-            {c.panza && (
+            <mesh
+              material={mats.oro}
+              geometry={bloque(0.05, 0.036, 0.012, 0.004)}
+              position={[0, 0.075, frente * 1.04]}
+            />
+            <group name="torso" position-y={0.08}>
               <mesh
                 material={mats.ropa}
-                position={[0, 0.17, c.d * 0.12]}
-                scale={[1.16, 1.02, 0.86]}
+                geometry={torso(c.w * 1.03, 0.5, c.d, c.panza ? 0.9 : 0.82)}
+                position-y={0.28}
                 castShadow
-              >
-                <sphereGeometry args={[0.21, 24, 18]} />
-              </mesh>
-            )}
-            {c.estampa && (
-              <mesh material={mats.estampa} position={[0, 0.41, frente + 0.004]}>
-                <planeGeometry args={[c.w * 0.56, c.w * 0.28]} />
-              </mesh>
-            )}
-            {c.capucha && <Buzo c={c} ropa={mats.ropa} ribete={mats.ribete} cordon={mats.suela} />}
-            <mesh material={mats.piel} position-y={0.56} castShadow>
-              <cylinderGeometry args={[0.055 * c.cuello, 0.068 * c.cuello, 0.12, 16]} />
-            </mesh>
-            <mesh material={mats.ribete} position-y={0.528} rotation-x={Math.PI / 2}>
-              <torusGeometry args={[0.072 * c.cuello, 0.016, 8, 22]} />
-            </mesh>
-            <group name="head" position-y={0.6}>
-              <mesh
-                material={mats.piel}
-                geometry={bloque(hw, hh, hd, 0.035)}
-                position-y={hh / 2}
-                castShadow
+                receiveShadow
               />
-              {lados.map((s, i) => (
-                <group key={s}>
-                  <mesh
-                    material={mats.piel}
-                    geometry={bloque(0.03, 0.07, 0.05, 0.012)}
-                    position={[s * (hw / 2 + 0.01), 0.15, -0.01]}
-                  />
-                  <group
-                    position={[s * 0.06, 0.165, ez]}
-                    ref={(g) => {
-                      ojos.current[i] = g;
-                    }}
-                  >
-                    <mesh material={mats.blanco} geometry={bloque(0.06, 0.036, 0.012, 0.005)} />
-                    <mesh
-                      material={mats.iris}
-                      geometry={bloque(0.027, 0.034, 0.012, 0.005)}
-                      position={[-s * 0.004, 0, 0.003]}
-                    />
-                  </group>
-                  <mesh
-                    ref={(g) => {
-                      cejas.current[i] = g;
-                    }}
-                    material={mats.pelo}
-                    geometry={bloque(0.082, 0.022, 0.022, 0.006)}
-                    position={[s * 0.06, 0.203, ez + 0.005]}
-                  />
-                  {c.aros && (
-                    <mesh
-                      material={mats.oro}
-                      position={[s * (hw / 2 + 0.03), 0.07, 0.01]}
-                      rotation-y={Math.PI / 2}
-                    >
-                      <torusGeometry args={[0.035, 0.006, 6, 18]} />
-                    </mesh>
-                  )}
-                </group>
-              ))}
               <mesh
-                material={mats.piel}
-                geometry={bloque(0.046, 0.08, 0.05, 0.014)}
-                position={[0, 0.125, ez + 0.016]}
+                material={mats.ribete}
+                geometry={bloque(c.w * (c.panza ? 0.95 : 0.87), 0.045, c.d * 0.97, 0.015)}
+                position-y={0.05}
               />
-              <mesh ref={boca} material={mats.boca} position={[0, 0.066, ez + 0.006]}>
-                <boxGeometry args={[0.085, 0.014, 0.012]} />
-              </mesh>
-              {c.barba && <Barba mat={mats.pelo} hw={hw} hd={hd} />}
-              <Pelo c={c.peinado} mat={mats.pelo} hw={hw} hh={hh} hd={hd} />
-              <mesh ref={craneo} material={hueso} position-y={hh / 2} visible={false}>
-                <boxGeometry args={[hw * 0.7, hh * 0.75, hd * 0.7]} />
-              </mesh>
-            </group>
-            {lados.map((s) => (
-              <group
-                key={s}
-                name={s > 0 ? 'lS' : 'rS'}
-                position={[s * (c.w / 2 + c.brazo * 0.9), 0.47, 0]}
-              >
-                <mesh material={mats.ropa} castShadow>
-                  <sphereGeometry args={[c.brazo * 1.38, 18, 14]} />
-                </mesh>
+              {c.panza && (
                 <mesh
                   material={mats.ropa}
-                  geometry={tramo(c.brazo * 1.22, c.brazo, 0.24)}
-                  position-y={-0.15}
+                  position={[0, 0.17, c.d * 0.12]}
+                  scale={[1.16, 1.02, 0.86]}
+                  castShadow
+                >
+                  <sphereGeometry args={[0.21, 24, 18]} />
+                </mesh>
+              )}
+              {c.estampa && (
+                <mesh material={mats.estampa} position={[0, 0.41, frente + 0.004]}>
+                  <planeGeometry args={[c.w * 0.56, c.w * 0.28]} />
+                </mesh>
+              )}
+              {c.capucha && (
+                <Buzo c={c} ropa={mats.ropa} ribete={mats.ribete} cordon={mats.suela} />
+              )}
+              <mesh material={mats.piel} position-y={0.56} castShadow>
+                <cylinderGeometry args={[0.055 * c.cuello, 0.068 * c.cuello, 0.12, 16]} />
+              </mesh>
+              <mesh material={mats.ribete} position-y={0.528} rotation-x={Math.PI / 2}>
+                <torusGeometry args={[0.072 * c.cuello, 0.016, 8, 22]} />
+              </mesh>
+              <group name="head" position-y={0.6}>
+                <mesh
+                  material={mats.piel}
+                  geometry={bloque(hw, hh, hd, 0.035)}
+                  position-y={hh / 2}
                   castShadow
                 />
-                {largo(-0.15, 0.28)}
-                <group name={s > 0 ? 'lE' : 'rE'} position-y={-0.3}>
-                  {largo(-0.13, 0.24)}
+                {lados.map((s, i) => (
+                  <group key={s}>
+                    <mesh
+                      material={mats.piel}
+                      geometry={bloque(0.03, 0.07, 0.05, 0.012)}
+                      position={[s * (hw / 2 + 0.01), 0.15, -0.01]}
+                    />
+                    <group
+                      position={[s * 0.06, 0.165, ez]}
+                      ref={(g) => {
+                        ojos.current[i] = g;
+                      }}
+                    >
+                      <mesh material={mats.blanco} geometry={bloque(0.06, 0.036, 0.012, 0.005)} />
+                      <mesh
+                        material={mats.iris}
+                        geometry={bloque(0.027, 0.034, 0.012, 0.005)}
+                        position={[-s * 0.004, 0, 0.003]}
+                      />
+                    </group>
+                    <mesh
+                      ref={(g) => {
+                        cejas.current[i] = g;
+                      }}
+                      material={mats.pelo}
+                      geometry={bloque(0.082, 0.022, 0.022, 0.006)}
+                      position={[s * 0.06, 0.203, ez + 0.005]}
+                    />
+                    {c.aros && (
+                      <mesh
+                        material={mats.oro}
+                        position={[s * (hw / 2 + 0.03), 0.07, 0.01]}
+                        rotation-y={Math.PI / 2}
+                      >
+                        <torusGeometry args={[0.035, 0.006, 6, 18]} />
+                      </mesh>
+                    )}
+                  </group>
+                ))}
+                <mesh
+                  material={mats.piel}
+                  geometry={bloque(0.046, 0.08, 0.05, 0.014)}
+                  position={[0, 0.125, ez + 0.016]}
+                />
+                <mesh ref={boca} material={mats.boca} position={[0, 0.066, ez + 0.006]}>
+                  <boxGeometry args={[0.085, 0.014, 0.012]} />
+                </mesh>
+                {c.barba && <Barba mat={mats.pelo} hw={hw} hd={hd} />}
+                <Pelo c={c.peinado} mat={mats.pelo} hw={hw} hh={hh} hd={hd} />
+                <mesh ref={craneo} material={hueso} position-y={hh / 2} visible={false}>
+                  <boxGeometry args={[hw * 0.7, hh * 0.75, hd * 0.7]} />
+                </mesh>
+              </group>
+              {lados.map((s) => (
+                <group
+                  key={s}
+                  name={s > 0 ? 'lS' : 'rS'}
+                  position={[s * (c.w / 2 + c.brazo * 0.9), 0.47, 0]}
+                >
+                  <mesh material={mats.ropa} castShadow>
+                    <sphereGeometry args={[c.brazo * 1.38, 18, 14]} />
+                  </mesh>
                   <mesh
                     material={mats.ropa}
-                    geometry={tramo(c.brazo * 1.04, c.brazo * 0.8, 0.17)}
-                    position-y={-0.1}
+                    geometry={tramo(c.brazo * 1.22, c.brazo, 0.24)}
+                    position-y={-0.15}
                     castShadow
                   />
-                  <mesh material={mats.ribete} position-y={-0.215}>
-                    <cylinderGeometry args={[c.brazo * 0.92, c.brazo * 0.92, 0.04, 16]} />
-                  </mesh>
-                  <Puno r={c.brazo * 1.05} mat={mats.piel} lado={s} />
-                  {s < 0 && enMano && <group position-y={-0.33}>{enMano}</group>}
+                  {largo(-0.15, 0.28)}
+                  <group name={s > 0 ? 'lE' : 'rE'} position-y={-0.3}>
+                    {largo(-0.13, 0.24)}
+                    <mesh
+                      material={mats.ropa}
+                      geometry={tramo(c.brazo * 1.04, c.brazo * 0.8, 0.17)}
+                      position-y={-0.1}
+                      castShadow
+                    />
+                    <mesh material={mats.ribete} position-y={-0.215}>
+                      <cylinderGeometry args={[c.brazo * 0.92, c.brazo * 0.92, 0.04, 16]} />
+                    </mesh>
+                    <Puno r={c.brazo * 1.05} mat={mats.piel} lado={s} />
+                    {s < 0 && enMano && <group position-y={-0.33}>{enMano}</group>}
+                  </group>
                 </group>
-              </group>
-            ))}
-          </group>
-          {lados.map((s) => (
-            <group key={s} name={s > 0 ? 'lH' : 'rH'} position={[s * c.w * 0.24, -0.04, 0]}>
-              {largo(-0.22, 0.42)}
-              <mesh
-                material={mats.pantalon}
-                geometry={tramo(c.pierna * 1.12, c.pierna * 0.88, 0.38)}
-                position-y={-0.21}
-                castShadow
-              />
-              <group name={s > 0 ? 'lK' : 'rK'} position-y={-0.45}>
+              ))}
+            </group>
+            {lados.map((s) => (
+              <group key={s} name={s > 0 ? 'lH' : 'rH'} position={[s * c.w * 0.24, -0.04, 0]}>
                 {largo(-0.22, 0.42)}
                 <mesh
                   material={mats.pantalon}
-                  geometry={tramo(c.pierna * 0.92, c.pierna * 0.78, 0.36)}
-                  position-y={-0.2}
+                  geometry={tramo(c.pierna * 1.12, c.pierna * 0.88, 0.38)}
+                  position-y={-0.21}
                   castShadow
                 />
-                <mesh
-                  material={mats.zapato}
-                  geometry={bloque(0.115, 0.07, 0.25, 0.025)}
-                  position={[0, -0.443, 0.05]}
-                  castShadow
-                />
-                <mesh
-                  material={mats.zapato}
-                  geometry={bloque(0.1, 0.07, 0.12, 0.025)}
-                  position={[0, -0.41, 0]}
-                />
-                <mesh
-                  material={mats.suela}
-                  geometry={bloque(0.122, 0.024, 0.262, 0.008)}
-                  position={[0, -0.4805, 0.05]}
-                />
-                <mesh
-                  material={mats.acento}
-                  geometry={bloque(0.119, 0.014, 0.08, 0.004)}
-                  position={[0, -0.435, 0.03]}
-                />
+                <group name={s > 0 ? 'lK' : 'rK'} position-y={-0.45}>
+                  {largo(-0.22, 0.42)}
+                  <mesh
+                    material={mats.pantalon}
+                    geometry={tramo(c.pierna * 0.92, c.pierna * 0.78, 0.36)}
+                    position-y={-0.2}
+                    castShadow
+                  />
+                  <mesh
+                    material={mats.zapato}
+                    geometry={bloque(0.115, 0.07, 0.25, 0.025)}
+                    position={[0, -0.443, 0.05]}
+                    castShadow
+                  />
+                  <mesh
+                    material={mats.zapato}
+                    geometry={bloque(0.1, 0.07, 0.12, 0.025)}
+                    position={[0, -0.41, 0]}
+                  />
+                  <mesh
+                    material={mats.suela}
+                    geometry={bloque(0.122, 0.024, 0.262, 0.008)}
+                    position={[0, -0.4805, 0.05]}
+                  />
+                  <mesh
+                    material={mats.acento}
+                    geometry={bloque(0.119, 0.014, 0.08, 0.004)}
+                    position={[0, -0.435, 0.03]}
+                  />
+                </group>
               </group>
+            ))}
+            <group ref={huesos} visible={false}>
+              <mesh material={hueso} position-y={0.35}>
+                <boxGeometry args={[0.035, 0.55, 0.035]} />
+              </mesh>
+              <group ref={costillas}>
+                {[0, 1, 2, 3].map((i) => (
+                  <mesh key={i} material={hueso} position-y={0.32 + i * 0.06}>
+                    <boxGeometry args={[c.w * 0.72, 0.02, c.d * 0.66]} />
+                  </mesh>
+                ))}
+              </group>
+              <mesh material={hueso}>
+                <boxGeometry args={[c.w * 0.7, 0.08, c.d * 0.5]} />
+              </mesh>
             </group>
-          ))}
-          <group ref={huesos} visible={false}>
-            <mesh material={hueso} position-y={0.35}>
-              <boxGeometry args={[0.035, 0.55, 0.035]} />
-            </mesh>
-            <group ref={costillas}>
-              {[0, 1, 2, 3].map((i) => (
-                <mesh key={i} material={hueso} position-y={0.32 + i * 0.06}>
-                  <boxGeometry args={[c.w * 0.72, 0.02, c.d * 0.66]} />
-                </mesh>
-              ))}
-            </group>
-            <mesh material={hueso}>
-              <boxGeometry args={[c.w * 0.7, 0.08, c.d * 0.5]} />
-            </mesh>
           </group>
         </group>
       </group>
-    </group>
+    </>
   );
 }
 
