@@ -1,91 +1,135 @@
 /**
- * Efectos sintetizados con WebAudio (sin archivos): golpe, bloqueo, K.O., X-ray, especial, llaves y objetos.
- * El contexto se crea con el primer sonido (después de una tecla, como piden los navegadores).
+ * Efectos sintetizados (sin archivos), en capas: un cuerpo grave, el chasquido del impacto y, en
+ * los fuertes, un crujido. Cada golpe varía un poco para que no canse.
  */
-import type { EngineEvent } from '../engine/types';
+import type { AttackSlot, EngineEvent } from '../engine/types';
+import { abrirMesa, soplido, tono, volumenes } from './mezcla';
+import type { Mesa, Soplido, Tono } from './mezcla';
 
-let ctx: AudioContext | null = null;
+type Capa = ({ t: 'tono' } & Tono) | ({ t: 'ruido' } & Soplido);
 
-function contexto(): AudioContext | null {
-  if (ctx) return ctx;
+const T = (o: Tono): Capa => ({ t: 'tono', ...o });
+const R = (o: Soplido): Capa => ({ t: 'ruido', ...o });
+
+/** Sin audio (o si el navegador lo niega) el juego sigue igual. */
+function mesaSegura(): Mesa | null {
   try {
-    ctx = new AudioContext();
+    return abrirMesa();
   } catch {
     return null;
   }
-  return ctx;
 }
 
-function tono(
-  frecuencia: number,
-  duracion: number,
-  tipo: OscillatorType,
-  volumen: number,
-  fin?: number,
-) {
-  const ac = contexto();
-  if (!ac) return;
-  if (ac.state === 'suspended') void ac.resume();
-  const t = ac.currentTime;
-  const o = ac.createOscillator();
-  const g = ac.createGain();
-  o.type = tipo;
-  o.frequency.setValueAtTime(frecuencia, t);
-  if (fin) o.frequency.exponentialRampToValueAtTime(fin, t + duracion);
-  g.gain.setValueAtTime(volumen, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + duracion);
-  o.connect(g).connect(ac.destination);
-  o.start(t);
-  o.stop(t + duracion);
+function sonar(capas: readonly Capa[], variar = 0.06): void {
+  const m = mesaSegura();
+  if (!m) return;
+  const k = 1 + (Math.random() - 0.5) * 2 * variar;
+  for (const c of capas) {
+    const afinada = { ...c, de: c.de * k, ...(c.a ? { a: c.a * k } : {}) };
+    if (afinada.t === 'tono') tono(m, m.efectos, afinada);
+    else soplido(m, m.efectos, afinada);
+  }
+}
+
+const PESADOS: readonly (AttackSlot | undefined)[] = [
+  'punch_heavy',
+  'kick_heavy',
+  'crouch_punch',
+  'special',
+];
+
+const LIVIANO: readonly Capa[] = [
+  T({ de: 210, a: 75, dura: 0.1, vol: 0.5 }),
+  R({ filtro: 'bandpass', de: 1700, a: 700, q: 0.8, dura: 0.07, vol: 0.55 }),
+];
+const PESADO: readonly Capa[] = [
+  T({ de: 165, a: 38, dura: 0.26, vol: 0.85 }),
+  T({ tipo: 'triangle', de: 95, a: 45, dura: 0.18, vol: 0.4 }),
+  R({ filtro: 'lowpass', de: 3800, a: 420, dura: 0.15, vol: 0.8 }),
+  R({ filtro: 'highpass', de: 2600, dura: 0.035, vol: 0.35 }),
+];
+const CRUJIDO: readonly Capa[] = [0, 0.022, 0.05].map((en, i) =>
+  R({ filtro: 'bandpass', de: 2400 - i * 500, q: 5, dura: 0.03, vol: 0.55, en }),
+);
+const CAIDA: readonly Capa[] = [
+  T({ de: 95, a: 34, dura: 0.24, vol: 0.7 }),
+  R({ filtro: 'lowpass', de: 900, a: 180, dura: 0.2, vol: 0.55 }),
+];
+const VIDRIO: readonly Capa[] = [
+  R({ filtro: 'highpass', de: 4200, dura: 0.16, vol: 0.4 }),
+  ...[2900, 3700, 4600, 5400].map((de, i) => T({ de, dura: 0.12, vol: 0.07, en: i * 0.028 })),
+];
+const AIRE = (vol: number, dura: number): Capa =>
+  R({ filtro: 'bandpass', de: 500, a: 1900, q: 1.2, dura, vol });
+
+/** Silbido del golpe al aire; lo dispara la escena cuando arranca un ataque. */
+export function sonarAire(slot: AttackSlot): void {
+  sonar([PESADOS.includes(slot) ? AIRE(0.26, 0.2) : AIRE(0.14, 0.11)], 0.14);
 }
 
 export function sonarEvento(ev: EngineEvent): void {
   switch (ev.type) {
     case 'hit':
-      tono(180, 0.12, 'square', 0.15, 60);
+      if (ev.quality === 'whiff') break;
+      if (!PESADOS.includes(ev.slot)) sonar(LIVIANO, 0.12);
+      else sonar(ev.quality === 'counter' ? [...PESADO, ...CRUJIDO] : PESADO, 0.08);
       break;
     case 'block':
-      tono(900, 0.06, 'triangle', 0.08, 500);
+      sonar([
+        T({ tipo: 'triangle', de: 330, a: 190, dura: 0.07, vol: 0.3 }),
+        R({ filtro: 'bandpass', de: 900, q: 1.4, dura: 0.06, vol: 0.4 }),
+      ]);
       break;
     case 'guard_break':
-      tono(300, 0.3, 'sawtooth', 0.12, 80);
+      sonar([...PESADO, ...VIDRIO]);
       break;
     case 'ko':
-      tono(120, 0.7, 'sawtooth', 0.18, 40);
+      sonar([
+        ...PESADO,
+        ...CRUJIDO,
+        T({ de: 70, a: 26, dura: 1.1, vol: 0.8 }),
+        ...CAIDA.map((c) => ({ ...c, en: 0.95 })),
+      ]);
       break;
     case 'special':
-      tono(220, 0.25, 'sawtooth', 0.12, 660);
+      sonar([AIRE(0.32, 0.3), T({ tipo: 'sawtooth', de: 110, a: 260, dura: 0.22, vol: 0.12 })]);
       break;
     case 'throw':
     case 'prop_hit':
-      tono(140, 0.2, 'square', 0.16, 50);
+      sonar([...PESADO, ...CRUJIDO]);
       break;
     case 'throw_tech':
-      tono(600, 0.12, 'triangle', 0.1, 1200);
+      sonar([T({ tipo: 'triangle', de: 600, a: 1200, dura: 0.12, vol: 0.2 })]);
       break;
     case 'prop_pickup':
+      sonar([T({ tipo: 'triangle', de: 260, a: 420, dura: 0.07, vol: 0.18 })]);
+      break;
     case 'prop_throw':
-      tono(400, 0.08, 'triangle', 0.07, 250);
+      sonar([AIRE(0.3, 0.24)]);
       break;
     case 'xray_start':
-      tono(80, 0.5, 'sine', 0.25, 400);
+      sonar([
+        T({ de: 60, a: 440, dura: 0.6, vol: 0.4 }),
+        R({ filtro: 'bandpass', de: 300, a: 5200, q: 2, dura: 0.6, vol: 0.32 }),
+        T({ de: 130, a: 30, dura: 0.5, vol: 0.8, en: 0.58 }),
+      ]);
       break;
     case 'xray_denied':
-      tono(300, 0.12, 'square', 0.06, 200);
+      sonar([T({ tipo: 'square', de: 200, a: 130, dura: 0.14, vol: 0.12 })]);
       break;
     case 'xray_whiff':
-      tono(700, 0.3, 'triangle', 0.08, 200);
+      sonar([AIRE(0.35, 0.34)]);
       break;
-    // Botella que se rompe contra el piso: vidrio agudo y un chapoteo.
+    // Botella que se rompe contra el piso: vidrio y un chapoteo.
     case 'hazard_spawn':
-      tono(2400, 0.09, 'triangle', 0.07, 1500);
-      tono(3100, 0.07, 'square', 0.03, 2000);
-      tono(160, 0.18, 'sine', 0.1, 70);
+      sonar([...VIDRIO, R({ filtro: 'lowpass', de: 1500, a: 300, dura: 0.24, vol: 0.4 })]);
       break;
-    // Resbalón en la cerveza: un silbido que sube y un golpe seco al caer.
+    // Resbalón en la cerveza: un silbido que sube y el golpe seco al caer.
     case 'slip':
-      tono(260, 0.22, 'sine', 0.12, 1100);
-      tono(110, 0.25, 'square', 0.12, 45);
+      sonar([
+        T({ de: 260, a: 1100, dura: 0.24, vol: 0.25 }),
+        ...CAIDA.map((c) => ({ ...c, en: 0.3 })),
+      ]);
       break;
     default:
       break;
@@ -96,53 +140,44 @@ export function sonarEvento(ev: EngineEvent): void {
  * Efectos con nombre para los guiones de cinemática (`PasoGuion.sonido`). Los nombres que no
  * están acá no suenan: así una ficha puede pedir un sonido antes de que exista.
  */
+const EFECTOS: Readonly<Record<string, readonly Capa[]>> = {
+  puf: [R({ filtro: 'bandpass', de: 700, a: 2400, q: 0.8, dura: 0.2, vol: 0.35 })],
+  // Tres tragos.
+  glu: [0, 0.33, 0.66].map((en) => T({ de: 170, a: 330, dura: 0.15, vol: 0.4, en })),
+  campanita: [
+    T({ de: 1320, dura: 0.4, vol: 0.16 }),
+    T({ de: 1760, dura: 0.55, vol: 0.14, en: 0.12 }),
+  ],
+  golpe: PESADO,
+  agarre: [
+    T({ tipo: 'triangle', de: 200, a: 110, dura: 0.12, vol: 0.35 }),
+    R({ filtro: 'bandpass', de: 800, q: 1, dura: 0.08, vol: 0.35 }),
+  ],
+  pinita: LIVIANO,
+  // Crujido del rayos X.
+  hueso: [...PESADO, ...CRUJIDO, T({ de: 60, a: 28, dura: 0.6, vol: 0.6 })],
+  madera: [
+    ...PESADO,
+    ...[0.03, 0.07, 0.12, 0.18].map((en, i) =>
+      R({ filtro: 'bandpass', de: 1300 - i * 180, q: 3, dura: 0.06, vol: 0.6, en }),
+    ),
+  ],
+  crunch: [
+    ...LIVIANO,
+    ...[0, 0.03, 0.055, 0.09, 0.13, 0.17].map((en, i) =>
+      R({ filtro: 'highpass', de: 3000 + (i % 3) * 900, dura: 0.035, vol: 0.4, en }),
+    ),
+  ],
+  anuncio: [
+    T({ tipo: 'sawtooth', de: 165, dura: 0.2, vol: 0.12 }),
+    T({ tipo: 'sawtooth', de: 247, dura: 0.5, vol: 0.12, en: 0.18 }),
+    T({ de: 82, a: 55, dura: 0.5, vol: 0.5, en: 0.18 }),
+  ],
+};
+
 export function sonarEfecto(id: string): void {
-  switch (id) {
-    case 'puf':
-      tono(500, 0.15, 'triangle', 0.08, 1400);
-      break;
-    case 'glu':
-      // Tres tragos.
-      [0, 1, 2].forEach((i) => setTimeout(() => tono(220, 0.18, 'sine', 0.14, 110), i * 330));
-      break;
-    case 'campanita':
-      tono(1320, 0.35, 'sine', 0.08);
-      setTimeout(() => tono(1760, 0.45, 'sine', 0.07), 120);
-      break;
-    case 'golpe':
-      tono(140, 0.25, 'square', 0.18, 45);
-      break;
-    case 'agarre':
-      tono(200, 0.12, 'triangle', 0.1, 120);
-      break;
-    case 'pinita':
-      tono(220, 0.06, 'square', 0.07, 90);
-      break;
-    case 'hueso':
-      // Crujido del rayos X.
-      tono(90, 0.4, 'sawtooth', 0.2, 40);
-      tono(1200, 0.08, 'square', 0.06, 300);
-      break;
-    case 'madera':
-      tono(160, 0.3, 'square', 0.2, 50);
-      [0, 1, 2].forEach((i) =>
-        setTimeout(() => tono(400 + i * 90, 0.06, 'triangle', 0.08), 60 + i * 50),
-      );
-      tono(90, 0.4, 'sawtooth', 0.15, 40);
-      break;
-    case 'crunch':
-      [0, 1, 2, 3].forEach((i) =>
-        setTimeout(() => tono(900 - i * 120, 0.05, 'square', 0.07, 300), i * 35),
-      );
-      tono(90, 0.4, 'sawtooth', 0.15, 40);
-      break;
-    case 'anuncio':
-      tono(440, 0.18, 'square', 0.1);
-      setTimeout(() => tono(660, 0.35, 'square', 0.1), 180);
-      break;
-    default:
-      break;
-  }
+  const capas = EFECTOS[id];
+  if (capas) sonar(capas);
 }
 
 /** El locutor: una fanfarria corta y, si el navegador tiene voz sintetizada, lo dice. */
@@ -155,6 +190,7 @@ export function anunciar(texto: string): void {
     frase.lang = 'es-AR';
     frase.rate = 0.95;
     frase.pitch = 0.7;
+    frase.volume = volumenes().efectos;
     voz.cancel();
     voz.speak(frase);
   } catch {

@@ -49,6 +49,15 @@ En el menú elegís la dificultad de la CPU (Fácil, Normal, Difícil) o el **mo
 - **Victoria**: el ganador actúa su escena (se puede saltar con Enter o Espacio). Al terminar:
   **Revancha** (misma pelea, sin la intro) o **Elegir personaje**.
 
+## Gráficos, impacto y sonido
+
+- **Calidad automática** (`src/scenes/calidad.ts`): si el equipo no llega a ~45 fps, baja la resolución y
+  después apaga los efectos.
+- **Pausa de impacto** (`src/ui/impacto.ts`): al conectar, la pelea se frena unos ticks (2 a 4 al bloquear,
+  4 el liviano, 8 el fuerte, 18 el K.O.). Es de la partida, no del motor, que sigue determinístico.
+- **Balance** (`src/ui/balance.test.ts`): CPU contra CPU con semillas fijas; avisa si alguien queda sin chances.
+- **Sonido** (`src/audio/`): efectos y música por código. El volumen se cambia en el menú y en la pausa.
+
 ## Más
 
 - [Cómo agregar un personaje](docs/PERSONAJE.md)

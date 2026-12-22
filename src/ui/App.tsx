@@ -8,6 +8,7 @@ import { PanelMovimientos } from './PanelMovimientos';
 import { Intro, Menu, Pausa, Seleccion } from './Pantallas';
 import { Victoria } from './Victoria';
 import { useGameStore } from './store';
+import { useMusica } from './useMusica';
 import { usePelea } from './usePelea';
 import './app.css';
 
@@ -44,6 +45,7 @@ function Pelea({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
 }
 
 export function App() {
+  useMusica();
   const flujo = useGameStore((s) => s.flujo);
   const p1 = flujo.p1 ? obtenerPersonaje(flujo.p1) : undefined;
   const p2 = flujo.p2 ? obtenerPersonaje(flujo.p2) : undefined;

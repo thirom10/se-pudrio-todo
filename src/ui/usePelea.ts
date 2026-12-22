@@ -10,7 +10,7 @@ import type { EngineEvent, InputSource } from '../engine/types';
 import type { Ficha } from '../characters/ficha';
 import { fichaAFighter } from '../characters/ficha';
 import type { FichaEscenario } from '../stages/fichaEscenario';
-import { sonarEvento } from '../audio/blips';
+import { sonarAire, sonarEvento } from '../audio/blips';
 import type { Dificultad, Modo } from './flujo';
 import { avanzar } from './loop';
 import { crearPartida, tickPartida } from './partida';
@@ -57,6 +57,7 @@ export function usePelea(
       acumulado = avance.acumulado;
       if (avance.ticks === 0) return;
       const nuevos: EngineEvent[] = [];
+      const pegaba = [partida.match.p1.attackSlot, partida.match.p2.attackSlot];
       for (let i = 0; i < avance.ticks; i++) {
         // En la pausa del golpe no se leen controles: lo que se apriete queda para el próximo tick.
         partida = partida.pausa
@@ -65,6 +66,11 @@ export function usePelea(
         nuevos.push(...partida.eventos);
       }
       nuevos.forEach(sonarEvento);
+      // Silbido de cada ataque que arranca (los especiales ya tienen su sonido).
+      [partida.match.p1, partida.match.p2].forEach((f, i) => {
+        if (f.attackSlot && f.attackSlot !== 'special' && f.attackSlot !== pegaba[i])
+          sonarAire(f.attackSlot);
+      });
       store().publicar(partida, nuevos);
       if (partida.terminada && !avisado) {
         avisado = true;

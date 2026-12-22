@@ -9,6 +9,7 @@ import { PanelMovimientos } from './PanelMovimientos';
 import { NOMBRE_MUNECO } from './practica';
 import { armarGuion, lineaEn } from './intro';
 import { useGameStore } from './store';
+import { Volumen } from './Volumen';
 
 export function Menu() {
   const despachar = useGameStore((s) => s.despachar);
@@ -36,6 +37,7 @@ export function Menu() {
       <button className="secundario" onClick={() => despachar({ tipo: 'practicar' })}>
         Práctica
       </button>
+      <Volumen />
       <h2>Controles</h2>
       <Ayuda />
     </div>
@@ -144,6 +146,7 @@ export function Pausa({ ficha }: { ficha: Ficha }) {
       <button className="secundario" onClick={() => despachar({ tipo: 'volver' })}>
         Volver al menú
       </button>
+      <Volumen />
       <PanelMovimientos ficha={ficha} />
       <Ayuda />
     </div>
