@@ -1,5 +1,6 @@
 /** Encuadres de cámara puros (posición y punto al que mira). */
 import type { MatchState } from '../engine/types';
+import { vueloKO } from '../ui/impacto';
 
 export type V3 = [number, number, number];
 export interface Encuadre {
@@ -38,6 +39,15 @@ export function encuadrePelea(m: MatchState): Encuadre {
   const tan = Math.tan(((FOV_PELEA / 2) * Math.PI) / 180);
   const zVertical = (Math.max(arriba - miraY, miraY + MARGEN) * 1.12) / tan;
   const z = Math.max(3.4, separacion * 0.95 + 1.2, alto > 0 ? zVertical : 0);
+  // K.O.: se acerca y baja para mirar al que quedó en el piso.
+  if (m.phase !== 'fighting' && (m.p1.health <= 0 || m.p2.health <= 0)) {
+    // Los dos en cuadro contando el vuelo del que cayó y que queda acostado.
+    const x1 = m.p1.x + vueloKO(m, 1, 9).dx;
+    const x2 = m.p2.x + vueloKO(m, 2, 9).dx;
+    const x = acotar((x1 + x2) / 2, -3.2, 3.2);
+    const lejos = Math.max(3.6, (Math.abs(x1 - x2) + 3.4) * 0.95);
+    return { pos: [x, 1.15, lejos], mira: [x, 0.95, 0], k: 2.6 };
+  }
   const enAire = m.p1.airborne || m.p2.airborne;
   return {
     pos: [medio, miraY + 0.45, z],

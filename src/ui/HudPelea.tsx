@@ -58,13 +58,21 @@ function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
         </span>
       </div>
       <div className="vida">
-        <div className="vida-relleno" style={{ width: `${vida}%` }} />
+        <div className="vida-rastro" style={{ width: `${vida}%` }} />
+        <div
+          className={`vida-relleno ${vida <= 25 ? 'critica' : ''}`}
+          style={{ width: `${vida}%` }}
+        />
       </div>
       <div className={`xray ${barra >= 100 ? 'llena' : ''}`}>
         <div className="xray-relleno" style={{ width: `${barra}%` }} />
         <span>{barra >= 100 ? 'X-RAY LISTO (K + I)' : 'X-RAY'}</span>
       </div>
-      {combo > 1 && <div className="combo">{combo} GOLPES</div>}
+      {combo > 1 && (
+        <div key={combo} className="combo">
+          <b>{combo}</b> GOLPES
+        </div>
+      )}
     </div>
   );
 }

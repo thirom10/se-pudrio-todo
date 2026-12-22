@@ -377,7 +377,7 @@ export function Oficina({ ficha, escritoriosEnPie, produccionCaida }: PropsOfici
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0.1]} receiveShadow>
         <planeGeometry args={[17, 3.3]} />
-        <meshStandardMaterial map={tex.madera} roughness={0.34} envMapIntensity={1.1} />
+        <meshStandardMaterial map={tex.madera} roughness={0.42} envMapIntensity={1.1} />
       </mesh>
       {[-1.55, 1.75].map((z) => (
         <mesh key={z} position={[0, 0.008, z]}>

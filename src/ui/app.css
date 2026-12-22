@@ -197,15 +197,34 @@ kbd {
   padding: 0 0.3rem;
 }
 
-.lado-2 .vida-relleno,
 .lado-2 .xray-relleno {
   margin-left: auto;
 }
 
+.vida-relleno,
+.vida-rastro {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+.lado-2 .vida-relleno,
+.lado-2 .vida-rastro {
+  inset: 0 0 0 auto;
+}
+
 .vida-relleno {
-  height: 100%;
-  background: linear-gradient(#ffe066, #f0a500);
-  transition: width 0.15s;
+  background: linear-gradient(#fff3a8, #ffc83a 45%, #ef9a00);
+  transition: width 0.06s;
+}
+
+.vida-relleno.critica {
+  background: linear-gradient(#ffb3a0, #ff4d2e 45%, #c81e1e);
+}
+
+/* Lo que se acaba de perder: queda en blanco un instante y después baja. */
+.vida-rastro {
+  background: #ffe9e0;
+  transition: width 0.45s ease-in 0.4s;
 }
 
 .xray-relleno {
@@ -223,6 +242,12 @@ kbd {
   font-size: 1.4rem;
   color: #ffd166;
   text-shadow: 0 2px 0 #000;
+  animation: aparece 0.14s ease-out;
+}
+
+.combo b {
+  font-size: 2.6rem;
+  line-height: 1;
 }
 
 .reloj {

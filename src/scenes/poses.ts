@@ -5,6 +5,7 @@
  */
 import type { Ficha } from '../characters/ficha';
 import type { FighterSnapshot } from '../engine/types';
+import type { Zona } from '../ui/impacto';
 
 export const ARTICULACIONES = [
   'lS',
@@ -26,6 +27,8 @@ export type Gesto = 'furia' | 'dolor' | 'feliz';
 export interface Pose extends Partial<Record<Articulacion, Rot>> {
   /** Desplazamiento de la cadera (agacharse). */
   hy?: number;
+  /** Cuánto se tira el cuerpo hacia adelante (m); solo visual, no mueve la caja. */
+  av?: number;
   /** Acostado en el piso. */
   lie?: boolean;
   /** Boca abierta. */
@@ -108,6 +111,20 @@ const RAPIDAS: readonly string[] = [
 export function rapidezDeGuion(nombre: string): number {
   if (nombre === 'ko') return 7;
   return RAPIDAS.includes(nombre) ? 42 : 10;
+}
+
+/** Pose intermedia entre `a` (k = 0) y `b` (k = 1). */
+export function mezclar(a: Pose, b: Pose, k: number): Pose {
+  if (k <= 0) return a;
+  if (k >= 1) return b;
+  const n = (x = 0, y = 0) => x + (y - x) * k;
+  const out: Pose = { ...(k < 0.5 ? a : b), hy: n(a.hy, b.hy), av: n(a.av, b.av) };
+  for (const j of ARTICULACIONES) {
+    const p = a[j];
+    const q = b[j];
+    if (p || q) out[j] = [n(p?.[0], q?.[0]), n(p?.[1], q?.[1]), n(p?.[2], q?.[2])];
+  }
+  return out;
 }
 
 const GUARD: Pose = { lS: [-1.1, 0, 0.3], lE: [-1.9], rS: [-1, 0, -0.3], rE: [-2] };
@@ -232,26 +249,84 @@ function poseAtaque(s: FighterSnapshot, ficha: Ficha | undefined): Pose {
   const wind = s.attackTick < frames.startup;
   const act = !wind && s.attackTick < frames.startup + frames.active + 4;
   const P: Pose = { ...GUARD, ...STANCE, hy: -0.06, torso: [0.1] };
+  const pose = articularAtaque(s, ficha, wind, act, P);
+  // La botella ya trae su propio final de movimiento.
+  if (wind || act || s.specialId === 'botella') return pose;
+  // Recuperación: el golpe vuelve de a poco a la guardia en vez de cortarse.
+  const desde = frames.startup + frames.active + 4;
+  const largo = Math.max(1, frames.recovery - 6);
+  const r = Math.min(1, (s.attackTick - desde) / largo);
+  return mezclar(articularAtaque(s, ficha, false, true, P), pose, r * r * (3 - 2 * r));
+}
+
+function articularAtaque(
+  s: FighterSnapshot,
+  ficha: Ficha | undefined,
+  wind: boolean,
+  act: boolean,
+  P: Pose,
+): Pose {
+  const slot = s.attackSlot;
   // Especial extra en curso (el motor manda `specialId`); sin él, lo de siempre por ranura.
   if (s.specialId === 'botella') return poseBotella(wind, act, P);
   switch (slot) {
     case 'punch_light':
       return wind
-        ? { ...P, rS: [-1.25, 0, -0.15], rE: [-1.7], torso: [0.1, -0.2] }
+        ? { ...P, rS: [-0.95, 0, -0.35], rE: [-2.1], torso: [0.08, -0.35], av: -0.04 }
         : act
-          ? { ...P, rS: [-1.58, 0, 0.04], rE: [-0.05], torso: [0.15, 0.45] }
+          ? {
+              ...P,
+              rS: [-1.62, 0, 0.1],
+              rE: [-0.02],
+              torso: [0.18, 0.62],
+              head: [-0.05, -0.3],
+              av: 0.1,
+            }
           : P;
     case 'punch_heavy':
       return wind
-        ? { ...P, lS: [-0.9, 0, 1], lE: [-1.3], torso: [0.1, 0.5] }
+        ? {
+            ...P,
+            lS: [-0.35, 0, 0.9],
+            lE: [-2.1],
+            torso: [-0.05, 0.75],
+            head: [0, -0.45],
+            rH: [0.42, 0, -0.08],
+            rK: [0.55],
+            hy: -0.13,
+            av: -0.1,
+          }
         : act
-          ? { ...P, lS: [-1.58, 0, -0.04], lE: [-0.05], torso: [0.15, -0.6], hy: -0.1 }
+          ? {
+              ...P,
+              lS: [-1.66, 0, -0.2],
+              lE: [-0.02],
+              rS: [-0.7, 0, -0.4],
+              torso: [0.3, -0.9],
+              head: [-0.15, 0.5],
+              lH: [-0.75, 0, 0.06],
+              lK: [0.6],
+              rH: [0.62, 0, -0.06],
+              rK: [0.15],
+              hy: -0.14,
+              av: 0.2,
+            }
           : P;
     case 'kick_light':
       return wind
-        ? { ...P, rH: [-0.9], rK: [1.4], lK: [0.25], torso: [-0.1] }
+        ? { ...P, rH: [-1.05], rK: [1.75], lK: [0.35], torso: [0.05, -0.25], av: -0.03 }
         : act
-          ? { ...P, rH: [-1.55], rK: [0.05], lH: [0.15], lK: [0.15], torso: [-0.32] }
+          ? {
+              ...P,
+              rH: [-1.6],
+              rK: [0.02],
+              lH: [0.2],
+              lK: [0.12],
+              torso: [-0.36, 0.3],
+              rS: [0.3, 0, -0.5],
+              rE: [-0.7],
+              av: 0.12,
+            }
           : P;
     case 'special':
       if (ficha?.especial.pose === 'embestida') return poseEmbestida(wind, act, P);
@@ -264,15 +339,49 @@ function poseAtaque(s: FighterSnapshot, ficha: Ficha | undefined): Pose {
           : P;
     case 'kick_heavy':
       return wind
-        ? { ...P, rH: [-1.1], rK: [1.6], torso: [-0.15] }
+        ? {
+            ...P,
+            rH: [0.35, 0, -0.1],
+            rK: [1.5],
+            lK: [0.5],
+            torso: [0.22, -0.6],
+            head: [-0.1, 0.4],
+            hy: -0.12,
+            av: -0.08,
+          }
         : act
-          ? { ...P, rH: [-2.1, 0, -0.1], rK: [0], lH: [0.2], lK: [0.1], torso: [-0.5], head: [0.3] }
+          ? {
+              ...P,
+              rH: [-2.15, 0, -0.1],
+              rK: [0],
+              lH: [0.25],
+              lK: [0.08],
+              torso: [-0.55, 0.45],
+              head: [0.35, -0.3],
+              lS: [-0.5, 0, 0.9],
+              rS: [0.5, 0, -0.6],
+              rE: [-0.4],
+              hy: 0.02,
+              av: 0.16,
+            }
           : P;
     case 'crouch_punch':
       return wind
-        ? { ...GUARD, ...CROUCH, rS: [-0.3, 0, -0.25], rE: [-0.5] }
+        ? { ...GUARD, ...CROUCH, rS: [0.25, 0, -0.25], rE: [-1.1], torso: [0.4, -0.5] }
         : act
-          ? { ...P, rS: [-2.75, 0, -0.1], rE: [-0.5], torso: [-0.2, 0.45], hy: 0.03 }
+          ? {
+              ...P,
+              rS: [-2.8, 0, -0.05],
+              rE: [-0.55],
+              torso: [-0.28, 0.65],
+              head: [-0.3],
+              lH: [-0.1],
+              lK: [0.05],
+              rH: [0.1],
+              rK: [0.05],
+              hy: 0.05,
+              av: 0.12,
+            }
           : { ...GUARD, ...CROUCH };
     case 'crouch_kick': {
       const base: Pose = { ...GUARD, ...CROUCH, hy: -0.5, torso: [0.55] };
@@ -349,16 +458,99 @@ function levantarse(s: FighterSnapshot): Pose {
 const SOSTIENE: Pose = { lS: [-2.8, 0, 0.2], lE: [-0.4], rS: [-2.8, 0, -0.2], rE: [-0.4] };
 
 /** Pose de pelea a partir del snapshot del motor. `t` en segundos, para el balanceo. */
-export function poseDe(s: FighterSnapshot, ficha: Ficha | undefined, t: number): Pose {
+export function poseDe(
+  s: FighterSnapshot,
+  ficha: Ficha | undefined,
+  t: number,
+  zona: Zona = 'alta',
+): Pose {
   if (s.grabbed) return { ...AGARRADO, gesto: 'dolor' };
   const golpeado = s.state === 'hit' || s.state === 'knockdown' || s.state === 'ko';
-  const pose: Pose = { ...poseBase(s, ficha, t), gesto: golpeado ? 'dolor' : 'furia' };
+  const pose: Pose = { ...poseBase(s, ficha, t, zona), gesto: golpeado ? 'dolor' : 'furia' };
   if (s.heldProp && (s.state === 'idle' || s.state === 'walk' || s.state === 'crouch'))
     return { ...pose, ...SOSTIENE };
   return pose;
 }
 
-function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number): Pose {
+const PIERNAS_GOLPEADO: Pose = {
+  lH: [-0.1, 0, 0.05],
+  rH: [0.35, 0, -0.05],
+  rK: [0.5],
+  hy: -0.05,
+};
+/** Reacción según dónde pegó: la cabeza gira, se dobla del estómago, vuela para atrás... */
+const REACCIONES: Readonly<Record<Zona, Pose>> = {
+  alta: {
+    ...PIERNAS_GOLPEADO,
+    lS: [-0.4, 0, 0.8],
+    lE: [-0.6],
+    rS: [-0.4, 0, -0.8],
+    rE: [-0.6],
+    torso: [-0.42, 0.35],
+    head: [-0.5, 0.65],
+    av: -0.12,
+  },
+  media: {
+    ...PIERNAS_GOLPEADO,
+    lS: [-0.75, 0, 0.1],
+    lE: [-1.7],
+    rS: [-0.75, 0, -0.1],
+    rE: [-1.7],
+    torso: [0.75],
+    head: [0.35],
+    lK: [0.45],
+    hy: -0.12,
+    av: -0.18,
+  },
+  gancho: {
+    ...PIERNAS_GOLPEADO,
+    lS: [-0.7, 0, 1.2],
+    lE: [-0.3],
+    rS: [-0.7, 0, -1.2],
+    rE: [-0.3],
+    torso: [-0.62],
+    head: [-0.8],
+    hy: 0.02,
+    av: -0.08,
+  },
+  baja: {
+    lS: [-1.2, 0, 0.7],
+    lE: [-0.5],
+    rS: [-1.2, 0, -0.7],
+    rE: [-0.5],
+    torso: [0.5],
+    head: [-0.2],
+    lH: [-0.7],
+    lK: [1.1],
+    rH: [0.5],
+    rK: [0.8],
+    hy: -0.14,
+  },
+};
+
+/** Guardia en movimiento: el rápido va a los saltitos, el pesado se hamaca. */
+function guardia(ficha: Ficha | undefined, t: number): Pose {
+  const v = ficha?.stats.velocidad ?? 6;
+  const paso = t * (3.2 + v * 0.32);
+  const salto = Math.abs(Math.sin(paso));
+  const vaiven = Math.sin(paso * 0.5);
+  return {
+    lS: [-1.1 + vaiven * 0.09, 0, 0.3],
+    lE: [-1.9 - salto * 0.08],
+    rS: [-1 - vaiven * 0.09, 0, -0.3],
+    rE: [-2 + salto * 0.08],
+    lH: [-0.35 - salto * 0.05, 0, 0.06],
+    lK: [0.35 + (1 - salto) * 0.14],
+    rH: [0.3 - salto * 0.05, 0, -0.06],
+    rK: [0.3 + (1 - salto) * 0.16],
+    torso: [0.1, vaiven * 0.1],
+    head: [-0.05, -vaiven * 0.08],
+    hy: -0.075 + salto * (0.006 + v * 0.0035),
+    av: vaiven * 0.025,
+  };
+}
+
+function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number, zona: Zona): Pose {
   switch (s.state) {
     case 'attack':
       return s.airborne ? { ...poseAtaque(s, ficha), lH: [-1], lK: [1.4] } : poseAtaque(s, ficha);
@@ -373,17 +565,9 @@ function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number): Pose
         ? { ...CROUCH, ...BLOCK, torso: [0.4], head: [0.1] }
         : { ...BLOCK, ...STANCE, lK: [0.6], rK: [0.6], hy: -0.14, torso: [0.25], head: [0.25] };
     case 'hit':
+      // Pega de lleno y se va recomponiendo a medida que se le pasa el aturdimiento.
       return {
-        lS: [-0.4, 0, 0.8],
-        lE: [-0.6],
-        rS: [-0.4, 0, -0.8],
-        rE: [-0.6],
-        torso: [-0.42],
-        head: [-0.45],
-        lH: [-0.1, 0, 0.05],
-        rH: [0.25, 0, -0.05],
-        rK: [0.4],
-        hy: -0.04,
+        ...mezclar({ ...GUARD, ...STANCE }, REACCIONES[zona], Math.min(1, 0.25 + s.hitstun / 9)),
         open: true,
       };
     case 'knockdown':
@@ -393,13 +577,7 @@ function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number): Pose
       return levantarse(s);
     case 'idle':
     default:
-      return {
-        ...GUARD,
-        ...STANCE,
-        torso: [0.08],
-        head: [-0.05],
-        hy: -0.06 + Math.sin(t * 5) * 0.015,
-      };
+      return guardia(ficha, t);
   }
 }
 
