@@ -21,6 +21,8 @@ export const ARTICULACIONES = [
 export type Articulacion = (typeof ARTICULACIONES)[number];
 export type Rot = readonly [number, number?, number?];
 
+export type Gesto = 'furia' | 'dolor' | 'feliz';
+
 export interface Pose extends Partial<Record<Articulacion, Rot>> {
   /** Desplazamiento de la cadera (agacharse). */
   hy?: number;
@@ -28,6 +30,8 @@ export interface Pose extends Partial<Record<Articulacion, Rot>> {
   lie?: boolean;
   /** Boca abierta. */
   open?: boolean;
+  /** Expresión de la cara (cejas y ojos). Sin nada, cara neutra. */
+  gesto?: Gesto;
   /** No apoya los pies en el piso (lo sostiene otro): ver `pies.ts`. */
   suelto?: boolean;
 }
@@ -346,8 +350,9 @@ const SOSTIENE: Pose = { lS: [-2.8, 0, 0.2], lE: [-0.4], rS: [-2.8, 0, -0.2], rE
 
 /** Pose de pelea a partir del snapshot del motor. `t` en segundos, para el balanceo. */
 export function poseDe(s: FighterSnapshot, ficha: Ficha | undefined, t: number): Pose {
-  if (s.grabbed) return AGARRADO;
-  const pose = poseBase(s, ficha, t);
+  if (s.grabbed) return { ...AGARRADO, gesto: 'dolor' };
+  const golpeado = s.state === 'hit' || s.state === 'knockdown' || s.state === 'ko';
+  const pose: Pose = { ...poseBase(s, ficha, t), gesto: golpeado ? 'dolor' : 'furia' };
   if (s.heldProp && (s.state === 'idle' || s.state === 'walk' || s.state === 'crouch'))
     return { ...pose, ...SOSTIENE };
   return pose;
@@ -398,8 +403,35 @@ function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number): Pose
   }
 }
 
-/** Poses de cinemática (intro y finales). */
+const GESTOS: Partial<Record<PoseEscena, Gesto>> = {
+  point: 'furia',
+  shout: 'furia',
+  win: 'feliz',
+  hug: 'feliz',
+  wave: 'feliz',
+  drink: 'feliz',
+  cheers: 'feliz',
+  ko: 'dolor',
+  agarrar: 'furia',
+  agarrar_carga: 'furia',
+  agarrar_pina: 'furia',
+  colgado: 'dolor',
+  tirar: 'furia',
+  aplastar: 'furia',
+  pina_der: 'furia',
+  pina_izq: 'furia',
+  aturdido: 'dolor',
+  sacudido: 'dolor',
+};
+
+/** Poses de cinemática (intro y finales), con la expresión que les toca. */
 export function poseEscena(p: PoseEscena, t: number): Pose {
+  const gesto = GESTOS[p];
+  const pose = articularEscena(p, t);
+  return gesto ? { ...pose, gesto } : pose;
+}
+
+function articularEscena(p: PoseEscena, t: number): Pose {
   const br = Math.sin(t * 3.5) * 0.012;
   switch (p) {
     case 'sit':

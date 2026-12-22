@@ -464,3 +464,15 @@ kbd {
   color: #7fe3ff;
   text-shadow: 0 0 12px #7fe3ff;
 }
+
+/* Menú y selección a la izquierda, con los personajes a la vista */
+@media (min-width: 900px) {
+  .panel.menu,
+  .panel.seleccion {
+    left: 4vw;
+    transform: translateY(-50%);
+    width: min(30rem, 42vw);
+    background: #0d0c12c9;
+    backdrop-filter: blur(6px);
+  }
+}

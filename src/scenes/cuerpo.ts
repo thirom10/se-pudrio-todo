@@ -17,6 +17,8 @@ export interface Cuerpo {
   panza?: boolean;
   aros?: boolean;
   capucha?: boolean;
+  /** Dibujo en el pecho (texto corto). */
+  estampa?: string;
 }
 
 const PROTOTIPO: Record<string, Cuerpo> = {
@@ -29,6 +31,7 @@ const PROTOTIPO: Record<string, Cuerpo> = {
     peinado: 'rodete',
     barba: true,
     panza: true,
+    estampa: '</>',
   },
   juan: {
     w: 0.36,
