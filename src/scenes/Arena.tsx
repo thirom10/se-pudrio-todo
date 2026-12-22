@@ -1,12 +1,15 @@
 /**
  * El Canvas 3D: una sola escena montada todo el tiempo que cambia de contenido según la pantalla.
  */
+import { useMemo } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { obtenerPersonaje, personajesJugables } from '../characters/registro';
 import { obtenerEscenario } from '../stages/registro';
+import { ropaAlternativa } from '../ui/flujo';
 import { useGameStore } from '../ui/store';
 import { EscenaIntro, EscenaMenu, EscenaPelea } from './Escenas';
 import { EscenaVictoria } from './EscenaVictoria';
+import { Posproceso } from './Posproceso';
 import { FOV_PELEA } from './encuadres';
 
 const ESCENARIO = 'oficina';
@@ -16,7 +19,12 @@ export function Arena() {
   const escenario = obtenerEscenario(ESCENARIO);
   if (!escenario) throw new Error(`Falta el escenario «${ESCENARIO}»`);
   const p1 = flujo.p1 ? obtenerPersonaje(flujo.p1) : undefined;
-  const p2 = flujo.p2 ? obtenerPersonaje(flujo.p2) : undefined;
+  const elegido2 = flujo.p2 ? obtenerPersonaje(flujo.p2) : undefined;
+  // Mismo personaje para los dos: el segundo sale con otra ropa.
+  const p2 = useMemo(
+    () => (elegido2 && flujo.p1 === flujo.p2 ? ropaAlternativa(elegido2) : elegido2),
+    [elegido2, flujo.p1, flujo.p2],
+  );
 
   let contenido;
   if (flujo.pantalla === 'intro' && p1 && p2) {
@@ -38,8 +46,13 @@ export function Arena() {
   }
 
   return (
-    <Canvas shadows camera={{ position: [0, 1.65, 6], fov: FOV_PELEA }} className="arena">
+    <Canvas
+      shadows="percentage"
+      camera={{ position: [0, 1.65, 6], fov: FOV_PELEA, near: 0.05, far: 40 }}
+      className="arena"
+    >
       {contenido}
+      <Posproceso />
     </Canvas>
   );
 }

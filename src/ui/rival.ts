@@ -1,17 +1,37 @@
 /**
- * El rival de la CPU, detrás de un único módulo: usa la IA del motor (`src/engine/ai.ts`).
+ * El rival de la CPU, detrás de un único módulo: usa la IA del motor (`src/engine/ai.ts`) y le
+ * cuenta, a partir de la ficha, qué especiales tiene el personaje y desde dónde conviene usarlos.
  */
+import type { Ficha } from '../characters/ficha';
+import { ataqueDelEspecial } from '../characters/ficha';
 import { createAi } from '../engine/ai';
+import type { AiOptions, AiSpecial } from '../engine/ai';
 import type { InputSource } from '../engine/types';
 
 import type { Dificultad } from './flujo';
 
 export type { Dificultad };
 
+/** Lo que la IA necesita saber del personaje que maneja. */
+export function estiloDe(ficha: Ficha): Pick<AiOptions, 'specials' | 'speed'> {
+  const specials: AiSpecial[] = [];
+  if (ficha.especial.entrada) {
+    // Alcance: lo que avanza mientras sale más el largo de la hitbox.
+    const a = ataqueDelEspecial(ficha);
+    const avance = (a.advance ?? 0) * (a.frames.startup + a.frames.active);
+    const largo = Math.max(...a.hitboxes.map((h) => h.box.x + h.box.w));
+    specials.push({ input: ficha.especial.entrada, from: 1.15, to: largo + avance * 0.7 });
+  }
+  for (const e of ficha.especiales ?? [])
+    if (e.proyectil) specials.push({ input: e.entrada, from: 2.2, to: 4.4 });
+  return { specials, speed: ficha.stats.velocidad };
+}
+
 /** Crea el rival. Sin semilla, cada pelea es distinta; con semilla, se repite igual. */
 export function crearRival(
   dificultad: Dificultad = 'normal',
   semilla: number = Math.floor(Math.random() * 0x7fffffff),
+  ficha?: Ficha,
 ): InputSource {
-  return createAi({ seed: semilla, difficulty: dificultad });
+  return createAi({ seed: semilla, difficulty: dificultad, ...(ficha ? estiloDe(ficha) : {}) });
 }

@@ -7,6 +7,8 @@
  */
 import { step } from '../engine/match';
 import type { EngineEvent, InputFrame, MatchState } from '../engine/types';
+import { leerImpacto } from './impacto';
+import type { Impacto } from './impacto';
 
 export const ESPERA_ROUND = 75;
 export const DURACION_PELEEN = 45;
@@ -24,6 +26,12 @@ export interface Partida {
   terminada: boolean;
   /** Eventos del último tick avanzado. */
   eventos: readonly EngineEvent[];
+  /** Ticks que quedan de la pausa del golpe: la pelea se frena un instante al conectar. */
+  pausa?: number;
+  /** Último golpe que recibió cada uno (p1, p2), para la reacción y los efectos. */
+  impactos?: readonly [Impacto | null, Impacto | null];
+  /** El golpe que está frenando la pelea ahora. */
+  impacto?: Impacto | null;
   /** Práctica: sin carteles ni espera entre rounds. */
   practica?: boolean;
 }
@@ -66,6 +74,7 @@ export function tickPartida(p: Partida, in1: InputFrame, in2: InputFrame): Parti
     }
     return { ...p, espera, eventos: [] };
   }
+  if (p.pausa) return { ...p, pausa: p.pausa - 1, eventos: [] };
   if (p.final >= 0) {
     const final = p.final - 1;
     return { ...p, final, terminada: final <= 0, eventos: [] };
@@ -92,8 +101,13 @@ export function tickPartida(p: Partida, in1: InputFrame, in2: InputFrame): Parti
     cartel = null;
     espera = 0;
   }
+  const { impacto, pausa } = leerImpacto(match.events);
+  const antes = p.impactos ?? [null, null];
   return {
     match,
+    pausa,
+    impacto: impacto ?? p.impacto ?? null,
+    impactos: impacto ? (impacto.blanco === 1 ? [impacto, antes[1]] : [antes[0], impacto]) : antes,
     espera,
     cartel,
     cartelTicks,

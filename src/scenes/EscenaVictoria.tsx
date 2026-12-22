@@ -8,6 +8,7 @@ import { obtenerPersonaje } from '../characters/registro';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import { useGameStore } from '../ui/store';
 import { faseVictoria } from '../ui/faseVictoria';
+import { vueloKO } from '../ui/impacto';
 import { ReproductorGuion } from './guion/ReproductorGuion';
 import type { OrigenGuion } from './guion/ReproductorGuion';
 import type { InicioGuion } from './guion/evaluar';
@@ -40,7 +41,8 @@ export function EscenaVictoria({
     const a = ganador === 2 ? m?.p2 : m?.p1;
     const b = ganador === 2 ? m?.p1 : m?.p2;
     const xa = a?.x ?? -0.8;
-    const xb = b?.x ?? 0.8;
+    // El que perdió por K.O. está donde lo dejó el vuelo.
+    const xb = (b?.x ?? 0.8) + (m && ganador ? vueloKO(m, ganador === 1 ? 2 : 1, 9).dx : 0);
     const lado: 1 | -1 = xb === xa ? ((a?.facing ?? 1) >= 0 ? 1 : -1) : xb > xa ? 1 : -1;
     const distancia = Math.min(3, Math.max(1.1, Math.abs(xb - xa)));
     const o: OrigenGuion = { x: xa, lado };

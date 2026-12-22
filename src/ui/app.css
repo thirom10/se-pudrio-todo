@@ -197,15 +197,34 @@ kbd {
   padding: 0 0.3rem;
 }
 
-.lado-2 .vida-relleno,
 .lado-2 .xray-relleno {
   margin-left: auto;
 }
 
+.vida-relleno,
+.vida-rastro {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+.lado-2 .vida-relleno,
+.lado-2 .vida-rastro {
+  inset: 0 0 0 auto;
+}
+
 .vida-relleno {
-  height: 100%;
-  background: linear-gradient(#ffe066, #f0a500);
-  transition: width 0.15s;
+  background: linear-gradient(#fff3a8, #ffc83a 45%, #ef9a00);
+  transition: width 0.06s;
+}
+
+.vida-relleno.critica {
+  background: linear-gradient(#ffb3a0, #ff4d2e 45%, #c81e1e);
+}
+
+/* Lo que se acaba de perder: queda en blanco un instante y después baja. */
+.vida-rastro {
+  background: #ffe9e0;
+  transition: width 0.45s ease-in 0.4s;
 }
 
 .xray-relleno {
@@ -223,6 +242,12 @@ kbd {
   font-size: 1.4rem;
   color: #ffd166;
   text-shadow: 0 2px 0 #000;
+  animation: aparece 0.14s ease-out;
+}
+
+.combo b {
+  font-size: 2.6rem;
+  line-height: 1;
 }
 
 .reloj {
@@ -463,4 +488,199 @@ kbd {
 .reloj.congelado {
   color: #7fe3ff;
   text-shadow: 0 0 12px #7fe3ff;
+}
+
+.seleccion .tarjetas {
+  width: 100%;
+  gap: 0.7rem;
+}
+.seleccion .tarjeta {
+  flex: 1 1 11rem;
+  width: auto;
+  max-width: 16rem;
+  padding: 0.7rem 0.9rem;
+}
+
+.modos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.ayuda-dos {
+  font-size: 0.85rem;
+}
+.ayuda-dos th,
+.ayuda-dos td {
+  padding: 0.12rem 0.4rem;
+  text-align: left;
+}
+.ayuda-dos tbody th {
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+/* Mini radio (menú y pausa) */
+.radio {
+  width: 100%;
+  max-width: 26rem;
+  box-sizing: border-box;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.7rem;
+  background: #1b1622;
+  border: 1px solid #ffffff1f;
+  border-radius: 10px;
+}
+.radio-frente {
+  display: flex;
+  gap: 0.5rem;
+}
+.radio button,
+.radio-archivo {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.9rem;
+}
+.radio-visor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 6px;
+  background: #2a1206;
+  color: #ffb057;
+  text-align: left;
+}
+.radio-visor.apagado {
+  background: #14121a;
+  color: #8d8797;
+}
+.radio-dial {
+  font:
+    700 1.25rem ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.radio-texto {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+.radio-texto strong,
+.radio-texto small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.radio-barras {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 1.3rem;
+}
+.radio-barras i {
+  width: 4px;
+  height: 100%;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: barras 0.7s ease-in-out infinite alternate;
+}
+.radio-barras i:nth-child(2) {
+  animation-duration: 0.45s;
+}
+.radio-barras i:nth-child(3) {
+  animation-duration: 0.9s;
+}
+.radio-barras i:nth-child(4) {
+  animation-duration: 0.55s;
+}
+.radio-visor.apagado .radio-barras i {
+  animation: none;
+  transform: scaleY(0.12);
+}
+@keyframes barras {
+  from {
+    transform: scaleY(0.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radio-barras i {
+    animation: none;
+    transform: scaleY(0.6);
+  }
+}
+.radio-teclas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.radio select {
+  flex: 1 1 10rem;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.4rem 0.5rem;
+  color: inherit;
+  background: #2b2534;
+  border: 1px solid #ffffff2e;
+  border-radius: 8px;
+}
+.radio-archivo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #ffffff22;
+  font-weight: 700;
+  cursor: pointer;
+}
+.radio-archivo input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.radio-archivo:focus-within,
+.radio select:focus-visible {
+  outline: 3px solid #4cc9f0;
+}
+.radio-aviso {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #ffb3a0;
+}
+
+/* Volumen */
+.volumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+.volumen label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.volumen input {
+  width: 7rem;
+  accent-color: #ff7b39;
+}
+
+/* Menú y selección a la izquierda, con los personajes a la vista */
+@media (min-width: 900px) {
+  .panel.menu,
+  .panel.seleccion {
+    left: 4vw;
+    transform: translateY(-50%);
+    width: min(30rem, 42vw);
+    background: #0d0c12c9;
+    backdrop-filter: blur(6px);
+  }
 }

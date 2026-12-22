@@ -9,6 +9,7 @@ import { boxesInWorld, boxesInWorldFor, type Rect } from './boxes';
 import {
   BACKWARD_SPEED,
   CHAIN_BUFFER_TICKS,
+  INPUT_BUFFER_TICKS,
   CHAIN_CANCEL_RECOVERY_TICKS,
   CHAIN_STARTUP_SKIP,
   DEFAULT_CHAINS,
@@ -120,6 +121,8 @@ export interface Fighter {
   xrayPending: { slot: 'punch_heavy' | 'kick_heavy'; ticks: number } | null;
   /** Botón guardado durante un ataque, esperando poder cancelar (S8). */
   chainBuffer: { slot: AttackSlot; ticks: number; pick?: number } | null;
+  /** Golpe apretado mientras no podía pegar: sale apenas queda libre (issue #36). */
+  inputBuffer: { slot: AttackSlot; ticks: number; pick: number | null } | null;
   /** Ranuras usadas en la cadena actual (no se repiten). */
   chainUsed: AttackSlot[];
   /** El ataque en curso conectó (golpe o bloqueo): habilita la cancelación. */
@@ -229,6 +232,7 @@ export const createFighter = (
     xrayRequest: false,
     xrayPending: null,
     chainBuffer: null,
+    inputBuffer: null,
     chainUsed: [],
     chainConfirmed: false,
     motionHistory: [],
@@ -257,6 +261,7 @@ export const cloneFighter = (f: Fighter): Fighter => ({
   consumed: new Set(f.consumed),
   xrayPending: f.xrayPending && { ...f.xrayPending },
   chainBuffer: f.chainBuffer && { ...f.chainBuffer },
+  inputBuffer: f.inputBuffer && { ...f.inputBuffer },
   chainUsed: [...f.chainUsed],
   motionHistory: [...f.motionHistory],
 });
@@ -525,6 +530,7 @@ export const beginAttack = (f: Fighter, slot: AttackSlot, startTick = 0): void =
   f.chainUsed = [slot];
   f.chainConfirmed = false;
   f.chainBuffer = null;
+  f.inputBuffer = null;
   f.xrayPending = null;
   f.attackSlot = slot;
   f.attackTick = startTick;
@@ -570,6 +576,28 @@ const endAttack = (f: Fighter): void => {
   f.hitConfirmTicks = 0;
 };
 
+/**
+ * Guarda el último golpe apretado mientras el luchador no puede pegar (atacando, aturdido,
+ * bloqueando o levantándose). Tirado en el piso no: ahí los botones eligen cómo levantarse.
+ */
+const bufferInput = (
+  f: Fighter,
+  def: FighterDefinition,
+  input: InputFrame,
+  prev: InputFrame,
+): void => {
+  if (f.inputBuffer !== null) {
+    f.inputBuffer.ticks -= 1;
+    if (f.inputBuffer.ticks <= 0) f.inputBuffer = null;
+  }
+  const busy = f.attackSlot !== null || f.blockstun > 0 || f.state === 'hit' || f.state === 'getup';
+  if (!busy || f.grabbed) return;
+  const slot = pressedAttackSlot(f, def, input, prev);
+  if (slot === null || slot === 'grab') return;
+  const pick = slot === 'special' ? motionSpecial(f, def, input, prev) : null;
+  f.inputBuffer = { slot, pick, ticks: INPUT_BUFFER_TICKS };
+};
+
 /** Un tick de vida del luchador, sin interacción con el rival. */
 export const advanceFighter = (
   f: Fighter,
@@ -602,6 +630,8 @@ export const advanceFighter = (
       f.guard.value = f.guard.max;
     }
   }
+
+  bufferInput(f, def, input, prev);
 
   if (f.state === 'hit' || f.state === 'knockdown' || f.state === 'getup' || f.state === 'ko') {
     // Un golpe corta el X-ray, la espera de K + I y el buffer de cadena.
@@ -743,6 +773,13 @@ export const advanceFighter = (
     if (grabAction !== 'none') f.propRequest = grabAction;
     slot = null;
   }
+  // Lo que se apretó un instante antes de quedar libre sale ahora.
+  let pick = slot === 'special' ? motionSpecial(f, def, input, prev) : null;
+  if (slot === null && f.propRequest === null && f.inputBuffer !== null && f.y === 0) {
+    slot = f.inputBuffer.slot;
+    pick = f.inputBuffer.pick;
+  }
+  f.inputBuffer = null;
   const xrayReady = isMeterFull(f.meter) && f.y === 0;
   const bothHeavy =
     pressedSlot('punch_heavy', input, prev) && pressedSlot('kick_heavy', input, prev);
@@ -753,7 +790,7 @@ export const advanceFighter = (
     f.xrayPending = { slot, ticks: 0 };
     f.vx = 0;
   } else if (slot !== null) {
-    beginSlot(f, def, slot, slot === 'special' ? motionSpecial(f, def, input, prev) : null);
+    beginSlot(f, def, slot, pick);
   } else {
     applyMovement(f, input);
   }

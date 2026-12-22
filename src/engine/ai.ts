@@ -7,13 +7,31 @@
  */
 
 import { NEUTRAL_INPUT } from './types';
-import type { FighterSnapshot, InputFrame, InputSource, MatchState } from './types';
+import type {
+  FighterSnapshot,
+  InputFrame,
+  InputSource,
+  MatchState,
+  MotionDirection,
+  SpecialInput,
+} from './types';
 
 export type AiDifficulty = 'facil' | 'normal' | 'dificil';
 
 export interface AiOptions {
   readonly seed?: number;
   readonly difficulty?: AiDifficulty;
+  /** Especiales del personaje y a qué distancia le conviene usarlos. Sin esto no los usa. */
+  readonly specials?: readonly AiSpecial[];
+  /** Agilidad (1-10): los rápidos entran, pegan y salen; los pesados se quedan encima. */
+  readonly speed?: number;
+}
+
+export interface AiSpecial {
+  readonly input: SpecialInput;
+  /** Distancia entre centros (m) a la que lo usa. */
+  readonly from: number;
+  readonly to: number;
 }
 
 export interface AiProfile {
@@ -29,6 +47,12 @@ export interface AiProfile {
   readonly thinkTicks: number;
   /** Probabilidad de usar el X-ray cuando puede. */
   readonly xrayChance: number;
+  /** Probabilidad de seguir la cadena cuando un golpe conecta. */
+  readonly comboChance: number;
+  /** Probabilidad por decisión de tirar un especial a su distancia. */
+  readonly specialChance: number;
+  /** Probabilidad de castigar con un fuerte a un rival que quedó expuesto. */
+  readonly punishChance: number;
 }
 
 export const AI_PROFILES: Readonly<Record<AiDifficulty, AiProfile>> = {
@@ -39,6 +63,9 @@ export const AI_PROFILES: Readonly<Record<AiDifficulty, AiProfile>> = {
     attackChance: 0.35,
     thinkTicks: 18,
     xrayChance: 0.2,
+    comboChance: 0.25,
+    specialChance: 0.04,
+    punishChance: 0.1,
   },
   normal: {
     reactionTicks: 12,
@@ -47,6 +74,9 @@ export const AI_PROFILES: Readonly<Record<AiDifficulty, AiProfile>> = {
     attackChance: 0.55,
     thinkTicks: 10,
     xrayChance: 0.5,
+    comboChance: 0.6,
+    specialChance: 0.07,
+    punishChance: 0.4,
   },
   dificil: {
     reactionTicks: 5,
@@ -55,6 +85,9 @@ export const AI_PROFILES: Readonly<Record<AiDifficulty, AiProfile>> = {
     attackChance: 0.75,
     thinkTicks: 6,
     xrayChance: 0.9,
+    comboChance: 0.85,
+    specialChance: 0.1,
+    punishChance: 0.8,
   },
 };
 
@@ -81,6 +114,25 @@ type Button = 'punchLight' | 'punchHeavy' | 'kickLight' | 'kickHeavy';
 const BUTTONS: readonly Button[] = ['punchLight', 'punchHeavy', 'kickLight', 'kickHeavy'];
 const ATTACK_KEYS = [...BUTTONS, 'grab'] as const;
 
+/** Un tick de una secuencia preparada; las direcciones son relativas al rival. */
+interface Step {
+  readonly dir?: MotionDirection;
+  readonly button?: Button;
+}
+
+/** Cada paso de la secuencia dura 2 ticks y el botón sale junto con el último. */
+const motionSteps = (special: SpecialInput): Step[] => {
+  const button: Button = special.button === 'kick' ? 'kickLight' : 'punchLight';
+  const steps = special.motion.flatMap((dir): Step[] => [{ dir }, { dir }]);
+  return [...steps, { dir: special.motion[special.motion.length - 1], button }];
+};
+
+const NEXT_IN_CHAIN: Readonly<Partial<Record<string, readonly Button[]>>> = {
+  punch_light: ['kickLight', 'punchHeavy', 'kickHeavy'],
+  kick_light: ['punchHeavy', 'kickHeavy', 'punchLight'],
+  crouch_punch: ['punchHeavy', 'kickHeavy'],
+};
+
 const canAct = (f: FighterSnapshot): boolean =>
   f.state !== 'ko' &&
   f.state !== 'hit' &&
@@ -101,15 +153,21 @@ export const createAi = (options: AiOptions = {}): InputSource => {
   /** Decisión de defensa tomada para el ataque actual del rival. */
   let defense: 'none' | 'high' | 'low' | null = null;
   let defenseHold = 0;
+  /** Secuencia en curso (especiales): se juega entera salvo que le peguen. */
+  let queue: Step[] = [];
+  /** Ya decidió si sigue la cadena desde el ataque en curso. */
+  let chainDecided: string | null = null;
+  const specials = options.specials ?? [];
+  const agile = (options.speed ?? 5) >= 8;
 
   const out = (frame: InputFrame): InputFrame => {
     // Flanco de subida: si un botón de ataque quedó apretado, se suelta este tick.
-    let next = frame;
+    let clean = frame;
     for (const k of ATTACK_KEYS) {
-      if (next[k] && prev[k]) next = { ...next, [k]: false };
+      if (clean[k] && prev[k]) clean = { ...clean, [k]: false };
     }
-    prev = next;
-    return next;
+    prev = clean;
+    return clean;
   };
 
   return (state: MatchState, player: 1 | 2): InputFrame => {
@@ -118,6 +176,7 @@ export const createAi = (options: AiOptions = {}): InputSource => {
     if (state.cinematic || state.phase !== 'fighting' || me.state === 'ko') {
       seenAttack = 0;
       defense = null;
+      queue = [];
       return out(NEUTRAL_INPUT);
     }
 
@@ -125,6 +184,46 @@ export const createAi = (options: AiOptions = {}): InputSource => {
     const dist = Math.abs(dx);
     const toward = dx >= 0 ? { right: true } : { left: true };
     const away = dx >= 0 ? { left: true } : { right: true };
+
+    // --- Secuencia en curso ---
+    if (me.state === 'hit' || me.state === 'knockdown') queue = [];
+    const next = queue.shift();
+    if (next) {
+      const d = next.dir ?? '';
+      return out({
+        ...NEUTRAL_INPUT,
+        down: d.includes('down'),
+        ...(d.includes('forward') ? toward : d.includes('back') ? away : {}),
+        ...(next.button ? { [next.button]: true } : {}),
+      });
+    }
+
+    // --- Cadena: si el golpe conectó, sigue con otro ---
+    if (me.state !== 'attack') chainDecided = null;
+    else if (me.attackSlot !== null && chainDecided !== me.attackSlot) {
+      const connected = foe.state === 'hit' || foe.blockstun > 0;
+      if (connected && me.consumedSegments.length > 0) {
+        chainDecided = me.attackSlot;
+        // Contra una guardia la corta antes, para no regalarse.
+        const chance = profile.comboChance * (foe.blockstun > 0 ? 0.4 : 1);
+        if (rand() < chance) {
+          const heavy = me.attackSlot === 'punch_heavy' || me.attackSlot === 'kick_heavy';
+          const close = specials.find((s) => s.from <= dist && dist <= s.to + 0.4);
+          if (heavy && close) queue = motionSteps(close.input);
+          const chain = NEXT_IN_CHAIN[me.attackSlot];
+          if (chain) {
+            const r = rand();
+            const button = chain[Math.floor(r * r * chain.length)]!;
+            return out({ ...NEUTRAL_INPUT, [button]: true });
+          }
+        }
+        // El ágil pega y sale.
+        if (agile && rand() < 0.4) {
+          plan = 'retreat';
+          planTicks = 14;
+        }
+      }
+    }
 
     // --- Defensa: el rival ataca en rango ---
     const foeAttacking = foe.state === 'attack' && foe.attackSlot !== null;
@@ -152,8 +251,25 @@ export const createAi = (options: AiOptions = {}): InputSource => {
       }
     }
 
+    // --- Castigo: el rival quedó expuesto (falló un X-ray o le bloquearon un fuerte) ---
+    const exposed = foe.recovery > 8 || (foe.xrayTick ?? null) !== null;
+    if (exposed && dist <= AI_ATTACK_RANGE && plan !== 'attack') {
+      if (rand() < profile.punishChance) {
+        plan = 'retreat';
+        planTicks = 4;
+        return out({ ...NEUTRAL_INPUT, [rand() < 0.5 ? 'punchHeavy' : 'kickHeavy']: true });
+      }
+    }
+
     // --- Plan de movimiento / ataque ---
     if (planTicks <= 0) {
+      const usable = specials.filter((s) => s.from <= dist && dist <= s.to);
+      if (usable.length > 0 && rand() < profile.specialChance) {
+        queue = motionSteps(usable[Math.floor(rand() * usable.length)]!.input);
+        plan = 'wait';
+        planTicks = profile.thinkTicks;
+        return out(NEUTRAL_INPUT);
+      }
       const r = rand();
       if (dist > AI_ATTACK_RANGE) {
         plan = r < 0.75 ? 'approach' : r < 0.85 ? 'jump' : r < 0.93 ? 'wait' : 'retreat';

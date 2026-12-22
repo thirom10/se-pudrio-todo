@@ -4,8 +4,8 @@
  * Una acción que no corresponde a la pantalla actual devuelve el mismo estado.
  */
 export type Pantalla = 'menu' | 'seleccion' | 'intro' | 'pelea' | 'victoria';
-/** `versus` contra la CPU; `practica` contra un muñeco, sin intro ni reloj. */
-export type Modo = 'versus' | 'practica';
+/** `versus` contra la CPU; `dos` jugadores; `practica` contra un muñeco, sin intro ni reloj. */
+export type Modo = 'versus' | 'dos' | 'practica';
 export type Dificultad = 'facil' | 'normal' | 'dificil';
 
 export const NOMBRE_DIFICULTAD: Readonly<Record<Dificultad, string>> = {
@@ -18,7 +18,7 @@ export interface EstadoFlujo {
   pantalla: Pantalla;
   /** Id del personaje del jugador 1. */
   p1: string | null;
-  /** Id del personaje de la CPU. */
+  /** Id del personaje de la CPU, del jugador 2 o del muñeco. */
   p2: string | null;
   /** 1 o 2, 0 empate; solo en `victoria`. */
   ganador: 1 | 2 | 0 | null;
@@ -31,6 +31,7 @@ export interface EstadoFlujo {
 
 export type Accion =
   | { tipo: 'jugar' }
+  | { tipo: 'dosJugadores' }
   | { tipo: 'practicar' }
   | { tipo: 'dificultad'; valor: Dificultad }
   | { tipo: 'elegir'; p1: string; p2: string }
@@ -56,6 +57,10 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
     case 'jugar':
       return estado.pantalla === 'menu'
         ? { ...estado, pantalla: 'seleccion', modo: 'versus' }
+        : estado;
+    case 'dosJugadores':
+      return estado.pantalla === 'menu'
+        ? { ...estado, pantalla: 'seleccion', modo: 'dos' }
         : estado;
     case 'practicar':
       return estado.pantalla === 'menu'
@@ -121,4 +126,21 @@ export function elegirRival(
   if (otros.length === 0) return p1;
   const i = Math.min(otros.length - 1, Math.floor(azar() * otros.length));
   return otros[i] ?? p1;
+}
+
+/**
+ * Ficha con otra ropa para el segundo cuando los dos eligen el mismo personaje: así no se
+ * confunden. Cambia el buzo por el color de acento oscurecido.
+ */
+export function ropaAlternativa<T extends { colores: { primario: string; acento?: string } }>(
+  ficha: T,
+): T {
+  const acento = /^#[0-9a-f]{6}$/i.test(ficha.colores.acento ?? '')
+    ? ficha.colores.acento!
+    : '#7a5cff';
+  const oscuro = [1, 3, 5]
+    .map((i) => Math.round(parseInt(acento.slice(i, i + 2), 16) * 0.55))
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('');
+  return { ...ficha, colores: { ...ficha.colores, primario: `#${oscuro}` } };
 }

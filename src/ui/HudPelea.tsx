@@ -4,6 +4,7 @@ import type { Ficha } from '../characters/ficha';
 import { anunciar } from '../audio/blips';
 import { evaluarGuion } from '../scenes/guion/evaluar';
 import { tickGuionXray } from '../scenes/guion/xray';
+import { etiquetaDe, teclasXray } from './controles';
 import { NOMBRE_DIFICULTAD } from './flujo';
 import {
   TICKS_CARTEL_XRAY,
@@ -34,12 +35,7 @@ function Destello({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
 function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
   const partida = useGameStore((s) => s.partida);
   const flujo = useGameStore((s) => s.flujo);
-  const etiqueta =
-    jugador === 1
-      ? 'VOS'
-      : flujo.modo === 'practica'
-        ? 'MUÑECO'
-        : `CPU · ${NOMBRE_DIFICULTAD[flujo.dificultad].toUpperCase()}`;
+  const etiqueta = etiquetaDe(flujo.modo, jugador, NOMBRE_DIFICULTAD[flujo.dificultad]);
   if (!partida) return null;
   const m = partida.match;
   const f = jugador === 1 ? m.p1 : m.p2;
@@ -58,13 +54,21 @@ function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
         </span>
       </div>
       <div className="vida">
-        <div className="vida-relleno" style={{ width: `${vida}%` }} />
+        <div className="vida-rastro" style={{ width: `${vida}%` }} />
+        <div
+          className={`vida-relleno ${vida <= 25 ? 'critica' : ''}`}
+          style={{ width: `${vida}%` }}
+        />
       </div>
       <div className={`xray ${barra >= 100 ? 'llena' : ''}`}>
         <div className="xray-relleno" style={{ width: `${barra}%` }} />
-        <span>{barra >= 100 ? 'X-RAY LISTO (K + I)' : 'X-RAY'}</span>
+        <span>{barra >= 100 ? `X-RAY LISTO (${teclasXray(flujo.modo, jugador)})` : 'X-RAY'}</span>
       </div>
-      {combo > 1 && <div className="combo">{combo} GOLPES</div>}
+      {combo > 1 && (
+        <div key={combo} className="combo">
+          <b>{combo}</b> GOLPES
+        </div>
+      )}
     </div>
   );
 }
