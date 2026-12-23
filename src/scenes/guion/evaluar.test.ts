@@ -207,6 +207,14 @@ describe('cinemáticas: giros, viajes y cámaras que se mueven', () => {
     expect(evaluarGuion(g, 40).utileria[0]).toMatchObject({ roto: true, x: 4, y: 0 });
   });
 
+  it('la puerta arranca cerrada, se abre de a poco y queda como la dejó el último paso', () => {
+    const g = con({ desde: 10, duracion: 20, puerta: 1 }, { desde: 60, duracion: 10, puerta: 0 });
+    expect(evaluarGuion(g, 0).puerta).toBe(0);
+    expect(evaluarGuion(g, 20).puerta).toBeCloseTo(0.5);
+    expect(evaluarGuion(g, 45).puerta).toBe(1);
+    expect(evaluarGuion(g, 80).puerta).toBe(0);
+  });
+
   it('los impactos se ven un rato y desaparecen; el flash no pasa de 12 ticks', () => {
     const g = con({
       desde: 10,

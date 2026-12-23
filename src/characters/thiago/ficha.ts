@@ -6,6 +6,7 @@
  */
 import { ataque, definirFicha } from '../ficha';
 import type { Ficha } from '../ficha';
+import { FINAL } from './final';
 import { XRAY } from './xray';
 
 const ficha: Ficha = {
@@ -165,44 +166,10 @@ const ficha: Ficha = {
   },
   final: {
     texto:
-      'Thiago señala al rival tirado en el piso, se toma una cerveza de un trago y se va caminando ' +
-      'a buscar unas trans.',
-    // Escena actuada (issue #31). Ticks de 60/s; +x es hacia el rival.
-    guion: {
-      duracion: 640,
-      pasos: [
-        {
-          desde: 0,
-          duracion: 150,
-          pose: 'point',
-          mirar: 'adelante',
-          camara: { encuadre: 'plano', de: 'yo' },
-          linea: { texto: '¡Tomá, para que dejes de joder, asmático!' },
-        },
-        {
-          desde: 160,
-          pose: 'stand',
-          utileria: { id: 'lata', tipo: 'cerveza', accion: 'aparecer', de: 'yo' },
-          sonido: 'puf',
-          camara: { encuadre: 'primer_plano', de: 'yo', rapidez: 3 },
-        },
-        { desde: 196, duracion: 114, pose: 'drink', sonido: 'glu' },
-        {
-          desde: 310,
-          duracion: 150,
-          pose: 'cheers',
-          linea: { texto: '¡Ahhh! Ahora voy por unas trans.' },
-        },
-        {
-          desde: 470,
-          duracion: 160,
-          pose: 'stand',
-          mirar: 'atras',
-          mover: { a: { x: -6 }, caminando: true },
-          camara: { encuadre: 'seguir', de: 'yo', rapidez: 2 },
-        },
-      ],
-    },
+      'Thiago señala al rival tirado en el piso, se toma una botella de cerveza, la revienta contra ' +
+      'el piso y se va caminando a buscar unas trans.',
+    // Escena actuada (issue #31): está en `final.ts`.
+    guion: FINAL,
   },
   colores: {
     primario: '#16161a',

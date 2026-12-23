@@ -4,7 +4,7 @@
  * articulaciones a esa pose. En modo rayos X se vuelve transparente y muestra los huesos.
  */
 import { useEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   CanvasTexture,
@@ -29,7 +29,7 @@ import type { Pieza } from './geometria';
 import { apoyo, CADERA_Y, INCLINACION_ACOSTADO } from './pies';
 import type { Esqueleto } from './pies';
 import { ARTICULACIONES } from './poses';
-import type { Articulacion, Pose } from './poses';
+import type { Articulacion, Gesto, Pose } from './poses';
 
 export interface Lectura {
   x: number;
@@ -48,6 +48,8 @@ export interface Lectura {
   /** En rayos X, el hueso golpeado que se pone rojo. */
   hueso?: HuesoGuion | null;
   visible?: boolean;
+  /** Tiene algo agarrado en la derecha: el objeto trae los dedos, así que se esconde el puño. */
+  agarra?: boolean;
   /** Fogonazo blanco al recibir un golpe, 0 a 1. */
   destello?: number;
   /** Codo o rodilla que está pegando: deja una estela. */
@@ -140,6 +142,16 @@ const huecosDelCraneo = (hw: number, hh: number, hd: number) =>
     { g: bloque(0.024, 0.036, 0.02, 0.008), pos: [0, hh * 0.4, hd * 0.385] },
   ]);
 
+/** Cejas (giro y altura) y apertura de los ojos de cada gesto. */
+const CARAS: Readonly<Record<Gesto | 'neutra', { ceja: number; sube: number; ojo: number }>> = {
+  neutra: { ceja: 0.04, sube: 0, ojo: 1 },
+  furia: { ceja: 0.38, sube: -0.012, ojo: 0.8 },
+  dolor: { ceja: -0.42, sube: 0, ojo: 0.4 },
+  feliz: { ceja: -0.12, sube: 0.012, ojo: 1 },
+  asombro: { ceja: -0.16, sube: 0.036, ojo: 1.6 },
+  amor: { ceja: -0.24, sube: 0.018, ojo: 0.55 },
+};
+
 /** Trama de tela (relieve), compartida por toda la ropa. */
 let trama: CanvasTexture | null = null;
 function tela(): CanvasTexture {
@@ -211,7 +223,7 @@ function crearMateriales(ficha: Ficha) {
     zapato: m('#161616'),
     oscuro: m('#120c0c'),
     blanco: m('#f2efe8'),
-    boca: m('#5a2222'),
+    boca: m(cuerpo.labios ?? '#5a2222'),
     oro: m('#d4a017'),
   };
 }
@@ -270,6 +282,8 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
   const cuerpo = useRef<Group>(null);
   const cadera = useRef<Group>(null);
   const boca = useRef<Mesh>(null);
+  const rubor = useRef<Group>(null);
+  const punoDerecho = useRef<Mesh>(null);
   const cejas = useRef<(Mesh | null)[]>([]);
   const ojos = useRef<(Group | null)[]>([]);
   const sombra = useRef<Mesh>(null);
@@ -369,21 +383,29 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
         mat.emissive.setRGB(0.3 * fogonazo, 0.24 * fogonazo, 0.18 * fogonazo);
     }
     if (boca.current) {
-      const alto = l.pose.open ? 4 : l.pose.gesto === 'feliz' ? 1.8 : 1;
+      const g = l.pose.gesto;
+      const alto = l.pose.open
+        ? g === 'asombro'
+          ? 5
+          : 4
+        : g === 'feliz' || g === 'amor'
+          ? 1.8
+          : 1;
       boca.current.scale.y += (alto - boca.current.scale.y) * k;
     }
     // Cara: cejas según el gesto, ojos que se achinan de dolor y pestañean cada tanto.
     const gesto = l.pose.gesto;
-    const ceja = gesto === 'furia' ? 0.38 : gesto === 'dolor' ? -0.42 : gesto ? -0.12 : 0.04;
-    const bajada = gesto === 'furia' ? -0.012 : gesto === 'feliz' ? 0.012 : 0;
+    const { ceja, sube, ojo } = CARAS[gesto ?? 'neutra'];
     cejas.current.forEach((g, i) => {
       if (!g) return;
       g.rotation.z += ((i ? -ceja : ceja) - g.rotation.z) * k;
-      g.position.y += (0.203 + bajada - g.position.y) * k;
+      g.position.y += (0.203 + sube - g.position.y) * k;
     });
-    const pestaneo = (t + ficha.id.length * 0.7) % 3.4 < 0.11;
-    const abierto = pestaneo ? 0.1 : gesto === 'dolor' ? 0.4 : gesto === 'furia' ? 0.8 : 1;
+    const pestaneo = gesto !== 'asombro' && (t + ficha.id.length * 0.7) % 3.4 < 0.11;
+    const abierto = pestaneo ? 0.1 : ojo;
     for (const g of ojos.current) if (g) g.scale.y += (abierto - g.scale.y) * Math.max(k, 0.5);
+    if (rubor.current) rubor.current.visible = gesto === 'amor';
+    if (punoDerecho.current) punoDerecho.current.visible = !l.agarra;
     // Sombra de contacto: queda en el piso y se achica al saltar.
     if (sombra.current) {
       const altura = Math.max(0, l.y);
@@ -543,6 +565,9 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
                 <mesh ref={boca} material={mats.boca} position={[0, 0.066, ez + 0.006]}>
                   <boxGeometry args={[0.085, 0.014, 0.012]} />
                 </mesh>
+                <group ref={rubor} visible={false}>
+                  <Beso hw={hw} ez={ez} />
+                </group>
                 {c.barba && <Barba mat={mats.pelo} hw={hw} hd={hd} />}
                 <Pelo c={c.peinado} mat={mats.pelo} hw={hw} hh={hh} hd={hd} />
                 <group ref={calavera} visible={false}>
@@ -577,7 +602,12 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
                     <mesh material={mats.ribete} position-y={-0.215}>
                       <cylinderGeometry args={[c.brazo * 0.92, c.brazo * 0.92, 0.04, 16]} />
                     </mesh>
-                    <Puno r={c.brazo * 1.05} mat={mats.piel} lado={s} />
+                    <Puno
+                      r={c.brazo * 1.05}
+                      mat={mats.piel}
+                      lado={s}
+                      malla={s < 0 ? punoDerecho : undefined}
+                    />
                     {s < 0 && enMano && <group position-y={PUNO}>{enMano}</group>}
                   </group>
                 </group>
@@ -656,7 +686,17 @@ function mancha(): CanvasTexture {
 type Mat = MeshLambertMaterial;
 
 /** Puño cerrado de bloques: palma, cuatro nudillos y el pulgar cruzado. */
-function Puno({ r, mat, lado }: { r: number; mat: Mat; lado: 1 | -1 }) {
+function Puno({
+  r,
+  mat,
+  lado,
+  malla,
+}: {
+  r: number;
+  mat: Mat;
+  lado: 1 | -1;
+  malla?: Ref<Mesh> | undefined;
+}) {
   const geo = unir(`puno${r}|${lado}`, () => [
     { g: bloque(r * 1.7, r * 1.9, r * 1.9, r * 0.45), pos: [0, 0, 0] },
     ...[-1.5, -0.5, 0.5, 1.5].map((i) => ({
@@ -669,7 +709,29 @@ function Puno({ r, mat, lado }: { r: number; mat: Mat; lado: 1 | -1 }) {
       rot: [0, 0, lado * 0.5],
     },
   ]);
-  return <mesh material={mat} geometry={geo} position-y={-0.29} castShadow />;
+  return <mesh ref={malla} material={mat} geometry={geo} position-y={-0.29} castShadow />;
+}
+
+/** Cachetes colorados y la marca del beso en el derecho. */
+function Beso({ hw, ez }: { hw: number; ez: number }) {
+  return (
+    <>
+      {[1, -1].map((s) => (
+        <mesh key={s} position={[s * 0.088, 0.105, ez + 0.0015]}>
+          <planeGeometry args={[0.052, 0.03]} />
+          <meshBasicMaterial color="#ff4d63" transparent opacity={0.42} depthWrite={false} />
+        </mesh>
+      ))}
+      <group position={[-(hw / 2 + 0.0015), 0.085, 0.066]} rotation={[0.25, -Math.PI / 2, 0]}>
+        {[0.0065, -0.0065].map((y) => (
+          <mesh key={y} position-y={y} scale={[1, y > 0 ? 0.8 : 1, 1]}>
+            <circleGeometry args={[0.018, 14, y > 0 ? 0 : Math.PI, Math.PI]} />
+            <meshBasicMaterial color="#d3123c" transparent opacity={0.85} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+    </>
+  );
 }
 
 /** Capucha caída, bolsillo canguro y cordones. */

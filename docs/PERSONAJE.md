@@ -216,31 +216,38 @@ y los ids de `invitados` (arrancan ocultos; aparecen con `visible: true`).
 | `camara` | `{ encuadre?, de?, con?, pos?, mira?, rapidez? }`. Encuadres: `general` (todos), `plano` (plano medio de `de`), `primer_plano` (la cara), `seguir` (lo acompaña al caminar), `dos` (`de` y `con`). `pos`/`mira` son `[x, y, z]` relativos a `de` (o al origen) y pisan el encuadre. Vale hasta el próximo paso con cámara. |
 | `camara` (en movimiento) | `hasta: { pos?, mira?, fov? }` viaja hasta ahí en `duracion`; `orbita: { desde, hasta, radio, altura, radioHasta?, alturaHasta?, mira? }` da vueltas (en grados) alrededor del medio entre `de` y `con`; `objeto: 'id'` sigue a la utilería (`pos` y `mira` relativas a ella); `miraDe` mira a otro actor; `lateral: true` hace que la tercera coordenada sea `lat`; `fov` es el zoom, `inclina` ladea la cámara y `corte` entra sin barrido. |
 | `linea` | `{ texto, quien?, voz? }`: subtítulo abajo con el nombre de quien habla. `voz` es el nombre del audio en `voces/` (sin extensión); si no está grabado, sólo se ve el texto. |
-| `utileria` | `{ id, tipo?, accion, en?, de? }`. `accion`: `aparecer` (en `en`, o en la mano de `de`), `mover` (hasta `en` en `duracion`), `mano`, `romper`, `desaparecer`. `tipo`: `cerveza`, `caja`... (los modelos están en `src/scenes/guion/utileria.tsx`; uno desconocido sale como caja). |
+| `utileria` | `{ id, tipo?, accion, en?, de? }`. `accion`: `aparecer` (en `en`, o en la mano de `de`), `mover` (hasta `en` en `duracion`), `mano`, `romper`, `desaparecer`. `tipo`: `cerveza`, `botella` (en la mano va con `giro: 90`; al `romper` deja vidrios y charco), `tapita`, `corazon`, `caja`... (los modelos están en `src/scenes/guion/utileria.tsx`; uno desconocido sale como caja). |
 | `utileria` (en la mano) | `agarre: 'ambas'` la sostiene entre las dos manos; `cuelga: true` la hace colgar derecha del puño. `giro` (grados, hacia adelante) se anima con `mover` o con `accion: 'ajustar'`. Al `mover` también valen `salida` (de dónde sale) y `arco` (altura extra a mitad de camino). |
 | `impacto` | `{ en, tipo?, fuerza?, onda? }`: `chispas` (default), `polvo` o `tierra` en ese punto. `onda` (1 = un gancho de los buenos) suma la onda expansiva: deforma la imagen, barre el piso, levanta polvo y papeles, baja las luces y hace temblar toda la oficina. |
 | `golpe` | Sólo X-ray: `{ peso, hueso: 'craneo' \| 'costillas' \| 'ninguno', a?, rayos? }`. Con `ninguno` se ve el esqueleto sano. `rayos` son los ticks que se ve el esqueleto. El motor reparte el daño total según los pesos. |
 | `efectos` | `['flash', 'camara_lenta', 'temblor', 'fundido']`. `flash` dura como mucho 12 ticks; `fundido` va a negro (y la pelea vuelve aclarándose). En la victoria la cámara lenta hace avanzar el guion al 40%; en el X-ray es sólo visual (ver abajo). |
-| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio` (y los del X-ray: `agarre`, `pinita`, `hueso`, `madera`, `crunch`, `silbido`, `gancho`, `caida`, `bolsazo`, `papas`, `barrilazo`, `eructo`, `pinita_rapida`, `estruendo`). |
+| `puerta` | De 0 (cerrada) a 1 (abierta): la puerta del frente de la oficina, la que está detrás de la cámara. Se abre o se cierra en `duracion` ticks y entra la luz del pasillo. El hueco está en `x` de -0.9 a 0.9 y `z` 5.35; las hojas barren hasta `z` 4.3. |
+| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio` (y los del X-ray: `agarre`, `pinita`, `hueso`, `madera`, `crunch`, `silbido`, `gancho`, `caida`, `bolsazo`, `papas`, `barrilazo`, `eructo`, `pinita_rapida`, `estruendo`; y los de los finales: `puerta`, `portazo`, `beso`, `enamorado`, `chapita`, `botellazo`). |
 
-Ejemplo (la victoria de Thiago, resumida):
+En la victoria la escena se arma siempre igual, en el medio de la oficina: el ganador en `x` 0, el
+que perdió tirado en `x` 1.15, `z` -0.4, y la puerta del frente hacia +z. Así cada toma se compone
+una sola vez. Los finales de Juan y Thiago están en su `final.ts`. Ejemplo (el de Thiago, resumido):
 
 ```ts
-final: {
-  texto: 'Thiago señala al rival, se toma una cerveza y se va caminando.',
-  guion: {
-    duracion: 640,
-    pasos: [
-      { desde: 0, duracion: 150, pose: 'point', camara: { encuadre: 'plano', de: 'yo' },
-        linea: { texto: '¡Tomá, para que dejes de joder, asmático!' } },
-      { desde: 160, utileria: { id: 'lata', tipo: 'cerveza', accion: 'aparecer', de: 'yo' } },
-      { desde: 196, duracion: 114, pose: 'drink', sonido: 'glu' },
-      { desde: 470, duracion: 160, mirar: 'atras', mover: { a: { x: -6 }, caminando: true },
-        camara: { encuadre: 'seguir', de: 'yo' } },
-    ],
-  },
-},
+export const FINAL: Guion = {
+  duracion: 640,
+  pasos: [
+    { desde: 0, duracion: 140, pose: 'senalar', mirar: 'adelante',
+      camara: { corte: true, pos: [3.3, 0.36, 1.2], mira: [0.7, 0.9, -0.25] },
+      linea: { texto: '¡Tomá, para que dejes de joder, asmático!' } },
+    { desde: 140, pose: 'botella_mostrar', mirar: 'camara',
+      utileria: { id: 'botella', tipo: 'botella', accion: 'aparecer', de: 'yo', giro: 90 } },
+    { desde: 200, duracion: 120, pose: 'botella_beber', sonido: 'glu',
+      camara: { corte: true, pos: [0.6, 3.3, 0.9], mira: [0, 1.7, 0] } },
+    { desde: 340, duracion: 40, puerta: 1, sonido: 'puerta' },
+    { desde: 340, duracion: 273, pose: 'paseo', mover: { a: { z: 6.6 } } },
+  ],
+};
 ```
+
+Poses de los finales (modelo de bloques): `senalar`, `botella_mostrar`, `botella_destapar`,
+`botella_beber`, `botella_brindis`, `botella_carga`, `botella_tiro`, `anonadado`, `beso`, `besado`,
+`enamorado`, `mano_der`, `mano_izq` (de la mano), `paseo`, `paseo_der`, `paseo_izq` y `camina_ella`.
 
 ### El guion del X-ray
 

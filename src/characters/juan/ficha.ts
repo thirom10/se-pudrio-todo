@@ -6,6 +6,7 @@
  */
 import { ataque, definirFicha } from '../ficha';
 import type { Ficha } from '../ficha';
+import { FINAL } from './final';
 import { XRAY } from './xray';
 
 const ficha: Ficha = {
@@ -143,58 +144,11 @@ const ficha: Ficha = {
   },
   final: {
     texto:
-      'Juan señala al rival tirado en el piso; entra Esmeralda caminando, lo saluda, se abrazan ' +
-      'y se van los dos caminando juntos.',
+      'Juan señala al rival tirado en el piso; se abre la puerta y entra Esmeralda, que lo deja ' +
+      'anonadado: le da un beso en el cachete, lo agarra de la mano y se van juntos.',
     personajes: ['esmeralda'],
-    // Escena actuada (issue #31). Ticks de 60/s; +x es hacia el rival.
-    guion: {
-      duracion: 700,
-      invitados: ['esmeralda'],
-      pasos: [
-        {
-          desde: 0,
-          duracion: 200,
-          pose: 'point',
-          mirar: 'adelante',
-          camara: { encuadre: 'plano', de: 'yo' },
-          linea: { texto: '¡Tomá, gato de leche! Nadie se mete con mi Linux ni con mi boliviana.' },
-        },
-        { desde: 0, actor: 'esmeralda', mover: { a: { x: -4.6 } } },
-        {
-          desde: 210,
-          duracion: 144,
-          actor: 'esmeralda',
-          visible: true,
-          pose: 'stand',
-          mover: { a: { x: -0.58 }, caminando: true },
-        },
-        {
-          desde: 210,
-          pose: 'stand',
-          mirar: 'atras',
-          camara: { encuadre: 'dos', de: 'yo', con: 'esmeralda', rapidez: 2.5 },
-        },
-        { desde: 354, duracion: 48, actor: 'esmeralda', pose: 'wave', sonido: 'campanita' },
-        { desde: 402, duracion: 108, pose: 'hug' },
-        { desde: 402, duracion: 108, actor: 'esmeralda', pose: 'hug' },
-        {
-          desde: 510,
-          duracion: 170,
-          pose: 'stand',
-          mirar: 'atras',
-          mover: { a: { x: -6 }, caminando: true },
-          camara: { encuadre: 'seguir', de: 'yo', rapidez: 1.6 },
-        },
-        {
-          desde: 510,
-          duracion: 170,
-          actor: 'esmeralda',
-          pose: 'stand',
-          mirar: 'atras',
-          mover: { a: { x: -6, z: -0.42 }, caminando: true },
-        },
-      ],
-    },
+    // Escena actuada (issue #31): está en `final.ts`.
+    guion: FINAL,
   },
   colores: {
     primario: '#6b4428',

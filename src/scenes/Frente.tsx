@@ -1,12 +1,22 @@
 /**
  * El lado de la oficina que en la pelea queda a espaldas de la cámara: pared, puerta con el cartel
  * de salida, estantería, máquina de gaseosas, corcho y reloj. Sólo se ve en las cinemáticas, que
- * dan la vuelta alrededor de los personajes.
+ * dan la vuelta alrededor de los personajes; en los finales la puerta se abre.
  */
-import { useMemo } from 'react';
-import { CanvasTexture, SRGBColorSpace } from 'three';
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import {
+  AdditiveBlending,
+  BackSide,
+  BoxGeometry,
+  BufferAttribute,
+  CanvasTexture,
+  Color,
+  SRGBColorSpace,
+} from 'three';
+import type { Group, MeshBasicMaterial } from 'three';
 import { Fundido } from './Fundido';
-import { bloque } from './geometria';
+import { bloque, unaVez } from './geometria';
 import { azar } from './guion/pedazos';
 
 const Z = 5.35;
@@ -88,7 +98,10 @@ const PARED = '#8f8a86';
 const BORDE = '#26324a';
 const LOMOS = ['#b23a48', '#3a6ea5', '#e0a63a', '#4f8a5b', '#6d597a', '#d9d6cf'];
 
-export function Frente() {
+/** Medio ancho del hueco de la puerta. */
+const VANO = 0.92;
+
+export function Frente({ puerta }: { puerta?: () => number }) {
   const tex = texturas();
   const libros = useMemo(() => {
     const r = azar(13);
@@ -108,39 +121,36 @@ export function Frente() {
   return (
     <group position={[0, 0, Z]} rotation-y={Math.PI}>
       <Fundido>
-        <mesh position={[0, 2, -0.1]}>
-          <boxGeometry args={[18, 4, 0.2]} />
-          <meshLambertMaterial color={PARED} />
-        </mesh>
-        <mesh position={[0, 0.45, 0.01]}>
-          <boxGeometry args={[18, 0.9, 0.06]} />
-          <meshLambertMaterial color={BORDE} />
-        </mesh>
-        <mesh position={[0, 0.92, 0.05]}>
-          <boxGeometry args={[18, 0.05, 0.06]} />
-          <meshLambertMaterial color="#c08a4e" />
-        </mesh>
-        {/* Puerta doble */}
-        <mesh position={[0, 1.16, 0.05]}>
-          <primitive object={bloque(1.96, 2.36, 0.08, 0.02)} attach="geometry" />
-          <meshLambertMaterial color="#3a4152" />
-        </mesh>
-        {[-0.46, 0.46].map((x) => (
-          <group key={x} position={[x, 1.12, 0.1]}>
-            <mesh>
-              <primitive object={bloque(0.88, 2.2, 0.05, 0.02)} attach="geometry" />
-              <meshLambertMaterial color="#8b5e3c" />
+        {/* La pared, con el hueco de la puerta. */}
+        {[-1, 1].map((l) => (
+          <group key={l} position-x={l * (VANO + 4.05)}>
+            <mesh position={[0, 2, -0.1]}>
+              <boxGeometry args={[8.1, 4, 0.2]} />
+              <meshLambertMaterial color={PARED} />
             </mesh>
-            <mesh position={[0, 0.42, 0.03]}>
-              <boxGeometry args={[0.46, 0.9, 0.02]} />
-              <meshLambertMaterial color="#1a2236" />
+            <mesh position={[0, 0.45, 0.01]}>
+              <boxGeometry args={[8.1, 0.9, 0.06]} />
+              <meshLambertMaterial color={BORDE} />
             </mesh>
-            <mesh position={[-Math.sign(x) * 0.36, -0.05, 0.05]}>
-              <boxGeometry args={[0.03, 0.34, 0.04]} />
-              <meshLambertMaterial color="#c9ccd1" />
+            <mesh position={[0, 0.92, 0.05]}>
+              <boxGeometry args={[8.1, 0.05, 0.06]} />
+              <meshLambertMaterial color="#c08a4e" />
+            </mesh>
+            {/* Marco */}
+            <mesh position={[l * -4.01, 1.17, 0]}>
+              <boxGeometry args={[0.08, 2.34, 0.2]} />
+              <meshLambertMaterial color="#3a4152" />
             </mesh>
           </group>
         ))}
+        <mesh position={[0, 3.12, -0.1]}>
+          <boxGeometry args={[VANO * 2, 1.76, 0.2]} />
+          <meshLambertMaterial color={PARED} />
+        </mesh>
+        <mesh position={[0, 2.29, 0]}>
+          <boxGeometry args={[VANO * 2, 0.1, 0.2]} />
+          <meshLambertMaterial color="#3a4152" />
+        </mesh>
         {/* Estantería con carpetas */}
         <group position={[-3.1, 0, 0.22]}>
           <mesh position={[0, 1.2, -0.12]}>
@@ -227,6 +237,7 @@ export function Frente() {
           ))}
         </group>
       </Fundido>
+      <Puerta abierta={puerta} />
       <mesh position={[2.9, 1.2, 0.7]}>
         <planeGeometry args={[0.66, 1.4]} />
         <meshBasicMaterial map={tex.maquina} />
@@ -243,5 +254,107 @@ export function Frente() {
         </mesh>
       ))}
     </group>
+  );
+}
+
+const LARGO = 3;
+/** Pasillo que se ve al abrir: una caja vista de adentro, cada vez más clara hacia el fondo. */
+const pasillo = () =>
+  unaVez('pasillo', () => {
+    const g = new BoxGeometry(VANO * 2 - 0.02, 2.22, LARGO, 1, 1, 8);
+    const [piso, resto, fondo] = [new Color('#7d4f28'), new Color('#a87a48'), new Color('#ffe3ae')];
+    const { position: p, normal: n } = g.attributes;
+    const color = new Float32Array(p!.count * 3);
+    const c = new Color();
+    for (let k = 0; k < p!.count; k++) {
+      const hondo = 0.5 - p!.getZ(k) / LARGO;
+      c.copy(n!.getY(k) < -0.5 ? piso : resto).lerp(fondo, hondo ** 1.25);
+      c.toArray(color, k * 3);
+    }
+    g.setAttribute('color', new BufferAttribute(color, 3));
+    return g;
+  });
+// Luz que se derrama en el piso, fuerte contra la puerta.
+let haz: CanvasTexture | null = null;
+const texturaHaz = () =>
+  (haz ??= lienzo(256, 256, (g) => {
+    const luz = g.createLinearGradient(0, 0, 0, 256);
+    luz.addColorStop(0, 'rgba(255,214,150,.95)');
+    luz.addColorStop(0.4, 'rgba(255,200,130,.4)');
+    luz.addColorStop(1, 'rgba(255,190,120,0)');
+    g.fillStyle = luz;
+    g.filter = 'blur(10px)';
+    g.beginPath();
+    g.moveTo(84, -20);
+    g.lineTo(172, -20);
+    g.lineTo(240, 256);
+    g.lineTo(16, 256);
+    g.fill();
+  }));
+
+const HOJA = 0.898;
+
+/** Las dos hojas de la puerta: se abren hacia adentro de la oficina y entra la luz del pasillo. */
+function Puerta({ abierta }: { abierta?: (() => number) | undefined }) {
+  const hojas = useRef<(Group | null)[]>([]);
+  const luz = useRef<Group>(null);
+  const derrame = useRef<MeshBasicMaterial>(null);
+  useFrame(() => {
+    const k = Math.max(0, Math.min(1, abierta?.() ?? 0));
+    hojas.current.forEach((h, i) => {
+      if (h) h.rotation.y = (i ? 1 : -1) * k * 1.82;
+    });
+    if (luz.current) luz.current.visible = k > 0.002;
+    if (derrame.current) derrame.current.opacity = 0.6 * Math.min(1, k * 1.4);
+  });
+  return (
+    <>
+      <group ref={luz} visible={false}>
+        <mesh position={[0, 1.12, 0.02 - LARGO / 2]} geometry={pasillo()}>
+          <meshBasicMaterial vertexColors side={BackSide} />
+        </mesh>
+        <mesh position={[0, 0.022, 2.05]} rotation-x={-Math.PI / 2} rotation-z={Math.PI}>
+          <planeGeometry args={[4.4, 3.9]} />
+          <meshBasicMaterial
+            ref={derrame}
+            map={texturaHaz()}
+            transparent
+            opacity={0}
+            depthWrite={false}
+            blending={AdditiveBlending}
+          />
+        </mesh>
+      </group>
+      {[-1, 1].map((lado, i) => (
+        <group
+          key={lado}
+          ref={(g) => {
+            hojas.current[i] = g;
+          }}
+          position={[lado * 0.905, 1.12, 0.128]}
+        >
+          <Fundido>
+            <group position-x={-lado * 0.451}>
+              <mesh>
+                <primitive object={bloque(HOJA, 2.2, 0.05, 0.02)} attach="geometry" />
+                <meshLambertMaterial color="#8b5e3c" />
+              </mesh>
+              {[1, -1].map((cara) => (
+                <group key={cara}>
+                  <mesh position={[0, 0.42, cara * 0.022]}>
+                    <boxGeometry args={[0.46, 0.9, 0.02]} />
+                    <meshLambertMaterial color="#1a2236" />
+                  </mesh>
+                  <mesh position={[-lado * 0.36, -0.05, cara * 0.05]}>
+                    <boxGeometry args={[0.03, 0.34, 0.04]} />
+                    <meshLambertMaterial color="#c9ccd1" />
+                  </mesh>
+                </group>
+              ))}
+            </group>
+          </Fundido>
+        </group>
+      ))}
+    </>
   );
 }

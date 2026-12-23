@@ -21,6 +21,7 @@ const ficha: FichaEscenario = {
     direccional: 1.2,
     posicion: { x: 3, y: 6, z: 4 },
   },
+  puerta: true,
   spawnP1: { x: -2, y: 0, z: 0 },
   spawnP2: { x: 2, y: 0, z: 0 },
   camera: { x: 0, y: 1.65, z: 6 },

@@ -13,7 +13,16 @@ import { evaluarGuion, pasosEntre, ritmoDeGuion } from '../scenes/guion/evaluar'
 import { useGameStore } from './store';
 import { TICKS_CARTEL, duracionVictoria, faseVictoria } from './faseVictoria';
 
-export function Victoria({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
+export function Victoria({
+  p1,
+  p2,
+  hayPuerta = true,
+}: {
+  p1: Ficha;
+  p2: Ficha;
+  /** Si el escenario no tiene puerta, los pasos que la mueven no suenan. */
+  hayPuerta?: boolean;
+}) {
   const ganador = useGameStore((s) => s.flujo.ganador);
   const terminada = useGameStore((s) => s.flujo.escenaTerminada);
   const tick = useGameStore((s) => s.tickVictoria);
@@ -51,7 +60,7 @@ export function Victoria({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
         const a = Math.floor(previo) - TICKS_CARTEL;
         const b = Math.floor(t) - TICKS_CARTEL;
         for (const p of pasosEntre(guion, a, b)) {
-          if (p.sonido) sonarEfecto(p.sonido);
+          if (p.sonido && (hayPuerta || p.puerta === undefined)) sonarEfecto(p.sonido);
           const voz = p.linea?.voz;
           const quien = fichaDe(p.linea?.quien ?? p.actor ?? 'yo');
           if (voz && quien) reproducirVoz(quien.id, voz);
@@ -75,7 +84,7 @@ export function Victoria({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', saltar);
     };
-  }, [terminada, guion, fichaDe]);
+  }, [terminada, guion, fichaDe, hayPuerta]);
 
   const fase = faseVictoria(tick, guion, terminada);
   const sub =

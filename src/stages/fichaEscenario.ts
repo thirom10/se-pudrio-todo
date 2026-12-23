@@ -52,6 +52,13 @@ export interface FichaEscenario {
   modelo?: string;
   colores: FichaColoresEscenario;
   luz: FichaLuz;
+  /** El frente tiene una puerta que se abre en los finales; si no, los guiones no la hacen sonar. */
+  puerta?: boolean;
+  /**
+   * Cordón del lado de la cámara: desde esa `z` el piso está `alto` metros más arriba (o más abajo, si
+   * es negativo). Lo usan los finales, que se van caminando para ahí.
+   */
+  cordon?: { z: number; alto: number };
   /** Respaldo del empty `spawn_p1`. */
   spawnP1: Vec3;
   /** Respaldo del empty `spawn_p2`. */

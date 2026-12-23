@@ -22,7 +22,7 @@ export const ARTICULACIONES = [
 export type Articulacion = (typeof ARTICULACIONES)[number];
 export type Rot = readonly [number, number?, number?];
 
-export type Gesto = 'furia' | 'dolor' | 'feliz';
+export type Gesto = 'furia' | 'dolor' | 'feliz' | 'asombro' | 'amor';
 
 export interface Pose extends Partial<Record<Articulacion, Rot>> {
   /** Desplazamiento de la cadera (agacharse). */
@@ -100,7 +100,25 @@ export type PoseEscena =
   | 'martillo'
   | 'acribillado'
   | 'como_si_nada'
-  | 'agotado';
+  | 'agotado'
+  // Finales
+  | 'anonadado'
+  | 'beso'
+  | 'besado'
+  | 'enamorado'
+  | 'mano_der'
+  | 'mano_izq'
+  | 'paseo_der'
+  | 'paseo_izq'
+  | 'camina_ella'
+  | 'paseo'
+  | 'senalar'
+  | 'botella_mostrar'
+  | 'botella_destapar'
+  | 'botella_beber'
+  | 'botella_brindis'
+  | 'botella_carga'
+  | 'botella_tiro';
 
 const POSES_ESCENA: readonly string[] = [
   'stand',
@@ -159,6 +177,23 @@ const POSES_ESCENA: readonly string[] = [
   'acribillado',
   'como_si_nada',
   'agotado',
+  'anonadado',
+  'beso',
+  'besado',
+  'enamorado',
+  'mano_der',
+  'mano_izq',
+  'paseo_der',
+  'paseo_izq',
+  'camina_ella',
+  'paseo',
+  'senalar',
+  'botella_mostrar',
+  'botella_destapar',
+  'botella_beber',
+  'botella_brindis',
+  'botella_carga',
+  'botella_tiro',
 ];
 
 /** Rapidez con la que se llega a cada pose de guion; las que no están, 10. */
@@ -199,6 +234,24 @@ const RAPIDEZ: Readonly<Record<string, number>> = {
   acribillado: 45,
   como_si_nada: 9,
   agotado: 8,
+  caminar: 20,
+  stroll: 20,
+  paseo: 20,
+  paseo_der: 20,
+  paseo_izq: 20,
+  camina_ella: 20,
+  anonadado: 7,
+  beso: 7,
+  besado: 12,
+  enamorado: 5,
+  mano_der: 7,
+  mano_izq: 7,
+  botella_mostrar: 8,
+  botella_destapar: 14,
+  botella_beber: 6,
+  botella_brindis: 8,
+  botella_carga: 9,
+  botella_tiro: 30,
 };
 
 /** Rapidez de interpolación de una pose de guion. */
@@ -250,26 +303,58 @@ const LIE: Pose = {
   lE: [-0.3],
   rE: [-0.3],
   head: [-0.3],
-  lH: [-0.25, 0, 0.2],
-  rH: [0.1, 0, -0.2],
-  lK: [0.4],
+  // Las piernas un poco hacia arriba: si no, los talones tocan antes que la espalda y queda en el aire.
+  lH: [-0.42, 0, 0.2],
+  rH: [-0.2, 0, -0.2],
+  lK: [0.44],
+  rK: [0.08],
   lie: true,
 };
 const DOWN: Pose = { lS: [0.02, 0, 0.12], rS: [0.02, 0, -0.12], lE: [-0.15], rE: [-0.15] };
 const BLOCK: Pose = { lS: [-1.45, 0, 0.45], lE: [-2.35], rS: [-1.45, 0, -0.45], rE: [-2.35] };
 
+/** Metros que avanza el cuerpo en un ciclo completo (un paso con cada pierna), caminando tranquilo. */
+const ZANCADA = 1.5;
+/** Fase de `caminar` a los `t` segundos yendo a `v` metros por segundo: así los pies no patinan. */
+const faseA = (t: number, v: number) => (t * v * 2 * Math.PI) / ZANCADA;
+
+/** Subida y bajada suave alrededor de `centro`, en vueltas (0 a 1, da la vuelta). */
+function loma(p: number, centro: number, ancho: number): number {
+  const d = Math.abs(((((p - centro) % 1) + 1.5) % 1) - 0.5);
+  return d < ancho ? (1 + Math.cos((Math.PI * d) / ancho)) / 2 : 0;
+}
+
+/**
+ * Una pierna en el momento `p` del ciclo (0 a 1): apoya adelante con el talón, pasa por abajo del
+ * cuerpo casi estirada hasta quedar atrás y vuelve doblando la rodilla.
+ */
+function pierna(p: number, amplitud: number): { cadera: number; rodilla: number } {
+  return {
+    cadera: -0.07 - amplitud * Math.cos(2 * Math.PI * p) - 0.16 * loma(p, 0.78, 0.22),
+    rodilla: 0.07 + 0.1 * loma(p, 0.14, 0.14) + 0.95 * loma(p, 0.7, 0.27),
+  };
+}
+
+/**
+ * Caminata: las dos piernas hacen exactamente lo mismo, corridas medio ciclo, así cada pie pasa
+ * al otro. Con `Math.sin(fase)` en 1 la izquierda está bien atrás; los brazos van al revés.
+ */
 function caminar(fase: number, guardia: boolean): Pose {
-  const w = Math.sin(fase) * 0.45;
+  const w = Math.sin(fase);
+  const p = fase / (2 * Math.PI) + 0.25;
+  const amplitud = guardia ? 0.54 : 0.36;
+  const izq = pierna(p, amplitud);
+  const der = pierna(p + 0.5, amplitud);
   return {
     ...(guardia
       ? GUARD
-      : { lS: [-w * 0.8, 0, 0.1], rS: [w * 0.8, 0, -0.1], lE: [-0.25], rE: [-0.25] }),
-    lH: [-0.3 + w, 0, 0.05],
-    lK: [0.3 + Math.max(0, -w) * 0.9],
-    rH: [0.2 - w, 0, -0.05],
-    rK: [0.3 + Math.max(0, w) * 0.9],
-    hy: -0.05 + Math.abs(Math.cos(fase)) * 0.02,
-    torso: [0.1],
+      : { lS: [-w * 0.42, 0, 0.1], rS: [w * 0.42, 0, -0.1], lE: [-0.3], rE: [-0.3] }),
+    lH: [izq.cadera, 0, 0.04],
+    lK: [izq.rodilla],
+    rH: [der.cadera, 0, -0.04],
+    rK: [der.rodilla],
+    hy: -0.04,
+    torso: [guardia ? 0.12 : 0.03, w * 0.07],
   };
 }
 
@@ -654,7 +739,8 @@ function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number, zona:
     case 'attack':
       return s.airborne ? { ...poseAtaque(s, ficha), lH: [-1], lK: [1.4] } : poseAtaque(s, ficha);
     case 'walk':
-      return caminar(s.x * 6 * s.facing, true);
+      // Con la distancia recorrida: para atrás, el paso va al revés.
+      return caminar(s.x * 3.1 * s.facing, true);
     case 'crouch':
       return { ...GUARD, ...CROUCH };
     case 'jump':
@@ -682,6 +768,7 @@ function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number, zona:
 
 const GESTOS: Partial<Record<PoseEscena, Gesto>> = {
   point: 'furia',
+  senalar: 'furia',
   shout: 'furia',
   win: 'feliz',
   hug: 'feliz',
@@ -725,6 +812,21 @@ const GESTOS: Partial<Record<PoseEscena, Gesto>> = {
   martillo_carga: 'furia',
   martillo: 'furia',
   agotado: 'dolor',
+  anonadado: 'asombro',
+  beso: 'amor',
+  besado: 'asombro',
+  enamorado: 'amor',
+  mano_der: 'amor',
+  mano_izq: 'feliz',
+  paseo_der: 'amor',
+  paseo_izq: 'feliz',
+  camina_ella: 'feliz',
+  paseo: 'feliz',
+  botella_mostrar: 'feliz',
+  botella_beber: 'feliz',
+  botella_brindis: 'feliz',
+  botella_carga: 'furia',
+  botella_tiro: 'furia',
 };
 
 /** Bien parado, con las piernas abiertas. */
@@ -733,6 +835,12 @@ const PLANTADO: Pose = {
   lK: [0.24],
   rH: [0.06, 0, -0.16],
   rK: [0.22],
+};
+
+/** Brazo que va de la mano con el de al lado (`s`: 1 el izquierdo, -1 el derecho). */
+const mano = (s: 1 | -1, vaiven: number): Pose => {
+  const brazo: Rot = [-0.05 + vaiven, 0, s * 0.15];
+  return s > 0 ? { lS: brazo, lE: [-0.06] } : { rS: brazo, rE: [-0.06] };
 };
 
 /** La misma pose del otro lado: cambia izquierda por derecha. */
@@ -825,6 +933,18 @@ function articularEscena(p: PoseEscena, t: number): Pose {
         lE: [-1.9],
         torso: [-0.08, 0.25],
         head: [-0.1 + Math.sin(t * 8) * 0.06],
+        open: true,
+      };
+    case 'senalar':
+      // Al que está en el piso: brazo estirado para abajo y la mirada ahí.
+      return {
+        ...PLANTADO,
+        rS: [-1.02 + Math.sin(t * 9) * 0.05, 0, -0.02],
+        rE: [-0.04],
+        lS: [0.35, 0, 0.62],
+        lE: [-1.75, 0, -0.5],
+        torso: [0.1, 0.22],
+        head: [0.24 + Math.sin(t * 8) * 0.05, -0.12],
         open: true,
       };
     case 'shout': {
@@ -1357,6 +1477,186 @@ function articularEscena(p: PoseEscena, t: number): Pose {
         lK: [0.72],
         rH: [-0.45, 0, -0.16],
         rK: [0.7],
+        open: true,
+      };
+    // --- Final de Juan ---
+    case 'anonadado':
+      // Se le cae la mandíbula y se le aflojan los brazos.
+      return {
+        lS: [0.06, 0, 0.09],
+        rS: [0.06, 0, -0.09],
+        lE: [-0.12],
+        rE: [-0.12],
+        torso: [-0.07 + Math.sin(t * 2.2) * 0.012],
+        head: [0.02 + Math.sin(t * 1.7) * 0.03, Math.sin(t * 0.9) * 0.05, 0.05],
+        lH: [-0.05, 0, 0.05],
+        lK: [0.06],
+        rH: [0.04, 0, -0.05],
+        rK: [0.06],
+        open: true,
+      };
+    case 'beso':
+      // De costado a él: se estira, le apoya una mano en el hombro y le da el beso en el cachete.
+      return {
+        lS: [-1.18, 0, 0.12],
+        lE: [-0.75],
+        rS: [0.25, 0, -0.2],
+        rE: [-0.5],
+        torso: [0.24],
+        head: [-0.12, 0, 0.06],
+        lH: [-0.08, 0, 0.03],
+        rH: [0.3, 0, -0.03],
+        rK: [0.75],
+      };
+    case 'besado':
+      return {
+        lS: [0.02, 0, 0.16],
+        rS: [0.02, 0, -0.1],
+        lE: [-0.3],
+        rE: [-0.2],
+        torso: [-0.02, 0, 0.05],
+        head: [-0.03, 0.1, 0.1],
+        lH: [-0.04, 0, 0.05],
+        rH: [0.04, 0, -0.05],
+      };
+    case 'enamorado': {
+      const v = Math.sin(t * 2.6);
+      return {
+        lS: [-0.05, 0, 0.12 + v * 0.03],
+        rS: [-0.05, 0, -0.12 + v * 0.03],
+        lE: [-0.25],
+        rE: [-0.25],
+        torso: [-0.03, 0, v * 0.045],
+        head: [-0.08, -0.12, 0.1 + v * 0.05],
+        lH: [-0.04, 0, 0.05],
+        rH: [0.04, 0, -0.05],
+      };
+    }
+    case 'mano_der':
+      return { ...DOWN, ...mano(-1, 0), head: [0.02, -0.3, 0.06], hy: br };
+    case 'mano_izq':
+      return { ...DOWN, ...mano(1, 0), head: [0.02, 0.3, -0.06], hy: br };
+    case 'paseo_der': {
+      const f = faseA(t, 1.38);
+      return {
+        ...caminar(f, false),
+        ...mano(-1, Math.sin(f) * 0.12),
+        torso: [0.02, 0, Math.sin(f) * 0.02],
+        head: [-0.02, -0.28 + Math.sin(t * 1.1) * 0.16, 0.07],
+      };
+    }
+    case 'paseo_izq': {
+      const f = faseA(t, 1.38);
+      return {
+        ...caminar(f, false),
+        ...mano(1, Math.sin(f) * 0.12),
+        torso: [0.02, 0, Math.sin(f) * 0.05],
+        head: [0, 0.3 + Math.sin(t * 0.8) * 0.12, -0.05],
+      };
+    }
+    case 'camina_ella': {
+      // Paso de pasarela: cadera que se hamaca y brazos sueltos.
+      const f = faseA(t, 1.44);
+      const w = Math.sin(f);
+      const paso = caminar(f, false);
+      return {
+        ...paso,
+        lS: [-w * 0.34, 0, 0.14],
+        rS: [w * 0.34, 0, -0.14],
+        lE: [-0.3],
+        rE: [-0.3],
+        lH: [paso.lH![0], 0, -0.02],
+        rH: [paso.rH![0], 0, 0.02],
+        torso: [-0.02, w * 0.1, w * 0.075],
+        head: [0, -w * 0.08, -w * 0.05],
+      };
+    }
+    // --- Final de Thiago ---
+    case 'paseo': {
+      const f = faseA(t, 1.45);
+      const w = Math.sin(f);
+      return {
+        ...caminar(f, false),
+        lS: [-w * 0.42, 0, 0.2],
+        rS: [w * 0.42, 0, -0.2],
+        lE: [-0.35],
+        rE: [-0.35],
+        torso: [-0.03, w * 0.09, w * 0.05],
+        head: [0, -w * 0.06],
+      };
+    }
+    case 'botella_mostrar':
+      return {
+        ...PLANTADO,
+        rS: [-0.44, 0.05, 0.39],
+        rE: [-1.07, 0.42],
+        lS: [0.02, 0, 0.2],
+        lE: [-0.4],
+        torso: [0.03],
+        head: [0.25, -0.18],
+      };
+    case 'botella_destapar':
+      return {
+        ...PLANTADO,
+        rS: [-0.44, 0.05, 0.39],
+        rE: [-1.07, 0.42],
+        lS: [-1.69, -0.36, -0.74],
+        lE: [-0.55, -0.25],
+        torso: [0.03],
+        head: [0.25, -0.18],
+      };
+    case 'botella_beber':
+      // El brazo sale de una cuenta (cinemática inversa): el pico cae justo en la boca.
+      return {
+        ...PLANTADO,
+        rS: [-1.82, 0.97, -0.33],
+        rE: [-1.31],
+        lS: [0.15, 0, 0.32],
+        lE: [-0.5],
+        torso: [-0.24],
+        head: [-0.9],
+        open: true,
+      };
+    case 'botella_brindis':
+      // Brazo estirado al frente: la botella queda parada, brindándole a la cámara.
+      return {
+        ...PLANTADO,
+        rS: [-1.62 + Math.sin(t * 6) * 0.04, 0.05, -0.2],
+        rE: [-0.12],
+        lS: [0.12, 0, 0.42],
+        lE: [-1.0],
+        torso: [-0.1, 0.16],
+        head: [-0.14 + Math.sin(t * 6) * 0.03, -0.24],
+        open: true,
+      };
+    case 'botella_carga':
+      return {
+        ...PLANTADO,
+        lH: [-0.6, 0, 0.12],
+        lK: [0.55],
+        rH: [0.3, 0, -0.12],
+        rK: [0.4],
+        rS: [-2.95, 0, -0.3],
+        rE: [-0.85],
+        lS: [-0.9, 0, 0.55],
+        lE: [-0.5],
+        torso: [-0.28, -0.42],
+        head: [0.2, 0.35],
+        open: true,
+      };
+    case 'botella_tiro':
+      return {
+        ...PLANTADO,
+        lH: [-0.85, 0, 0.12],
+        lK: [0.95],
+        rH: [0.35, 0, -0.12],
+        rK: [0.7],
+        rS: [-0.75, 0, 0.12],
+        rE: [-0.06],
+        lS: [0.45, 0, 0.5],
+        lE: [-0.5],
+        torso: [0.62, 0.38],
+        head: [0.05, -0.25],
         open: true,
       };
     case 'festejo_corto':
