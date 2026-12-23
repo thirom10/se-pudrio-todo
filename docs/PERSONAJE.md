@@ -179,6 +179,8 @@ Reglas de diseño de [PLAN.md](PLAN.md) que valida la propia ficha:
 - Cadenas default: liviano → liviano del otro miembro → fuerte, liviano → fuerte, gancho agachado →
   fuerte, fuerte → especial. Para que combee, el `startup` del segundo tiene que ser `<=` al
   `hitstun` del primero.
+- El combo fácil (repetir J o U) usa las mismas cadenas: J, U, K, especial, y U, I. Los tests prueban
+  que con cada personaje conecte entero.
 - Agacharse no bloquea solo. La patada liviana y el gancho agachado tienen que llegarle al que está
   agachado: su caja baja de 0,85 m (lo prueban los tests).
 - Los golpes en salto no van en la ficha: salen solos de `punch_light`, `punch_heavy`, `kick_light` y

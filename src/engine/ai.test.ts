@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createAi, type AiDifficulty } from './ai';
+import { JUMP_APEX_MIN } from './constants';
 import { createMatch, step } from './match';
 import { FIXTURE, mkInput, withAttack } from './testing/fixtures';
 import { NEUTRAL_INPUT } from './types';
@@ -121,6 +122,27 @@ describe('createAi', () => {
         expect(state.winner).toBe(2);
       }
     }
+  });
+
+  it('corre para acercarse, salta entero y corto, y a veces esquiva para atrás', () => {
+    const visto = { run: 0, back: 0, corto: 0, entero: 0 };
+    for (let seed = 1; seed <= 6; seed++) {
+      const [a, b] = [createAi({ seed }), createAi({ seed: seed + 50, difficulty: 'dificil' })];
+      let s = createMatch(defs, { startDistance: 5 });
+      let alto = 0;
+      for (let t = 0; t < 60 * 90 && s.phase !== 'match_over'; t++) {
+        const antes = s.p2;
+        s = step(s, a(s, 1), b(s, 2));
+        if (s.p2.dash && !antes.dash) visto[s.p2.dash]++;
+        alto = s.p2.airborne && s.p2.state !== 'hit' ? Math.max(alto, s.p2.y) : alto;
+        if (!s.p2.airborne && alto > 0.5) {
+          if (alto >= JUMP_APEX_MIN) visto.entero++;
+          else visto.corto++;
+          alto = 0;
+        }
+      }
+    }
+    for (const [que, veces] of Object.entries(visto)) expect(veces, que).toBeGreaterThan(0);
   });
 
   it('pega en salto', () => {

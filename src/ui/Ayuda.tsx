@@ -2,15 +2,16 @@ import { AYUDA_DE_A_DOS } from './controles';
 
 /** Tabla de controles de docs/PLAN.md (1 jugador). */
 const CONTROLES: readonly [string, string][] = [
-  ['A / D', 'moverse'],
-  ['W', 'saltar'],
+  ['A / D', 'moverse · dos toques: correr / esquivar'],
+  ['W', 'saltar · un toque cortito: salto corto'],
   ['S', 'agacharse (para bloquear, sumale L o atrás)'],
   ['L / atrás', 'bloquear (agachado con S + L para los bajos)'],
-  ['Golpe en el aire', 'le entra al que bloquea agachado; se tapa de pie'],
+  ['Golpe en el aire', 'le entra al que bloquea agachado'],
   ['J / K', 'puño normal / puño fuerte'],
   ['U / I', 'patada normal / patada fuerte'],
   ['H', 'agarrar un objeto cercano · H otra vez: tirarlo'],
-  ['Liviano → fuerte', 'combo: encadená J o U con K o I cuando el golpe conecta'],
+  ['J J J J / U U', 'combo fácil: repetí el botón si entra'],
+  ['Liviano → fuerte', 'combo a mano, pega más: J o U y K o I'],
   ['K + I juntos', 'X-ray (con la barra llena)'],
   ['Esc', 'pausa'],
   ['Joystick', 'X Y puños · A B patadas · RB bloquear · LB objeto · RT X-ray · Start pausa'],
