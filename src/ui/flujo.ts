@@ -1,9 +1,9 @@
 /**
- * Flujo de pantallas como reductor puro: menú → selección → intro → pelea → victoria, y de la
- * victoria a la revancha (pelea sin intro) o a elegir personaje.
+ * Flujo de pantallas como reductor puro: menú → selección → mapa → intro → pelea → victoria, y de
+ * la victoria a la revancha (pelea sin intro) o a elegir personaje.
  * Una acción que no corresponde a la pantalla actual devuelve el mismo estado.
  */
-export type Pantalla = 'menu' | 'seleccion' | 'intro' | 'pelea' | 'victoria';
+export type Pantalla = 'menu' | 'seleccion' | 'mapa' | 'intro' | 'pelea' | 'victoria';
 /** `versus` contra la CPU; `dos` jugadores; `practica` contra un muñeco, sin intro ni reloj. */
 export type Modo = 'versus' | 'dos' | 'practica';
 export type Dificultad = 'facil' | 'normal' | 'dificil';
@@ -37,6 +37,9 @@ export type Accion =
   | { tipo: 'practicar' }
   | { tipo: 'dificultad'; valor: Dificultad }
   | { tipo: 'escenario'; id: string }
+  /** Los personajes ya están: falta el mapa. */
+  | { tipo: 'verMapas'; p1: string; p2: string }
+  /** Arranca la pelea, en `escenario`. */
   | { tipo: 'elegir'; p1: string; p2: string }
   | { tipo: 'introTerminada' }
   | { tipo: 'finPartida'; ganador: 1 | 2 | 0 }
@@ -75,12 +78,16 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
         ? { ...estado, dificultad: accion.valor }
         : estado;
     case 'escenario':
-      return (estado.pantalla === 'menu' || estado.pantalla === 'seleccion') &&
+      return ['menu', 'seleccion', 'mapa'].includes(estado.pantalla) &&
         estado.escenario !== accion.id
         ? { ...estado, escenario: accion.id }
         : estado;
-    case 'elegir':
+    case 'verMapas':
       return estado.pantalla === 'seleccion'
+        ? { ...estado, pantalla: 'mapa', p1: accion.p1, p2: accion.p2 }
+        : estado;
+    case 'elegir':
+      return estado.pantalla === 'seleccion' || estado.pantalla === 'mapa'
         ? {
             ...estado,
             pantalla: estado.modo === 'practica' ? 'pelea' : 'intro',
@@ -120,6 +127,9 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
           }
         : estado;
     case 'volver':
+      // Del mapa se vuelve a los personajes, no al menú.
+      if (estado.pantalla === 'mapa')
+        return { ...estado, pantalla: 'seleccion', p1: null, p2: null };
       return estado.dificultad === ESTADO_INICIAL.dificultad &&
         estado.escenario === ESTADO_INICIAL.escenario
         ? ESTADO_INICIAL

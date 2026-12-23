@@ -1,4 +1,4 @@
-/* Menú principal y selector de personajes, estilo arcade. */
+/* Menú principal y selectores de personajes y de mapa, estilo arcade. */
 
 /* Anton, de Vernon Adams (licencia OFL). Sin internet queda Impact o la que haya. */
 @font-face {
@@ -367,6 +367,183 @@
   padding: 0.3rem 0.8rem;
 }
 
+/* ---------- Selector de mapa ---------- */
+
+/* El escenario se dibuja solo en la mitad de arriba. */
+.app[data-screen='mapa'] .arena {
+  height: 50% !important;
+}
+
+.selector-mapa {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+}
+
+.mapa-vista {
+  position: absolute;
+  inset: 0 0 50%;
+  overflow: hidden;
+  background: linear-gradient(0deg, #07080dd9, transparent 45%);
+  border-bottom: 4px solid var(--naranja);
+}
+.mapa-corte {
+  position: absolute;
+  inset: 0;
+  background: #07080d;
+  animation: descubrir 0.5s ease-out 0.12s both;
+}
+.mapa-cerrado {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #07080df2;
+  color: #5c6580;
+}
+.mapa-cerrado svg {
+  height: 34%;
+}
+.mapa-nombre {
+  position: absolute;
+  left: 3vw;
+  bottom: 1.8vh;
+  max-width: 60%;
+  animation: entra-mapa 0.2s ease-out;
+}
+.mapa-nombre strong {
+  display: block;
+  font: 400 clamp(1.7rem, min(8vh, 8vw), 4rem) / 1.05 var(--letra);
+  text-transform: uppercase;
+  color: var(--dorado);
+  transform: skewX(-7deg);
+  transform-origin: left bottom;
+  text-shadow: 0.05em 0.05em 0 #000;
+}
+.mapa-nombre p,
+.mapa-versus {
+  margin: 0.2rem 0 0;
+  text-shadow: 0 1px 3px #000;
+}
+.mapa-versus {
+  position: absolute;
+  right: 3vw;
+  bottom: 1.8vh;
+  font-weight: 700;
+}
+
+.mapa-lista {
+  position: absolute;
+  top: 50%;
+  bottom: max(7vh, 2.6rem);
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  padding: 1.6vh 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9vh;
+  overflow: hidden;
+  background: repeating-linear-gradient(110deg, #0b0d15 0 3rem, #0e111b 3rem 6rem);
+}
+.mapa-fila {
+  position: relative;
+  flex: none;
+  width: min(46rem, 86vw);
+  height: calc((50vh - max(7vh, 2.6rem) - 6.8vh) / 5);
+  padding: 0 1.2rem;
+  overflow: hidden;
+  border-radius: 3px;
+  border: 3px solid #4a5168;
+  display: flex;
+  align-items: center;
+  color: #e8e4ee;
+  background: #0d0f18;
+  font: 400 clamp(1rem, 3.6vh, 1.9rem) / 1 var(--letra);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  transform: skewX(-7deg);
+  transition: width 0.12s ease-out;
+}
+.mapa-fila.bloqueado {
+  justify-content: center;
+  color: #5c6580;
+}
+.mapa-fila svg {
+  height: 62%;
+}
+.mapa-fila.elegido {
+  width: min(50rem, 92vw);
+  border-color: #fff;
+  color: #fff;
+  box-shadow: 0 0 1.2rem #ffffff59;
+}
+/* La vista del lugar, entera, pegada a la derecha y fundida hacia el nombre. */
+.mapa-fila::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  left: auto;
+  height: 100%;
+  aspect-ratio: 896 / 160;
+  max-width: 78%;
+  background: var(--foto, none) right / auto 100% no-repeat var(--color, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 38%);
+  opacity: 0.6;
+}
+.mapa-fila span {
+  position: relative;
+}
+.mapa-fila.elegido::before {
+  opacity: 1;
+}
+.mapa-fila.elegido.bloqueado {
+  color: #a9b2cb;
+}
+.mapa-fila.rechazada {
+  animation: sacudir-fila 0.28s;
+}
+/* El título va al costado: en el medio van las caras. */
+.selector-mapa .selector-titulo {
+  left: 3vw;
+  width: auto;
+  text-align: left;
+  font-size: clamp(1.1rem, 4.6vh, 2.2rem);
+}
+.selector-mapa.listo .mapa-fila.elegido {
+  border-color: var(--dorado);
+}
+.selector-mapa.listo .selector-titulo {
+  color: var(--dorado);
+}
+.selector-mapa .selector-pie {
+  background: #07080d;
+  height: max(7vh, 2.6rem);
+}
+
+@keyframes descubrir {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes entra-mapa {
+  from {
+    transform: translateX(-1.5rem);
+    opacity: 0;
+  }
+}
+@keyframes sacudir-fila {
+  25%,
+  75% {
+    transform: translateX(-7px) skewX(-7deg);
+  }
+  50% {
+    transform: translateX(7px) skewX(-7deg);
+  }
+}
+
 @keyframes late {
   to {
     box-shadow: 0 0 1.4rem #ffffff8c;
@@ -414,6 +591,12 @@
   }
 }
 @media (max-width: 700px) {
+  .mapa-nombre {
+    max-width: 94%;
+  }
+  .mapa-versus {
+    display: none;
+  }
   .opcion {
     flex-direction: column;
     gap: 0;
@@ -432,7 +615,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .casilla,
-  .placa-nombre {
+  .placa-nombre,
+  .mapa-nombre,
+  .mapa-fila {
     animation: none !important;
   }
 }

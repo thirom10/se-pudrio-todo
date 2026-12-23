@@ -95,6 +95,8 @@ kbd {
 }
 
 .barra-superior {
+  /* En los escenarios de día, sin esto los nombres no se leen. */
+  background: linear-gradient(#000000a6, transparent);
   display: flex;
   align-items: flex-start;
   gap: 1rem;
