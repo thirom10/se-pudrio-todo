@@ -1,5 +1,5 @@
 /**
- * Poses de las cinemáticas de Mateo (X-ray y final) y del trompetista. `poseDeGuion` las busca acá
+ * Poses de las cinemáticas de Mateo (X-ray y final) y de Jesús con la trompeta. `poseDeGuion` las busca acá
  * por nombre antes que en `poses.ts`. Puro.
  */
 import type { Pose, Rot } from './poses';
@@ -292,7 +292,21 @@ export const POSES_MATEO: Readonly<Record<string, PoseDeGuion>> = {
       };
     },
   },
-  // --- El trompetista ---
+  // --- Jesús ---
+  /** Bajando del cielo, con los brazos abiertos y las palmas adelante. */
+  bendicion: {
+    rapidez: 6,
+    pose: (t) => ({
+      ...brazos([-0.42, 0, 0.72 + Math.sin(t * 1.8) * 0.03], [-0.42, 0, 0]),
+      lH: [-0.04, 0, 0.05],
+      rH: [-0.04, 0, -0.05],
+      lK: [0.06],
+      rK: [0.06],
+      head: [0.1],
+      gesto: 'feliz',
+      palmas: true,
+    }),
+  },
   tocar_trompeta: {
     pose: (t) => {
       const v = Math.sin(t * 6.3);

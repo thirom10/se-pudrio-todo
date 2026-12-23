@@ -71,13 +71,25 @@ describe('final de Mateo: la siesta', () => {
       expect(actor(e, 'yo').x - cosa(e, 'cama')!.x).toBeGreaterThan(1.3);
   });
 
-  it('termina dormido arriba del colchón, con la manta y el trompetista tocando', () => {
+  it('Jesús baja del cielo sin atravesar la cama y recién toca cuando pisa', () => {
+    const baja = ticks.filter((e) => actor(e, 'jesus').visible);
+    expect(baja[0]).toBeDefined();
+    expect(actor(baja[0]!, 'jesus').y).toBeGreaterThan(1.5);
+    for (const [i, e] of baja.entries()) {
+      const j = actor(e, 'jesus');
+      if (i) expect(j.y).toBeLessThanOrEqual(actor(baja[i - 1]!, 'jesus').y);
+      expect(Math.abs(j.z - cosa(e, 'cama')!.z)).toBeGreaterThan(1);
+      if (cosa(e, 'trompeta')) expect(j.y).toBe(0);
+    }
+  });
+
+  it('termina dormido arriba del colchón, con la manta y Jesús tocando la trompeta', () => {
     const fin = ticks.at(-1)!;
     expect(actor(fin, 'yo')).toMatchObject({ pose: 'dormir', y: 0.54 });
     expect(Math.abs(actor(fin, 'yo').x - cosa(fin, 'cama')!.x)).toBeLessThan(1.06);
     expect(cosa(fin, 'manta')!.y).toBe(0);
-    expect(actor(fin, 'trompetista')).toMatchObject({ pose: 'tocar_trompeta', visible: true });
-    expect(cosa(fin, 'trompeta')).toMatchObject({ mano: 'trompetista', agarre: 'ambas' });
+    expect(actor(fin, 'jesus')).toMatchObject({ pose: 'tocar_trompeta', visible: true });
+    expect(cosa(fin, 'trompeta')).toMatchObject({ mano: 'jesus', agarre: 'ambas' });
     expect(actor(fin, 'rival')).toMatchObject({ pose: 'ko', x: 1.15 });
   });
 
