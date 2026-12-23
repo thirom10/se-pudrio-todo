@@ -124,7 +124,7 @@ const ficha: Ficha = {
   xray: {
     nombre: 'Lluvia de piñas + bolsa de papas',
     descripcion:
-      'Le suelta veinticuatro piñas seguidas sin dejarlo respirar, pela de la espalda una bolsa de papas, la levanta bien alto y se la revienta en la cabeza.',
+      'Le mete más de setenta piñas en cuatro segundos y no le hace ni cosquillas; entonces pela de la espalda una bolsa de papas, la levanta bien alto y se la revienta en la cabeza.',
     animaciones: ['xray_grab', 'xray_flurry', 'xray_chips', 'xray_finish'],
     // Cinemática (issue #30, S9): está en `xray.ts`.
     guion: XRAY,

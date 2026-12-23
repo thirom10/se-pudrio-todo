@@ -1,60 +1,47 @@
 /**
- * X-ray de Juan (issue #30, S9): veinticuatro piñas con la cámara dando la vuelta entera, la bolsa
- * de papas vista desde el piso y el bolsazo. Ticks de 60/s; +x hacia el rival; los pesos suman 30.
+ * X-ray de Juan (issue #30, S9): setenta y pico de piñas a toda velocidad con la cámara dando la
+ * vuelta entera... que no le hacen ni cosquillas al otro. Ahí saca la bolsa de papas, que es la que
+ * se lleva casi todo el daño. Ticks de 60/s; +x hacia el rival; los pesos suman 30.
  */
-import type { GolpeGuion, Guion, PasoGuion } from '../ficha';
+import type { Guion, PasoGuion } from '../ficha';
 
-const COMBO = ['pina_der_baja', 'pina_izq_baja', 'pina_der', 'pina_izq'] as const;
-const PINAS = 24;
-const PRIMERA = 18;
-/** Ticks entre piña y piña, y lo que se frena en las que se ven en rayos X. */
-const CADA = 7;
-const FRENO = 16;
-/** Las que se ven en rayos X, por número de piña. */
-const FUERTES: Readonly<Record<number, GolpeGuion>> = {
-  9: { peso: 4, hueso: 'costillas', rayos: 20 },
-  16: { peso: 4, hueso: 'craneo', rayos: 20 },
-  24: { peso: 5, hueso: 'craneo', rayos: 24 },
-};
+const COMBO = ['pina_der', 'pina_izq_baja', 'pina_der_baja', 'pina_izq'] as const;
+const PINAS = 72;
+const PRIMERA = 16;
+/** Ticks entre piña y piña: veinte por segundo. */
+const CADA = 3;
 
 function rafaga(): { pasos: PasoGuion[]; fin: number } {
   const pasos: PasoGuion[] = [];
-  let t = PRIMERA;
-  for (let i = 1; i <= PINAS; i++) {
-    const pose = COMBO[(i - 1) % COMBO.length]!;
-    const fuerte = FUERTES[i];
+  for (let i = 0; i < PINAS; i++) {
+    const t = PRIMERA + i * CADA;
+    const pose = COMBO[i % COMBO.length]!;
     const baja = pose.endsWith('_baja');
-    const derecha = pose.startsWith('pina_der');
     pasos.push(
       { desde: t, pose },
       {
-        desde: t + 2,
-        actor: 'rival',
-        pose: baja ? 'doblado' : derecha ? 'sacudido' : 'aturdido',
-      },
-      {
-        desde: t + 2,
+        desde: t + 1,
         impacto: {
-          en: { desde: 'rival', x: -0.17, y: baja ? 1.12 : 1.58, lat: derecha ? 0.05 : -0.05 },
-          fuerza: fuerte ? 1.15 : 0.5,
+          en: {
+            desde: 'rival',
+            x: -0.18,
+            y: (baja ? 1.1 : 1.52) + ((i * 7) % 5) * 0.035,
+            lat: (((i * 3) % 7) - 3) * 0.045,
+          },
+          fuerza: 0.34 + ((i * 5) % 3) * 0.08,
         },
-        sonido: fuerte ? 'hueso' : 'pinita',
-        ...(fuerte
-          ? {
-              duracion: FRENO,
-              golpe: fuerte,
-              efectos: ['camara_lenta', 'temblor'] as const,
-            }
-          : {}),
+        sonido: 'pinita_rapida',
       },
     );
-    t += CADA + (fuerte ? FRENO : 0);
   }
-  return { pasos, fin: t };
+  return { pasos, fin: PRIMERA + PINAS * CADA };
 }
 
-const { pasos: PINAZOS, fin: FIN } = rafaga();
-const GIRO = FIN - 6;
+const { pasos: PINAZOS, fin: ULTIMA } = rafaga();
+/** Se ve el esqueleto (sano), y después el otro lo mira como si nada. */
+const NADA = ULTIMA + 26;
+const FIN = NADA + 50;
+const GIRO = ULTIMA + 14;
 /** Un cuarto de vuelta de cámara: alta cuando pasa por atrás de alguno, baja de costado. */
 const cuarto = (i: number, altura: number, alturaHasta: number): PasoGuion => ({
   desde: 6 + Math.round((GIRO * i) / 4),
@@ -93,12 +80,50 @@ export const XRAY: Guion = {
         orbita: { desde: -8, hasta: -8, radio: 2.7, altura: 1.5, mira: 1.4 },
       },
     },
-    { desde: 0, actor: 'rival', pose: 'mareado', mirar: { a: 'yo' } },
+    { desde: 0, actor: 'rival', pose: 'stand', mirar: { a: 'yo' } },
     cuarto(0, 1.45, 3),
     cuarto(1, 3, 1.1),
     cuarto(2, 1.1, 2.9),
     cuarto(3, 2.9, 1.45),
     ...PINAZOS,
+    { desde: PRIMERA, actor: 'rival', pose: 'acribillado' },
+    {
+      desde: PRIMERA,
+      utileria: {
+        id: 'punos',
+        tipo: 'punos',
+        accion: 'aparecer',
+        en: { desde: 'yo', x: 0.02, y: 1.38 },
+      },
+    },
+    { desde: ULTIMA, utileria: { id: 'punos', accion: 'desaparecer' } },
+    // La última, con todo: rayos X... y no le rompió nada.
+    { desde: ULTIMA, pose: 'pina_der' },
+    {
+      desde: ULTIMA + 1,
+      duracion: 22,
+      golpe: { peso: 1, hueso: 'ninguno', rayos: 24 },
+      impacto: { en: { desde: 'rival', x: -0.17, y: 1.56 }, fuerza: 1 },
+      efectos: ['camara_lenta'],
+      sonido: 'pinita',
+    },
+    {
+      desde: NADA,
+      duracion: 50,
+      ritmo: 'suave',
+      actor: 'rival',
+      pose: 'como_si_nada',
+      sonido: 'campanita',
+      camara: {
+        corte: true,
+        de: 'yo',
+        pos: [0.62, 1.5, 2.75],
+        mira: [0.5, 1.36, 0],
+        hasta: { pos: [0.6, 1.5, 2.45] },
+        fov: 42,
+      },
+    },
+    { desde: NADA, pose: 'agotado', duracion: 10, mover: { a: { x: -1.05, desde: 'rival' } } },
 
     // Pela la bolsa de papas, vista desde el piso.
     { desde: FIN, duracion: 14, mover: { a: { x: -1.55, desde: 'rival' } }, pose: 'bolsa_atras' },
@@ -174,7 +199,7 @@ export const XRAY: Guion = {
       desde: BOLSAZO,
       duracion: 34,
       utileria: { id: 'papas', accion: 'romper', en: { desde: 'rival', x: -0.08, y: 2.12 } },
-      golpe: { peso: 17, hueso: 'craneo', rayos: 30 },
+      golpe: { peso: 29, hueso: 'craneo', rayos: 30 },
       efectos: ['flash', 'camara_lenta', 'temblor'],
       sonido: 'bolsazo',
     },

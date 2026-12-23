@@ -1,6 +1,6 @@
 /**
  * X-ray de Thiago (issue #30, S8): gancho de derecha y de izquierda vistos desde su espalda, el
- * barril tomado desde abajo y el barrilazo con la cámara volando atrás. Ticks de 60/s; +x hacia el
+ * barril tomado desde abajo y el barrilazo de arriba hacia abajo, parado encima del otro. Ticks de 60/s; +x hacia el
  * rival; `lat` es a la derecha (+) o izquierda (-) de Thiago; los pesos suman 30.
  */
 import type { Guion } from '../ficha';
@@ -9,13 +9,16 @@ const GANCHO_1 = 48;
 const VUELVE = GANCHO_1 + 74;
 const GANCHO_2 = VUELVE + 54;
 const TRAGO = GANCHO_2 + 66;
-const TIRO = TRAGO + 146;
-const VUELO = 48;
-const BARRILAZO = TIRO + VUELO;
-const RESTOS = BARRILAZO + 34;
+/** Se le para encima con el barril en alto, lo baja con todo y pega. */
+const ENCIMA = TRAGO + 132;
+const BAJA = ENCIMA + 44;
+const BARRILAZO = BAJA + 12;
+const RESTOS = BARRILAZO + 78;
+/** La cabeza del que está en el piso, medida desde sus pies. */
+const CABEZA = { desde: 'rival', x: 1.46, lat: 0.78 } as const;
 
 export const XRAY: Guion = {
-  duracion: RESTOS + 92,
+  duracion: RESTOS + 62,
   pasos: [
     // Gancho de derecha: lo manda de costado hasta que casi se cae.
     {
@@ -44,10 +47,10 @@ export const XRAY: Guion = {
       duracion: 24,
       golpe: { peso: 8, hueso: 'craneo', rayos: 30 },
       efectos: ['flash', 'camara_lenta', 'temblor'],
-      impacto: { en: { desde: 'rival', x: -0.08, y: 1.6, lat: 0.12 }, fuerza: 1.4 },
+      impacto: { en: { desde: 'rival', x: -0.08, y: 1.6, lat: 0.12 }, fuerza: 1.6, onda: 0.95 },
       sonido: 'gancho',
     },
-    { desde: GANCHO_1, actor: 'rival', pose: 'volteado_der' },
+    { desde: GANCHO_1, actor: 'rival', pose: 'volteado_der', sonido: 'estruendo' },
     {
       desde: GANCHO_1 + 2,
       duracion: 52,
@@ -105,10 +108,10 @@ export const XRAY: Guion = {
       duracion: 26,
       golpe: { peso: 8, hueso: 'craneo', rayos: 32 },
       efectos: ['flash', 'camara_lenta', 'temblor'],
-      impacto: { en: { desde: 'rival', x: -0.08, y: 1.6, lat: -0.12 }, fuerza: 1.6 },
+      impacto: { en: { desde: 'rival', x: -0.08, y: 1.6, lat: -0.12 }, fuerza: 1.8, onda: 1.15 },
       sonido: 'gancho',
     },
-    { desde: GANCHO_2, actor: 'rival', pose: 'volteado_izq' },
+    { desde: GANCHO_2, actor: 'rival', pose: 'volteado_izq', sonido: 'estruendo' },
     {
       desde: GANCHO_2 + 2,
       duracion: 46,
@@ -214,49 +217,63 @@ export const XRAY: Guion = {
       utileria: { id: 'barril', accion: 'ajustar', giro: 0 },
     },
 
-    // Se lo tira: la cámara sale volando atrás del barril.
+    // Se le para encima, visto desde el piso al lado de la cabeza del otro.
     {
-      desde: TIRO - 22,
-      duracion: 22,
+      desde: ENCIMA,
+      duracion: 44,
       ritmo: 'suave',
-      pose: 'lanzar_barril_carga',
-      utileria: { id: 'barril', accion: 'ajustar', giro: -50 },
-    },
-    {
-      desde: TIRO - 22,
-      duracion: 24,
+      pose: 'alzar_barril',
       camara: {
         corte: true,
-        de: 'yo',
+        de: 'rival',
         lateral: true,
-        pos: [-1.9, 2.35, -0.55],
-        mira: [1.6, 0.9, 0],
-        hasta: { pos: [-1.75, 2.45, -0.45], mira: [1.6, 0.9, 0] },
-        fov: 50,
+        pos: [2.45, 0.2, 1.02],
+        mira: [0.75, 1.35, 0.4],
+        hasta: { pos: [2.3, 0.16, 0.98], mira: [0.75, 1.5, 0.4] },
+        fov: 58,
       },
     },
-    { desde: TIRO - 3, pose: 'lanzar_barril', sonido: 'silbido' },
+    { desde: ENCIMA, mover: { a: { desde: 'rival', x: 0.66, lat: 0.35 } } },
+    { desde: ENCIMA, girar: -28 },
+    { desde: ENCIMA + 10, pose: 'martillo_carga', sonido: 'silbido' },
     {
-      desde: TIRO,
-      duracion: VUELO,
-      utileria: {
-        id: 'barril',
-        accion: 'mover',
-        salida: { desde: 'yo', x: 0.55, y: 1.9 },
-        en: { desde: 'rival', x: 1.46, y: 0.44, lat: 0.78 },
-        arco: 0.75,
-        giro: 400,
-      },
+      desde: ENCIMA + 10,
+      duracion: 26,
+      ritmo: 'suave',
+      utileria: { id: 'barril', accion: 'ajustar', giro: -10 },
     },
+    // De costado, un instante quieto con el barril arriba de todo...
     {
-      desde: TIRO + 2,
+      desde: BAJA - 10,
       camara: {
-        objeto: 'barril',
+        corte: true,
+        de: 'rival',
         lateral: true,
-        pos: [-1.5, 0.62, -0.42],
-        mira: [0.35, -0.12, 0.02],
-        fov: 54,
-        rapidez: 9,
+        pos: [2.0, 1.75, -1.75],
+        mira: [0.95, 1.7, 0.5],
+        fov: 58,
+      },
+    },
+    // ...y de arriba hacia abajo, con la cámara bajando con el barril.
+    {
+      desde: BAJA,
+      duracion: BARRILAZO - BAJA,
+      ritmo: 'acelera',
+      pose: 'martillo',
+      utileria: { id: 'barril', accion: 'ajustar', giro: 20 },
+      sonido: 'silbido',
+    },
+    {
+      desde: BAJA,
+      duracion: BARRILAZO - BAJA,
+      ritmo: 'suave',
+      camara: {
+        de: 'rival',
+        lateral: true,
+        pos: [2.0, 1.75, -1.75],
+        mira: [0.95, 1.7, 0.5],
+        hasta: { pos: [1.95, 0.8, -1.5], mira: [1.2, 0.75, 0.64] },
+        fov: 58,
       },
     },
     {
@@ -264,37 +281,49 @@ export const XRAY: Guion = {
       duracion: 34,
       actor: 'rival',
       pose: 'ko_sacudido',
-      golpe: { a: 'rival', peso: 14, hueso: 'craneo', rayos: 34 },
+      golpe: { a: 'rival', peso: 14, hueso: 'craneo', rayos: 40 },
       efectos: ['flash', 'camara_lenta', 'temblor'],
       sonido: 'barrilazo',
     },
-    { desde: BARRILAZO, utileria: { id: 'barril', accion: 'romper' } },
     {
       desde: BARRILAZO,
-      impacto: { en: { desde: 'rival', x: 1.46, y: 0.45, lat: 0.78 }, fuerza: 1.8 },
+      utileria: { id: 'barril', accion: 'romper', en: { ...CABEZA, y: 0.5 } },
+      sonido: 'estruendo',
     },
+    { desde: BARRILAZO, impacto: { en: { ...CABEZA, y: 0.4 }, fuerza: 2, onda: 1.6 } },
     { desde: BARRILAZO + 26, actor: 'rival', pose: 'ko' },
+    // La onda cruza toda la oficina.
     {
-      desde: BARRILAZO + 2,
-      impacto: { en: { desde: 'rival', x: 1.46, y: 0.05, lat: 0.78 }, tipo: 'polvo', fuerza: 1.4 },
+      desde: BARRILAZO + 9,
+      duracion: 69,
+      ritmo: 'frena',
+      camara: {
+        corte: true,
+        de: 'rival',
+        lateral: true,
+        pos: [1.2, 0.45, -2.6],
+        mira: [1.1, 1.0, 0.5],
+        hasta: { pos: [1.25, 0.8, -2.95], mira: [1.1, 1.05, 0.5] },
+        fov: 68,
+      },
     },
 
     // Los restos: duelas y aros por el piso, y él festejando atrás.
     {
       desde: RESTOS,
-      duracion: 92,
+      duracion: 62,
       ritmo: 'frena',
       pose: 'festejo_corto',
       camara: {
         corte: true,
         de: 'rival',
         lateral: true,
-        pos: [2.5, 0.32, -1.75],
-        mira: [0.35, 0.72, 0.1],
-        hasta: { pos: [2.7, 0.5, -2.05], mira: [0.1, 0.8, 0.05] },
-        fov: 50,
+        pos: [2.95, 0.3, -0.35],
+        mira: [0.75, 1.15, 0.45],
+        hasta: { pos: [3.25, 0.45, -0.55], mira: [0.75, 1.1, 0.45] },
+        fov: 52,
       },
     },
-    { desde: RESTOS + 72, duracion: 20, efectos: ['fundido'] },
+    { desde: RESTOS + 42, duracion: 20, efectos: ['fundido'] },
   ],
 };

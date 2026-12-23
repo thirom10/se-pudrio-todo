@@ -279,8 +279,9 @@ export interface UtileriaGuion {
   arco?: number;
 }
 
-export type HuesoGuion = 'craneo' | 'costillas';
-export const HUESOS_GUION: readonly HuesoGuion[] = ['craneo', 'costillas'];
+/** Hueso que se rompe; con `ninguno` se ve el esqueleto y está todo sano. */
+export type HuesoGuion = 'craneo' | 'costillas' | 'ninguno';
+export const HUESOS_GUION: readonly HuesoGuion[] = ['craneo', 'costillas', 'ninguno'];
 
 /** Golpe de X-ray: el motor reparte el daño total entre los golpes según su `peso`. */
 export interface GolpeGuion {
@@ -302,6 +303,11 @@ export interface ImpactoGuion {
   tipo?: TipoImpacto;
   /** Tamaño, 1 es un golpe fuerte. Default 1. */
   fuerza?: number;
+  /**
+   * Onda expansiva: barre el piso, levanta polvo y papeles y hace temblar toda la oficina. 1 es un
+   * gancho de los buenos; sin esto no hay onda.
+   */
+  onda?: number;
 }
 
 /**
