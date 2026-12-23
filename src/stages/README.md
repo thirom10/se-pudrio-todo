@@ -29,10 +29,15 @@ Las escenas dibujan `<Fondo>` y `<Frente>` de `Decorado.tsx`, que buscan los del
 - **Temblor**: lo suelto reacciona leyendo `scenes/sismo.ts`.
 - **Luces**: una de ambiente con el nombre `AMBIENTE` (`scenes/Luces.tsx`) y una sola con sombra.
 - **Rendimiento**: materiales mate, lo fijo adentro de `<Fundido>` y los carteles en un atlas
-  (`escuela/atlas.ts`).
+  (`comun/crearAtlas.ts`).
 
 ## Los que hay
 
 - `oficina`: la oficina de noche. El decorado está en `scenes/Oficina.tsx` y `scenes/Frente.tsx`.
 - `escuela`: la vereda de la Escuela Técnica Nº1 "Malvinas Argentinas", con el kiosco de enfrente. Está
   hecha a partir de fotos del lugar.
+- `plaza-monte-grande`: la calle de la plaza de Monte Grande, con el tanque de agua atrás y la estación
+  enfrente. También sale de fotos.
+
+En `comun/` está lo que comparten: cajas, gente, palomas, cosas sueltas, cielo, luz de día y el atlas de
+carteles.

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { formaDe } from '../scenes/objetos';
 import { ESTADO_INICIAL, siguiente } from '../ui/flujo';
 import { fondoDe, frenteDe } from './decorados';
-import { acomodarAtlas } from './escuela/atlas';
+import { ATLAS as ATLAS_ESCUELA } from './escuela/atlas';
+import { ATLAS as ATLAS_PLAZA } from './plaza-monte-grande/atlas';
 import { escenarioDeUrl, escenarios, obtenerEscenario } from './registro';
 
 describe('decorado de cada escenario', () => {
@@ -15,16 +16,22 @@ describe('decorado de cada escenario', () => {
     expect(() => fondoDe('baldio')).toThrowError(/baldio.*Fondo\.tsx/);
     expect(() => frenteDe('baldio')).toThrowError(/baldio.*Frente\.tsx/);
   });
-  it('la escuela está, y sus objetos tirables tienen forma propia', () => {
-    const escuela = obtenerEscenario('escuela')!;
-    expect(escuela.nombre).toBe('La Técnica Nº1');
-    for (const p of escuela.props ?? []) expect(formaDe(p.nombre).tipo).toBe(p.nombre);
+  it.each([
+    ['escuela', 'La Técnica Nº1'],
+    ['plaza-monte-grande', 'Plaza de Monte Grande'],
+  ])('«%s» está, y sus objetos tirables tienen forma propia', (id, nombre) => {
+    const ficha = obtenerEscenario(id)!;
+    expect(ficha.nombre).toBe(nombre);
+    for (const p of ficha.props ?? []) expect(formaDe(p.nombre).tipo).toBe(p.nombre);
   });
-  it('los dibujos de la escuela entran en la textura sin pisarse', () => {
-    const l = Object.values(acomodarAtlas());
+  it.each([
+    ['escuela', ATLAS_ESCUELA],
+    ['plaza', ATLAS_PLAZA],
+  ])('los dibujos de la %s entran en la textura sin pisarse', (_, atlas) => {
+    const l = Object.values(atlas.acomodar());
     l.forEach((a, i) => {
-      expect(a.x + a.w).toBeLessThanOrEqual(2048);
-      expect(a.y + a.h).toBeLessThanOrEqual(2048);
+      expect(a.x + a.w).toBeLessThanOrEqual(atlas.lado);
+      expect(a.y + a.h).toBeLessThanOrEqual(atlas.lado);
       for (const b of l.slice(i + 1))
         expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(
           true,
