@@ -16,19 +16,35 @@ import { Pintado } from './Pintado';
 import type { Plano } from './Pintado';
 import { TanqueLiso } from './Tanque';
 import { hormigon, vainillas } from './atlas';
-import { CORDON_ESTACION, CORDON_PLAZA, ESTACION, FONDO, LARGO, PASTO, VEREDA } from './medidas';
+import {
+  CORDON_ESTACION,
+  CORDON_PLAZA,
+  ESTACION,
+  FONDO,
+  LARGO,
+  PASTO,
+  REBAJE,
+  VEREDA,
+} from './medidas';
 
 const NARANJA = '#d08a35';
 const PASTO_CLARO = '#8d9f4e';
 const PASTO_SECO = '#a79a63';
 
-/** Plano acostado con la textura a escala (`metros` por repetición). */
-function piso(z0: number, z1: number, y: number, metros: number): BufferGeometry {
-  const largo = Math.abs(z1 - z0);
-  const g = new PlaneGeometry(LARGO, largo).rotateX(-Math.PI / 2).translate(0, y, (z0 + z1) / 2);
-  const uv = g.attributes.uv!;
-  for (let i = 0; i < uv.count; i++)
-    uv.setXY(i, (uv.getX(i) * LARGO) / metros, (uv.getY(i) * largo) / metros);
+/** Plano acostado con la textura a escala (`metros` por repetición), entre `x0` y `x1`. */
+function piso(
+  z0: number,
+  z1: number,
+  y: number,
+  metros: number,
+  x0 = -LARGO / 2,
+  x1 = LARGO / 2,
+): BufferGeometry {
+  const [ancho, largo] = [x1 - x0, Math.abs(z1 - z0)];
+  const g = new PlaneGeometry(ancho, largo).rotateX(-Math.PI / 2);
+  g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+  const [p, uv] = [g.attributes.position!, g.attributes.uv!];
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / metros, -p.getZ(i) / metros);
   return g;
 }
 
@@ -38,7 +54,10 @@ function Pisos() {
       piso(CORDON_PLAZA, CORDON_ESTACION, 0, 6),
       mergeGeometries([
         piso(PASTO, CORDON_PLAZA - 0.18, VEREDA, 2),
-        piso(CORDON_ESTACION + 0.18, ESTACION, VEREDA, 2),
+        piso(CORDON_ESTACION + 0.18, ESTACION, VEREDA, 2, -LARGO / 2, -REBAJE),
+        piso(CORDON_ESTACION + 0.18, ESTACION, VEREDA, 2, REBAJE),
+        // En el medio la vereda está a nivel de la calle.
+        piso(CORDON_ESTACION, ESTACION, 0.012, 2, -REBAJE, REBAJE),
       ])!,
     ],
     [],
@@ -242,11 +261,20 @@ export function Plaza() {
           tam={[LARGO, VEREDA + 0.12, 0.2]}
           color={NARANJA}
         />
-        <Caja
-          pos={[0, VEREDA / 2 - 0.05, CORDON_ESTACION + 0.09]}
-          tam={[LARGO, VEREDA + 0.12, 0.2]}
-          color={NARANJA}
-        />
+        {[-1, 1].map((l) => (
+          <group key={l}>
+            <Caja
+              pos={[l * (LARGO / 4 + REBAJE / 2), VEREDA / 2 - 0.05, CORDON_ESTACION + 0.09]}
+              tam={[LARGO / 2 - REBAJE, VEREDA + 0.12, 0.2]}
+              color={NARANJA}
+            />
+            <Caja
+              pos={[l * (REBAJE + 0.05), VEREDA / 2 - 0.05, (CORDON_ESTACION + ESTACION) / 2]}
+              tam={[0.12, VEREDA + 0.12, ESTACION - CORDON_ESTACION]}
+              color="#c9c4b8"
+            />
+          </group>
+        ))}
         <Caja
           pos={[0, 0.04, (PASTO + FONDO) / 2]}
           tam={[LARGO, 0.16, PASTO - FONDO]}

@@ -24,7 +24,8 @@ const HORMIGON = '#b5b0a5';
 
 /** Mirando a la pelea (−z). */
 const MIRA = Math.PI;
-const GARITAS = [-10.6, -6.8, 0.1, 4.6, 9.1] as const;
+/** Ninguna en el medio: por x = 0 se va caminando el que gana (`stages/README.md`). */
+const GARITAS = [-10.9, -6.9, -2.9, 3.6, 8.2] as const;
 const Z_GARITA = 6.9;
 
 /** Techo a cuatro aguas; `parte` 1 son las chapas de más arriba (acanaladuras) y 2 las cumbreras. */
@@ -278,7 +279,7 @@ const ESPERAN: readonly {
       bolso: '#b2452c',
       zapatos: '#e6e3da',
     },
-    pos: [0.6, 7.3],
+    pos: [-2.4, 7.3],
     giro: MIRA + 0.1,
     sentado: true,
     pose: 'sentado',
@@ -291,7 +292,7 @@ const ESPERAN: readonly {
       pelo: '#4a2f20',
       peinado: 'largo',
     },
-    pos: [-0.35, 7.3],
+    pos: [-3.35, 7.3],
     giro: MIRA - 0.2,
     sentado: true,
     pose: 'celular',
@@ -304,7 +305,7 @@ const ESPERAN: readonly {
       bolso: '#26282d',
       zapatos: '#e6e3da',
     },
-    pos: [2.4, 7],
+    pos: [1.75, 7.9],
     giro: MIRA + 0.4,
     pose: 'celular',
   },
@@ -316,13 +317,13 @@ const ESPERAN: readonly {
       peinado: 'gorro',
       detalle: '#4b5058',
     },
-    pos: [3.5, 6.6],
+    pos: [2.8, 6.6],
     giro: MIRA - 0.5,
     pose: 'brazos-cruzados',
   },
   {
     a: { piel: '#e0b48e', ropa: '#7d7f86', pantalon: '#4a4338', pelo: '#b9b4aa', barba: true },
-    pos: [-1.9, 8.6],
+    pos: [-2, 8.9],
     giro: MIRA + 0.9,
     pose: 'mate',
   },
@@ -330,14 +331,14 @@ const ESPERAN: readonly {
 const ESPERAN_2: typeof ESPERAN = [
   {
     a: { piel: '#c98f68', ropa: '#35618f', pantalon: '#40566e', pelo: '#a7a29a', peinado: 'corto' },
-    pos: [6.6, 6.3],
+    pos: [6.2, 6.3],
     giro: MIRA - 0.6,
     pose: 'parado',
     mira: 0.4,
   },
   {
     a: { ropa: '#2b2d33', pantalon: '#c9c6be', pelo: '#1c1411', peinado: 'largo' },
-    pos: [7.5, 6.9],
+    pos: [7, 6.9],
     giro: MIRA + 0.7,
     pose: 'charla',
   },
@@ -349,14 +350,14 @@ const ESPERAN_2: typeof ESPERAN = [
       peinado: 'rodete',
       bolso: '#d6b25a',
     },
-    pos: [9, 7.3],
+    pos: [8.4, 7.3],
     giro: MIRA,
     sentado: true,
     pose: 'celular',
   },
   {
     a: { ropa: '#3d4a3a', pantalon: '#35506e', pelo: '#2a1f18', peinado: 'pelado', barba: true },
-    pos: [-5.9, 7.3],
+    pos: [-6.4, 7.3],
     giro: MIRA + 0.15,
     sentado: true,
     pose: 'mate',
@@ -425,12 +426,12 @@ export function Estacion() {
         <Edificio />
         <Colectivo {...COLECTIVO} />
         {/* Poste de madera empapelado, plátano y los pinos de atrás */}
-        <mesh position={[-3.4, 3.2, 5.6]} castShadow>
+        <mesh position={[-4.9, 3.2, 5.6]} castShadow>
           <cylinderGeometry args={[0.09, 0.13, 6.4, 9]} />
           <meshLambertMaterial color="#8a7450" />
         </mesh>
-        <Caja pos={[-3.4, 1.5, 5.47]} tam={[0.2, 0.3, 0.03]} color="#efece2" />
-        <Caja pos={[-3.42, 1.9, 5.48]} tam={[0.18, 0.24, 0.03]} color="#ffe27a" />
+        <Caja pos={[-4.9, 1.5, 5.47]} tam={[0.2, 0.3, 0.03]} color="#efece2" />
+        <Caja pos={[-4.92, 1.9, 5.48]} tam={[0.18, 0.24, 0.03]} color="#ffe27a" />
         <Platano pos={[-13.6, VEREDA, 5.8]} giro={1} escala={1.05} />
         <Platano pos={[7, VEREDA, 9.4]} giro={4} escala={0.85} />
         <Cedro pos={[-11, 0, 19]} escala={1.7} />
