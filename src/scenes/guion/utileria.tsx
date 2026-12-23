@@ -1,18 +1,22 @@
 /**
  * Utilería de los guiones, por `tipo` (`UtileriaGuion.tipo`): `cerveza` (lata), `caja`, `barril`,
  * `gotas_cerveza` (el chorro del trago), `bolsa_papas`, `punos`, `botella` (en la mano va con
- * `giro: 90`, para que el pico quede del lado del pulgar), `tapita` y `corazon` (el origen es la
- * punta de abajo). Para agregar un tipo sumá una entrada a `MODELOS`; uno desconocido se dibuja como
- * una caja. Las medidas están en metros y el origen del objeto es su centro (en la mano, queda en el
+ * `giro: 90`, para que el pico quede del lado del pulgar), `tapita`, `corazon` (el origen es la
+ * punta de abajo), `biblia`, `resplandor` y `aureola`, `cama`, `manta` y `zetas`, `trompeta`, `notas`
+ * y `luz_cielo` (la cama, la manta y la luz tienen el origen en el piso). Para agregar un tipo sumá
+ * una entrada a `MODELOS`; uno desconocido se dibuja como una caja. Las medidas están en metros y el origen del objeto es su centro (en la mano, queda en el
  * puño).
  */
 import type { JSX } from 'react';
 import { Barril, ChorroCerveza } from './Barril';
+import { Aureola, Biblia, Resplandor } from './Biblia';
 import { BolsaPapas } from './BolsaPapas';
 import { Botella, Tapita } from './Botella';
 import { Corazon } from './Corazon';
 import type { PropsModelo } from './modelo';
 import { PunosRafaga } from './PunosRafaga';
+import { Cama, Manta, Zetas } from './Siesta';
+import { LuzDelCielo, Notas, Trompeta } from './Trompeta';
 
 function Cerveza({ roto }: PropsModelo) {
   if (roto) {
@@ -58,6 +62,15 @@ const MODELOS: Record<string, (p: PropsModelo) => JSX.Element> = {
   botella: Botella,
   tapita: Tapita,
   corazon: Corazon,
+  biblia: Biblia,
+  resplandor: Resplandor,
+  aureola: Aureola,
+  cama: Cama,
+  manta: Manta,
+  zetas: Zetas,
+  trompeta: Trompeta,
+  notas: Notas,
+  luz_cielo: LuzDelCielo,
 };
 
 export function ModeloUtileria({ tipo, ...p }: PropsModelo & { tipo: string }) {

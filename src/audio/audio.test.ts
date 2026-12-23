@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ESTADO_INICIAL } from '../ui/flujo';
 import { crearPartida } from '../ui/partida';
+import { TICKS_CARTEL } from '../ui/faseVictoria';
 import { climaPara } from '../ui/useMusica';
 import { fichaAFighter } from '../characters/ficha';
 import { obtenerPersonaje } from '../characters/registro';
@@ -97,5 +98,22 @@ describe('sin WebAudio', () => {
       sonarEfecto('no existe');
       sonarEvento({ index: 0, tick: 0, round: 1, player: 1, target: 2, type: 'hit' });
     }).not.toThrow();
+  });
+  it('se calla cuando el final trae su propio tema, y vuelve al terminar la escena', () => {
+    const flujo = {
+      ...ESTADO_INICIAL,
+      pantalla: 'victoria' as const,
+      p1: 'juan',
+      p2: 'mateo',
+      ganador: 2 as const,
+    };
+    const desde = TICKS_CARTEL + obtenerPersonaje('mateo')!.final.guion!.callaMusicaDesde!;
+    const en = (tickVictoria: number, mas = {}) =>
+      climaPara({ flujo: { ...flujo, ...mas }, pausado: false, partida: null, tickVictoria });
+    expect(en(desde - 1)).toBe('normal');
+    expect(en(desde)).toBeNull();
+    expect(en(desde, { escenaTerminada: true })).toBe('normal');
+    // Si gana Juan, su final no trae música.
+    expect(en(desde, { ganador: 1 })).toBe('normal');
   });
 });

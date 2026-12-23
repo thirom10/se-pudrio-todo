@@ -104,7 +104,7 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick, cordon 
     const ritmo = ritmoDeGuion(guion, e.tick);
     return {
       x: mundoX(a.x),
-      y: 0,
+      y: a.y,
       z: a.z,
       facing: a.mira * origen.lado,
       giro: a.giro,

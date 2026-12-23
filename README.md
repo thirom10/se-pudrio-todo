@@ -36,7 +36,7 @@ en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, 
 | J / K | puño normal / puño fuerte |
 | U / I | patada normal / patada fuerte |
 | H | con un objeto cerca: agarrarlo; H otra vez: tirarlo |
-| ↓ → + botón | movimiento especial (Thiago: ↓ → + puño, embestida con el hombro; Juan: ↓ → + patada, barrida rápida) |
+| ↓ → + botón | movimiento especial (Thiago: ↓ → + puño, embestida con el hombro; Juan: ↓ → + patada, barrida rápida; Mateo: ↓ → + puño, palmazo de sumo) |
 | K + I juntos | X-ray (con la barra llena) |
 | Esc | pausa |
 | Tab | lista de movimientos (modo práctica) |

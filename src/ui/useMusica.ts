@@ -6,13 +6,24 @@ import { useEffect } from 'react';
 import { callarMusica, climaDePelea, ponerMusica } from '../audio/musica';
 import type { Clima } from '../audio/musica';
 import { resolver, useRadio } from '../audio/radio';
+import { obtenerPersonaje } from '../characters/registro';
+import { TICKS_CARTEL } from './faseVictoria';
 import { porcentajeVida, segundosRestantes } from './hud';
 import { useGameStore } from './store';
 
 type Estado = ReturnType<typeof useGameStore.getState>;
 
 /** Cómo tiene que sonar la música en este momento; `null` es silencio. */
-export function climaPara(s: Pick<Estado, 'flujo' | 'pausado' | 'partida'>): Clima | null {
+export function climaPara(
+  s: Pick<Estado, 'flujo' | 'pausado' | 'partida'> & Partial<Pick<Estado, 'tickVictoria'>>,
+): Clima | null {
+  // El final trae su propia música (el jazz de Mateo).
+  if (s.flujo.pantalla === 'victoria' && !s.flujo.escenaTerminada) {
+    const { ganador, p1, p2 } = s.flujo;
+    const id = ganador === 1 ? p1 : ganador === 2 ? p2 : null;
+    const desde = id ? obtenerPersonaje(id)?.final.guion?.callaMusicaDesde : undefined;
+    if (desde !== undefined && (s.tickVictoria ?? 0) >= TICKS_CARTEL + desde) return null;
+  }
   if (s.flujo.pantalla !== 'pelea') return 'normal';
   const m = s.partida?.match;
   if (m?.cinematic) return null;

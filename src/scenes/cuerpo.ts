@@ -12,11 +12,24 @@ export interface Cuerpo {
   brazo: number;
   pierna: number;
   cuello: number;
-  peinado: 'rodete' | 'largo' | 'corto';
-  barba?: boolean;
+  peinado: 'rodete' | 'largo' | 'corto' | 'ondas' | 'melena';
+  barba?: boolean | 'larga';
   panza?: boolean;
   aros?: boolean;
   capucha?: boolean;
+  /** Color del armazón de los anteojos. */
+  anteojos?: string;
+  /** Remera de manga corta y bermudas: se ven los brazos y las canillas. */
+  mangaCorta?: boolean;
+  bermudas?: boolean;
+  /** Color de las zapatillas; sin esto, negras. */
+  zapatos?: string;
+  /** Túnica larga con mangas anchas, soga en la cintura y sandalias; el valor es el color del manto. */
+  tunica?: string;
+  /** Aureola flotando arriba de la cabeza. */
+  aureola?: boolean;
+  /** Tiene manos abiertas para las poses que las usan (`Pose.palmas`). */
+  palmas?: boolean;
   /** Color de los labios, si los tiene pintados. */
   labios?: string;
   /** Dibujo en el pecho (texto corto). */
@@ -43,6 +56,33 @@ const PROTOTIPO: Record<string, Cuerpo> = {
     cuello: 0.9,
     peinado: 'corto',
     capucha: true,
+  },
+  // Ni flaco ni grandote; pelo con volumen, anteojos azules, remera y bermudas grises.
+  mateo: {
+    w: 0.42,
+    d: 0.25,
+    brazo: 0.058,
+    pierna: 0.078,
+    cuello: 0.98,
+    peinado: 'ondas',
+    anteojos: '#1f3f94',
+    mangaCorta: true,
+    bermudas: true,
+    zapatos: '#8b9097',
+    palmas: true,
+  },
+  // Toca la trompeta en el final de Mateo.
+  jesus: {
+    w: 0.42,
+    d: 0.25,
+    brazo: 0.056,
+    pierna: 0.074,
+    cuello: 0.95,
+    peinado: 'melena',
+    barba: 'larga',
+    tunica: '#9c2f33',
+    aureola: true,
+    palmas: true,
   },
   esmeralda: {
     w: 0.32,

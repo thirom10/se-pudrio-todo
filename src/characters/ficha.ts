@@ -66,7 +66,8 @@ export interface FichaEspecial {
   entrada?: SpecialInput;
   /**
    * Cómo se ve en pelea (solo la escena, el motor no lo usa): `embestida` (carga con el hombro),
-   * `barrida` (barrida baja al ras del piso) o `patada` (patada alta). Si falta, `patada`.
+   * `barrida` (barrida baja al ras del piso), `palma` (empujón de sumo con la mano abierta) o
+   * `patada` (patada alta). Si falta, `patada`.
    */
   pose?: PoseEspecial;
 }
@@ -99,12 +100,13 @@ export const POSES_ESPECIAL_EXTRA: readonly PoseEspecialExtra[] = [
   'embestida',
   'barrida',
   'patada',
+  'palma',
   'lanzar',
 ];
 
 /** Animaciones disponibles para el especial (`FichaEspecial.pose`). */
-export type PoseEspecial = 'embestida' | 'barrida' | 'patada';
-export const POSES_ESPECIAL: readonly PoseEspecial[] = ['embestida', 'barrida', 'patada'];
+export type PoseEspecial = 'embestida' | 'barrida' | 'patada' | 'palma';
+export const POSES_ESPECIAL: readonly PoseEspecial[] = ['embestida', 'barrida', 'patada', 'palma'];
 
 /** La cinemática que se dispara con la barra llena. */
 export interface FichaXray {
@@ -280,8 +282,8 @@ export interface UtileriaGuion {
 }
 
 /** Hueso que se rompe; con `ninguno` se ve el esqueleto y está todo sano. */
-export type HuesoGuion = 'craneo' | 'costillas' | 'ninguno';
-export const HUESOS_GUION: readonly HuesoGuion[] = ['craneo', 'costillas', 'ninguno'];
+export type HuesoGuion = 'craneo' | 'costillas' | 'pelvis' | 'ninguno';
+export const HUESOS_GUION: readonly HuesoGuion[] = ['craneo', 'costillas', 'pelvis', 'ninguno'];
 
 /** Golpe de X-ray: el motor reparte el daño total entre los golpes según su `peso`. */
 export interface GolpeGuion {
@@ -340,7 +342,10 @@ export interface PasoGuion {
   pose?: string;
   /** Mostrar u ocultar al actor (los invitados arrancan ocultos). */
   visible?: boolean;
-  /** Ir hasta un punto en `duracion` ticks; `caminando` pone la animación de caminar. */
+  /**
+   * Ir hasta un punto en `duracion` ticks; `caminando` pone la animación de caminar. Con `y` queda a
+   * esa altura (un salto, arriba de una cama) hasta el próximo `mover`; sin `y` vuelve al piso.
+   */
   mover?: { a: PuntoGuion; caminando?: boolean };
   /** Cómo avanzan `mover`, `girar`, la utilería y la cámara de este paso. Default `parejo`. */
   ritmo?: RitmoGuion;
@@ -364,6 +369,8 @@ export interface Guion {
   duracion: number;
   /** Otros personajes que actúan, por id de carpeta; arrancan ocultos. */
   invitados?: readonly string[];
+  /** Desde este tick se calla la radio hasta que termina la escena (si el guion trae su música). */
+  callaMusicaDesde?: number;
   pasos: readonly PasoGuion[];
 }
 
