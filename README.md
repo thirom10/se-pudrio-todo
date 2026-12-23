@@ -81,6 +81,12 @@ El primer joystick conectado es de J1 y el segundo de J2; también sirven contra
 - **Rendimiento**: los materiales son mate (sin reflejos) y `src/scenes/Fundido.tsx` junta los muebles en
   una sola malla.
 
+## Escenarios
+
+Cada uno es una carpeta en `src/stages/` ([cómo agregar uno](src/stages/README.md)). El elegido está en
+`flujo.escenario` (por defecto, la oficina). Para probar uno sin pasar por el menú:
+`http://localhost:5173/se-pudrio-todo/?escenario=escuela`.
+
 ## Más
 
 - [Cómo agregar un personaje](docs/PERSONAJE.md)

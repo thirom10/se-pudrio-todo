@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Group } from 'three';
 import type { Ficha } from '../characters/ficha';
+import { Fondo, Frente } from '../stages/Decorado';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import type { FighterSnapshot } from '../engine/types';
 import { vueloKO } from '../ui/impacto';
@@ -21,14 +22,12 @@ import { Precarga } from './guion/Precarga';
 import { ReproductorGuion } from './guion/ReproductorGuion';
 import type { OrigenGuion } from './guion/ReproductorGuion';
 import { tickGuionXray } from './guion/xray';
-import { Frente } from './Frente';
 import { encuadrePelea } from './encuadres';
 import type { Encuadre } from './encuadres';
 import { Luchador } from './Luchador';
 import { Objetos } from './ObjetosTirables';
 import type { Lectura } from './LuchadorBloques';
 import { LuzDeCine } from './Luces';
-import { Oficina } from './Oficina';
 import { poseDe, poseEscena } from './poses';
 import { Sacudido } from './Sacudido';
 import type { PoseEscena } from './poses';
@@ -52,7 +51,7 @@ export function EscenaMenu({
   const corrida = useThree((s) => (s.size.width >= 900 ? -0.95 : 0));
   return (
     <>
-      <Oficina ficha={escenario} escritoriosEnPie produccionCaida={false} />
+      <Fondo ficha={escenario} escritoriosEnPie produccionCaida={false} />
       {fichas.map((f, i) => {
         const x = (i - (fichas.length - 1) / 2) * 1.6;
         return (
@@ -164,7 +163,7 @@ function OficinaIntro({
     const nueva = s < apertura ? 0 : s < vuelo ? 1 : 2;
     if (nueva !== fase) setFase(nueva);
   });
-  return <Oficina ficha={escenario} escritoriosEnPie={fase < 2} produccionCaida={fase >= 1} />;
+  return <Fondo ficha={escenario} escritoriosEnPie={fase < 2} produccionCaida={fase >= 1} />;
 }
 
 /** Con qué pega cada ranura, para la estela; `null` fuera de la fase activa. */
@@ -253,9 +252,9 @@ export function EscenaPelea({
   return (
     <>
       <Sacudido>
-        <Oficina ficha={escenario} escritoriosEnPie={false} produccionCaida />
+        <Fondo ficha={escenario} escritoriosEnPie={false} produccionCaida />
         <Mostrar si={!!guionXray} calentar>
-          <Frente />
+          <Frente id={escenario.id} />
         </Mostrar>
       </Sacudido>
       <Luchador ficha={p1} clave="p1" leer={leer(1, p1)} />
