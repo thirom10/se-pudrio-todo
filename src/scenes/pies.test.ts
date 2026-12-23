@@ -74,6 +74,24 @@ function posesDe(f: Ficha): [string, Pose][] {
         `${slot}@${tick}`,
         poseDe({ ...s, state: 'attack', attackSlot: slot, attackTick: tick }, f, 0),
       ]);
+  for (const slot of ['punch_light', 'punch_heavy', 'kick_light', 'kick_heavy'] as const)
+    for (const airborne of [true, false])
+      for (const tick of [1, 8, 95])
+        out.push([
+          `${slot} en salto@${tick} ${airborne ? 'volando' : 'cayendo'}`,
+          poseDe(
+            {
+              ...s,
+              state: 'attack',
+              attackSlot: slot,
+              attackTick: tick,
+              airAttack: true,
+              airborne,
+            },
+            f,
+            0,
+          ),
+        ]);
   for (const tick of [1, 12, 20, 40])
     out.push([
       `botella@${tick}`,

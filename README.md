@@ -31,8 +31,9 @@ en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, 
 |---|---|
 | A / D | moverse |
 | W | saltar |
-| S | agacharse |
-| L o mantener atrás | bloquear (agachado bloquea los golpes bajos) |
+| S | agacharse (para bloquear, sumale L o atrás) |
+| L o mantener atrás | bloquear (con S, los golpes bajos) |
+| J / K / U / I en el aire | golpe en salto |
 | J / K | puño normal / puño fuerte |
 | U / I | patada normal / patada fuerte |
 | H | con un objeto cerca: agarrarlo; H otra vez: tirarlo |
@@ -63,6 +64,10 @@ El primer joystick conectado es de J1 y el segundo de J2; también sirven contra
 
 - **Golpe fuerte**: sale más lento, pega más, empuja más y, si te lo bloquean, quedás castigable.
 - **Combos**: un golpe liviano que conecta (J o U) se encadena con el otro liviano o con un fuerte (K o I).
+- **Alturas**: las barridas se bloquean agachado y los golpes en salto, de pie. Agachado te pasan por
+  arriba las piñas y la patada fuerte, pero te entran la patada liviana (U), el gancho (S + J) y la barrida
+  (S + U) si no te cubrís.
+- **Golpes en salto**: uno por salto, sin perder el envión. Si conecta, al caer podés seguir el combo.
 - **Escalado**: cada golpe de un combo saca menos (100%, 90%, 80%… mínimo 40%).
 - **Levantarse**: tirado en el piso, sin tocar nada te levantás normal; con atrás o adelante rodás;
   con un botón de ataque te levantás pegando (castigable si lo bloquean).

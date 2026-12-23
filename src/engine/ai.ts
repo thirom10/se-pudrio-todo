@@ -39,7 +39,7 @@ export interface AiProfile {
   readonly reactionTicks: number;
   /** Probabilidad de bloquear un ataque del rival en rango. */
   readonly blockChance: number;
-  /** Probabilidad de agacharse para bloquear un `crouch_kick`. */
+  /** Probabilidad de agacharse para bloquear un golpe bajo. */
   readonly lowBlockChance: number;
   /** Probabilidad por decisión de atacar cuando está en rango. */
   readonly attackChance: number;
@@ -53,6 +53,12 @@ export interface AiProfile {
   readonly specialChance: number;
   /** Probabilidad de castigar con un fuerte a un rival que quedó expuesto. */
   readonly punishChance: number;
+  /** Probabilidad, por salto propio, de pegar en el aire. */
+  readonly airChance: number;
+  /** Probabilidad, por salto del rival, de bajarlo con un gancho. */
+  readonly antiAirChance: number;
+  /** Probabilidad de elegir el golpe que le entra a la guardia que ve (alta o baja). */
+  readonly guardReadChance: number;
 }
 
 export const AI_PROFILES: Readonly<Record<AiDifficulty, AiProfile>> = {
@@ -66,6 +72,9 @@ export const AI_PROFILES: Readonly<Record<AiDifficulty, AiProfile>> = {
     comboChance: 0.25,
     specialChance: 0.04,
     punishChance: 0.1,
+    airChance: 0.3,
+    antiAirChance: 0.05,
+    guardReadChance: 0.15,
   },
   normal: {
     reactionTicks: 12,
@@ -77,17 +86,23 @@ export const AI_PROFILES: Readonly<Record<AiDifficulty, AiProfile>> = {
     comboChance: 0.6,
     specialChance: 0.07,
     punishChance: 0.4,
+    airChance: 0.6,
+    antiAirChance: 0.2,
+    guardReadChance: 0.4,
   },
   dificil: {
     reactionTicks: 5,
     blockChance: 0.8,
     lowBlockChance: 0.7,
-    attackChance: 0.75,
-    thinkTicks: 6,
+    attackChance: 0.6,
+    thinkTicks: 8,
     xrayChance: 0.9,
     comboChance: 0.85,
     specialChance: 0.1,
     punishChance: 0.8,
+    airChance: 0.85,
+    antiAirChance: 0.45,
+    guardReadChance: 0.7,
   },
 };
 
@@ -112,6 +127,10 @@ type Plan = 'approach' | 'retreat' | 'wait' | 'jump' | 'attack';
 type Button = 'punchLight' | 'punchHeavy' | 'kickLight' | 'kickHeavy';
 
 const BUTTONS: readonly Button[] = ['punchLight', 'punchHeavy', 'kickLight', 'kickHeavy'];
+/** En salto prefiere las patadas, que son las que más abajo llegan. */
+const AIR_BUTTONS: readonly Button[] = ['kickHeavy', 'kickLight', 'kickHeavy', 'punchHeavy'];
+/** Desde esta altura (m) para abajo larga el golpe en salto. */
+const AIR_ATTACK_HEIGHT = 1.35;
 const ATTACK_KEYS = [...BUTTONS, 'grab'] as const;
 
 /** Un tick de una secuencia preparada; las direcciones son relativas al rival. */
@@ -150,6 +169,13 @@ export const createAi = (options: AiOptions = {}): InputSource => {
   let planTicks = 0;
   /** Ticks que el rival lleva atacando (0 = no ataca). */
   let seenAttack = 0;
+  /** Ticks que el rival lleva en el aire, y agachado o cubriéndose de pie. */
+  let seenAir = 0;
+  let seenCrouch = 0;
+  let seenBlock = 0;
+  /** Ya decidió si pega en este salto, y si baja al rival en el suyo. */
+  let airDecided = false;
+  let antiAirDecided = false;
   /** Decisión de defensa tomada para el ataque actual del rival. */
   let defense: 'none' | 'high' | 'low' | null = null;
   let defenseHold = 0;
@@ -228,20 +254,54 @@ export const createAi = (options: AiOptions = {}): InputSource => {
     // --- Defensa: el rival ataca en rango ---
     const foeAttacking = foe.state === 'attack' && foe.attackSlot !== null;
     seenAttack = foeAttacking ? seenAttack + 1 : 0;
+    seenAir = foe.airborne ? seenAir + 1 : 0;
+    seenCrouch = foe.state === 'crouch' ? seenCrouch + 1 : 0;
+    seenBlock = foe.state === 'block' ? seenBlock + 1 : 0;
+    if (seenAir === 0) antiAirDecided = false;
+    if (!me.airborne) airDecided = false;
+    // Un golpe en salto se ve venir desde que el rival despega.
+    const seen = foe.airAttack && foe.airborne ? Math.max(seenAttack, seenAir) : seenAttack;
     if (!foeAttacking && defenseHold > 0) defenseHold -= 1;
     if (!foeAttacking && defenseHold === 0) defense = null;
-    if (foeAttacking && dist < AI_ATTACK_RANGE + 0.6 && seenAttack >= profile.reactionTicks) {
+    if (foeAttacking && dist < AI_ATTACK_RANGE + 0.6 && seen >= profile.reactionTicks) {
       if (defense === null) {
-        const low = foe.attackSlot === 'crouch_kick' || foe.attackSlot === 'crouch_punch';
+        const low = foe.attackLevel === 'low';
         if (low) defense = rand() < profile.lowBlockChance ? 'low' : 'none';
         else defense = rand() < profile.blockChance ? 'high' : 'none';
         defenseHold = 6;
       }
     }
     if (defense === 'high' && !me.airborne) return out({ ...NEUTRAL_INPUT, block: true });
-    if (defense === 'low' && !me.airborne) return out({ ...NEUTRAL_INPUT, down: true });
+    if (defense === 'low' && !me.airborne)
+      return out({ ...NEUTRAL_INPUT, down: true, block: true });
+
+    // --- En el aire: al bajar cerca del rival, larga un golpe ---
+    if (me.state === 'jump' && me.vy < 0 && me.y < AIR_ATTACK_HEIGHT && !airDecided) {
+      const delante = dx * me.facing > 0;
+      if (dist < 1.6 && delante) {
+        airDecided = true;
+        if (rand() < profile.airChance) {
+          const button = AIR_BUTTONS[Math.floor(rand() * AIR_BUTTONS.length)]!;
+          return out({ ...NEUTRAL_INPUT, [button]: true });
+        }
+      }
+    }
 
     if (!canAct(me)) return out(NEUTRAL_INPUT);
+
+    // --- Antiaéreo: el rival viene cayendo encima ---
+    if (
+      foe.airborne &&
+      foe.state !== 'hit' &&
+      foe.vy < 0 &&
+      dist < AI_ATTACK_RANGE &&
+      seenAir >= profile.reactionTicks &&
+      !antiAirDecided
+    ) {
+      antiAirDecided = true;
+      if (rand() < profile.antiAirChance)
+        return out({ ...NEUTRAL_INPUT, down: true, punchLight: true });
+    }
 
     // --- X-ray: K + I en el mismo tick con la barra llena ---
     const meter = me.meter ?? 0;
@@ -300,6 +360,18 @@ export const createAi = (options: AiOptions = {}): InputSource => {
         }
         plan = 'wait';
         planTicks = Math.min(planTicks, 4);
+        // Lee la guardia: al agachado le va por arriba o al medio; al que se cubre de pie, abajo.
+        const crouched = seenCrouch >= profile.reactionTicks;
+        const covered = seenBlock >= profile.reactionTicks;
+        if ((crouched || covered) && rand() < profile.guardReadChance) {
+          if (covered) return out({ ...NEUTRAL_INPUT, down: true, kickLight: true });
+          if (foe.crouchGuard) return out({ ...NEUTRAL_INPUT, up: true });
+          return out(
+            rand() < 0.5
+              ? { ...NEUTRAL_INPUT, kickLight: true }
+              : { ...NEUTRAL_INPUT, down: true, punchLight: true },
+          );
+        }
         const r = rand();
         if (r < 0.2) {
           return out({

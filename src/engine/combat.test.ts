@@ -180,10 +180,61 @@ describe('S13: pesados, castigo y niveles', () => {
 
   it('los golpes bajos se bloquean agachado', () => {
     const low = withAttack(FIXTURE, 'kick_light', { level: 'low', damage: 9 });
-    const guardLow = mkInput({ down: true });
-    const s = attackOnce({ p1: low, p2: FIXTURE }, 'kickLight', { p2: guardLow, settle: 45 });
-    expect(ofType(s, 'block')).toHaveLength(1);
-    expect(landed(s)).toHaveLength(0);
+    // Con el botón de bloquear o manteniendo atrás.
+    for (const p2 of [mkInput({ down: true, block: true }), mkInput({ down: true, right: true })]) {
+      const s = attackOnce({ p1: low, p2: FIXTURE }, 'kickLight', { p2, settle: 45 });
+      expect(ofType(s, 'block')).toHaveLength(1);
+      expect(landed(s)).toHaveLength(0);
+    }
+  });
+
+  it('agacharse solo no bloquea: los golpes medios y bajos entran', () => {
+    for (const level of ['low', 'mid'] as const) {
+      const def = withAttack(FIXTURE, 'kick_light', { level });
+      const s = attackOnce({ p1: def, p2: FIXTURE }, 'kickLight', { p2: mkInput({ down: true }) });
+      expect(ofType(s, 'block')).toHaveLength(0);
+      expect(landed(s)).toHaveLength(1);
+    }
+  });
+
+  it('mientras dura el bloqueo se puede bajar la guardia para tapar un golpe bajo', () => {
+    const p1 = withAttack(FIXTURE, 'special', {
+      level: 'low',
+      frames: { startup: 8, active: 4, recovery: 20 },
+      hitboxes: [{ from: 8, to: 11, box: { x: 0.2, y: 0.05, w: 1.6, h: 0.4 } }],
+    });
+    const jugar = (baja: boolean): Obs => {
+      const pairs: Pair[] = [];
+      for (let t = 0; t < 60; t++) {
+        const conecto = t > 11;
+        pairs.push([
+          mkInput({ punchHeavy: t === 1, block: t === 13, kickHeavy: t === 13 }),
+          mkInput({ block: true, down: baja && conecto }),
+        ]);
+      }
+      return run(pairs, { p1, p2: FIXTURE }, { startDistance: 1.2 });
+    };
+    expect(landed(jugar(false))).toHaveLength(1);
+    expect(landed(jugar(true))).toHaveLength(0);
+    expect(ofType(jugar(true), 'block')).toHaveLength(2);
+  });
+
+  it('un golpe recibido corta el ataque: no sigue solo al salir del aturdimiento', () => {
+    const lento = withAttack(FIXTURE, 'kick_heavy', {
+      frames: { startup: 14, active: 5, recovery: 40 },
+      hitboxes: [{ from: 14, to: 18, box: { x: 0.45, y: 0.7, w: 1.05, h: 0.45 } }],
+    });
+    const pairs: Pair[] = [
+      N,
+      [mkInput({ punchLight: true }), mkInput({ kickHeavy: true })],
+      ...idle(4 + FIXTURE.attacks.punch_light.hitstun + 1),
+      ...idle(10, NEUTRAL_INPUT, mkInput({ right: true })),
+    ];
+    const s = run(pairs, { p1: FIXTURE, p2: lento }, { startDistance: 1.2 });
+    expect(landed(s).map((e) => e.player)).toEqual([1]);
+    expect(s.p2.attackSlot).toBeNull();
+    // Ya responde: camina.
+    expect(s.p2.state).toBe('walk');
   });
 
   it('un golpe bajo no se bloquea de parado: entra limpio', () => {

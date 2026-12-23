@@ -42,6 +42,9 @@ export function PanelMovimientos({ ficha, className = '' }: { ficha: Ficha; clas
           ))}
         </ul>
       )}
+      <p className="nota">
+        En salto, J, K, U o I pegan de arriba: le entran al que bloquea agachado.
+      </p>
       <p className="nota">Flechas mirando a la derecha. Tab muestra u oculta este panel.</p>
     </div>
   );

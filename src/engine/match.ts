@@ -180,8 +180,8 @@ export const createMatch = (
       stageHalfWidth: arena.halfWidth,
       gravity: arena.gravity,
       guardPressure: options.guardPressure ?? 1,
-      p1: fighterSnapshot(f1),
-      p2: fighterSnapshot(f2),
+      p1: fighterSnapshot(f1, defs.p1),
+      p2: fighterSnapshot(f2, defs.p2),
       inputs: { p1: NEUTRAL_INPUT, p2: NEUTRAL_INPUT },
       events: emptyEvents,
       cinematic: null,
@@ -237,7 +237,8 @@ const stepCinematic = (s: InternalState, input1: InputFrame, input2: InputFrame)
   const targetNum: 1 | 2 = attackerNum === 1 ? 2 : 1;
   const attacker = attackerNum === 1 ? f1 : f2;
   const defender = attackerNum === 1 ? f2 : f1;
-  const attackerDef = attackerNum === 1 ? s.internals.defs.p1 : s.internals.defs.p2;
+  const { defs } = s.internals;
+  const attackerDef = attackerNum === 1 ? defs.p1 : defs.p2;
   const { strikes } = xrayPlan(attackerDef, defender.maxHealth);
   const base = { tick: s.tick, round: s.round, player: attackerNum, target: targetNum };
   const events: EngineEvent[] = [];
@@ -262,8 +263,8 @@ const stepCinematic = (s: InternalState, input1: InputFrame, input2: InputFrame)
       {
         ...s,
         cinematic: { ...cinematic, tick: cinematic.tick + 1 },
-        p1: fighterSnapshot(f1),
-        p2: fighterSnapshot(f2),
+        p1: fighterSnapshot(f1, defs.p1),
+        p2: fighterSnapshot(f2, defs.p2),
         events: events.map((e, i) => ({ ...e, index: i })),
       },
       { ...s.internals, f1, f2, prevInputs },
@@ -444,6 +445,11 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     events,
   );
 
+  // Al que le pegaron se le corta el golpe: si no, lo terminaba al salir del aturdimiento. Va
+  // después de resolver los dos para que un choque siga siendo parejo.
+  for (const f of [f1, f2])
+    if (f.state === 'hit' || f.state === 'knockdown' || f.state === 'ko') interruptAttack(f);
+
   advanceProps(props, hazards, seq, f1, f2, defs, input1, input2, arena, events, base);
   slipOnHazards(f1, 1, hazards, events, base);
   slipOnHazards(f2, 2, hazards, events, base);
@@ -546,8 +552,8 @@ const finishTick = (
       phase,
       winner,
       method,
-      p1: fighterSnapshot(f1),
-      p2: fighterSnapshot(f2),
+      p1: fighterSnapshot(f1, defs.p1),
+      p2: fighterSnapshot(f2, defs.p2),
       inputs: { p1: input1, p2: input2 },
       events: events.map((e, i) => ({ ...e, index: i })),
       props: propSnapshots(s.internals.props),
@@ -594,8 +600,8 @@ const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
       phase: 'fighting',
       winner: null,
       method: null,
-      p1: fighterSnapshot(f1),
-      p2: fighterSnapshot(f2),
+      p1: fighterSnapshot(f1, defs.p1),
+      p2: fighterSnapshot(f2, defs.p2),
       inputs: { p1: NEUTRAL_INPUT, p2: NEUTRAL_INPUT },
       events: emptyEvents,
       props: propSnapshots(props),

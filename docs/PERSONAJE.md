@@ -133,7 +133,7 @@ punch_light: ataque({
   pushback: 0.5, // metros que se corre al rival
   hitstun: 13, // ticks que el rival queda aturdido
   blockstun: 9, // ticks que el rival queda bloqueando
-  level: 'mid', // 'high' se esquiva agachado, 'low' se bloquea agachado, 'mid' se bloquea de pie
+  level: 'mid', // 'high' se esquiva agachado, 'low' se bloquea agachado, 'mid' de las dos formas
   heavy: false, // golpe fuerte
   knockdown: false, // si conecta, tira al piso
   hitbox: { x: 0.4, y: 1.3, w: 0.8, h: 0.34 },
@@ -179,6 +179,10 @@ Reglas de diseño de [PLAN.md](PLAN.md) que valida la propia ficha:
 - Cadenas default: liviano → liviano del otro miembro → fuerte, liviano → fuerte, gancho agachado →
   fuerte, fuerte → especial. Para que combee, el `startup` del segundo tiene que ser `<=` al
   `hitstun` del primero.
+- Agacharse no bloquea solo. La patada liviana y el gancho agachado tienen que llegarle al que está
+  agachado: su caja baja de 0,85 m (lo prueban los tests).
+- Los golpes en salto no van en la ficha: salen solos de `punch_light`, `punch_heavy`, `kick_light` y
+  `kick_heavy` (mismo daño, tiempos y caja propios en `src/engine/aire.ts`).
 - Un agarre no se bloquea: se suele poner `blockstun: 0`, `hitstun: 0` y `knockdown: true`.
 - El X-ray hace el 30% de la vida máxima del rival para todos; la ficha solo pone nombre,
   descripción y animaciones.

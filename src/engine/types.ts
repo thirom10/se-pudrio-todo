@@ -49,8 +49,11 @@ export type AttackSlot =
   | 'grab'
   | 'special';
 
-/** Altura del golpe: `low` se bloquea agachado, `high` se esquiva agachado. */
-export type AttackLevel = 'high' | 'mid' | 'low';
+/**
+ * Altura del golpe: `low` se bloquea agachado, `high` se esquiva agachado, `mid` se bloquea de las
+ * dos formas y `overhead` (los golpes en salto) le pega al agachado y solo se bloquea de pie.
+ */
+export type AttackLevel = 'high' | 'mid' | 'low' | 'overhead';
 
 export interface AttackData {
   readonly frames: AttackFrames;
@@ -417,6 +420,12 @@ export interface FighterSnapshot {
   readonly heldProp?: string | null;
   /** Lo están agarrando (llave en curso): puede escaparse con H. */
   readonly grabbed?: boolean;
+  /** Está agachado y cubriéndose (bloquear o atrás). Agacharse solo no bloquea. */
+  readonly crouchGuard?: boolean;
+  /** El ataque en curso es un golpe en salto (sigue en `true` mientras se recupera al caer). */
+  readonly airAttack?: boolean;
+  /** Altura del ataque en curso; `null` si no ataca. */
+  readonly attackLevel?: AttackLevel | null;
   /** Id del especial en curso (`special` o uno extra de la ficha); `null` si no hace un especial. */
   readonly specialId?: string | null;
   /**
