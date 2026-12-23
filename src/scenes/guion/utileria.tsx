@@ -1,13 +1,16 @@
 /**
- * Utilería de los guiones, por `tipo` (`UtileriaGuion.tipo`): `cerveza`, `caja`, `barril`
- * (`Barril.tsx`), `bolsa_papas` (`BolsaPapas.tsx`), `gotas_cerveza` (el chorro del trago) y `punos`
- * (`PunosRafaga.tsx`). Para agregar un tipo sumá una entrada a `MODELOS`; uno desconocido se dibuja
- * como una caja. Las medidas están en metros y el origen del objeto es su centro (en la mano, queda
- * en el puño).
+ * Utilería de los guiones, por `tipo` (`UtileriaGuion.tipo`): `cerveza` (lata), `caja`, `barril`,
+ * `gotas_cerveza` (el chorro del trago), `bolsa_papas`, `punos`, `botella` (en la mano va con
+ * `giro: 90`, para que el pico quede del lado del pulgar), `tapita` y `corazon` (el origen es la
+ * punta de abajo). Para agregar un tipo sumá una entrada a `MODELOS`; uno desconocido se dibuja como
+ * una caja. Las medidas están en metros y el origen del objeto es su centro (en la mano, queda en el
+ * puño).
  */
 import type { JSX } from 'react';
 import { Barril, ChorroCerveza } from './Barril';
 import { BolsaPapas } from './BolsaPapas';
+import { Botella, Tapita } from './Botella';
+import { Corazon } from './Corazon';
 import type { PropsModelo } from './modelo';
 import { PunosRafaga } from './PunosRafaga';
 
@@ -52,6 +55,9 @@ const MODELOS: Record<string, (p: PropsModelo) => JSX.Element> = {
   bolsa_papas: BolsaPapas,
   gotas_cerveza: ChorroCerveza,
   punos: PunosRafaga,
+  botella: Botella,
+  tapita: Tapita,
+  corazon: Corazon,
 };
 
 export function ModeloUtileria({ tipo, ...p }: PropsModelo & { tipo: string }) {

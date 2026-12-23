@@ -52,6 +52,8 @@ export interface FichaEscenario {
   modelo?: string;
   colores: FichaColoresEscenario;
   luz: FichaLuz;
+  /** El frente tiene una puerta que se abre en los finales; si no, los guiones no la hacen sonar. */
+  puerta?: boolean;
   /** Respaldo del empty `spawn_p1`. */
   spawnP1: Vec3;
   /** Respaldo del empty `spawn_p2`. */

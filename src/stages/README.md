@@ -6,7 +6,7 @@ Una carpeta por escenario. Aparece sola en el registro: no hay que inscribir nad
 |---|---|
 | `ficha.ts` | nombre, colores, luz, dónde arrancan y objetos tirables |
 | `Fondo.tsx` | lo que se ve en la pelea, con piso, cielo o techo y luces (exporta el componente por defecto) |
-| `Frente.tsx` | lo que queda a espaldas de la cámara: sólo se ve en los X-ray |
+| `Frente.tsx` | lo que queda a espaldas de la cámara: sólo se ve en los X-ray y los finales |
 | `escenario.glb` | el modelo de Blender, cuando esté (docs/ARTE.md) |
 
 Las escenas dibujan `<Fondo>` y `<Frente>` de `Decorado.tsx`, que buscan los del escenario elegido.
@@ -21,6 +21,8 @@ Las escenas dibujan `<Fondo>` y `<Frente>` de `Decorado.tsx`, que buscan los del
 ## Reglas
 
 - **Centro libre**: nada entre x -6 y 6, z -3 y 3, hasta 3,6 m de alto.
+- **Finales**: el ganador se va caminando hacia +z, por x entre -0,4 y 0,4, hasta z = 8. Si ahí hay una puerta,
+  `puerta: true` en la ficha y `Frente.tsx` la abre con la prop `puerta` (de 0 a 1); si no, tiene que estar libre.
 - **Fondo completo**: en los X-ray la cámara gira 360°.
 - **`Fondo.tsx` no puede tapar la cámara de la pelea**, que se aleja hasta z = 13,4: lo que estorbe va en
   `Frente.tsx`.
