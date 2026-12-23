@@ -234,6 +234,12 @@ const RAPIDEZ: Readonly<Record<string, number>> = {
   acribillado: 45,
   como_si_nada: 9,
   agotado: 8,
+  caminar: 20,
+  stroll: 20,
+  paseo: 20,
+  paseo_der: 20,
+  paseo_izq: 20,
+  camina_ella: 20,
   anonadado: 7,
   beso: 7,
   besado: 12,
@@ -307,18 +313,48 @@ const LIE: Pose = {
 const DOWN: Pose = { lS: [0.02, 0, 0.12], rS: [0.02, 0, -0.12], lE: [-0.15], rE: [-0.15] };
 const BLOCK: Pose = { lS: [-1.45, 0, 0.45], lE: [-2.35], rS: [-1.45, 0, -0.45], rE: [-2.35] };
 
+/** Metros que avanza el cuerpo en un ciclo completo (un paso con cada pierna), caminando tranquilo. */
+const ZANCADA = 1.5;
+/** Fase de `caminar` a los `t` segundos yendo a `v` metros por segundo: así los pies no patinan. */
+const faseA = (t: number, v: number) => (t * v * 2 * Math.PI) / ZANCADA;
+
+/** Subida y bajada suave alrededor de `centro`, en vueltas (0 a 1, da la vuelta). */
+function loma(p: number, centro: number, ancho: number): number {
+  const d = Math.abs(((((p - centro) % 1) + 1.5) % 1) - 0.5);
+  return d < ancho ? (1 + Math.cos((Math.PI * d) / ancho)) / 2 : 0;
+}
+
+/**
+ * Una pierna en el momento `p` del ciclo (0 a 1): apoya adelante con el talón, pasa por abajo del
+ * cuerpo casi estirada hasta quedar atrás y vuelve doblando la rodilla.
+ */
+function pierna(p: number, amplitud: number): { cadera: number; rodilla: number } {
+  return {
+    cadera: -0.07 - amplitud * Math.cos(2 * Math.PI * p) - 0.16 * loma(p, 0.78, 0.22),
+    rodilla: 0.07 + 0.1 * loma(p, 0.14, 0.14) + 0.95 * loma(p, 0.7, 0.27),
+  };
+}
+
+/**
+ * Caminata: las dos piernas hacen exactamente lo mismo, corridas medio ciclo, así cada pie pasa
+ * al otro. Con `Math.sin(fase)` en 1 la izquierda está bien atrás; los brazos van al revés.
+ */
 function caminar(fase: number, guardia: boolean): Pose {
-  const w = Math.sin(fase) * 0.45;
+  const w = Math.sin(fase);
+  const p = fase / (2 * Math.PI) + 0.25;
+  const amplitud = guardia ? 0.54 : 0.36;
+  const izq = pierna(p, amplitud);
+  const der = pierna(p + 0.5, amplitud);
   return {
     ...(guardia
       ? GUARD
-      : { lS: [-w * 0.8, 0, 0.1], rS: [w * 0.8, 0, -0.1], lE: [-0.25], rE: [-0.25] }),
-    lH: [-0.3 + w, 0, 0.05],
-    lK: [0.3 + Math.max(0, -w) * 0.9],
-    rH: [0.2 - w, 0, -0.05],
-    rK: [0.3 + Math.max(0, w) * 0.9],
-    hy: -0.05 + Math.abs(Math.cos(fase)) * 0.02,
-    torso: [0.1],
+      : { lS: [-w * 0.42, 0, 0.1], rS: [w * 0.42, 0, -0.1], lE: [-0.3], rE: [-0.3] }),
+    lH: [izq.cadera, 0, 0.04],
+    lK: [izq.rodilla],
+    rH: [der.cadera, 0, -0.04],
+    rK: [der.rodilla],
+    hy: -0.04,
+    torso: [guardia ? 0.12 : 0.03, w * 0.07],
   };
 }
 
@@ -703,7 +739,8 @@ function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number, zona:
     case 'attack':
       return s.airborne ? { ...poseAtaque(s, ficha), lH: [-1], lK: [1.4] } : poseAtaque(s, ficha);
     case 'walk':
-      return caminar(s.x * 6 * s.facing, true);
+      // Con la distancia recorrida: para atrás, el paso va al revés.
+      return caminar(s.x * 3.1 * s.facing, true);
     case 'crouch':
       return { ...GUARD, ...CROUCH };
     case 'jump':
@@ -1500,7 +1537,7 @@ function articularEscena(p: PoseEscena, t: number): Pose {
     case 'mano_izq':
       return { ...DOWN, ...mano(1, 0), head: [0.02, 0.3, -0.06], hy: br };
     case 'paseo_der': {
-      const f = t * 5;
+      const f = faseA(t, 1.38);
       return {
         ...caminar(f, false),
         ...mano(-1, Math.sin(f) * 0.12),
@@ -1509,7 +1546,7 @@ function articularEscena(p: PoseEscena, t: number): Pose {
       };
     }
     case 'paseo_izq': {
-      const f = t * 5;
+      const f = faseA(t, 1.38);
       return {
         ...caminar(f, false),
         ...mano(1, Math.sin(f) * 0.12),
@@ -1519,23 +1556,24 @@ function articularEscena(p: PoseEscena, t: number): Pose {
     }
     case 'camina_ella': {
       // Paso de pasarela: cadera que se hamaca y brazos sueltos.
-      const f = t * 5.1;
+      const f = faseA(t, 1.44);
       const w = Math.sin(f);
+      const paso = caminar(f, false);
       return {
-        ...caminar(f, false),
+        ...paso,
         lS: [-w * 0.34, 0, 0.14],
         rS: [w * 0.34, 0, -0.14],
         lE: [-0.3],
         rE: [-0.3],
-        lH: [-0.26 + w * 0.42, 0, -0.03],
-        rH: [0.16 - w * 0.42, 0, 0.03],
+        lH: [paso.lH![0], 0, -0.02],
+        rH: [paso.rH![0], 0, 0.02],
         torso: [-0.02, w * 0.1, w * 0.075],
         head: [0, -w * 0.08, -w * 0.05],
       };
     }
     // --- Final de Thiago ---
     case 'paseo': {
-      const f = t * 5.4;
+      const f = faseA(t, 1.45);
       const w = Math.sin(f);
       return {
         ...caminar(f, false),
