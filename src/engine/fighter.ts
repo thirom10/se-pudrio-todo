@@ -8,12 +8,19 @@
 import { AIR_LANDING_TICKS, ataqueAereo } from './aire';
 import { boxesInWorld, boxesInWorldFor, type Rect } from './boxes';
 import {
+  BACKDASH_FACTOR,
+  BACKDASH_SAFE_TICKS,
+  BACKDASH_TICKS,
   BACKWARD_SPEED,
   CHAIN_BUFFER_TICKS,
   INPUT_BUFFER_TICKS,
   CHAIN_CANCEL_RECOVERY_TICKS,
   CHAIN_STARTUP_SKIP,
+  CHAIN_STEP,
+  DASH_TAP_TICKS,
   DEFAULT_CHAINS,
+  EASY_COMBO,
+  EASY_STARTUP_SKIP,
   GETUP_ATTACK,
   GETUP_CHOICE_TICKS,
   GUARD_RESET_TICKS,
@@ -28,10 +35,14 @@ import {
   GUARD_PER_STAMINA,
   HEALTH_PER_STAMINA,
   HIT_CONFIRM_WINDOW,
+  HOP_SPEED,
+  HOP_TICKS,
   JUMP_AGILITY_STEP,
   JUMP_FORWARD_FACTOR,
   JUMP_SPEED,
   PUSHBOX_HALF_WIDTH,
+  RUN_FACTOR,
+  RUN_MIN_TICKS,
   STAGE_HALF_WIDTH,
   WALK_SPEED,
 } from './constants';
@@ -45,6 +56,7 @@ import {
 } from './motion';
 import type {
   AttackData,
+  AttackLevel,
   AttackSlot,
   Box,
   FighterDefinition,
@@ -164,6 +176,24 @@ export interface Fighter {
   crouchGuard: boolean;
   /** El ataque en curso arrancó en el aire. */
   airAttack: boolean;
+  /** Primer toque de una dirección (absoluta), esperando el segundo. */
+  tap: { dir: number; ticks: number } | null;
+  /** Doble toque hecho, esperando a quedar libre. */
+  dashQueued: { dir: number; ticks: number } | null;
+  /** Corriendo o esquivando para atrás; vale solo con `state: 'walk'`. */
+  dash: { kind: 'run' | 'back'; dir: number; ticks: number } | null;
+  /** Ticks desde que despegó. */
+  jumpTicks: number;
+  /** Mantuvo arriba desde que despegó: si suelta antes de `HOP_TICKS`, el salto sale corto. */
+  jumpHeld: boolean;
+  /** El salto en curso es corto. */
+  hop: boolean;
+  /** El ataque en curso le pegó al rival (no cuenta si lo bloqueó). */
+  hitLanded: boolean;
+  /** Repitió el botón: apenas pegue, sigue el combo fácil. */
+  easyQueued: boolean;
+  /** Con qué liviano empezó el combo fácil y en qué paso va; `null` si encadena a mano. */
+  easy: { from: AttackSlot; step: number } | null;
 }
 
 /** Qué hace H este tick; lo decide `step` mirando al rival y los objetos. */
@@ -258,6 +288,15 @@ export const createFighter = (
     slipped: false,
     crouchGuard: false,
     airAttack: false,
+    tap: null,
+    dashQueued: null,
+    dash: null,
+    jumpTicks: 0,
+    jumpHeld: false,
+    hop: false,
+    hitLanded: false,
+    easyQueued: false,
+    easy: null,
   };
 };
 export const cloneFighter = (f: Fighter): Fighter => ({
@@ -271,6 +310,9 @@ export const cloneFighter = (f: Fighter): Fighter => ({
   inputBuffer: f.inputBuffer && { ...f.inputBuffer },
   chainUsed: [...f.chainUsed],
   motionHistory: [...f.motionHistory],
+  tap: f.tap && { ...f.tap },
+  dashQueued: f.dashQueued && { ...f.dashQueued },
+  dash: f.dash && { ...f.dash },
 });
 
 /** Copia pública del luchador (la que ve el consumidor de `step`). */
@@ -308,7 +350,9 @@ export const fighterSnapshot = (f: Fighter, def: FighterDefinition): FighterSnap
   grabbed: f.grabbed,
   crouchGuard: f.state === 'crouch' && f.crouchGuard,
   airAttack: f.airAttack,
-  attackLevel: currentAttack(f, def)?.level ?? null,
+  dash: activeDash(f),
+  dashTicks: activeDash(f) === null ? 0 : f.dash!.ticks,
+  attackLevel: attackLevelOf(f, currentAttack(f, def)),
   specialId: f.state === 'attack' && f.attackSlot === 'special' ? f.specialId : null,
 });
 
@@ -339,6 +383,21 @@ export const currentAttack = (f: Fighter, def: FighterDefinition): AttackData | 
   const attack = def.attacks[f.attackSlot] ?? null;
   return attack !== null && f.airAttack ? ataqueAereo(attack, f.attackSlot) : attack;
 };
+
+/**
+ * Altura del ataque en curso. Un golpe en salto pega de arriba (`overhead`) solo mientras baja de un
+ * salto entero: subiendo o en un salto corto es medio, porque no daría tiempo a verlo.
+ */
+export function attackLevelOf(f: Fighter, attack: AttackData): AttackLevel;
+export function attackLevelOf(f: Fighter, attack: AttackData | null): AttackLevel | null;
+export function attackLevelOf(f: Fighter, attack: AttackData | null): AttackLevel | null {
+  if (attack === null) return null;
+  return attack.level === 'overhead' && (f.vy > 0 || f.hop) ? 'mid' : attack.level;
+}
+
+/** Doble toque en curso (`null` si le pegaron, atacó o saltó). */
+const activeDash = (f: Fighter): 'run' | 'back' | null =>
+  f.state === 'walk' && f.dash !== null ? f.dash.kind : null;
 
 /** Tramo de hitbox activo en este tick, o -1. */
 export const activeSegmentIndex = (attack: AttackData, attackTick: number): number => {
@@ -379,6 +438,8 @@ export const canBeHit = (f: Fighter): boolean => {
   if (f.state === 'getup')
     // Solo el ataque al levantarse es golpeable, y recién desde que deja de ser startup.
     return f.getupKind === 'attack' && f.attackTick >= GETUP_ATTACK.frames.startup;
+  // El esquive para atrás arranca sin que le puedan pegar.
+  if (activeDash(f) === 'back' && f.dash!.ticks < BACKDASH_SAFE_TICKS) return false;
   return f.state !== 'ko' && f.state !== 'knockdown';
 };
 
@@ -416,8 +477,10 @@ const DEFAULT_HURTBOXES_FOR: Record<FighterState, readonly Box[]> = {
   crouch: [{ x: -0.36, y: 0, w: 0.72, h: 0.85 }],
   jump: [{ x: -0.3, y: 0.15, w: 0.6, h: 1.25 }],
   block: [{ x: -0.34, y: 0, w: 0.66, h: 1.6 }],
-  attack: [{ x: -0.32, y: 0, w: 0.64, h: 1.55 }],
-  hit: [{ x: -0.36, y: 0, w: 0.7, h: 1.5 }],
+  // Pegando o aturdido mide lo mismo que parado: más bajo, las patadas altas le pasaban por arriba y
+  // no se podían usar para castigar ni para seguir un combo.
+  attack: [{ x: -0.32, y: 0, w: 0.64, h: 1.6 }],
+  hit: [{ x: -0.36, y: 0, w: 0.7, h: 1.6 }],
   knockdown: [{ x: -0.6, y: 0, w: 1.2, h: 0.35 }],
   getup: [{ x: -0.4, y: 0, w: 0.8, h: 0.8 }],
   ko: [{ x: -0.65, y: 0, w: 1.3, h: 0.35 }],
@@ -557,8 +620,14 @@ export const beginAttack = (f: Fighter, slot: AttackSlot, startTick = 0): void =
   f.grabTick = 0;
   f.blockstun = 0;
   // En el aire el golpe no frena el salto: sigue con el envión que traía.
+  // Corriendo tampoco lo corta en seco: la fricción lo frena mientras pega.
   f.airAttack = f.y > 0;
-  if (!f.airAttack) f.vx = 0;
+  if (!f.airAttack && activeDash(f) !== 'run') f.vx = 0;
+  f.dash = null;
+  f.dashQueued = null;
+  f.hitLanded = false;
+  f.easyQueued = false;
+  f.easy = null;
   f.specialSignal = slot === 'special';
   f.extraSpecial = null;
   f.specialId = slot === 'special' ? 'special' : null;
@@ -609,7 +678,12 @@ const bufferInput = (
     f.inputBuffer.ticks -= 1;
     if (f.inputBuffer.ticks <= 0) f.inputBuffer = null;
   }
-  const busy = f.attackSlot !== null || f.blockstun > 0 || f.state === 'hit' || f.state === 'getup';
+  const busy =
+    f.attackSlot !== null ||
+    f.blockstun > 0 ||
+    f.state === 'hit' ||
+    f.state === 'getup' ||
+    activeDash(f) === 'back';
   if (!busy || f.grabbed) return;
   const slot = pressedAttackSlot(f, def, input, prev);
   if (slot === null || slot === 'grab') return;
@@ -651,6 +725,9 @@ export const advanceFighter = (
   }
 
   bufferInput(f, def, input, prev);
+  if (f.state !== 'walk') f.dash = null;
+  readDoubleTap(f, input, prev);
+  shortenJump(f, input);
 
   if (f.state === 'hit' || f.state === 'knockdown' || f.state === 'getup' || f.state === 'ko') {
     // Un golpe corta el X-ray, la espera de K + I y el buffer de cadena.
@@ -733,6 +810,8 @@ export const advanceFighter = (
     const pressed = pressedAttackSlot(f, def, input, prev);
     if (pressed !== null)
       f.chainBuffer = { slot: pressed, ticks: CHAIN_BUFFER_TICKS, pick: pick ?? undefined };
+    const easy = easyNext(f, def, input, prev);
+    if (easy !== null) f.chainBuffer = { slot: easy, ticks: CHAIN_BUFFER_TICKS, pick: -1 };
     const cancel = f.chainBuffer !== null && canCancelInto(f, def, f.chainBuffer.slot);
     if (!cancel && f.chainBuffer !== null && pressed === null) {
       f.chainBuffer.ticks -= 1;
@@ -746,10 +825,20 @@ export const advanceFighter = (
         nextPick !== null && nextPick >= 0
           ? (def.extraSpecials?.[nextPick]?.attack ?? def.attacks[next])
           : def.attacks[next];
-      const skip = Math.min(CHAIN_STARTUP_SKIP, nextAttack.frames.startup);
+      const skip = Math.min(
+        easy === null ? CHAIN_STARTUP_SKIP : EASY_STARTUP_SKIP,
+        nextAttack.frames.startup,
+      );
+      const entro = f.hitLanded;
+      const route =
+        easy === null
+          ? null
+          : { from: f.easy?.from ?? f.attackSlot!, step: (f.easy?.step ?? 0) + 1 };
       endAttack(f);
       beginSlot(f, def, next, nextPick, skip);
       f.chainUsed = used;
+      f.easy = route;
+      if (entro) f.vx = f.facing * CHAIN_STEP;
       applyGravity(f, arena);
       return;
     }
@@ -785,6 +874,18 @@ export const advanceFighter = (
     applyGravity(f, arena);
     if (f.blockstun === 0 && f.state === 'block' && !input.block) enterState(f, 'idle');
     return;
+  }
+
+  if (activeDash(f) === 'back') {
+    // Esquive para atrás: hasta que termina no puede hacer otra cosa.
+    const dash = f.dash!;
+    dash.ticks += 1;
+    if (dash.ticks < BACKDASH_TICKS) {
+      f.vx = dash.dir * f.walkSpeed * BACKDASH_FACTOR;
+      applyGravity(f, arena);
+      return;
+    }
+    f.dash = null;
   }
 
   // X-ray (S11): K + I dentro de `XRAY_WINDOW_TICKS`, con la barra llena y en el piso.
@@ -828,6 +929,68 @@ export const advanceFighter = (
   }
   applyGravity(f, arena);
   if (f.attackSlot === null && f.hitstun === 0) f.guard.crouching = f.state === 'crouch';
+};
+
+/**
+ * Dos toques de la misma dirección dentro de `DASH_TAP_TICKS`: piden correr o esquivar. El pedido se
+ * guarda unos ticks, como los golpes, por si todavía no está libre. Agacharse, saltar o bloquear lo
+ * cancela, así las secuencias de los especiales no disparan una corrida.
+ */
+const readDoubleTap = (f: Fighter, input: InputFrame, prev: InputFrame): void => {
+  if (f.tap !== null) {
+    f.tap.ticks += 1;
+    if (f.tap.ticks > DASH_TAP_TICKS) f.tap = null;
+  }
+  if (f.dashQueued !== null) {
+    f.dashQueued.ticks -= 1;
+    if (f.dashQueued.ticks <= 0) f.dashQueued = null;
+  }
+  if (input.down || input.up || input.block) {
+    f.tap = null;
+    f.dashQueued = null;
+    return;
+  }
+  const d = dir(input);
+  if (d === 0 || d === dir(prev)) return;
+  if (f.tap !== null && f.tap.dir === d) {
+    f.dashQueued = { dir: d, ticks: INPUT_BUFFER_TICKS };
+    f.tap = null;
+  } else f.tap = { dir: d, ticks: 0 };
+};
+
+/** Salto corto: si soltó arriba antes de `HOP_TICKS`, le recorta el impulso (también pegando). */
+const shortenJump = (f: Fighter, input: InputFrame): void => {
+  if (f.y <= 0 || (f.state !== 'jump' && !f.airAttack)) return;
+  f.jumpTicks += 1;
+  if (f.jumpTicks > HOP_TICKS) return;
+  if (!input.up) f.jumpHeld = false;
+  if (f.jumpTicks === HOP_TICKS && !f.jumpHeld) {
+    f.hop = true;
+    f.vy = Math.min(f.vy, HOP_SPEED);
+  }
+};
+
+/**
+ * Combo fácil: repetir el liviano con el que se empezó encadena solo el paso siguiente de
+ * `EASY_COMBO`. Se puede apretar antes de que pegue (queda guardado) y sale únicamente si el golpe
+ * entró: contra una guardia, repetir el botón sigue siendo repetir ese golpe.
+ */
+const easyNext = (
+  f: Fighter,
+  def: FighterDefinition,
+  input: InputFrame,
+  prev: InputFrame,
+): AttackSlot | null => {
+  if (f.attackSlot === null || f.airAttack || f.attackTick === 0) return null;
+  const from = f.easy?.from ?? f.attackSlot;
+  const route = EASY_COMBO[from];
+  if (route === undefined || input.down) return null;
+  if (motionSpecial(f, def, input, prev) !== null) return null;
+  if (pressedSlot(from, input, prev)) f.easyQueued = true;
+  else if (pressedAttackSlot(f, def, input, prev) !== null) f.easyQueued = false;
+  if (!f.easyQueued || !f.hitLanded) return null;
+  const next = route[(f.easy?.step ?? 0) + 1];
+  return next !== undefined && canCancelInto(f, def, next) ? next : null;
 };
 
 /** Fin de la caída (S8): normal, rodando o con ataque, según lo elegido. */
@@ -933,11 +1096,31 @@ const applyGravity = (f: Fighter, arena: ArenaBounds): void => {
   if (f.x > limit) f.x = limit;
 };
 
-/** Caminar, agacharse, saltar y bloquear (S7). Direcciones absolutas de pantalla. */
+/** Caminar, correr, esquivar, agacharse, saltar y bloquear (S7). Direcciones absolutas de pantalla. */
 const applyMovement = (f: Fighter, input: InputFrame): void => {
   if (f.y > 0) return; // sin control aéreo direccional: el impulso del salto se conserva
   if (f.hitstun > 0) return;
   const d = dir(input);
+  if (f.dashQueued !== null) {
+    const to = f.dashQueued.dir;
+    const kind = to === f.facing ? 'run' : 'back';
+    f.dashQueued = null;
+    f.dash = { kind, dir: to, ticks: 0 };
+    f.vx = to * f.walkSpeed * (kind === 'run' ? RUN_FACTOR : BACKDASH_FACTOR);
+    enterState(f, 'walk');
+    return;
+  }
+  if (activeDash(f) === 'run' && !input.up) {
+    // Corre mientras mantenga la dirección; el arranque dura un mínimo aunque la suelte.
+    const dash = f.dash!;
+    dash.ticks += 1;
+    const sigue = d === dash.dir && d === f.facing && !input.down && !input.block;
+    if (sigue || dash.ticks < RUN_MIN_TICKS) {
+      f.vx = dash.dir * f.walkSpeed * RUN_FACTOR;
+      return;
+    }
+  }
+  f.dash = null;
   if (input.down) {
     f.vx = 0;
     f.crouchGuard = input.block || d === -f.facing;
@@ -948,6 +1131,9 @@ const applyMovement = (f: Fighter, input: InputFrame): void => {
     f.vy = f.jumpSpeed;
     f.y = 0.0001;
     f.airborne = true;
+    f.jumpTicks = 0;
+    f.jumpHeld = true;
+    f.hop = false;
     f.vx = d * f.walkSpeed * JUMP_FORWARD_FACTOR;
     enterState(f, 'jump');
     return;
