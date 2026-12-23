@@ -22,6 +22,11 @@ especial, el X-ray, qué dice, cuál es su final y de qué color es el modelo de
 5. Cuando Pollo entregue el modelo, tirás `modelo.glb` dentro de la carpeta y, si querés,
    la carpeta `voces/` con los audios grabados. No cambia nada el código.
 
+En el selector aparece solo, en el primer casillero con candado, con su foto sacada del modelo. Si
+querés que tenga algo en la mano o una pose propia, sumá una entrada con su `id` en
+`src/scenes/EnLaMano.tsx` y en `src/scenes/posesSeleccion.ts` (sin eso queda parado y festeja con los
+brazos arriba).
+
 ## La ficha, campo por campo
 
 Todo va tipado por `Ficha` en `src/characters/ficha.ts`. Las unidades son las del motor

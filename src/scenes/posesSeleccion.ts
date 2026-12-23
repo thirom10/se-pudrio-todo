@@ -1,0 +1,121 @@
+/**
+ * Poses del selector de personajes: cada uno espera a su manera y festeja cuando lo eligen. Puro.
+ * Un personaje sin entrada propia queda en guardia y festeja con los brazos arriba.
+ */
+import { mezclar, poseEscena } from './poses';
+import type { Pose } from './poses';
+
+/** Bien plantado, piernas abiertas. */
+const PLANTADO: Pose = {
+  lH: [-0.12, 0, 0.2],
+  lK: [0.16],
+  rH: [0.02, 0, -0.2],
+  rK: [0.16],
+};
+
+/** Vaso a la altura del pecho y la otra mano en la cintura. */
+const CON_VASO: Pose = {
+  ...PLANTADO,
+  rS: [-0.62, 0, -0.42],
+  rE: [-1.5],
+  lS: [0.32, 0, 0.78],
+  lE: [-0.5, 0, -1.5],
+  torso: [-0.04, 0.08],
+  head: [0.02, -0.08],
+  gesto: 'furia',
+};
+const TOMANDO: Pose = {
+  ...CON_VASO,
+  rS: [-1.3, 0, -0.42],
+  rE: [-2.05, 0, 0.3],
+  torso: [-0.12, 0.05],
+  head: [-0.22, -0.28],
+  gesto: 'feliz',
+  open: true,
+};
+const SALUD: Pose = {
+  ...PLANTADO,
+  rS: [-2.2, 0, -0.04],
+  rE: [-0.62],
+  lS: [-0.5, 0, 0.75],
+  lE: [-2.0],
+  torso: [-0.14, 0.18],
+  head: [-0.2],
+  gesto: 'feliz',
+  open: true,
+};
+
+/** Paf en la mano, cerca de la cara, y la otra en el bolsillo del buzo. */
+const CON_PAF: Pose = {
+  ...PLANTADO,
+  lH: [-0.2, 0, 0.12],
+  rH: [0.1, 0, -0.12],
+  rS: [-0.55, 0, -0.34],
+  rE: [-1.95],
+  lS: [0.08, 0, 0.3],
+  lE: [-1.0, 0, -1.0],
+  torso: [0.08, -0.06],
+  head: [0.02, 0.1],
+  gesto: 'furia',
+};
+const PUFF: Pose = {
+  ...CON_PAF,
+  rS: [-1.12, 0, -0.08],
+  rE: [-2.05, 0, 0.72],
+  torso: [-0.06, 0],
+  head: [-0.1, -0.16],
+  gesto: undefined,
+  open: true,
+};
+const VAMOS: Pose = {
+  ...CON_PAF,
+  rS: [-1.95, 0, -0.2],
+  rE: [-0.95],
+  lS: [-0.9, 0, 0.5],
+  lE: [-2.2],
+  torso: [-0.1, 0.1],
+  head: [-0.12],
+  open: true,
+};
+
+interface Estilo {
+  espera: Pose;
+  /** Lo que hace cada tanto mientras espera (tomar, darse un puff). */
+  cada: Pose;
+  festejo: Pose;
+  /** Segundos entre un gesto y el otro, y cuánto dura. */
+  ciclo: number;
+  dura: number;
+}
+
+const ESTILOS: Readonly<Record<string, Estilo>> = {
+  thiago: { espera: CON_VASO, cada: TOMANDO, festejo: SALUD, ciclo: 5.5, dura: 1.7 },
+  juan: { espera: CON_PAF, cada: PUFF, festejo: VAMOS, ciclo: 4.4, dura: 1.2 },
+};
+
+/** Cuánto lleva haciendo su gesto, de 0 (nada) a 1 (de lleno). `t`: segundos desde que apareció. */
+export function gestoDe(id: string, t: number): number {
+  const e = ESTILOS[id];
+  if (!e) return 0;
+  // Arranca un segundo y medio después de aparecer, así el gesto se ve sin esperar todo el ciclo.
+  const s = ((((t - 1.5) % e.ciclo) + e.ciclo) % e.ciclo) / e.dura;
+  if (t < 1.5 || s >= 1) return 0;
+  const k = Math.min(1, Math.sin(s * Math.PI) * 1.7);
+  return k * k * (3 - 2 * k);
+}
+
+export function poseDeSeleccion(id: string, t: number, festeja: boolean): Pose {
+  const e = ESTILOS[id];
+  const respira = Math.sin(t * 2.4);
+  const base = festeja
+    ? (e?.festejo ?? poseEscena('win', t))
+    : e
+      ? mezclar(e.espera, e.cada, gestoDe(id, t))
+      : { ...PLANTADO, ...poseEscena('stand', t) };
+  const [x = 0, y = 0, z = 0] = base.torso ?? [];
+  return {
+    ...base,
+    torso: [x + respira * 0.018, y + Math.sin(t * 0.9) * 0.04, z],
+    hy: (base.hy ?? 0) - 0.02 + respira * 0.006,
+  };
+}

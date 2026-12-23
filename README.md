@@ -16,7 +16,13 @@ npm test
 
 ## Controles
 
-En el menú elegís la dificultad de la CPU (Fácil, Normal, Difícil) o el **modo práctica**.
+En el menú están **Jugar** (contra la CPU), **2 jugadores**, **Práctica**, **Música**, **Opciones**
+(dificultad de la CPU, volumen y pantalla completa) y **Controles**. Se recorre con W/S, las flechas, el
+mouse o el joystick; Esc vuelve.
+
+Después viene el **selector de personajes**: WASD o flechas para moverse, Enter o Espacio para elegir y
+Esc para deshacer. El signo de pregunta elige al azar y los casilleros con candado son los personajes que
+faltan.
 
 | Tecla | Acción |
 |---|---|
@@ -34,7 +40,8 @@ En el menú elegís la dificultad de la CPU (Fácil, Normal, Difícil) o el **mo
 
 ### 2 jugadores
 
-En el menú, **2 jugadores**: elige J1 y después J2 (si eligen el mismo, el segundo va con otra ropa).
+En el menú, **2 jugadores**: eligen los dos a la vez, J1 con WASD y F, J2 con las flechas y J o Enter (si
+eligen el mismo, el segundo va con otra ropa).
 
 | Acción | J1 | J2 | Joystick |
 |---|---|---|---|
