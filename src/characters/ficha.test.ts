@@ -661,7 +661,7 @@ describe('S8/S9: guiones de X-ray de Thiago y Juan', () => {
     [...g.pasos].sort((a, b) => a.desde - b.desde).filter((p) => p.golpe);
   const suma = (g: Guion) => golpes(g).reduce((s, p) => s + p.golpe!.peso, 0);
 
-  it('S8 Thiago: gancho de derecha y de izquierda (8 + 8), al piso, barril tomado y tirado (14)', () => {
+  it('S8 Thiago: gancho de derecha y de izquierda (8 + 8), al piso, barril tomado y barrilazo (14)', () => {
     const t = obtenerPersonaje('thiago')!;
     const g = t.xray.guion!;
     expect(validarFicha(t)).toEqual([]);
@@ -686,18 +686,29 @@ describe('S8/S9: guiones de X-ray de Thiago y Juan', () => {
     const barril = desde((p) => p.utileria?.tipo === 'barril' && p.utileria.accion === 'aparecer');
     const trago = desde((p) => p.pose === 'tomar_barril');
     const gotas = desde((p) => p.utileria?.tipo === 'gotas_cerveza');
-    const vuela = desde((p) => p.utileria?.id === 'barril' && p.utileria.accion === 'mover');
+    const baja = desde((p) => p.pose === 'martillo');
     const rompe = desde((p) => p.utileria?.id === 'barril' && p.utileria.accion === 'romper');
     expect(g2!.desde).toBeLessThan(piso);
     expect(piso).toBeLessThan(barril);
     expect(barril).toBeLessThan(trago);
     expect(gotas).toBeGreaterThanOrEqual(trago);
-    expect(vuela).toBeGreaterThan(gotas);
+    expect(baja).toBeGreaterThan(gotas);
     expect(rompe).toBe(g3!.desde);
-    // La cámara acompaña al barril mientras vuela.
-    const sigue = desde((p) => p.camara?.objeto === 'barril');
-    expect(sigue).toBeGreaterThanOrEqual(vuela);
-    expect(sigue).toBeLessThan(rompe);
+    expect(rompe - baja).toBeLessThanOrEqual(16);
+    // No lo tira: lo tiene en las manos hasta que pega, de arriba hacia abajo y sin dar vueltas.
+    const barriles = g.pasos.filter((p) => p.utileria?.id === 'barril' && p.desde >= trago + 60);
+    expect(barriles.some((p) => p.utileria!.accion === 'mover')).toBe(false);
+    barriles.forEach((p) => expect(Math.abs(p.utileria!.giro ?? 0)).toBeLessThanOrEqual(30));
+    const antes = evaluarGuion(g, rompe - 1, { rival: { x: 1.2 } });
+    expect(antes.utileria.find((u) => u.id === 'barril')).toMatchObject({ mano: 'yo' });
+    // Y está parado al lado del que quedó en el piso.
+    const { yo, rival: caido } = antes.actores;
+    expect(Math.hypot(yo!.x - caido!.x, yo!.z - caido!.z)).toBeLessThan(1);
+    // Los tres golpes sacuden la oficina, y el barrilazo más que ninguno.
+    const ondas = g.pasos.filter((p) => p.impacto?.onda).map((p) => [p.desde, p.impacto!.onda!]);
+    expect(ondas.map(([d]) => d)).toEqual([g1!.desde, g2!.desde, g3!.desde]);
+    expect(ondas[0]![1]).toBeLessThan(ondas[1]![1]!);
+    expect(ondas[1]![1]).toBeLessThan(ondas[2]![1]!);
     expect(t.xray.descripcion).not.toMatch(/cabezazo/);
   });
 
@@ -715,27 +726,28 @@ describe('S8/S9: guiones de X-ray de Thiago y Juan', () => {
     }
   });
 
-  it('S9 Juan: 24 piñas alternadas, tres en rayos X (13), y bolsa de papas al cráneo (17)', () => {
+  it('S9 Juan: setenta y pico de piñas rapidísimas que no sacan casi nada, y la bolsa de papas', () => {
     const j = obtenerPersonaje('juan')!;
     const g = j.xray.guion!;
     expect(validarFicha(j)).toEqual([]);
     expect(g.duracion).toBeGreaterThanOrEqual(420);
     expect(g.duracion).toBeLessThanOrEqual(600);
     const pinas = g.pasos.filter((p) => p.pose?.startsWith('pina_'));
-    expect(pinas).toHaveLength(24);
+    expect(pinas.length).toBeGreaterThanOrEqual(70);
     const mano = (p: Guion['pasos'][number]) => p.pose!.split('_')[1];
-    pinas.forEach((p, i) => i > 0 && expect(mano(p)).not.toBe(mano(pinas[i - 1]!)));
     const primera = pinas[0]!.desde;
     const ultima = pinas[pinas.length - 1]!.desde;
-    const lista = golpes(g);
-    const craneo = lista[lista.length - 1]!;
-    expect(lista).toHaveLength(4);
-    expect(lista.slice(0, 3).reduce((s, p) => s + p.golpe!.peso, 0)).toBe(13);
-    expect(lista[0]!.golpe!.hueso).toBe('costillas');
-    lista.slice(0, 3).forEach((p) => expect(p.desde).toBeGreaterThan(primera));
-    expect(craneo.golpe).toMatchObject({ peso: 17, hueso: 'craneo' });
+    // Más de quince por segundo.
+    expect(pinas.length / ((ultima - primera) / 60)).toBeGreaterThan(15);
+    pinas.slice(1, -1).forEach((p, i) => expect(mano(p)).not.toBe(mano(pinas[i]!)));
     // Cada piña tiene su chispazo.
-    expect(g.pasos.filter((p) => p.impacto && p.desde <= ultima + 4)).toHaveLength(24);
+    expect(g.pasos.filter((p) => p.impacto && p.desde <= ultima + 2)).toHaveLength(pinas.length);
+    // El chiste: todas juntas sacan 1 de 30 y no rompen ningún hueso; la bolsa saca el resto.
+    const [todas, craneo] = golpes(g);
+    expect(golpes(g)).toHaveLength(2);
+    expect(todas!.golpe).toMatchObject({ peso: 1, hueso: 'ninguno' });
+    expect(craneo!.golpe).toMatchObject({ peso: 29, hueso: 'craneo' });
+    expect(suma(g)).toBe(30);
     const bolsa = g.pasos.find((p) => p.utileria?.tipo === 'bolsa_papas');
     expect(bolsa!.desde).toBeGreaterThan(ultima);
     expect(
@@ -743,19 +755,18 @@ describe('S8/S9: guiones de X-ray de Thiago y Juan', () => {
         (p) =>
           p.utileria?.id === bolsa!.utileria!.id &&
           p.utileria.accion === 'romper' &&
-          p.desde === craneo.desde,
+          p.desde === craneo!.desde,
       ),
     ).toBe(true);
-    expect(suma(g)).toBe(30);
   });
 
   it('S9 Juan: durante las piñas la cámara da la vuelta entera alrededor de los dos', () => {
     const g = obtenerPersonaje('juan')!.xray.guion!;
-    const pinas = g.pasos.filter((p) => p.pose?.startsWith('pina_'));
+    const ultima = g.pasos.filter((p) => p.pose?.startsWith('pina_')).at(-1)!.desde;
     const cuadrantes = new Set<string>();
     let giro = 0;
     let antes: number | null = null;
-    for (let t = 0; t <= pinas[23]!.desde + 24; t++) {
+    for (let t = 0; t <= ultima + 18; t++) {
       const e = evaluarGuion(g, t, { rival: { x: 1.2 } });
       const medio = (e.actores.yo!.x + e.actores.rival!.x) / 2;
       const [x, , z] = e.camara.pos;
@@ -766,6 +777,27 @@ describe('S8/S9: guiones de X-ray de Thiago y Juan', () => {
     }
     expect(cuadrantes.size).toBe(4);
     expect(giro).toBeGreaterThan(Math.PI * 1.95);
+  });
+
+  it('los dos X-ray sacan el mismo porcentaje de vida, le peguen a quien le peguen', async () => {
+    const { createMatch, step } = await import('../engine/match');
+    const { NEUTRAL_INPUT } = await import('../engine/types');
+    const ki = { ...NEUTRAL_INPUT, punchHeavy: true, kickHeavy: true };
+    const porcentaje = (id: string, otro: string) => {
+      const def = {
+        p1: fichaAFighter(obtenerPersonaje(id)!),
+        p2: fichaAFighter(obtenerPersonaje(otro)!),
+      };
+      let s = createMatch(def, { startDistance: 1, initialMeter: 1 });
+      const vida = s.p2.health;
+      s = step(s, ki, NEUTRAL_INPUT);
+      while (s.cinematic) s = step(s, NEUTRAL_INPUT, NEUTRAL_INPUT);
+      return (vida - s.p2.health) / s.p2.maxHealth;
+    };
+    for (const otro of ['juan', 'thiago']) {
+      expect(porcentaje('juan', otro)).toBe(porcentaje('thiago', otro));
+      expect(porcentaje('juan', otro)).toBeCloseTo(0.3, 2);
+    }
   });
 
   it('las cinemáticas entran con la cámara puesta, sin barrer desde la pelea', () => {
