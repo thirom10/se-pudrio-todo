@@ -5,13 +5,16 @@ import { obtenerEscenario } from '../stages/registro';
 import { Arena } from '../scenes/Arena';
 import { Hud } from './HudPelea';
 import { PanelMovimientos } from './PanelMovimientos';
-import { Intro, Menu, Pausa, Seleccion } from './Pantallas';
+import { Menu } from './MenuPrincipal';
+import { Intro, Pausa } from './Pantallas';
+import { Selector } from './Selector';
 import { Victoria } from './Victoria';
 import { useGameStore } from './store';
 import { useMandoMenu } from './useMandoMenu';
 import { useMusica } from './useMusica';
 import { usePelea } from './usePelea';
 import './app.css';
+import './menu.css';
 
 function Pelea({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const escenario = obtenerEscenario('oficina');
@@ -55,7 +58,7 @@ export function App() {
     <main className="app" data-screen={flujo.pantalla}>
       <Arena />
       {flujo.pantalla === 'menu' && <Menu />}
-      {flujo.pantalla === 'seleccion' && <Seleccion />}
+      {flujo.pantalla === 'seleccion' && <Selector />}
       {flujo.pantalla === 'intro' && p1 && p2 && <Intro p1={p1} p2={p2} />}
       {flujo.pantalla === 'pelea' && p1 && p2 && <Pelea p1={p1} p2={p2} />}
       {flujo.pantalla === 'victoria' && p1 && p2 && <Victoria p1={p1} p2={p2} />}

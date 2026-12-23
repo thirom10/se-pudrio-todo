@@ -19,13 +19,6 @@ body,
   inset: 0;
 }
 
-.titulo {
-  margin: 0;
-  letter-spacing: 0.1em;
-  font-size: clamp(1.8rem, 6vh, 3rem);
-  text-shadow: 0 4px 0 #000;
-}
-
 .panel {
   position: absolute;
   top: 50%;
@@ -45,10 +38,6 @@ body,
   border: 1px solid #ffffff22;
   border-radius: 12px;
   text-align: center;
-}
-
-.menu h2 {
-  margin: 0.3rem 0 0;
 }
 
 .bajada {
@@ -74,29 +63,6 @@ button.secundario {
 
 button:focus-visible {
   outline: 3px solid #4cc9f0;
-}
-
-.tarjetas {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.tarjeta {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  width: 15rem;
-  background: #1c1a24;
-  color: inherit;
-  border: 2px solid;
-  font-weight: 400;
-  text-align: left;
-}
-
-.tarjeta strong {
-  font-size: 1.5rem;
 }
 
 .ayuda {
@@ -388,14 +354,6 @@ kbd {
 }
 
 /* Práctica, dificultad y carteles de eventos */
-.dificultad {
-  display: flex;
-  gap: 0.4rem;
-  justify-content: center;
-}
-.dificultad button.elegida {
-  outline: 2px solid currentColor;
-}
 .reloj.practica {
   display: flex;
   flex-direction: column;
@@ -505,24 +463,6 @@ kbd {
 .reloj.congelado {
   color: #7fe3ff;
   text-shadow: 0 0 12px #7fe3ff;
-}
-
-.seleccion .tarjetas {
-  width: 100%;
-  gap: 0.7rem;
-}
-.seleccion .tarjeta {
-  flex: 1 1 11rem;
-  width: auto;
-  max-width: 16rem;
-  padding: 0.7rem 0.9rem;
-}
-
-.modos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: center;
 }
 
 .ayuda-dos {
@@ -688,16 +628,4 @@ kbd {
 .volumen input {
   width: 7rem;
   accent-color: #ff7b39;
-}
-
-/* Menú y selección a la izquierda, con los personajes a la vista */
-@media (min-width: 900px) {
-  .panel.menu,
-  .panel.seleccion {
-    left: 4vw;
-    transform: translateY(-50%);
-    width: min(30rem, 42vw);
-    background: #0d0c12c9;
-    backdrop-filter: blur(6px);
-  }
 }
