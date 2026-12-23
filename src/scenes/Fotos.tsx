@@ -4,10 +4,10 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import { createPortal, useFrame } from '@react-three/fiber';
-import { PerspectiveCamera, SRGBColorSpace, Scene, WebGLRenderTarget } from 'three';
-import type { WebGLRenderer } from 'three';
+import { PerspectiveCamera, Scene } from 'three';
 import type { Ficha } from '../characters/ficha';
 import { useFotos } from '../ui/fotos';
+import { fotografiar } from './fotografiar';
 import { Luchador } from './Luchador';
 import { poseEscena } from './poses';
 
@@ -27,7 +27,7 @@ function Foto({ ficha, alTerminar }: { ficha: Ficha; alTerminar: () => void }) {
   const cuadros = useRef(0);
   useFrame(({ gl }) => {
     if (++cuadros.current !== ESPERA) return;
-    const foto = fotografiar(gl, escena);
+    const foto = fotografiar(gl, escena, carnet(), LADO, LADO);
     if (foto) useFotos.getState().guardar(ficha.id, foto);
     alTerminar();
   });
@@ -52,30 +52,9 @@ function Foto({ ficha, alTerminar }: { ficha: Ficha; alTerminar: () => void }) {
   );
 }
 
-function fotografiar(gl: WebGLRenderer, escena: Scene): string | null {
+function carnet(): PerspectiveCamera {
   const camara = new PerspectiveCamera(24, 1, 0.1, 10);
   camara.position.set(0, 1.7, 1.75);
   camara.lookAt(0, 1.66, 0);
-  const destino = new WebGLRenderTarget(LADO, LADO, { colorSpace: SRGBColorSpace, samples: 4 });
-  const alfa = gl.getClearAlpha();
-  gl.setRenderTarget(destino);
-  gl.setClearAlpha(0);
-  gl.clear();
-  gl.render(escena, camara);
-  const datos = new Uint8Array(LADO * LADO * 4);
-  gl.readRenderTargetPixels(destino, 0, 0, LADO, LADO, datos);
-  gl.setRenderTarget(null);
-  gl.setClearAlpha(alfa);
-  destino.dispose();
-
-  const lienzo = document.createElement('canvas');
-  lienzo.width = lienzo.height = LADO;
-  const g = lienzo.getContext('2d');
-  if (!g) return null;
-  const imagen = g.createImageData(LADO, LADO);
-  // La placa devuelve las filas de abajo hacia arriba.
-  for (let y = 0; y < LADO; y++)
-    imagen.data.set(datos.subarray(y * LADO * 4, (y + 1) * LADO * 4), (LADO - 1 - y) * LADO * 4);
-  g.putImageData(imagen, 0, 0);
-  return lienzo.toDataURL();
+  return camara;
 }

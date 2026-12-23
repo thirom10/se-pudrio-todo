@@ -9,7 +9,7 @@ import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Shape } from 'three';
 import { Fundido } from '../../scenes/Fundido';
 import { unaVez, unir } from '../../scenes/geometria';
 import type { Pieza } from '../../scenes/geometria';
-import { Caja } from './Caja';
+import { Caja } from '../comun/Caja';
 import { Bici, Moto } from './Rodados';
 import { Pintado } from './Pintado';
 import type { Plano } from './Pintado';

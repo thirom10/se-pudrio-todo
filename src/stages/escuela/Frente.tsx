@@ -12,7 +12,7 @@ import { bloque, unir } from '../../scenes/geometria';
 import type { Pieza } from '../../scenes/geometria';
 import { leerSismo } from '../../scenes/sismo';
 import { Arbol } from './Arbol';
-import { Caja } from './Caja';
+import { Caja } from '../comun/Caja';
 import { Enfrente } from './Enfrente';
 import { Pintado } from './Pintado';
 import type { Plano } from './Pintado';

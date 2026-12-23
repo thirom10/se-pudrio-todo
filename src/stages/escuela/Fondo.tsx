@@ -1,17 +1,18 @@
 /** La escuela como se ve en la pelea: edificio, vereda, calle, cielo, luces y lo que se mueve. */
 import { Fundido } from '../../scenes/Fundido';
 import type { PropsFondo } from '../decorados';
-import { Aire } from './Aire';
+import { Aire } from '../comun/Aire';
 import { Calle } from './Calle';
 import { Edificio } from './Edificio';
-import { LucesDeDia } from './LucesDeDia';
+import { LucesDeDia } from '../comun/LucesDeDia';
+import { CIELO_DE_TARDE } from '../comun/cielo';
 import { Pupitre } from './Pupitre';
 import { Vivos } from './Vivos';
 
 export default function Escuela({ ficha, escritoriosEnPie, produccionCaida }: PropsFondo) {
   return (
     <group>
-      <Aire niebla={ficha.colores.niebla ?? ficha.colores.fondo} />
+      <Aire niebla={ficha.colores.niebla ?? ficha.colores.fondo} opciones={CIELO_DE_TARDE} />
       <LucesDeDia ficha={ficha} />
       <Calle />
       <Edificio />

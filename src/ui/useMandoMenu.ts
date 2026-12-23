@@ -51,8 +51,8 @@ export function useMandoMenu(): void {
       const { flujo, pausado, alternarPausa } = useGameStore.getState();
       const peleando = flujo.pantalla === 'pelea' && !pausado;
       if (flujo.pantalla === 'pelea' && nuevo('pausa')) alternarPausa();
-      // El selector tiene sus propios controles (`useSeleccion.ts`).
-      else if (!peleando && flujo.pantalla !== 'seleccion') {
+      // Los selectores tienen sus propios controles (`useSeleccion.ts`).
+      else if (!peleando && !['seleccion', 'mapa'].includes(flujo.pantalla)) {
         if (nuevo('antes')) moverFoco(-1);
         if (nuevo('despues')) moverFoco(1);
         if (nuevo('ok')) aceptar();

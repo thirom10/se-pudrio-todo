@@ -1,11 +1,29 @@
-/** Cielo de tarde en 360º, con nubes y los techos del barrio en el horizonte. */
+/** Cielo de día en 360º, con nubes y los techos del barrio en el horizonte. */
 import { CanvasTexture, EquirectangularReflectionMapping, SRGBColorSpace } from 'three';
 import { azar } from '../../scenes/guion/pedazos';
 
-let hecho: CanvasTexture | null = null;
+export interface OpcionesCielo {
+  /** De arriba (cenit) a abajo (horizonte): cuatro colores. */
+  tonos: readonly [string, string, string, string];
+  nubes: number;
+  /** Alto de los edificios lejanos, en píxeles; de lejos a cerca. */
+  techos: readonly [lejos: number, cerca: number];
+  semilla: number;
+}
 
-export function cielo(): CanvasTexture {
-  if (hecho) return hecho;
+export const CIELO_DE_TARDE: OpcionesCielo = {
+  tonos: ['#3f7fb8', '#86b4d6', '#c7d9e2', '#ecdcc0'],
+  nubes: 13,
+  techos: [58, 36],
+  semilla: 31,
+};
+
+const hechos = new Map<OpcionesCielo, CanvasTexture>();
+
+/** Se dibuja una vez por juego de opciones: pasar siempre la misma constante. */
+export function cielo(o: OpcionesCielo): CanvasTexture {
+  const previo = hechos.get(o);
+  if (previo) return previo;
   const w = 2048;
   const h = 1024;
   const c = document.createElement('canvas');
@@ -13,17 +31,14 @@ export function cielo(): CanvasTexture {
   c.height = h;
   const g = c.getContext('2d');
   if (g) {
-    const r = azar(31);
+    const r = azar(o.semilla);
     const gr = g.createLinearGradient(0, 0, 0, h / 2);
-    gr.addColorStop(0, '#3f7fb8');
-    gr.addColorStop(0.55, '#86b4d6');
-    gr.addColorStop(0.88, '#c7d9e2');
-    gr.addColorStop(1, '#ecdcc0');
+    [0, 0.55, 0.88, 1].forEach((k, i) => gr.addColorStop(k, o.tonos[i]!));
     g.fillStyle = gr;
     g.fillRect(0, 0, w, h);
     // Nubes de base chata: muchas motas encimadas, más altas en el medio.
-    for (let i = 0; i < 13; i++) {
-      const x = (i / 13) * w + r() * 90;
+    for (let i = 0; i < o.nubes; i++) {
+      const x = (i / o.nubes) * w + r() * 90;
       const y = h * (0.24 + r() * 0.17);
       const largo = 80 + r() * 130;
       const alto = 22 + r() * 26;
@@ -47,8 +62,8 @@ export function cielo(): CanvasTexture {
     }
     // Techos lejanos en dos tonos, con tanques de agua y antenas.
     for (const [tono, alto] of [
-      ['#a9b8c4', 58],
-      ['#8f9da8', 36],
+      ['#a9b8c4', o.techos[0]],
+      ['#8f9da8', o.techos[1]],
     ] as const) {
       for (let x = 0; x < w;) {
         const ancho = 26 + r() * 62;
@@ -63,8 +78,9 @@ export function cielo(): CanvasTexture {
     g.fillStyle = '#8b8c89';
     g.fillRect(0, h / 2, w, h / 2);
   }
-  hecho = new CanvasTexture(c);
+  const hecho = new CanvasTexture(c);
   hecho.colorSpace = SRGBColorSpace;
   hecho.mapping = EquirectangularReflectionMapping;
+  hechos.set(o, hecho);
   return hecho;
 }

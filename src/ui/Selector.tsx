@@ -7,6 +7,7 @@ import type { CSSProperties } from 'react';
 import { anunciar } from '../audio/blips';
 import type { Ficha } from '../characters/ficha';
 import { obtenerPersonaje, personajesJugables } from '../characters/registro';
+import { Candado } from './Candado';
 import { etiquetaDe } from './controles';
 import { NOMBRE_DIFICULTAD } from './flujo';
 import type { Modo } from './flujo';
@@ -16,7 +17,7 @@ import type { Casilla, Seleccion } from './seleccion';
 import { useGameStore } from './store';
 import { useControlesSeleccion, useSeleccion } from './useSeleccion';
 
-/** Lo que tarda "al azar" en decidirse, y cuánto se festeja antes de ir a la pelea (ms). */
+/** Lo que tarda "al azar" en decidirse, y cuánto se festeja antes de ir al mapa (ms). */
 const SORTEO = 1200;
 const FESTEJO = 1300;
 
@@ -56,7 +57,7 @@ export function Selector() {
   const p2 = final?.p2;
   useEffect(() => {
     if (!p1 || !p2) return;
-    const espera = setTimeout(() => despachar({ tipo: 'elegir', p1, p2 }), FESTEJO);
+    const espera = setTimeout(() => despachar({ tipo: 'verMapas', p1, p2 }), FESTEJO);
     return () => clearTimeout(espera);
   }, [p1, p2, despachar]);
 
@@ -64,7 +65,7 @@ export function Selector() {
   return (
     <div className={`selector ${final ? 'listo' : ''}`}>
       <h2 className="selector-titulo">
-        {final ? '¡A pelear!' : eligeMuneco ? 'Elegí el muñeco' : TITULOS[modo]}
+        {final ? '¡Listos!' : eligeMuneco ? 'Elegí el muñeco' : TITULOS[modo]}
       </h2>
       <Grilla s={s} modo={modo} />
       {([0, 1] as const).map((lado) => (
@@ -191,21 +192,6 @@ function Grilla({ s, modo }: { s: Seleccion; modo: Modo }) {
         </div>
       ))}
     </div>
-  );
-}
-
-function Candado() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d="M7.5 11V7.6a4.5 4.5 0 0 1 9 0V11"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.4"
-      />
-      <path d="M4.5 10.5h15v10.5h-15z" fill="currentColor" />
-      <path d="M12 13.6a1.7 1.7 0 0 1 .9 3.1v1.9h-1.8v-1.9a1.7 1.7 0 0 1 .9-3.1z" fill="#0b0c12" />
-    </svg>
   );
 }
 

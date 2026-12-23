@@ -1,4 +1,4 @@
-/** Retratos de los personajes para la grilla, por id; los saca `scenes/Fotos.tsx`. */
+/** Retratos de los personajes y vistas de los escenarios; los sacan `scenes/Fotos.tsx` y `FotosDeMapas.tsx`. */
 import { create } from 'zustand';
 
 export const useFotos = create<{
@@ -8,3 +8,6 @@ export const useFotos = create<{
   fotos: {},
   guardar: (id, foto) => set((s) => ({ fotos: { ...s.fotos, [id]: foto } })),
 }));
+
+/** Los escenarios se guardan con esta clave, para que no choquen con un personaje. */
+export const claveDeMapa = (id: string): string => `mapa:${id}`;
