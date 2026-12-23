@@ -2,7 +2,7 @@
  * Estado del selector, compartido entre la grilla (`Selector.tsx`) y la escena 3D
  * (`scenes/EscenaSeleccion.tsx`), y los controles: teclado y joysticks de los dos jugadores.
  */
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { create } from 'zustand';
 import { personajesJugables } from '../characters/registro';
 import { sonarEfecto } from '../audio/blips';
@@ -101,13 +101,21 @@ export function ordenesDeMando(m: EstadoMando): Set<Orden> {
 }
 
 export function useControlesSeleccion(modo: Modo, volver: () => void): void {
-  useEffect(() => {
-    const cumplir = (jugador: 0 | 1, orden: Orden) => {
+  const cumplir = useCallback(
+    (jugador: 0 | 1, orden: Orden) => {
       const sel = useSeleccion.getState();
       if (orden === 'volver') volver();
       else if (orden === 'elegir') sel.confirmar(jugador);
       else sel.mover(jugador, orden);
-    };
+    },
+    [volver],
+  );
+  useOrdenes(modo, cumplir);
+}
+
+/** Teclado y joysticks de los selectores (personajes y mapa). `cumplir` tiene que ser estable. */
+export function useOrdenes(modo: Modo, cumplir: (jugador: 0 | 1, orden: Orden) => void): void {
+  useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const o = ordenDeTecla(e.code, modo);
       if (!o || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -133,5 +141,5 @@ export function useControlesSeleccion(modo: Modo, volver: () => void): void {
       window.removeEventListener('keydown', tecla);
       cancelAnimationFrame(frame);
     };
-  }, [modo, volver]);
+  }, [modo, cumplir]);
 }

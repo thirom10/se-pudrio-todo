@@ -24,6 +24,9 @@ Después viene el **selector de personajes**: WASD o flechas para moverse, Enter
 Esc para deshacer. El signo de pregunta elige al azar y los casilleros con candado son los personajes que
 faltan.
 
+Y al final el **selector de mapa**: abajo la lista (W/S o flechas, Enter para elegir) y arriba una vuelta
+en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, con su foto.
+
 | Tecla | Acción |
 |---|---|
 | A / D | moverse |
