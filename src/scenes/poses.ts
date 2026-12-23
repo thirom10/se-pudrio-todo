@@ -318,6 +318,8 @@ const LIE: Pose = {
 const DOWN: Pose = { lS: [0.02, 0, 0.12], rS: [0.02, 0, -0.12], lE: [-0.15], rE: [-0.15] };
 const BLOCK: Pose = { lS: [-1.45, 0, 0.45], lE: [-2.35], rS: [-1.45, 0, -0.45], rE: [-2.35] };
 
+const AGACHADO_CUBIERTO: Pose = { ...CROUCH, ...BLOCK, torso: [0.4], head: [0.1] };
+
 /** Metros que avanza el cuerpo en un ciclo completo (un paso con cada pierna), caminando tranquilo. */
 const ZANCADA = 1.5;
 /** Fase de `caminar` a los `t` segundos yendo a `v` metros por segundo: así los pies no patinan. */
@@ -471,6 +473,63 @@ function poseBotella(wind: boolean, act: boolean, P: Pose): Pose {
       hy: -0.1,
     };
   return { ...P, rS: [-0.35, 0, 0.35], rE: [-0.3], torso: [0.3, 0.3], hy: -0.08 };
+}
+
+/**
+ * Golpe en salto: junta el cuerpo en el aire y lo estira para abajo y adelante, a donde apunta la
+ * caja. La pose queda puesta hasta que cae, y ahí amortigua doblando las rodillas.
+ */
+function poseAerea(s: FighterSnapshot): Pose {
+  if (!s.airborne) return { ...GUARD, ...CROUCH, hy: -0.2, lK: [1.2], rH: [-0.7], rK: [1.3] };
+  const slot = s.attackSlot;
+  const pega = s.attackTick >= (slot === 'punch_light' || slot === 'kick_light' ? 3 : 5);
+  const base: Pose = { ...GUARD, lH: [-1.25, 0, 0.1], lK: [1.9], rH: [-0.75], rK: [1.7] };
+  switch (slot) {
+    case 'punch_light':
+      return pega
+        ? { ...base, rS: [-0.95, 0, 0.05], rE: [-0.04], torso: [0.42, 0.5], head: [-0.1, -0.25] }
+        : { ...base, rS: [-1.5, 0, -0.4], rE: [-2.2], torso: [0, -0.35] };
+    case 'punch_heavy':
+      // Martillazo a dos manos desde arriba.
+      return pega
+        ? {
+            ...base,
+            lS: [-1, 0, -0.12],
+            lE: [-0.1],
+            rS: [-1, 0, 0.12],
+            rE: [-0.1],
+            torso: [0.6],
+            head: [-0.35],
+          }
+        : {
+            ...base,
+            lS: [-3, 0, 0.05],
+            lE: [-0.7],
+            rS: [-3, 0, -0.05],
+            rE: [-0.7],
+            torso: [-0.3],
+          };
+    case 'kick_light':
+      return pega
+        ? { ...base, rH: [-0.85], rK: [0.05], torso: [0.12, 0.2], rS: [0.2, 0, -0.5], rE: [-0.8] }
+        : { ...base, rH: [-1.4], rK: [2], torso: [0.1] };
+    default:
+      // Voladora: la pierna de adelante bien estirada y el cuerpo echado para atrás.
+      return pega
+        ? {
+            ...base,
+            lH: [-0.5, 0, 0.1],
+            lK: [2.1],
+            rH: [-1.2, 0, -0.05],
+            rK: [0],
+            torso: [-0.3, 0.35],
+            head: [0.2, -0.2],
+            lS: [-0.5, 0, 0.9],
+            rS: [0.5, 0, -0.6],
+            rE: [-0.4],
+          }
+        : { ...base, rH: [-1.6], rK: [2.1], torso: [0.25, -0.4] };
+  }
 }
 
 /** Pose de ataque: `wind` en startup, `act` en la fase activa (+4 ticks para que se lea). */
@@ -786,17 +845,17 @@ function guardia(ficha: Ficha | undefined, t: number): Pose {
 function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number, zona: Zona): Pose {
   switch (s.state) {
     case 'attack':
-      return s.airborne ? { ...poseAtaque(s, ficha), lH: [-1], lK: [1.4] } : poseAtaque(s, ficha);
+      return s.airAttack ? poseAerea(s) : poseAtaque(s, ficha);
     case 'walk':
       // Con la distancia recorrida: para atrás, el paso va al revés.
       return caminar(s.x * 3.1 * s.facing, true);
     case 'crouch':
-      return { ...GUARD, ...CROUCH };
+      return s.crouchGuard ? AGACHADO_CUBIERTO : { ...GUARD, ...CROUCH };
     case 'jump':
       return { ...GUARD, lH: [-1], lK: [1.5], rH: [-0.4], rK: [1.1], torso: [0.15] };
     case 'block':
       return s.guard.crouching
-        ? { ...CROUCH, ...BLOCK, torso: [0.4], head: [0.1] }
+        ? AGACHADO_CUBIERTO
         : { ...BLOCK, ...STANCE, lK: [0.6], rK: [0.6], hy: -0.14, torso: [0.25], head: [0.25] };
     case 'hit':
       // Pega de lleno y se va recomponiendo a medida que se le pasa el aturdimiento.
