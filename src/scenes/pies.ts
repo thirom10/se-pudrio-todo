@@ -73,15 +73,22 @@ export interface Esqueleto {
   hy: number;
   /** Rotación en X del cuerpo (acostado). */
   inclinacion: number;
+  /** Rotación en Z del cuerpo (tambaleándose de costado). */
+  ladeo?: number;
 }
 
 export function esqueletoDe(p: Pose): Esqueleto {
-  return { rot: p, hy: p.hy ?? 0, inclinacion: p.lie ? INCLINACION_ACOSTADO : 0 };
+  return {
+    rot: p,
+    hy: p.hy ?? 0,
+    inclinacion: p.lie ? INCLINACION_ACOSTADO : 0,
+    ladeo: p.ladeo ?? 0,
+  };
 }
 
 /** Punto más bajo del cuerpo (y en metros) con la raíz en y = 0, antes de apoyarlo. */
 export function puntoMasBajo(e: Esqueleto, c: Cuerpo): number {
-  const cuerpo: Eslabon = { pos: [0, 0, 0], rot: [e.inclinacion] };
+  const cuerpo: Eslabon = { pos: [0, 0, 0], rot: [e.inclinacion, 0, e.ladeo ?? 0] };
   const cadera: Eslabon = { pos: [0, CADERA_Y + e.hy, 0] };
   const torso: Eslabon = { pos: [0, 0.08, 0], rot: e.rot.torso };
   const puntos: V[] = [...aCuerpo(caja([0, 0, 0], c.w * 0.92, 0.2, c.d), [cuerpo, cadera])];
