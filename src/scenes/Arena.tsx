@@ -14,12 +14,10 @@ import { Fotos } from './Fotos';
 import { Posproceso } from './Posproceso';
 import { FOV_PELEA } from './encuadres';
 
-const ESCENARIO = 'oficina';
-
 export function Arena() {
   const flujo = useGameStore((s) => s.flujo);
-  const escenario = obtenerEscenario(ESCENARIO);
-  if (!escenario) throw new Error(`Falta el escenario «${ESCENARIO}»`);
+  const escenario = obtenerEscenario(flujo.escenario);
+  if (!escenario) throw new Error(`Falta el escenario «${flujo.escenario}»`);
   const p1 = flujo.p1 ? obtenerPersonaje(flujo.p1) : undefined;
   const elegido2 = flujo.p2 ? obtenerPersonaje(flujo.p2) : undefined;
   // Mismo personaje para los dos: el segundo sale con otra ropa.

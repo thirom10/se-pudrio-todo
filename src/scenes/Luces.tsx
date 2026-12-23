@@ -12,7 +12,8 @@ import { leerSismo } from './sismo';
 
 const TUBOS = [-4, 0, 4] as const;
 const BRILLO_TUBO = 1.12;
-const AMBIENTE = 'ambiente';
+/** Nombre de la luz de ambiente: cada escenario tiene que tener una, la usa `LuzDeCine`. */
+export const AMBIENTE = 'ambiente';
 
 export function Luces({ ficha, alarma }: { ficha: FichaEscenario; alarma: boolean }) {
   const { ambiental, direccional, posicion } = ficha.luz;

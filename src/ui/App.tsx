@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { obtenerPersonaje } from '../characters/registro';
 import type { Ficha } from '../characters/ficha';
-import { obtenerEscenario } from '../stages/registro';
+import { escenarioDeUrl, obtenerEscenario } from '../stages/registro';
 import { Arena } from '../scenes/Arena';
 import { Hud } from './HudPelea';
 import { PanelMovimientos } from './PanelMovimientos';
@@ -17,8 +17,9 @@ import './app.css';
 import './menu.css';
 
 function Pelea({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
-  const escenario = obtenerEscenario('oficina');
-  if (!escenario) throw new Error('Falta el escenario «oficina»');
+  const id = useGameStore((s) => s.flujo.escenario);
+  const escenario = obtenerEscenario(id);
+  if (!escenario) throw new Error(`Falta el escenario «${id}»`);
   const modo = useGameStore((s) => s.flujo.modo);
   const dificultad = useGameStore((s) => s.flujo.dificultad);
   usePelea(p1, p2, escenario, modo, dificultad);
@@ -51,6 +52,12 @@ function Pelea({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
 export function App() {
   useMusica();
   useMandoMenu();
+  const despachar = useGameStore((s) => s.despachar);
+  // Para probar un escenario sin pasar por el selector: `?escenario=escuela`.
+  useEffect(() => {
+    const id = escenarioDeUrl(window.location.search);
+    if (id) despachar({ tipo: 'escenario', id });
+  }, [despachar]);
   const flujo = useGameStore((s) => s.flujo);
   const p1 = flujo.p1 ? obtenerPersonaje(flujo.p1) : undefined;
   const p2 = flujo.p2 ? obtenerPersonaje(flujo.p2) : undefined;

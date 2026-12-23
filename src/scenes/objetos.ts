@@ -5,7 +5,7 @@
 import type { EngineEvent, HazardSnapshot, MatchState, PropSnapshot } from '../engine/types';
 
 export interface Forma {
-  tipo: 'monitor' | 'silla' | 'taza' | 'botella' | 'caja';
+  tipo: 'monitor' | 'silla' | 'taza' | 'botella' | 'mochila' | 'pelota' | 'termo' | 'caja';
   w: number;
   h: number;
   d: number;
@@ -18,6 +18,10 @@ const FORMAS: readonly Forma[] = [
   { tipo: 'taza', w: 0.1, h: 0.12, d: 0.1, color: '#f2efe8' },
   // Botella de cerveza de Thiago (S5): vidrio verde.
   { tipo: 'botella', w: 0.075, h: 0.28, d: 0.075, color: '#2f6b2a' },
+  // Los de la escuela.
+  { tipo: 'mochila', w: 0.36, h: 0.44, d: 0.24, color: '#2c4f8a' },
+  { tipo: 'pelota', w: 0.24, h: 0.24, d: 0.24, color: '#efece2' },
+  { tipo: 'termo', w: 0.11, h: 0.34, d: 0.11, color: '#1f6b46' },
 ];
 const CAJA: Forma = { tipo: 'caja', w: 0.3, h: 0.3, d: 0.3, color: '#8a6a44' };
 const ALIAS: Readonly<Record<string, Forma['tipo']>> = { chair: 'silla', mug: 'taza' };

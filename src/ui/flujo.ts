@@ -27,6 +27,8 @@ export interface EstadoFlujo {
   modo: Modo;
   /** Dificultad de la CPU; se elige en el menú y se conserva al volver. */
   dificultad: Dificultad;
+  /** Id del escenario (`stages/registro.ts`); se conserva al volver, como la dificultad. */
+  escenario: string;
 }
 
 export type Accion =
@@ -34,6 +36,7 @@ export type Accion =
   | { tipo: 'dosJugadores' }
   | { tipo: 'practicar' }
   | { tipo: 'dificultad'; valor: Dificultad }
+  | { tipo: 'escenario'; id: string }
   | { tipo: 'elegir'; p1: string; p2: string }
   | { tipo: 'introTerminada' }
   | { tipo: 'finPartida'; ganador: 1 | 2 | 0 }
@@ -50,6 +53,7 @@ export const ESTADO_INICIAL: EstadoFlujo = Object.freeze({
   escenaTerminada: false,
   modo: 'versus',
   dificultad: 'normal',
+  escenario: 'oficina',
 }) as EstadoFlujo;
 
 export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
@@ -69,6 +73,11 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
     case 'dificultad':
       return estado.pantalla === 'menu' && estado.dificultad !== accion.valor
         ? { ...estado, dificultad: accion.valor }
+        : estado;
+    case 'escenario':
+      return (estado.pantalla === 'menu' || estado.pantalla === 'seleccion') &&
+        estado.escenario !== accion.id
+        ? { ...estado, escenario: accion.id }
         : estado;
     case 'elegir':
       return estado.pantalla === 'seleccion'
@@ -107,12 +116,14 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
             pantalla: 'seleccion',
             modo: estado.modo,
             dificultad: estado.dificultad,
+            escenario: estado.escenario,
           }
         : estado;
     case 'volver':
-      return estado.dificultad === ESTADO_INICIAL.dificultad
+      return estado.dificultad === ESTADO_INICIAL.dificultad &&
+        estado.escenario === ESTADO_INICIAL.escenario
         ? ESTADO_INICIAL
-        : { ...ESTADO_INICIAL, dificultad: estado.dificultad };
+        : { ...ESTADO_INICIAL, dificultad: estado.dificultad, escenario: estado.escenario };
   }
 }
 

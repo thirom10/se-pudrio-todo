@@ -74,3 +74,9 @@ export const escenarios = registro.escenarios;
 export function obtenerEscenario(id: string): FichaEscenario | undefined {
   return registro.obtenerEscenario(id);
 }
+
+/** Escenario pedido en la dirección (`?escenario=escuela`), si existe. */
+export function escenarioDeUrl(busqueda: string): string | null {
+  const id = new URLSearchParams(busqueda).get('escenario');
+  return id && registro.obtenerEscenario(id) ? id : null;
+}

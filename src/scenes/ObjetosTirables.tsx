@@ -5,10 +5,17 @@
  */
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { MeshBasicMaterial } from 'three';
+import {
+  CylinderGeometry,
+  Euler,
+  IcosahedronGeometry,
+  MeshBasicMaterial,
+  Quaternion,
+  Vector3,
+} from 'three';
 import type { Group, Mesh, MeshLambertMaterial } from 'three';
 import { useGameStore } from '../ui/store';
-import { bloque } from './geometria';
+import { bloque, unir } from './geometria';
 import { efectoDeBotella, formaDeObjeto, opacidadMancha, ubicarObjeto } from './objetos';
 import type { Forma } from './objetos';
 
@@ -119,6 +126,95 @@ function Taza({ forma: f }: { forma: Forma }) {
   );
 }
 
+/** Mochila de escuela: bolsillo, tiras y el buzo que asoma por el cierre. */
+function Mochila({ forma: f }: { forma: Forma }) {
+  return (
+    <group>
+      <mesh geometry={bloque(f.w, f.h, f.d * 0.7, 0.07)} castShadow>
+        <meshLambertMaterial color={f.color} />
+      </mesh>
+      <mesh
+        geometry={bloque(f.w * 0.76, f.h * 0.42, f.d * 0.36, 0.035)}
+        position={[0, -f.h * 0.2, f.d * 0.4]}
+        castShadow
+      >
+        <meshLambertMaterial color="#e0a526" />
+      </mesh>
+      <mesh geometry={bloque(f.w * 0.6, 0.05, f.d * 0.4, 0.02)} position-y={f.h / 2}>
+        <meshLambertMaterial color="#b3262e" />
+      </mesh>
+      {[-0.09, 0.09].map((x) => (
+        <mesh key={x} geometry={bloque(0.05, f.h * 0.8, 0.03, 0.012)} position={[x, 0, -f.d * 0.4]}>
+          <meshLambertMaterial color="#1b3158" />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Pelota de fútbol gastada: blanca con gajos oscuros. */
+function Pelota({ forma: f }: { forma: Forma }) {
+  const gajos = useMemo(
+    () =>
+      unir('pelota-gajos', () => {
+        const base = new IcosahedronGeometry(f.w / 2, 0).attributes.position!;
+        const vistos = new Map<string, Vector3>();
+        for (let i = 0; i < base.count; i++) {
+          const v = new Vector3().fromBufferAttribute(base, i);
+          vistos.set(
+            v
+              .toArray()
+              .map((n) => n.toFixed(2))
+              .join(),
+            v,
+          );
+        }
+        return [...vistos.values()].map((v) => {
+          const giro = new Euler().setFromQuaternion(
+            new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), v.clone().normalize()),
+          );
+          return {
+            g: new CylinderGeometry(0.036, 0.04, 0.008, 5),
+            pos: v.multiplyScalar(0.985).toArray(),
+            rot: [giro.x, giro.y, giro.z] as const,
+          };
+        });
+      }),
+    [f.w],
+  );
+  return (
+    <group>
+      <mesh castShadow>
+        <sphereGeometry args={[f.w / 2, 20, 14]} />
+        <meshLambertMaterial color={f.color} />
+      </mesh>
+      <mesh geometry={gajos}>
+        <meshLambertMaterial color="#24262a" />
+      </mesh>
+    </group>
+  );
+}
+
+/** Termo con su tapa, para el mate del recreo. */
+function Termo({ forma: f }: { forma: Forma }) {
+  return (
+    <group>
+      <mesh position-y={-f.h * 0.12} castShadow>
+        <cylinderGeometry args={[f.w / 2, f.w / 2, f.h * 0.76, 18]} />
+        <meshLambertMaterial color={f.color} />
+      </mesh>
+      <mesh position-y={f.h * 0.38}>
+        <cylinderGeometry args={[f.w * 0.34, f.w * 0.46, f.h * 0.24, 18]} />
+        <meshLambertMaterial color="#c9ccce" />
+      </mesh>
+      <mesh position={[f.w * 0.62, 0, 0]}>
+        <boxGeometry args={[0.022, f.h * 0.44, 0.03]} />
+        <meshLambertMaterial color="#c9ccce" />
+      </mesh>
+    </group>
+  );
+}
+
 function Objeto({ id }: { id: string }) {
   const grupo = useRef<Group>(null);
   const forma = useMemo(() => {
@@ -149,6 +245,12 @@ function Objeto({ id }: { id: string }) {
         <SillaTirable forma={forma} />
       ) : forma.tipo === 'taza' ? (
         <Taza forma={forma} />
+      ) : forma.tipo === 'mochila' ? (
+        <Mochila forma={forma} />
+      ) : forma.tipo === 'pelota' ? (
+        <Pelota forma={forma} />
+      ) : forma.tipo === 'termo' ? (
+        <Termo forma={forma} />
       ) : (
         <mesh castShadow>
           <boxGeometry args={[forma.w, forma.h, forma.d]} />
