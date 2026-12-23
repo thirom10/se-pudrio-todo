@@ -175,6 +175,7 @@ function extremidad(s: FighterSnapshot, ficha: Ficha): Lectura['estela'] {
   if (slot === 'punch_heavy') return 'lE';
   if (slot === 'punch_light' || slot === 'crouch_punch') return 'rE';
   if (slot === 'special' && ficha.especial.pose === 'embestida') return null;
+  if (slot === 'special' && ficha.especial.pose === 'palma') return 'rE';
   return 'rK';
 }
 

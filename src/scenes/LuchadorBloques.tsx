@@ -24,6 +24,7 @@ import type { Ficha, HuesoGuion } from '../characters/ficha';
 import { cuerpoDe } from './cuerpo';
 import type { Cuerpo } from './cuerpo';
 import { Estela } from './Estela';
+import { azar } from './guion/pedazos';
 import { bloque, torso, tramo, unir } from './geometria';
 import type { Pieza } from './geometria';
 import { apoyo, CADERA_Y, INCLINACION_ACOSTADO } from './pies';
@@ -150,6 +151,7 @@ const CARAS: Readonly<Record<Gesto | 'neutra', { ceja: number; sube: number; ojo
   feliz: { ceja: -0.12, sube: 0.012, ojo: 1 },
   asombro: { ceja: -0.16, sube: 0.036, ojo: 1.6 },
   amor: { ceja: -0.24, sube: 0.018, ojo: 0.55 },
+  dormido: { ceja: -0.12, sube: 0.006, ojo: 0.1 },
 };
 
 /** Trama de tela (relieve), compartida por toda la ropa. */
@@ -220,7 +222,10 @@ function crearMateriales(ficha: Ficha) {
       polygonOffset: true,
       polygonOffsetFactor: -2,
     }),
-    zapato: m('#161616'),
+    zapato: m(cuerpo.zapatos ?? '#161616'),
+    media: m('#ecebe6'),
+    armazon: m(cuerpo.anteojos ?? '#111111'),
+    sombrero: m(cuerpo.sombrero ?? '#111111'),
     oscuro: m('#120c0c'),
     blanco: m('#f2efe8'),
     boca: m(cuerpo.labios ?? '#5a2222'),
@@ -284,6 +289,8 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
   const boca = useRef<Mesh>(null);
   const rubor = useRef<Group>(null);
   const punoDerecho = useRef<Mesh>(null);
+  const punoIzquierdo = useRef<Mesh>(null);
+  const palmas = useRef<(Mesh | null)[]>([]);
   const cejas = useRef<(Mesh | null)[]>([]);
   const ojos = useRef<(Group | null)[]>([]);
   const sombra = useRef<Mesh>(null);
@@ -405,7 +412,10 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
     const abierto = pestaneo ? 0.1 : ojo;
     for (const g of ojos.current) if (g) g.scale.y += (abierto - g.scale.y) * Math.max(k, 0.5);
     if (rubor.current) rubor.current.visible = gesto === 'amor';
-    if (punoDerecho.current) punoDerecho.current.visible = !l.agarra;
+    const abiertas = !!c.palmas && !!l.pose.palmas;
+    if (punoDerecho.current) punoDerecho.current.visible = !l.agarra && !abiertas;
+    if (punoIzquierdo.current) punoIzquierdo.current.visible = !abiertas;
+    for (const m of palmas.current) if (m) m.visible = abiertas;
     // Sombra de contacto: queda en el piso y se achica al saltar.
     if (sombra.current) {
       const altura = Math.max(0, l.y);
@@ -428,6 +438,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
       huesoAntes.current = rojo;
       if (craneo.current) craneo.current.material = rojo === 'craneo' ? HUESO_ROJO : hueso;
       if (costillas.current) costillas.current.material = rojo === 'costillas' ? HUESO_ROJO : hueso;
+      if (pelvis.current) pelvis.current.material = rojo === 'pelvis' ? HUESO_ROJO : hueso;
     }
   });
 
@@ -568,6 +579,10 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
                 <group ref={rubor} visible={false}>
                   <Beso hw={hw} ez={ez} />
                 </group>
+                {c.anteojos && (
+                  <Anteojos mat={mats.armazon} hw={hw} ez={ez} negros={!!c.lentesNegros} />
+                )}
+                {c.sombrero && <Sombrero mat={mats.sombrero} cinta={mats.acento} hh={hh} />}
                 {c.barba && <Barba mat={mats.pelo} hw={hw} hd={hd} />}
                 <Pelo c={c.peinado} mat={mats.pelo} hw={hw} hh={hh} hd={hd} />
                 <group ref={calavera} visible={false}>
@@ -585,29 +600,46 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
                     <sphereGeometry args={[c.brazo * 1.38, 18, 14]} />
                   </mesh>
                   <mesh
-                    material={mats.ropa}
+                    material={c.mangaCorta ? mats.piel : mats.ropa}
                     geometry={tramo(c.brazo * 1.22, c.brazo, 0.24)}
                     position-y={-0.15}
                     castShadow
                   />
+                  {c.mangaCorta && (
+                    <mesh material={mats.ropa} geometry={manga(c.brazo)} castShadow />
+                  )}
                   {largo(-0.15, 0.28)}
                   <group name={s > 0 ? 'lE' : 'rE'} position-y={-0.3}>
                     {largo(-0.13, 0.24)}
                     <mesh
-                      material={mats.ropa}
-                      geometry={tramo(c.brazo * 1.04, c.brazo * 0.8, 0.17)}
+                      material={c.mangaCorta ? mats.piel : mats.ropa}
+                      geometry={tramo(c.brazo * 1.04, c.brazo * 0.8, c.mangaCorta ? 0.2 : 0.17)}
                       position-y={-0.1}
                       castShadow
                     />
-                    <mesh material={mats.ribete} position-y={-0.215}>
-                      <cylinderGeometry args={[c.brazo * 0.92, c.brazo * 0.92, 0.04, 16]} />
-                    </mesh>
+                    {!c.mangaCorta && (
+                      <mesh material={mats.ribete} position-y={-0.215}>
+                        <cylinderGeometry args={[c.brazo * 0.92, c.brazo * 0.92, 0.04, 16]} />
+                      </mesh>
+                    )}
                     <Puno
                       r={c.brazo * 1.05}
                       mat={mats.piel}
                       lado={s}
-                      malla={s < 0 ? punoDerecho : undefined}
+                      malla={s < 0 ? punoDerecho : punoIzquierdo}
                     />
+                    {c.palmas && (
+                      <mesh
+                        ref={(m) => {
+                          palmas.current[s > 0 ? 0 : 1] = m;
+                        }}
+                        material={mats.piel}
+                        geometry={manoAbierta(c.brazo * 1.05, s)}
+                        position-y={-0.29}
+                        visible={false}
+                        castShadow
+                      />
+                    )}
                     {s < 0 && enMano && <group position-y={PUNO}>{enMano}</group>}
                   </group>
                 </group>
@@ -616,8 +648,11 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
             {lados.map((s) => (
               <group key={s} name={s > 0 ? 'lH' : 'rH'} position={[s * c.w * 0.24, -0.04, 0]}>
                 {largo(-0.22, 0.42)}
+                {c.bermudas && (
+                  <mesh material={mats.pantalon} geometry={bermuda(c.pierna)} castShadow />
+                )}
                 <mesh
-                  material={mats.pantalon}
+                  material={c.bermudas ? mats.piel : mats.pantalon}
                   geometry={tramo(c.pierna * 1.12, c.pierna * 0.88, 0.38)}
                   position-y={-0.21}
                   castShadow
@@ -625,11 +660,16 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
                 <group name={s > 0 ? 'lK' : 'rK'} position-y={-0.45}>
                   {largo(-0.22, 0.42)}
                   <mesh
-                    material={mats.pantalon}
-                    geometry={tramo(c.pierna * 0.92, c.pierna * 0.78, 0.36)}
+                    material={c.bermudas ? mats.piel : mats.pantalon}
+                    geometry={tramo(c.pierna * 0.92, c.pierna * (c.bermudas ? 0.62 : 0.78), 0.36)}
                     position-y={-0.2}
                     castShadow
                   />
+                  {c.bermudas && (
+                    <mesh material={mats.media} position-y={-0.355}>
+                      <cylinderGeometry args={[c.pierna * 0.74, c.pierna * 0.72, 0.075, 16]} />
+                    </mesh>
+                  )}
                   <mesh
                     material={mats.zapato}
                     geometry={bloque(0.115, 0.07, 0.25, 0.025)}
@@ -710,6 +750,78 @@ function Puno({
     },
   ]);
   return <mesh ref={malla} material={mat} geometry={geo} position-y={-0.29} castShadow />;
+}
+
+/** Mano abierta, doblada para arriba en la muñeca: palma, cuatro dedos y el pulgar. */
+const manoAbierta = (r: number, lado: 1 | -1) =>
+  unir(`palma${r}|${lado}`, () => [
+    { g: bloque(r * 1.8, r * 0.75, r * 1.9, r * 0.3), pos: [0, -r * 0.45, r * 0.1] },
+    ...[-1.5, -0.5, 0.5, 1.5].map((i) => ({
+      g: bloque(r * 0.41, r * 0.5, r * (1.55 - Math.abs(i) * 0.16), r * 0.18),
+      pos: [i * r * 0.45, -r * 0.42, r * 1.75] as const,
+    })),
+    {
+      g: bloque(r * 0.5, r * 0.5, r * 1.15, r * 0.2),
+      pos: [-lado * r * 1.15, -r * 0.42, r * 0.5],
+      rot: [0, -lado * 0.6, 0],
+    },
+  ]);
+
+/** Manga corta: cae suelta sobre el brazo, con el dobladillo más gordo. */
+const manga = (r: number) =>
+  unir(`manga${r}`, () => [
+    { g: new CylinderGeometry(r * 1.3, r * 1.52, 0.16, 18), pos: [0, -0.07, 0] },
+    { g: new CylinderGeometry(r * 1.56, r * 1.58, 0.022, 18), pos: [0, -0.148, 0] },
+  ]);
+
+/** Pierna de la bermuda: ancha, hasta arriba de la rodilla. */
+const bermuda = (r: number) =>
+  unir(`bermuda${r}`, () => [
+    { g: new SphereGeometry(r * 1.24, 18, 12), pos: [0, -0.01, 0] },
+    { g: new CylinderGeometry(r * 1.24, r * 1.42, 0.36, 18), pos: [0, -0.19, 0] },
+    { g: new CylinderGeometry(r * 1.45, r * 1.46, 0.024, 18), pos: [0, -0.362, 0] },
+  ]);
+
+/** Anteojos finos de marco rectangular, con el borde de arriba más marcado; o de sol. */
+function Anteojos({ mat, hw, ez, negros }: { mat: Mat; hw: number; ez: number; negros: boolean }) {
+  const [w, h, z] = [0.092, 0.058, ez + 0.027];
+  const geo = unir(`anteojos${hw}|${negros}`, () => [
+    ...[1, -1].flatMap((s) => [
+      { g: bloque(w + 0.008, 0.0135, 0.013, 0.004), pos: [s * 0.068, 0.158 + h / 2, z] as const },
+      { g: bloque(w, 0.0055, 0.009, 0.002), pos: [s * 0.068, 0.158 - h / 2, z] as const },
+      ...[1, -1].map((l) => ({
+        g: bloque(0.0065, h, 0.009, 0.002),
+        pos: [s * 0.068 + (l * w) / 2, 0.158, z] as const,
+      })),
+      // Patillas hasta la oreja.
+      {
+        g: bloque(0.007, 0.013, 0.17, 0.003),
+        pos: [s * (hw / 2 + 0.007), 0.158 + h / 2, z - 0.084] as const,
+      },
+      ...(negros
+        ? [{ g: bloque(w, h, 0.008, 0.003), pos: [s * 0.068, 0.158, z - 0.001] as const }]
+        : []),
+    ]),
+    { g: bloque(0.05, 0.009, 0.01, 0.003), pos: [0, 0.158 + h * 0.36, z + 0.012] },
+  ]);
+  return <mesh material={mat} geometry={geo} />;
+}
+
+/** Sombrero de ala corta, un poco caído para un costado. */
+function Sombrero({ mat, cinta, hh }: { mat: Mat; cinta: Mat; hh: number }) {
+  const copa = unir('sombrero', () => [
+    { g: new CylinderGeometry(0.215, 0.222, 0.02, 28), pos: [0, 0, 0] },
+    { g: new CylinderGeometry(0.136, 0.158, 0.13, 24), pos: [0, 0.07, 0] },
+    { g: new TorusGeometry(0.125, 0.014, 8, 26), pos: [0, 0.134, 0], rot: [Math.PI / 2, 0, 0] },
+  ]);
+  return (
+    <group position={[0, hh + 0.004, -0.005]} rotation={[-0.08, 0, 0.1]}>
+      <mesh material={mat} geometry={copa} castShadow />
+      <mesh material={cinta} position-y={0.03}>
+        <cylinderGeometry args={[0.157, 0.161, 0.034, 24]} />
+      </mesh>
+    </group>
+  );
 }
 
 /** Cachetes colorados y la marca del beso en el derecho. */
@@ -805,6 +917,35 @@ function piezasDePelo(c: Cuerpo['peinado'], hw: number, hh: number, hd: number):
         pos: [s * (hw / 2 + 0.014), 0.13, -0.05] as const,
       })),
     ];
+  if (c === 'ondas') {
+    // Mucho volumen arriba, en mechones ondulados que caen un poco sobre la frente; los costados cortos.
+    const r = azar(11);
+    const mechon = (x: number, y: number, z: number, tam: number, caida: number): Pieza => ({
+      g: bloque(tam, tam * 0.72, tam * 1.15, tam * 0.3),
+      pos: [x + (r() - 0.5) * 0.012, y + (r() - 0.5) * 0.016, z + (r() - 0.5) * 0.012],
+      rot: [caida + (r() - 0.5) * 0.5, (r() - 0.5) * 1.1, (r() - 0.5) * 0.6],
+    });
+    return [
+      { g: bloque(hw + 0.03, 0.085, hd + 0.03, 0.035), pos: [0, hh + 0.012, -0.004] },
+      { g: bloque(hw + 0.018, 0.17, 0.05, 0.02), pos: [0, 0.225, -hd / 2 + 0.008] },
+      ...[1, -1].map((s) => ({
+        g: bloque(0.016, 0.085, hd * 0.74, 0.007),
+        pos: [s * (hw / 2 + 0.004), 0.246, -0.022] as const,
+      })),
+      ...[-0.108, -0.055, 0, 0.055, 0.108].flatMap((x, i) =>
+        [-0.115, -0.04, 0.035, 0.1].map((z) =>
+          mechon(x, hh + 0.056 - Math.abs(x) * 0.14, z, 0.078 + ((i * 7) % 3) * 0.006, 0),
+        ),
+      ),
+      // El flequillo, más grande hacia un costado.
+      ...[-0.112, -0.068, -0.022, 0.024, 0.07, 0.112].map((x, i) =>
+        mechon(x, hh - 0.004 - (i % 2) * 0.012, hd / 2 + 0.012, 0.062, 0.7),
+      ),
+      ...[1, -1].flatMap((s) =>
+        [-0.09, -0.02, 0.05].map((z) => mechon(s * (hw / 2 + 0.008), hh + 0.012, z, 0.062, 0)),
+      ),
+    ];
+  }
   return [
     { g: bloque(hw + 0.018, 0.055, hd + 0.018, 0.02), pos: [0, hh - 0.002, 0] },
     { g: bloque(hw + 0.016, 0.17, 0.05, 0.015), pos: [0, 0.225, -hd / 2 + 0.012] },
