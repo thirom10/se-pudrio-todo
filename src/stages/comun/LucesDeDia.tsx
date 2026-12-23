@@ -21,7 +21,7 @@ export function LucesDeDia({ ficha }: { ficha: FichaEscenario }) {
         shadow-camera-near={0.5}
         shadow-camera-far={26}
         shadow-bias={-0.0004}
-        shadow-normalBias={0.03}
+        shadow-normalBias={0.05}
         shadow-radius={4}
       />
       <directionalLight position={[-6, 4, -5]} color="#dfe3e2" intensity={direccional * 1.25} />

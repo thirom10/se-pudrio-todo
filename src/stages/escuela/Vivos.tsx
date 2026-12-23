@@ -2,18 +2,20 @@
  * Lo que se mueve en la vereda: el perro, la bandera, el pasacalle, las palomas y lo suelto del piso.
  * Con los golpes que hacen temblar todo reacciona cada uno a su manera, leyendo `sismo.ts`.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { BoxGeometry, Color, CylinderGeometry, DoubleSide, Object3D, PlaneGeometry } from 'three';
-import type { BufferGeometry, Group, InstancedMesh, Mesh } from 'three';
+import { CylinderGeometry, DoubleSide, PlaneGeometry } from 'three';
+import type { Group, Mesh } from 'three';
 import { Fundido } from '../../scenes/Fundido';
 import { bloque, unir } from '../../scenes/geometria';
 import { azar } from '../../scenes/guion/pedazos';
 import { leerSismo, saltoPorOnda } from '../../scenes/sismo';
-import type { Sismo } from '../../scenes/sismo';
 import type { V3 } from '../../scenes/encuadres';
 import { DESCANSO } from './Edificio';
-import { atlas, planoDe } from './atlas';
+import { Sueltos } from '../comun/Sueltos';
+import type { Acomodar, Suelto } from '../comun/Sueltos';
+import { formaPaloma, saltoDePaloma } from '../comun/palomas';
+import { ATLAS } from './atlas';
 
 const PELO = '#c4a373';
 const PELO_CLARO = '#d9c096';
@@ -134,7 +136,7 @@ function Tela({
 }) {
   const malla = useRef<Mesh>(null);
   const [ancho, alto] = tam;
-  const geometria = useMemo(() => planoDe(dibujo, ancho, alto, 14), [dibujo, ancho, alto]);
+  const geometria = useMemo(() => ATLAS.planoDe(dibujo, ancho, alto, 14), [dibujo, ancho, alto]);
   useEffect(() => () => geometria.dispose(), [geometria]);
   useFrame(({ clock }) => {
     const g = malla.current?.geometry;
@@ -156,76 +158,8 @@ function Tela({
   });
   return (
     <mesh ref={malla} geometry={geometria} position={pos} frustumCulled={false}>
-      <meshLambertMaterial map={atlas().textura} side={DoubleSide} />
+      <meshLambertMaterial map={ATLAS.textura()} side={DoubleSide} />
     </mesh>
-  );
-}
-
-const pieza = new Object3D();
-
-interface Suelto {
-  x: number;
-  z: number;
-  giro: number;
-  escala: number;
-  color?: string;
-  piso: number;
-}
-
-/** Cosas iguales tiradas en el piso: la onda las levanta cuando les pasa por abajo. */
-function Sueltos({
-  lista,
-  geometria,
-  acomodar,
-  calcomania = false,
-}: {
-  lista: readonly Suelto[];
-  geometria: BufferGeometry;
-  acomodar: (o: Object3D, s: Suelto, i: number, sismo: Sismo) => void;
-  /** Con el dibujo del atlas en vez de color liso. */
-  calcomania?: boolean;
-}) {
-  const malla = useRef<InstancedMesh>(null);
-  const volando = useRef(false);
-  useLayoutEffect(() => {
-    const m = malla.current;
-    if (!m) return;
-    const color = new Color();
-    lista.forEach((s, i) => {
-      acomodar(pieza, s, i, leerSismo());
-      pieza.scale.setScalar(s.escala);
-      pieza.updateMatrix();
-      m.setMatrixAt(i, pieza.matrix);
-      if (s.color) m.setColorAt(i, color.set(s.color));
-    });
-    m.instanceMatrix.needsUpdate = true;
-  }, [lista, acomodar]);
-  useFrame(() => {
-    const sismo = leerSismo();
-    const m = malla.current;
-    if (!m || (sismo.onda <= 0 && !volando.current)) return;
-    volando.current = sismo.onda > 0;
-    lista.forEach((s, i) => {
-      acomodar(pieza, s, i, sismo);
-      pieza.scale.setScalar(s.escala);
-      pieza.updateMatrix();
-      m.setMatrixAt(i, pieza.matrix);
-    });
-    m.instanceMatrix.needsUpdate = true;
-  });
-  return (
-    <instancedMesh
-      ref={malla}
-      args={[geometria, undefined, lista.length]}
-      receiveShadow
-      frustumCulled={false}
-    >
-      {calcomania ? (
-        <meshLambertMaterial map={atlas().textura} side={DoubleSide} />
-      ) : (
-        <meshLambertMaterial side={DoubleSide} />
-      )}
-    </instancedMesh>
   );
 }
 
@@ -264,39 +198,22 @@ const PALOMAS: readonly Suelto[] = [
   { x: -12.4, z: -5.62, piso: 7.1, giro: -0.3 },
 ].map((p, i) => ({ ...p, escala: 1, color: i % 3 ? '#8d95a3' : '#c9c5bc' }));
 
-const petalo = (o: Object3D, s: Suelto, _i: number, sismo: Sismo) => {
+const petalo: Acomodar = (o, s, _i, sismo) => {
   const { y, k } = saltoPorOnda(sismo, s.x, s.z);
   o.position.set(s.x, s.piso + y * 1.5, s.z);
   o.rotation.set(-Math.PI / 2 + k * Math.PI * 4, k * Math.sin(k * 14), s.giro + k * 3);
 };
-const examen = (o: Object3D, s: Suelto, _i: number, sismo: Sismo) => {
+const examen: Acomodar = (o, s, _i, sismo) => {
   const { y, k } = saltoPorOnda(sismo, s.x, s.z);
   o.position.set(s.x, s.piso + y, s.z);
   o.rotation.set(-Math.PI / 2 + k * Math.PI * 2, k * Math.sin(k * 9) * 0.7, s.giro);
 };
-const paloma = (o: Object3D, s: Suelto, i: number, sismo: Sismo) => {
-  // Las de arriba también se enteran: se mide en el piso, abajo de cada una.
-  const { y, k } = saltoPorOnda(sismo, s.x, s.z);
-  o.position.set(s.x, s.piso + y * 1.8, s.z);
-  o.rotation.set(0, s.giro + k * Math.PI * 2 * (i % 2 ? 1 : -1), Math.sin(k * 22) * 0.35 * (1 - k));
-};
-
-const formaPaloma = () =>
-  unir('escuela-paloma', () => [
-    { g: new BoxGeometry(0.2, 0.11, 0.1), pos: [0, 0.12, 0], rot: [0, 0, 0.25] },
-    { g: new BoxGeometry(0.12, 0.03, 0.08), pos: [-0.14, 0.08, 0], rot: [0, 0, 0.3] },
-    { g: new BoxGeometry(0.07, 0.08, 0.065), pos: [0.1, 0.21, 0] },
-    { g: new BoxGeometry(0.05, 0.02, 0.02), pos: [0.155, 0.205, 0] },
-    { g: new BoxGeometry(0.012, 0.07, 0.012), pos: [0.01, 0.035, 0.025] },
-    { g: new BoxGeometry(0.012, 0.07, 0.012), pos: [0.01, 0.035, -0.025] },
-  ]);
-
 /** Mástil arriba del cordón curvo, a la derecha. */
 const MASTIL: V3 = [9.4, DESCANSO, -2.7];
 
 export function Vivos({ sueltos }: { sueltos: boolean }) {
   const hojaPetalo = useMemo(() => new PlaneGeometry(0.085, 0.055), []);
-  const hojaExamen = useMemo(() => planoDe('examen', 0.21, 0.297), []);
+  const hojaExamen = useMemo(() => ATLAS.planoDe('examen', 0.21, 0.297), []);
   useEffect(
     () => () => {
       hojaPetalo.dispose();
@@ -330,8 +247,15 @@ export function Vivos({ sueltos }: { sueltos: boolean }) {
       />
       <Perro pos={[5.3, DESCANSO, -4.35]} giro={-0.8} />
       <Sueltos lista={PETALOS} geometria={hojaPetalo} acomodar={petalo} />
-      {sueltos && <Sueltos lista={EXAMENES} geometria={hojaExamen} acomodar={examen} calcomania />}
-      <Sueltos lista={PALOMAS} geometria={formaPaloma()} acomodar={paloma} />
+      {sueltos && (
+        <Sueltos
+          lista={EXAMENES}
+          geometria={hojaExamen}
+          acomodar={examen}
+          textura={ATLAS.textura()}
+        />
+      )}
+      <Sueltos lista={PALOMAS} geometria={formaPaloma()} acomodar={saltoDePaloma} />
     </>
   );
 }
