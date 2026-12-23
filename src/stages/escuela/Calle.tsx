@@ -80,12 +80,17 @@ export function Calle() {
         ].map(([x, z, ancho, largo]) => (
           <Caja key={x} pos={[x!, -0.008, z!]} tam={[ancho!, 0.012, largo!]} color="#7f8052" />
         ))}
-        {/* Senda peatonal */}
+        {/* Senda peatonal elevada, a la altura de la vereda: por ahí se va el que gana */}
+        <Caja
+          pos={[0, -0.1, (CORDON + ENFRENTE) / 2]}
+          tam={[2.8, 0.2, ENFRENTE - CORDON]}
+          color="#6b6d70"
+        />
         {Array.from({ length: 6 }, (_, i) => (
           <Caja
             key={i}
-            pos={[-7.6, -0.145, CORDON + 0.5 + i * 0.6]}
-            tam={[2.4, 0.012, 0.32]}
+            pos={[0, 0.002, CORDON + 0.5 + i * 0.6]}
+            tam={[2.4, 0.008, 0.32]}
             color="#d2d1c9"
           />
         ))}

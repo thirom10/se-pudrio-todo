@@ -8,6 +8,8 @@ export const PASTO = -7;
 /** Cordón de la vereda de las garitas y pared de la estación. */
 export const CORDON_ESTACION = 4.9;
 export const ESTACION = 10.4;
+/** Media anchura del rebaje del cordón de la estación: por ahí se va caminando el que gana. */
+export const REBAJE = 1.1;
 /** Hasta dónde llega el piso para los costados y para el fondo. */
 export const LARGO = 84;
 export const FONDO = -27;
