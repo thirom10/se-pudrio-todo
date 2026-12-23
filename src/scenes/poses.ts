@@ -95,7 +95,12 @@ export type PoseEscena =
   | 'bolsa_carga'
   | 'bolsa_golpe'
   | 'jadear'
-  | 'festejo_corto';
+  | 'festejo_corto'
+  | 'martillo_carga'
+  | 'martillo'
+  | 'acribillado'
+  | 'como_si_nada'
+  | 'agotado';
 
 const POSES_ESCENA: readonly string[] = [
   'stand',
@@ -149,6 +154,11 @@ const POSES_ESCENA: readonly string[] = [
   'bolsa_golpe',
   'jadear',
   'festejo_corto',
+  'martillo_carga',
+  'martillo',
+  'acribillado',
+  'como_si_nada',
+  'agotado',
 ];
 
 /** Rapidez con la que se llega a cada pose de guion; las que no están, 10. */
@@ -156,10 +166,10 @@ const RAPIDEZ: Readonly<Record<string, number>> = {
   agarrar_carga: 42,
   agarrar_pina: 42,
   aplastar: 42,
-  pina_der: 42,
-  pina_izq: 42,
-  pina_der_baja: 42,
-  pina_izq_baja: 42,
+  pina_der: 62,
+  pina_izq: 62,
+  pina_der_baja: 62,
+  pina_izq_baja: 62,
   sacudido: 42,
   aturdido: 42,
   doblado: 42,
@@ -184,6 +194,11 @@ const RAPIDEZ: Readonly<Record<string, number>> = {
   bolsa_arriba: 8,
   bolsa_carga: 9,
   bolsa_golpe: 26,
+  martillo_carga: 7,
+  martillo: 13,
+  acribillado: 45,
+  como_si_nada: 9,
+  agotado: 8,
 };
 
 /** Rapidez de interpolación de una pose de guion. */
@@ -707,6 +722,9 @@ const GESTOS: Partial<Record<PoseEscena, Gesto>> = {
   bolsa_carga: 'furia',
   bolsa_golpe: 'furia',
   festejo_corto: 'feliz',
+  martillo_carga: 'furia',
+  martillo: 'furia',
+  agotado: 'dolor',
 };
 
 /** Bien parado, con las piernas abiertas. */
@@ -1262,6 +1280,83 @@ function articularEscena(p: PoseEscena, t: number): Pose {
         torso: [0.42, 0.5],
         head: [-0.3, -0.4],
         av: 0.1,
+        open: true,
+      };
+    // --- Barrilazo de arriba hacia abajo, parado encima del otro ---
+    case 'martillo_carga':
+      return {
+        ...PLANTADO,
+        lH: [-0.12, 0, 0.24],
+        lK: [0.1],
+        rH: [0.04, 0, -0.24],
+        rK: [0.1],
+        lS: [-2.95, 0, 0.14],
+        lE: [-0.2],
+        rS: [-2.95, 0, -0.14],
+        rE: [-0.2],
+        torso: [-0.12],
+        head: [0.32],
+        open: true,
+      };
+    case 'martillo':
+      return {
+        ...PLANTADO,
+        lH: [-1.0, 0, 0.3],
+        lK: [1.15],
+        rH: [-0.75, 0, -0.3],
+        rK: [1.1],
+        lS: [-1.62, 0, 0.12],
+        lE: [-0.12],
+        rS: [-1.62, 0, -0.12],
+        rE: [-0.12],
+        torso: [1.08],
+        head: [-0.55],
+        open: true,
+      };
+    // --- El chiste de Juan: mil piñas y el otro ni se entera ---
+    case 'acribillado': {
+      const v = Math.sin(t * 62);
+      const w = Math.sin(t * 47 + 1);
+      return {
+        lS: [-0.12 + w * 0.05, 0, 0.2 + v * 0.04],
+        lE: [-0.25],
+        rS: [-0.12 - w * 0.05, 0, -0.2 + v * 0.04],
+        rE: [-0.25],
+        torso: [-0.04 + v * 0.05, w * 0.09],
+        head: [-0.05 + w * 0.08, v * 0.16, w * 0.05],
+        lH: [-0.12, 0, 0.12],
+        lK: [0.14],
+        rH: [0.1, 0, -0.12],
+        rK: [0.14],
+      };
+    }
+    case 'como_si_nada':
+      // Manos en la cintura y que no con la cabeza.
+      return {
+        lS: [0.28, 0, 0.82],
+        lE: [-1.35, 0, -0.95],
+        rS: [0.28, 0, -0.82],
+        rE: [-1.35, 0, 0.95],
+        torso: [-0.05],
+        head: [0.08, Math.sin(t * 7.5) * 0.34],
+        lH: [-0.08, 0, 0.13],
+        lK: [0.08],
+        rH: [0.06, 0, -0.13],
+        rK: [0.08],
+      };
+    case 'agotado':
+      // Doblado, con las manos en las rodillas, sin aire.
+      return {
+        lS: [-0.95, 0, 0.12],
+        lE: [-0.3],
+        rS: [-0.95, 0, -0.12],
+        rE: [-0.3],
+        torso: [0.82 + Math.sin(t * 9) * 0.05],
+        head: [-0.42 + Math.sin(t * 9) * 0.06],
+        lH: [-0.55, 0, 0.16],
+        lK: [0.72],
+        rH: [-0.45, 0, -0.16],
+        rK: [0.7],
         open: true,
       };
     case 'festejo_corto':
