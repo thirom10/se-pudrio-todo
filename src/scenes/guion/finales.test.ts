@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { obtenerPersonaje } from '../../characters/registro';
 import type { ActorGuion } from '../../characters/ficha';
+import { TICKS_JAZZ } from '../../audio/jazz';
 import { evaluarGuion } from './evaluar';
 import type { EstadoGuion, InicioGuion } from './evaluar';
 
@@ -53,6 +54,68 @@ describe.each([
   it('el que perdió se queda tirado en el piso', () => {
     for (const e of ticks)
       expect(actor(e, 'rival')).toMatchObject({ pose: 'ko', x: 1.15, z: -0.4 });
+  });
+});
+
+describe('final de Mateo: la siesta', () => {
+  const { g, ticks, primero } = final('mateo');
+
+  it('dice su frase y la cama le cae del cielo al lado', () => {
+    const frase = obtenerPersonaje('mateo')!.frases.victoria[0];
+    expect(primero((e) => !!e.subtitulo).subtitulo?.texto).toBe(frase);
+    const cama = ticks.flatMap((e) => cosa(e, 'cama') ?? []);
+    expect(cama[0]!.y).toBeGreaterThan(3);
+    expect(cama.at(-1)!.y).toBe(0);
+    // Cae al lado de él, no encima, ni del que perdió.
+    for (const e of ticks.filter((s) => cosa(s, 'cama') && actor(s, 'yo').pose === 'chasquido'))
+      expect(actor(e, 'yo').x - cosa(e, 'cama')!.x).toBeGreaterThan(1.3);
+  });
+
+  it('termina dormido arriba del colchón, con la manta y el trompetista tocando', () => {
+    const fin = ticks.at(-1)!;
+    expect(actor(fin, 'yo')).toMatchObject({ pose: 'dormir', y: 0.54 });
+    expect(Math.abs(actor(fin, 'yo').x - cosa(fin, 'cama')!.x)).toBeLessThan(1.06);
+    expect(cosa(fin, 'manta')!.y).toBe(0);
+    expect(actor(fin, 'trompetista')).toMatchObject({ pose: 'tocar_trompeta', visible: true });
+    expect(cosa(fin, 'trompeta')).toMatchObject({ mano: 'trompetista', agarre: 'ambas' });
+    expect(actor(fin, 'rival')).toMatchObject({ pose: 'ko', x: 1.15 });
+  });
+
+  it('la radio se calla antes de que empiece el jazz, y las dos mitades van pegadas', () => {
+    const jazz = g.pasos.filter((p) => p.sonido?.startsWith('jazz'));
+    expect(jazz.map((p) => p.sonido)).toEqual(['jazz_1', 'jazz_2']);
+    expect(jazz[1]!.desde - jazz[0]!.desde).toBe(TICKS_JAZZ);
+    expect(g.callaMusicaDesde).toBeLessThan(jazz[0]!.desde);
+  });
+
+  it('la cámara se queda adentro de la oficina', () => {
+    for (const { camara } of ticks) {
+      expect(camara.pos[1]).toBeGreaterThan(0.2);
+      expect(camara.pos[1]).toBeLessThan(3.7);
+      expect(camara.pos[2]).toBeLessThan(HOJAS);
+    }
+  });
+});
+
+describe('X-ray de Mateo: la Biblia', () => {
+  const g = obtenerPersonaje('mateo')!.xray.guion!;
+  const ticks = Array.from({ length: g.duracion + 1 }, (_, t) => evaluarGuion(g, t));
+
+  it('piernas, patada y biblia: tres golpes que suman 30', () => {
+    const golpes = g.pasos.flatMap((p) => p.golpe ?? []);
+    expect(golpes.map((x) => x.hueso)).toEqual(['costillas', 'pelvis', 'craneo']);
+    expect(golpes.reduce((a, x) => a + x.peso, 0)).toBe(30);
+  });
+
+  it('salta con la Biblia en las manos y pega recién cuando toca el piso', () => {
+    const alto = Math.max(...ticks.map((e) => actor(e, 'yo').y));
+    expect(alto).toBeGreaterThan(1);
+    // El techo está a 3,8: con los brazos estirados mide unos 2,4.
+    expect(alto + 2.4).toBeLessThan(3.8);
+    const golpe = g.pasos.find((p) => p.golpe?.hueso === 'craneo')!.desde;
+    expect(cosa(ticks[golpe - 1]!, 'biblia')).toMatchObject({ mano: 'yo', roto: false });
+    expect(actor(ticks[golpe]!, 'yo').y).toBe(0);
+    expect(cosa(ticks[golpe]!, 'biblia')!.roto).toBe(true);
   });
 });
 

@@ -22,6 +22,8 @@ export type V3 = [number, number, number];
 export interface EstadoActor {
   id: ActorGuion;
   x: number;
+  /** Altura de los pies sobre el piso. */
+  y: number;
   z: number;
   /** 1 adelante (+x), -1 atrás, 0 a cámara. */
   mira: number;
@@ -285,7 +287,6 @@ export function evaluarGuion(
       if (p.mover) {
         const de = enPista(a.pista, s);
         const hacia = resolver(p.mover.a, s);
-        hacia[1] = 0;
         a.pista = { de, a: hacia, t0: s, t1: s + (p.duracion ?? 0), ritmo: p.ritmo };
         const dx = hacia[0] - de[0];
         if (!p.mirar && p.mover.caminando && Math.abs(dx) > 1e-6) a.mira = Math.sign(dx);
@@ -358,11 +359,12 @@ export function evaluarGuion(
 
   const estados: Record<ActorGuion, EstadoActor> = {};
   for (const [id, a] of actores) {
-    const [x, , z] = enPista(a.pista, t);
+    const [x, y, z] = enPista(a.pista, t);
     const caminando = t >= a.caminaDesde && t < a.caminaHasta;
     estados[id] = {
       id,
       x,
+      y,
       z,
       mira: a.mira,
       pose: caminando ? 'caminar' : a.pose,
