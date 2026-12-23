@@ -221,6 +221,6 @@ describe('cinemática de entrada', () => {
   });
 
   it('las fichas jugables existen', () => {
-    expect(personajesJugables.map((f) => f.id)).toEqual(['juan', 'thiago']);
+    expect(personajesJugables.map((f) => f.id)).toEqual(['juan', 'mateo', 'thiago']);
   });
 });
