@@ -1,9 +1,10 @@
 /* Menú principal y selector de personajes, estilo arcade. */
 
-/* Anton, de Vernon Adams (licencia OFL, en `fuentes/anton-licencia.txt`). */
+/* Anton, de Vernon Adams (licencia OFL). Sin internet queda Impact o la que haya. */
 @font-face {
   font-family: 'Anton';
-  src: url('./fuentes/anton.woff2') format('woff2');
+  src: url('https://cdn.jsdelivr.net/npm/@fontsource/anton@5.3.1/files/anton-latin-400-normal.woff2')
+    format('woff2');
   font-display: swap;
 }
 
