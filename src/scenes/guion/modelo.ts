@@ -1,3 +1,5 @@
+import type { Ficha } from '../../characters/ficha';
+
 /** Lo que recibe cada modelo de utilería. */
 export interface PropsModelo {
   /** Se rompió (`accion: 'romper'`). */
@@ -9,4 +11,6 @@ export interface PropsModelo {
   reloj?: () => number;
   /** Altura del centro del objeto sobre el piso: hasta ahí caen los pedazos. */
   altura?: () => number;
+  /** Colores de `yo`, para lo que es parte de su cuerpo. */
+  colores?: Ficha['colores'] | undefined;
 }
