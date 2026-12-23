@@ -62,6 +62,12 @@ function posesDe(f: Ficha): [string, Pose][] {
     'block agachado',
     poseDe({ ...s, state: 'block', guard: { ...s.guard, crouching: true } }, f, 0),
   ]);
+  for (const dash of ['run', 'back'] as const)
+    for (const dashTicks of [0, 5, 9, 13, 19])
+      out.push([
+        `${dash}@${dashTicks}`,
+        poseDe({ ...s, state: 'walk', dash, dashTicks, x: dashTicks * 0.14 }, f, 0),
+      ]);
   for (const k of ['normal', 'roll', 'attack'] as const)
     for (const tick of [0, 4, 9])
       out.push([

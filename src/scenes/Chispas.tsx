@@ -39,6 +39,7 @@ export function Chispas() {
     i: 0,
     j: 0,
     visto: 0,
+    dash: [false, false],
     flash: { t: 9, dura: 0.12, tam: 1 },
     onda: { t: 9, tam: 1 },
   });
@@ -113,6 +114,28 @@ export function Chispas() {
         }
       }
     }
+
+    // Polvito que levanta al arrancar a correr o al esquivar para atrás.
+    if (partida)
+      [partida.match.p1, partida.match.p2].forEach((f, i) => {
+        const arranca = !!f.dash && !d.dash[i];
+        d.dash[i] = !!f.dash;
+        if (!arranca) return;
+        const lado = f.dash === 'run' ? -f.facing : f.facing;
+        for (let k = 0; k < 8; k++) {
+          const p = d.polvo[d.j++ % POLVO]!;
+          Object.assign(p, {
+            x: f.x + lado * (0.05 + k * 0.07),
+            y: 0.03 + Math.random() * 0.05,
+            z: (Math.random() - 0.5) * 0.5,
+            vx: lado * (0.4 + Math.random() * 1.8),
+            vy: 0.2 + Math.random() * 0.5,
+            vz: (Math.random() - 0.5) * 0.9,
+            total: 0.22 + Math.random() * 0.2,
+          });
+          p.vida = p.total;
+        }
+      });
 
     // Chispas: rayitas orientadas según su velocidad.
     d.chispas.forEach((p, i) => {

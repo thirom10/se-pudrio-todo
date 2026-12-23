@@ -4,6 +4,7 @@
  * Puro: no toca Three, solo devuelve números.
  */
 import type { Ficha } from '../characters/ficha';
+import { BACKDASH_TICKS } from '../engine/constants';
 import type { FighterSnapshot } from '../engine/types';
 import type { Zona } from '../ui/impacto';
 import { POSES_MATEO } from './posesMateo';
@@ -364,6 +365,49 @@ function caminar(fase: number, guardia: boolean): Pose {
     torso: [guardia ? 0.12 : 0.03, w * 0.07],
   };
 }
+
+/** Corrida: zancada más larga que `caminar`, el cuerpo echado adelante y los brazos bombeando. */
+function correr(fase: number): Pose {
+  const w = Math.sin(fase);
+  const p = fase / (2 * Math.PI) + 0.25;
+  const izq = pierna(p, 0.95);
+  const der = pierna(p + 0.5, 0.95);
+  return {
+    lS: [-0.45 - w * 0.85, 0, 0.16],
+    lE: [-1.7],
+    rS: [-0.45 + w * 0.85, 0, -0.16],
+    rE: [-1.7],
+    lH: [izq.cadera - 0.12, 0, 0.04],
+    lK: [izq.rodilla * 1.25],
+    rH: [der.cadera - 0.12, 0, -0.04],
+    rK: [der.rodilla * 1.25],
+    torso: [0.4, w * 0.16],
+    head: [-0.28],
+    hy: -0.08,
+  };
+}
+
+/** Esquive para atrás: se tira con el cuerpo echado para atrás y cae amortiguando. */
+const ESQUIVE: Pose = {
+  ...GUARD,
+  lH: [-0.95, 0, 0.06],
+  lK: [0.4],
+  rH: [0.12, 0, -0.06],
+  rK: [0.95],
+  torso: [-0.3],
+  head: [0.2],
+  hy: -0.1,
+  av: -0.1,
+};
+const ESQUIVE_CAIDA: Pose = {
+  ...GUARD,
+  lH: [-0.75, 0, 0.08],
+  lK: [1],
+  rH: [0.2, 0, -0.08],
+  rK: [1],
+  torso: [0.24],
+  hy: -0.2,
+};
 
 /**
  * Embestida con el hombro (`especial.pose: 'embestida'`): en startup baja el cuerpo y carga; en
@@ -847,6 +891,9 @@ function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number, zona:
     case 'attack':
       return s.airAttack ? poseAerea(s) : poseAtaque(s, ficha);
     case 'walk':
+      if (s.dash === 'run') return correr(s.x * 2.5 * s.facing);
+      if (s.dash === 'back')
+        return mezclar(ESQUIVE, ESQUIVE_CAIDA, ((s.dashTicks ?? 0) / BACKDASH_TICKS - 0.35) / 0.4);
       // Con la distancia recorrida: para atrás, el paso va al revés.
       return caminar(s.x * 3.1 * s.facing, true);
     case 'crouch':
