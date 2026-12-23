@@ -210,14 +210,14 @@ describe('S7: estados y transiciones', () => {
     expect(canBeHit(f)).toBe(true);
   });
 
-  it('se bloquea parado y agachado; no en el aire, no atacando, no con la guardia rota', () => {
+  it('se bloquea parado, o agachado cubriéndose; no en el aire, atacando ni con la guardia rota', () => {
     const f = createFighter(def, 0, 1);
-    for (const state of ['block', 'crouch'] as FighterState[]) {
-      f.state = state;
-      f.guardBreakTicks = 0;
-      f.guard.broken = false;
-      expect(canBlock(f)).toBe(true);
-    }
+    f.state = 'block';
+    expect(canBlock(f)).toBe(true);
+    f.state = 'crouch';
+    expect(canBlock(f)).toBe(false);
+    f.crouchGuard = true;
+    expect(canBlock(f)).toBe(true);
     for (const state of ['idle', 'walk', 'jump', 'attack', 'hit'] as FighterState[]) {
       f.state = state;
       expect(canBlock(f)).toBe(false);

@@ -49,7 +49,8 @@ const ficha: Ficha = {
       pushback: 0.9,
       hitstun: 15,
       blockstun: 10,
-      hitbox: { x: 0.45, y: 0.95, w: 0.95, h: 0.36 },
+      // Baja hasta la cabeza del agachado: es el golpe rápido para sacarlo de ahí.
+      hitbox: { x: 0.45, y: 0.7, w: 0.95, h: 0.61 },
     }),
     kick_heavy: ataque({
       startup: 13,
@@ -71,7 +72,8 @@ const ficha: Ficha = {
       pushback: 0.3,
       hitstun: 26,
       blockstun: 12,
-      hitbox: { x: 0.3, y: 1.0, w: 0.7, h: 0.75 },
+      // Sale desde abajo: levanta al agachado y también baja al que viene saltando.
+      hitbox: { x: 0.3, y: 0.55, w: 0.7, h: 1.2 },
     }),
     crouch_kick: ataque({
       startup: 11,

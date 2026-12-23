@@ -49,7 +49,8 @@ const ficha: Ficha = {
       pushback: 0.6,
       hitstun: 13,
       blockstun: 8,
-      hitbox: { x: 0.4, y: 1.0, w: 0.85, h: 0.32 },
+      // Baja hasta la cabeza del agachado: es el golpe rápido para sacarlo de ahí.
+      hitbox: { x: 0.4, y: 0.7, w: 0.85, h: 0.62 },
     }),
     kick_heavy: ataque({
       // Doble patada: dos ventanas dentro de la fase activa (ticks 12 a 19).
@@ -74,7 +75,8 @@ const ficha: Ficha = {
       pushback: 0.2,
       hitstun: 24,
       blockstun: 10,
-      hitbox: { x: 0.28, y: 1.05, w: 0.65, h: 0.7 },
+      // Sale desde abajo: levanta al agachado y también baja al que viene saltando.
+      hitbox: { x: 0.28, y: 0.55, w: 0.65, h: 1.2 },
     }),
     crouch_kick: ataque({
       startup: 8,

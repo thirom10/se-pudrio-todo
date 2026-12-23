@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAi, type AiDifficulty } from './ai';
 import { createMatch, step } from './match';
-import { FIXTURE, mkInput } from './testing/fixtures';
+import { FIXTURE, mkInput, withAttack } from './testing/fixtures';
 import { NEUTRAL_INPUT } from './types';
 import type { FighterSnapshot, InputFrame, InputSource, MatchState } from './types';
 
@@ -80,6 +80,58 @@ describe('createAi', () => {
     const facil = blockRate('facil');
     const dificil = blockRate('dificil');
     expect(dificil).toBeGreaterThan(facil + 0.3);
+  });
+
+  it('se agacha y se cubre contra un especial bajo, y de pie contra uno que no lo es', () => {
+    const defensas = (level: 'low' | 'mid'): { bajas: number; altas: number } => {
+      const p1 = withAttack(FIXTURE, 'special', {
+        level,
+        frames: { startup: 14, active: 5, recovery: 20 },
+        hitboxes: [{ from: 14, to: 18, box: { x: 0.2, y: 0.05, w: 1.2, h: 0.5 } }],
+      });
+      let bajas = 0;
+      let altas = 0;
+      for (let seed = 0; seed < 40; seed++) {
+        const ai = createAi({ seed, difficulty: 'dificil' });
+        let s = createMatch({ p1, p2: FIXTURE }, { startDistance: 1 });
+        for (let t = 0; t < 30; t++) {
+          const p2 = ai(s, 2);
+          if (p2.block && s.p1.attackSlot === 'special') {
+            if (p2.down) bajas++;
+            else altas++;
+          }
+          s = step(s, t === 0 ? mkInput({ block: true, kickHeavy: true }) : NEUTRAL_INPUT, p2);
+        }
+      }
+      return { bajas, altas };
+    };
+    const bajo = defensas('low');
+    expect(bajo.bajas).toBeGreaterThan(20);
+    expect(bajo.altas).toBe(0);
+    const medio = defensas('mid');
+    expect(medio.altas).toBeGreaterThan(20);
+    expect(medio.bajas).toBe(0);
+  });
+
+  it('agacharse quieto ya no la frena: en normal y difícil gana el round', () => {
+    for (const difficulty of ['normal', 'dificil'] as const) {
+      for (const entrada of [{ down: true }, { down: true, block: true }]) {
+        const agachado: InputSource = () => mkInput(entrada);
+        const { state } = play(agachado, createAi({ seed: 9, difficulty }), 60 * 60 * 6);
+        expect(state.winner).toBe(2);
+      }
+    }
+  });
+
+  it('pega en salto', () => {
+    let aereos = 0;
+    const ai = createAi({ seed: 6, difficulty: 'dificil' });
+    let s = createMatch(defs, { startDistance: 3 });
+    for (let t = 0; t < 60 * 60 && s.phase !== 'match_over'; t++) {
+      s = step(s, NEUTRAL_INPUT, ai(s, 2));
+      if (s.p2.airAttack && s.p2.attackTick === 0) aereos++;
+    }
+    expect(aereos).toBeGreaterThan(0);
   });
 
   it('se queda neutral durante una cinemática y tras el KO', () => {
