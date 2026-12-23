@@ -21,7 +21,7 @@ Juego de pelea 3D 1 vs 1 entre amigos, en el navegador. Reescritura seria del pr
 | Darian | Tiene un emprendimiento de impresión 3D | Por definir (piezas impresas, filamento, cama caliente…) |
 | Ezequiel | Ni estudia ni trabaja: juega y come todo el día | Por definir (lento, ataques con comida y joystick…) |
 | Esmeralda | Aparece en el final de Juan | No jugable por ahora |
-| El trompetista | Aparece en el final de Mateo (inventado) | No jugable |
+| Jesús | Baja del cielo a tocar la trompeta en el final de Mateo | No jugable |
 
 Vendrán más personajes: el juego no está atado a programadores ni a la oficina.
 

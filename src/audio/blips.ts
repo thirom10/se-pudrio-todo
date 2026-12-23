@@ -250,10 +250,6 @@ const EFECTOS: Readonly<Record<string, readonly Capa[]>> = {
   resorte: [0, 0.13, 0.24].map((en, i) =>
     T({ de: 150 + i * 30, a: 420 - i * 60, dura: 0.16, vol: 0.3 - i * 0.08, en }),
   ),
-  reflector: [
-    R({ filtro: 'lowpass', de: 900, dura: 0.05, vol: 0.9 }),
-    T({ de: 120, a: 60, dura: 0.14, vol: 0.5 }),
-  ],
   ronquido: [
     R({ filtro: 'bandpass', de: 220, a: 420, q: 2, dura: 0.75, vol: 0.4 }),
     T({ tipo: 'sawtooth', de: 62, a: 78, dura: 0.7, vol: 0.1 }),

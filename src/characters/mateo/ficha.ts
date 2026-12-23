@@ -139,9 +139,9 @@ const ficha: Ficha = {
   },
   final: {
     texto:
-      'Mateo chasquea los dedos y le cae una cama del cielo. Se tira a dormir la siesta mientras un ' +
-      'trompetista le toca un tema de jazz al lado.',
-    personajes: ['trompetista'],
+      'Mateo chasquea los dedos y le cae una cama del cielo. Se tira a dormir la siesta y baja Jesús ' +
+      'a tocarle un tema de jazz en trompeta.',
+    personajes: ['jesus'],
     // Escena actuada: está en `final.ts`.
     guion: FINAL,
   },

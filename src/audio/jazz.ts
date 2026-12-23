@@ -1,5 +1,5 @@
 /**
- * El tema del trompetista (final de Mateo): cuatro compases de jazz con swing, inventados para el
+ * El tema que toca Jesús en trompeta (final de Mateo): cuatro compases de jazz con swing, inventados para el
  * juego. Va en dos mitades de dos compases (`jazz_1` y `jazz_2`) para que, si saltan la escena, no
  * siga sonando mucho. Contrabajo caminando, platillo y la trompeta.
  */

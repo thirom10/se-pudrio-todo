@@ -1,6 +1,6 @@
 /**
  * Final de Mateo (issue #43): se encoge de hombros, bosteza, chasquea los dedos y le cae una cama del
- * cielo; se tira de espaldas a dormir la siesta y un trompetista le toca un tema de jazz al lado.
+ * cielo; se tira de espaldas a dormir la siesta y baja Jesús a tocarle un tema de jazz en trompeta.
  * Ticks de 60/s. +x hacia el que está en el piso, +z hacia la puerta del frente.
  */
 import { TICKS_JAZZ } from '../../audio/jazz';
@@ -15,17 +15,20 @@ const COLCHONAZO = SE_TIRA + 26;
 const MANTA = COLCHONAZO + 30;
 const DUERME = MANTA + 30;
 const LUZ = DUERME + 84;
-const TOCA = LUZ + 34;
+const PISA = LUZ + 84;
+const SACA = PISA + 20;
+const TOCA = SACA + 24;
 const FIN = TOCA + TICKS_JAZZ * 2 + 30;
 /** Centro de la cama, con la cabecera para el lado contrario al que perdió. */
 const CAMA = { x: -1.6, z: -0.1 } as const;
 /** Dónde quedan los pies al acostarse, a la altura del colchón. */
 const ACOSTADO = { x: CAMA.x + 0.93, y: 0.54, z: CAMA.z } as const;
-const TROMPETISTA = { x: -1.15, z: -1.35 } as const;
+const JESUS = { x: -1.15, z: -1.35 } as const;
+const BAJA = { ...JESUS, y: 1.65 } as const;
 
 export const FINAL: Guion = {
   duracion: FIN,
-  invitados: ['trompetista'],
+  invitados: ['jesus'],
   // La radio se calla para que se escuche la trompeta.
   callaMusicaDesde: LUZ,
   pasos: [
@@ -45,7 +48,7 @@ export const FINAL: Guion = {
       },
       linea: { texto: 'gg ez, ahora puedo dormir la siesta en paz.' },
     },
-    { desde: 0, actor: 'trompetista', mover: { a: TROMPETISTA }, mirar: 'camara' },
+    { desde: 0, actor: 'jesus', mover: { a: JESUS }, mirar: 'camara' },
 
     // Se estira y bosteza.
     {
@@ -172,31 +175,51 @@ export const FINAL: Guion = {
       sonido: 'ronquido',
     },
 
-    // Se prende el reflector: el trompetista.
+    // Se abre el cielo y baja Jesús con los brazos abiertos.
     {
       desde: LUZ,
-      actor: 'trompetista',
-      visible: true,
+      utileria: { id: 'luz', tipo: 'luz_cielo', accion: 'aparecer', en: JESUS },
+      sonido: 'coro',
+    },
+    { desde: LUZ, actor: 'jesus', visible: true, pose: 'bendicion', mover: { a: BAJA } },
+    {
+      desde: LUZ + 1,
+      duracion: PISA - LUZ - 1,
+      actor: 'jesus',
+      ritmo: 'frena',
+      mover: { a: { ...JESUS, y: 0 } },
+    },
+    {
+      desde: LUZ,
+      duracion: PISA - LUZ,
+      ritmo: 'suave',
+      camara: {
+        corte: true,
+        pos: [-0.35, 1.0, 1.85],
+        mira: [-1.35, 1.75, -1.2],
+        hasta: { pos: [-0.35, 1.15, 1.75], mira: [-1.35, 1.3, -1.2] },
+        fov: 48,
+      },
+    },
+    // Aterriza, un segundo de paz... y pela la trompeta.
+    {
+      desde: SACA,
+      actor: 'jesus',
       pose: 'tocar_trompeta',
       utileria: {
         id: 'trompeta',
         tipo: 'trompeta',
         accion: 'aparecer',
-        de: 'trompetista',
+        de: 'jesus',
         agarre: 'ambas',
       },
-      sonido: 'reflector',
+      sonido: 'campanita',
     },
     {
-      desde: LUZ,
-      utileria: { id: 'reflector', tipo: 'reflector', accion: 'aparecer', en: TROMPETISTA },
-    },
-    {
-      desde: LUZ,
-      duracion: TOCA + TICKS_JAZZ - LUZ,
+      desde: SACA,
+      duracion: TOCA + TICKS_JAZZ - SACA,
       ritmo: 'suave',
       camara: {
-        corte: true,
         pos: [-0.35, 1.15, 1.75],
         mira: [-1.35, 1.3, -1.2],
         hasta: { pos: [-0.75, 1.25, 1.55], mira: [-1.4, 1.28, -1.2] },
