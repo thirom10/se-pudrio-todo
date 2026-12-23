@@ -28,11 +28,15 @@ interface Props {
   clave?: string;
   /** Utilería en la mano derecha (sólo el modelo de bloques por ahora). */
   enMano?: ReactNode;
+  /** Utilería entre las dos manos. */
+  entreManos?: ReactNode;
+  /** Utilería que cuelga de la mano derecha. */
+  colgando?: ReactNode;
 }
 
-export function Luchador({ ficha, leer, enMano, clave }: Props) {
+export function Luchador({ ficha, leer, ...resto }: Props) {
   const url = urlDelModelo(ficha.id);
-  const bloques = <LuchadorBloques ficha={ficha} leer={leer} enMano={enMano} clave={clave} />;
+  const bloques = <LuchadorBloques ficha={ficha} leer={leer} {...resto} />;
   if (!url) return bloques;
   return (
     <Suspense fallback={bloques}>

@@ -4,10 +4,11 @@
  */
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, CanvasTexture, Color, Object3D } from 'three';
+import { AdditiveBlending, Color, Object3D } from 'three';
 import type { InstancedMesh, Mesh, MeshBasicMaterial } from 'three';
 import { ALTURA_ZONA, leerImpacto } from '../ui/impacto';
 import { useGameStore } from '../ui/store';
+import { dibujoDeGolpe } from './dibujos';
 
 const CHISPAS = 90;
 const POLVO = 28;
@@ -26,41 +27,8 @@ interface Chispa {
 }
 const apagada = (): Chispa => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, vida: 0, total: 1 });
 
-/** Estrella de puntas irregulares (destello) o aro (onda). */
-function dibujo(tipo: 'estrella' | 'aro'): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  if (g) {
-    g.translate(128, 128);
-    if (tipo === 'estrella') {
-      const r = g.createRadialGradient(0, 0, 4, 0, 0, 124);
-      r.addColorStop(0, '#fff');
-      r.addColorStop(0.35, 'rgba(255,255,255,.95)');
-      r.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = r;
-      g.beginPath();
-      for (let i = 0; i < 22; i++) {
-        const a = (i / 22) * Math.PI * 2;
-        const l = i % 2 ? 30 : 78 + ((i * 37) % 46);
-        g.lineTo(Math.cos(a) * l, Math.sin(a) * l);
-      }
-      g.fill();
-    } else {
-      g.strokeStyle = '#fff';
-      g.lineWidth = 10;
-      g.shadowColor = '#fff';
-      g.shadowBlur = 16;
-      g.beginPath();
-      g.arc(0, 0, 100, 0, Math.PI * 2);
-      g.stroke();
-    }
-  }
-  return new CanvasTexture(c);
-}
-
 export function Chispas() {
-  const texturas = useMemo(() => ({ estrella: dibujo('estrella'), aro: dibujo('aro') }), []);
+  const texturas = useMemo(() => dibujoDeGolpe(), []);
   const mallaChispas = useRef<InstancedMesh>(null);
   const mallaPolvo = useRef<InstancedMesh>(null);
   const destello = useRef<Mesh>(null);
