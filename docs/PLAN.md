@@ -15,7 +15,7 @@ Juego de pelea 3D 1 vs 1 entre amigos, en el navegador. Reescritura seria del pr
 ## Personajes
 | Personaje | Quién es | Idea de estilo |
 |---|---|---|
-| Thiago | Líder de programación full stack | Grandote y pesado, pega fuerte. X-ray: agarre al cuello + barril de cerveza |
+| Thiago | Líder de programación full stack | Grandote y pesado, pega fuerte. X-ray: doble gancho + barril de cerveza |
 | Juan | Backend y deploy, trabaja con Thiago | Flaco y rápido. X-ray: lluvia de piñas + bolsa de papas |
 | Darian | Tiene un emprendimiento de impresión 3D | Por definir (piezas impresas, filamento, cama caliente…) |
 | Ezequiel | Ni estudia ni trabaja: juega y come todo el día | Por definir (lento, ataques con comida y joystick…) |

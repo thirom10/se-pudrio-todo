@@ -185,7 +185,8 @@ prefijo, la validación la rechaza.
 
 Las escenas actuadas se escriben como datos en la ficha: `final.guion` es la victoria (issue #31)
 y `xray.guion` el X-ray (issue #30). Las interpreta `src/scenes/guion/` (`evaluar.ts` es puro y
-está testeado; `ReproductorGuion.tsx` lo dibuja). No hay funciones: sólo números y textos.
+está testeado; `ReproductorGuion.tsx` lo dibuja). El resultado son datos: sólo números y textos (si es largo, se puede armar con código,
+como la ráfaga de `juan/xray.ts`).
 
 **Unidades.** Tiempo en *ticks* (60 = 1 segundo). Distancias en metros, en coordenadas del guion:
 el origen es donde está `yo` al empezar, **+x es adelante (hacia el rival)**, -x atrás, `z` hacia
@@ -203,14 +204,19 @@ y los ids de `invitados` (arrancan ocultos; aparecen con `visible: true`).
 | `actor` | A quién afectan `pose`, `visible`, `mover` y `mirar` (default `yo`). |
 | `pose` | `stand`, `point`, `win`, `drink`, `cheers`, `wave`, `hug`, `shout`, `ko`... (modelo de bloques). Con los `.glb` de Pollo van los nombres de animación (docs/ARTE.md); uno desconocido queda parado. Se mantiene hasta el próximo `pose`. |
 | `visible` | Muestra u oculta al actor. |
-| `mover` | `{ a: { x, z?, desde? }, caminando? }`: va hasta ese punto en `duracion` ticks. Con `desde: 'rival'` el punto es relativo a ese actor. `caminando` pone la animación de caminar y lo hace mirar hacia donde va. |
+| `mover` | `{ a: { x?, z?, lat?, desde? }, caminando? }`: va hasta ese punto en `duracion` ticks. `lat` es a la derecha (+) o izquierda (-) de `yo`; a diferencia de `z`, respeta con qué mano pega aunque la escena se espeje. Con `desde: 'rival'` el punto es relativo a ese actor. `caminando` pone la animación de caminar y lo hace mirar hacia donde va. |
+| `girar` | Gira el cuerpo sobre sí mismo esos grados en `duracion` ticks. |
+| `ritmo` | Cómo avanzan `mover`, `girar`, la utilería y la cámara del paso: `parejo` (default), `frena`, `acelera` o `suave`. |
 | `mirar` | `'adelante'`, `'atras'`, `'camara'` o `{ a: 'rival' }`. |
 | `camara` | `{ encuadre?, de?, con?, pos?, mira?, rapidez? }`. Encuadres: `general` (todos), `plano` (plano medio de `de`), `primer_plano` (la cara), `seguir` (lo acompaña al caminar), `dos` (`de` y `con`). `pos`/`mira` son `[x, y, z]` relativos a `de` (o al origen) y pisan el encuadre. Vale hasta el próximo paso con cámara. |
+| `camara` (en movimiento) | `hasta: { pos?, mira?, fov? }` viaja hasta ahí en `duracion`; `orbita: { desde, hasta, radio, altura, radioHasta?, alturaHasta?, mira? }` da vueltas (en grados) alrededor del medio entre `de` y `con`; `objeto: 'id'` sigue a la utilería (`pos` y `mira` relativas a ella); `miraDe` mira a otro actor; `lateral: true` hace que la tercera coordenada sea `lat`; `fov` es el zoom, `inclina` ladea la cámara y `corte` entra sin barrido. |
 | `linea` | `{ texto, quien?, voz? }`: subtítulo abajo con el nombre de quien habla. `voz` es el nombre del audio en `voces/` (sin extensión); si no está grabado, sólo se ve el texto. |
 | `utileria` | `{ id, tipo?, accion, en?, de? }`. `accion`: `aparecer` (en `en`, o en la mano de `de`), `mover` (hasta `en` en `duracion`), `mano`, `romper`, `desaparecer`. `tipo`: `cerveza`, `caja`... (los modelos están en `src/scenes/guion/utileria.tsx`; uno desconocido sale como caja). |
-| `golpe` | Sólo X-ray: `{ peso, hueso: 'craneo' \| 'costillas', a? }`. El motor reparte el daño total según los pesos. |
-| `efectos` | `['flash', 'camara_lenta', 'temblor']`. En la victoria la cámara lenta hace avanzar el guion al 40%; en el X-ray es sólo visual (ver abajo). |
-| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio` (y los del X-ray: `agarre`, `pinita`, `hueso`, `madera`, `crunch`). |
+| `utileria` (en la mano) | `agarre: 'ambas'` la sostiene entre las dos manos; `cuelga: true` la hace colgar derecha del puño. `giro` (grados, hacia adelante) se anima con `mover` o con `accion: 'ajustar'`. Al `mover` también valen `salida` (de dónde sale) y `arco` (altura extra a mitad de camino). |
+| `impacto` | `{ en, tipo?, fuerza? }`: `chispas` (default), `polvo` o `tierra` en ese punto. |
+| `golpe` | Sólo X-ray: `{ peso, hueso: 'craneo' \| 'costillas', a?, rayos? }`. `rayos` son los ticks que se ve el esqueleto. El motor reparte el daño total según los pesos. |
+| `efectos` | `['flash', 'camara_lenta', 'temblor', 'fundido']`. `flash` dura como mucho 12 ticks; `fundido` va a negro (y la pelea vuelve aclarándose). En la victoria la cámara lenta hace avanzar el guion al 40%; en el X-ray es sólo visual (ver abajo). |
+| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio` (y los del X-ray: `agarre`, `pinita`, `hueso`, `madera`, `crunch`, `silbido`, `gancho`, `caida`, `bolsazo`, `papas`, `barrilazo`, `eructo`). |
 
 Ejemplo (la victoria de Thiago, resumida):
 
@@ -249,12 +255,20 @@ final: {
 - **Cámara lenta**: es visual. El tiempo del motor sigue a 60 Hz; durante `camara_lenta` las poses
   y los pedazos de utilería se animan al 40%. Para que se sienta, dejá la pose quieta unos ~24
   ticks después de cada golpe (el guion ya trae ese "tiempo lento").
-- **Utilería del X-ray**: `barril` (se rompe en tablas + espuma), `bolsa_papas` (al romperse
-  vuelan las papas y la bolsa aplastada cae) y `gotas_cerveza` (gotas en loop mientras se ve).
+- **Utilería del X-ray**: `barril` (se rompe en duelas, aros que ruedan, espuma y charco),
+  `bolsa_papas` (las papas pican y ruedan, la bolsa vacía cae) y `gotas_cerveza` (el chorro del
+  trago). Los pedazos se calculan por fórmula (`pedazos.ts`): dependen sólo del tick.
 - **Poses del X-ray** (modelo de bloques): `agarrar`, `agarrar_carga`, `agarrar_pina`,
   `colgado` (levantado del cuello), `tirar`, `sostener`, `tomar_barril`, `sostener_camina`,
-  `aplastar`, `pina_der`, `pina_izq`, `aturdido`, `sacudido`, `sacar`.
-- **Sonidos** extra: `agarre`, `pinita`, `hueso`, `madera`, `crunch`.
+  `aplastar`, `pina_der`, `pina_izq`, `pina_der_baja`, `pina_izq_baja`, `aturdido`, `sacudido`,
+  `doblado`, `mareado`, `gancho_der_carga`, `gancho_der`, `gancho_izq_carga`, `gancho_izq`,
+  `volteado_der`, `volteado_izq`, `tambaleo`, `casi_cae`, `reponerse`, `cayendo`, `ko_seco`,
+  `ko_sacudido`, `cargar_barril`, `alzar_barril`, `jadear`, `lanzar_barril_carga`,
+  `lanzar_barril`, `sacar`, `bolsa_atras`, `bolsa_arriba`, `bolsa_carga`, `bolsa_golpe`,
+  `festejo_corto`.
+- **Dónde se arma**: la escena entra con un corte y se corre hacia el medio de la oficina, así la
+  cámara puede dar toda la vuelta sin chocar con nada. Los guiones de Juan y Thiago están en su
+  `xray.ts`, que sirven de ejemplo.
 - Sin activación: lejos o con el rival en el piso sale "¡ACERCATE!"; si salta, "¡ESQUIVÓ!".
 
 La validación revisa que cada paso termine dentro de la `duracion`, que los actores sean `yo`,
