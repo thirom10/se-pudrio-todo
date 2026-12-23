@@ -5,6 +5,7 @@
  * Muta las copias internas de los luchadores que le pasa `step`; no toca definiciones ni estado global.
  */
 
+import { AIR_LANDING_TICKS } from './aire';
 import { anyOverlap } from './boxes';
 import {
   CHIP_RATIO,
@@ -79,9 +80,9 @@ export const blockAdvantage = (attack: AttackData): number =>
 export const isPunishableOnBlock = (attack: AttackData): boolean =>
   blockAdvantage(attack) <= -PUNISH_BLOCK_DISADVANTAGE;
 
-/** Si la guardia bloquea el nivel del golpe: `high` no se bloquea agachado, `low` sí (S13). */
+/** Si la guardia tapa el nivel del golpe: `high` y `overhead` solo de pie, `low` solo agachado (S13). */
 export const blockMatchesLevel = (low: boolean, level: AttackLevel): boolean => {
-  if (level === 'high') return !low;
+  if (level === 'high' || level === 'overhead') return !low;
   if (level === 'low') return low;
   return true;
 };
@@ -120,7 +121,7 @@ export const holdingBack = (f: Fighter, input: InputFrame): boolean => {
   );
 };
 
-/** Guardia levantada este tick: L, agachado o manteniendo atrás. */
+/** Guardia levantada este tick: bloqueando (parado o agachado) o manteniendo atrás. */
 export const isGuarding = (f: Fighter, input: InputFrame): boolean =>
   canBlock(f) || holdingBack(f, input);
 
@@ -139,12 +140,26 @@ export const guardDamage = (
 
 const slotOf = (f: Fighter): AttackSlot | undefined => f.attackSlot ?? undefined;
 
+/** Ticks que le faltan para tocar el piso al que está en el aire (mínimo 1). */
+const ticksHastaCaer = (f: Fighter): number =>
+  Math.max(1, (f.vy + Math.sqrt(f.vy * f.vy + 2 * f.gravity * f.y)) / f.gravity);
+
 const pushback = (attacker: Fighter, defender: Fighter, amount: number): void => {
   if (amount <= 0) return;
   const away = defender.x >= attacker.x ? 1 : -1;
   defender.vx += away * amount * PUSHBACK_IMPULSE;
-  attacker.vx -= away * amount * PUSHBACK_IMPULSE * 0.4;
+  // El que pega en salto no le pasa por encima al rival: si estaban encimados, se va separando lo
+  // justo para caer pegado a él y poder seguir el combo.
+  if (attacker.y > 0) {
+    const encimados = attacker.pushBox.halfWidth + defender.pushBox.halfWidth;
+    const falta = encimados - Math.abs(defender.x - attacker.x) - amount;
+    attacker.vx = (-away * Math.max(0, falta)) / ticksHastaCaer(attacker);
+  } else attacker.vx -= away * amount * PUSHBACK_IMPULSE * 0.4;
 };
+
+/** Recuperación que le espera al que pegó: en salto, la de la caída. */
+const recoveryOf = (attacker: Fighter, attack: AttackData): number =>
+  attacker.airAttack ? AIR_LANDING_TICKS : attack.frames.recovery;
 
 /** ¿El defensor está en frames de inicio de su propio ataque? Entonces el golpe es contraataque. */
 const isPunishable = (defender: Fighter, defenderDef: FighterDefinition): boolean => {
@@ -240,7 +255,7 @@ const applyBlock = (
   attacker.chainConfirmed = true;
   pushback(attacker, defender, attack.pushback * 0.5);
   // Ventaja del atacante al bloquear: un fuerte deja más recovery propio que un ligero.
-  attacker.recovery = attack.frames.recovery;
+  attacker.recovery = recoveryOf(attacker, attack);
 
   events.push({
     index: events.length,
@@ -334,7 +349,7 @@ const applyHit = (
     if (defender.y > 0) defender.vy = Math.max(defender.vy, 0.05);
   }
   pushback(attacker, defender, attack.pushback);
-  attacker.recovery = attack.frames.recovery;
+  attacker.recovery = recoveryOf(attacker, attack);
 
   events.push({
     index: events.length,

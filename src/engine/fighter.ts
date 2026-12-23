@@ -5,6 +5,7 @@
  * siempre es una copia, así que el estado devuelto nunca se modifica por detrás del llamador.
  */
 
+import { AIR_LANDING_TICKS, ataqueAereo } from './aire';
 import { boxesInWorld, boxesInWorldFor, type Rect } from './boxes';
 import {
   BACKWARD_SPEED,
@@ -159,6 +160,10 @@ export interface Fighter {
   projectileSignal: number | null;
   /** Está en el piso por resbalarse en una mancha: se le puede pegar con un golpe bajo (OTG). */
   slipped: boolean;
+  /** Agachado y cubriéndose: aprieta bloquear o atrás. */
+  crouchGuard: boolean;
+  /** El ataque en curso arrancó en el aire. */
+  airAttack: boolean;
 }
 
 /** Qué hace H este tick; lo decide `step` mirando al rival y los objetos. */
@@ -251,6 +256,8 @@ export const createFighter = (
     specialId: null,
     projectileSignal: null,
     slipped: false,
+    crouchGuard: false,
+    airAttack: false,
   };
 };
 export const cloneFighter = (f: Fighter): Fighter => ({
@@ -267,7 +274,7 @@ export const cloneFighter = (f: Fighter): Fighter => ({
 });
 
 /** Copia pública del luchador (la que ve el consumidor de `step`). */
-export const fighterSnapshot = (f: Fighter): FighterSnapshot => ({
+export const fighterSnapshot = (f: Fighter, def: FighterDefinition): FighterSnapshot => ({
   x: f.x,
   y: f.y,
   vx: f.vx,
@@ -299,6 +306,9 @@ export const fighterSnapshot = (f: Fighter): FighterSnapshot => ({
   getupKind: f.state === 'getup' ? f.getupKind : null,
   heldProp: f.heldProp,
   grabbed: f.grabbed,
+  crouchGuard: f.state === 'crouch' && f.crouchGuard,
+  airAttack: f.airAttack,
+  attackLevel: currentAttack(f, def)?.level ?? null,
   specialId: f.state === 'attack' && f.attackSlot === 'special' ? f.specialId : null,
 });
 
@@ -325,7 +335,9 @@ export const currentAttack = (f: Fighter, def: FighterDefinition): AttackData | 
     const extra = def.extraSpecials?.[f.extraSpecial];
     if (extra) return extra.attack;
   }
-  return f.attackSlot === null ? null : (def.attacks[f.attackSlot] ?? null);
+  if (f.attackSlot === null) return null;
+  const attack = def.attacks[f.attackSlot] ?? null;
+  return attack !== null && f.airAttack ? ataqueAereo(attack, f.attackSlot) : attack;
 };
 
 /** Tramo de hitbox activo en este tick, o -1. */
@@ -370,10 +382,14 @@ export const canBeHit = (f: Fighter): boolean => {
   return f.state !== 'ko' && f.state !== 'knockdown';
 };
 
-/** Guardia alta (parada) o baja (agachado); con la guardia rota no se bloquea nada. */
-/** Solo se bloquea en guardia (parado o agachado); atacar, saltar o estar aturdido no bloquea. */
+/**
+ * Guardia alta (parado) o baja (agachado y cubriéndose: agacharse solo no alcanza). Con la guardia
+ * rota no se bloquea nada; atacar, saltar o estar aturdido tampoco bloquea.
+ */
 export const canBlock = (f: Fighter): boolean =>
-  f.guardBreakTicks <= 0 && !f.guard.broken && (f.state === 'block' || f.state === 'crouch');
+  f.guardBreakTicks <= 0 &&
+  !f.guard.broken &&
+  (f.state === 'block' || (f.state === 'crouch' && f.crouchGuard));
 
 export const blockIsLow = (f: Fighter): boolean =>
   f.state === 'crouch' || (f.state === 'block' && f.guard.crouching === true);
@@ -540,7 +556,9 @@ export const beginAttack = (f: Fighter, slot: AttackSlot, startTick = 0): void =
   f.hitConfirmTicks = 0;
   f.grabTick = 0;
   f.blockstun = 0;
-  f.vx = 0;
+  // En el aire el golpe no frena el salto: sigue con el envión que traía.
+  f.airAttack = f.y > 0;
+  if (!f.airAttack) f.vx = 0;
   f.specialSignal = slot === 'special';
   f.extraSpecial = null;
   f.specialId = slot === 'special' ? 'special' : null;
@@ -565,6 +583,7 @@ const beginSlot = (
 
 const endAttack = (f: Fighter): void => {
   f.attackSlot = null;
+  f.airAttack = false;
   f.extraSpecial = null;
   f.specialId = null;
   f.attackTick = 0;
@@ -739,16 +758,29 @@ export const advanceFighter = (
     if (attack.advance && advancing && f.y === 0 && f.consumed.size === 0)
       f.vx = f.facing * attack.advance;
     else applyFriction(f);
+    const enElAire = f.y > 0;
     applyGravity(f, arena);
+    if (enElAire && f.y === 0) {
+      // Cayó: el golpe en salto termina ahí y queda una recuperación corta.
+      const { startup, active, recovery } = attack.frames;
+      f.attackTick = startup + active + recovery - AIR_LANDING_TICKS;
+      return;
+    }
     if (phase === null) {
       endAttack(f);
-      enterState(f, 'idle');
+      enterState(f, f.y > 0 ? 'jump' : 'idle');
     }
     return;
   }
 
   if (f.blockstun > 0) {
     f.xrayPending = null;
+    // Sigue cubierto mientras dura, pero puede cambiar entre guardia alta y baja.
+    if (f.state === 'block' || f.state === 'crouch') {
+      enterState(f, input.down ? 'crouch' : 'block');
+      f.crouchGuard = input.down;
+      f.guard.crouching = input.down;
+    }
     applyFriction(f);
     applyGravity(f, arena);
     if (f.blockstun === 0 && f.state === 'block' && !input.block) enterState(f, 'idle');
@@ -908,6 +940,7 @@ const applyMovement = (f: Fighter, input: InputFrame): void => {
   const d = dir(input);
   if (input.down) {
     f.vx = 0;
+    f.crouchGuard = input.block || d === -f.facing;
     enterState(f, 'crouch');
     return;
   }
