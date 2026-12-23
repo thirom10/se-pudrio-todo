@@ -6,6 +6,7 @@
 import type { Ficha } from '../characters/ficha';
 import type { FighterSnapshot } from '../engine/types';
 import type { Zona } from '../ui/impacto';
+import { POSES_MATEO } from './posesMateo';
 
 export const ARTICULACIONES = [
   'lS',
@@ -22,7 +23,7 @@ export const ARTICULACIONES = [
 export type Articulacion = (typeof ARTICULACIONES)[number];
 export type Rot = readonly [number, number?, number?];
 
-export type Gesto = 'furia' | 'dolor' | 'feliz' | 'asombro' | 'amor';
+export type Gesto = 'furia' | 'dolor' | 'feliz' | 'asombro' | 'amor' | 'dormido';
 
 export interface Pose extends Partial<Record<Articulacion, Rot>> {
   /** Desplazamiento de la cadera (agacharse). */
@@ -35,6 +36,8 @@ export interface Pose extends Partial<Record<Articulacion, Rot>> {
   lie?: boolean;
   /** Boca abierta. */
   open?: boolean;
+  /** Manos abiertas en vez de puños (sólo los que tienen `palmas` en `cuerpo.ts`). */
+  palmas?: boolean;
   /** Expresión de la cara (cejas y ojos). Sin nada, cara neutra. */
   gesto?: Gesto;
   /** No apoya los pies en el piso (lo sostiene otro): ver `pies.ts`. */
@@ -256,11 +259,13 @@ const RAPIDEZ: Readonly<Record<string, number>> = {
 
 /** Rapidez de interpolación de una pose de guion. */
 export function rapidezDeGuion(nombre: string): number {
-  return RAPIDEZ[nombre] ?? 10;
+  return POSES_MATEO[nombre]?.rapidez ?? RAPIDEZ[nombre] ?? 10;
 }
 
 /** Qué tan rápido se acuesta (o se para) en esa pose. */
 export function caidaDeGuion(nombre: string): number {
+  const propia = POSES_MATEO[nombre]?.caida;
+  if (propia) return propia;
   return nombre === 'ko_seco' ? 11 : nombre === 'ko_sacudido' ? 20 : 6;
 }
 
@@ -397,6 +402,49 @@ function poseBarrida(act: boolean): Pose {
 }
 
 /**
+ * Palmazo de sumo (`especial.pose: 'palma'`): en startup se planta bien abajo con la mano abierta
+ * atrás; en la fase activa pisa fuerte y empuja con la palma, todo el cuerpo detrás.
+ */
+function posePalma(wind: boolean, act: boolean, P: Pose): Pose {
+  if (wind)
+    return {
+      ...P,
+      rS: [0.55, 0, -0.42],
+      rE: [-2.15],
+      lS: [-1.15, 0, 0.2],
+      lE: [-0.7],
+      lH: [-0.95, 0, 0.42],
+      lK: [1.35],
+      rH: [-0.55, 0, -0.42],
+      rK: [1.25],
+      torso: [0.12, -0.6],
+      head: [-0.05, 0.5],
+      hy: -0.24,
+      av: -0.08,
+      palmas: true,
+    };
+  if (act)
+    return {
+      ...P,
+      rS: [-1.6, 0, 0.12],
+      rE: [-0.03],
+      lS: [0.35, 0, 0.45],
+      lE: [-1.9],
+      lH: [-1.05, 0, 0.3],
+      lK: [1.05],
+      rH: [0.62, 0, -0.3],
+      rK: [0.3],
+      torso: [0.26, 0.7],
+      head: [-0.1, -0.55],
+      hy: -0.2,
+      av: 0.16,
+      open: true,
+      palmas: true,
+    };
+  return P;
+}
+
+/**
  * Tiro de la botella (`specialId: 'botella'`, S4): en startup lleva el brazo derecho atrás y
  * arriba con el torso echado hacia atrás; en la fase activa la suelta por arriba (brazo
  * estirado adelante, torso que acompaña); en recovery sigue el movimiento hacia abajo.
@@ -515,6 +563,7 @@ function articularAtaque(
     case 'special':
       if (ficha?.especial.pose === 'embestida') return poseEmbestida(wind, act, P);
       if (ficha?.especial.pose === 'barrida') return poseBarrida(act);
+      if (ficha?.especial.pose === 'palma') return posePalma(wind, act, P);
       // Sin pose (o `patada`): la patada alta de siempre.
       return wind
         ? { ...P, rH: [-1.1], rK: [1.6], torso: [-0.15] }
@@ -1682,5 +1731,7 @@ function articularEscena(p: PoseEscena, t: number): Pose {
  */
 export function poseDeGuion(nombre: string, t: number): Pose {
   if (nombre === 'caminar') return poseEscena('stroll', t);
+  const propia = POSES_MATEO[nombre];
+  if (propia) return propia.pose(t);
   return poseEscena(POSES_ESCENA.includes(nombre) ? (nombre as PoseEscena) : 'stand', t);
 }

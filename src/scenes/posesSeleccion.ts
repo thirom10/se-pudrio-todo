@@ -78,6 +78,44 @@ const VAMOS: Pose = {
   open: true,
 };
 
+/** Helado en la mano y la otra en el bolsillo, tranquilo. */
+const CON_HELADO: Pose = {
+  ...PLANTADO,
+  rS: [-0.5, 0, -0.34],
+  rE: [-1.62],
+  lS: [0.14, 0, 0.3],
+  lE: [-0.75, 0, -0.75],
+  torso: [-0.03, 0.05],
+  head: [0.04, -0.06, 0.04],
+  gesto: 'feliz',
+};
+const LENGUETAZO: Pose = {
+  ...CON_HELADO,
+  rS: [-1.02, 0, -0.16],
+  rE: [-1.78, 0, 0.42],
+  torso: [0.03, 0.02],
+  head: [0.14, -0.14, 0.06],
+  gesto: 'dormido',
+  open: true,
+};
+/** La mano adelante como frenando a uno: su palmazo de sumo. */
+const PALMAZO: Pose = {
+  ...CON_HELADO,
+  lH: [-0.85, 0, 0.36],
+  lK: [1.05],
+  rH: [-0.5, 0, -0.36],
+  rK: [1.0],
+  lS: [-1.5, 0, -0.06],
+  lE: [-0.12],
+  rS: [-0.62, 0, -0.62],
+  rE: [-1.9],
+  torso: [0.1, -0.3],
+  head: [-0.06, 0.26],
+  gesto: 'furia',
+  open: true,
+  palmas: true,
+};
+
 interface Estilo {
   espera: Pose;
   /** Lo que hace cada tanto mientras espera (tomar, darse un puff). */
@@ -91,6 +129,7 @@ interface Estilo {
 const ESTILOS: Readonly<Record<string, Estilo>> = {
   thiago: { espera: CON_VASO, cada: TOMANDO, festejo: SALUD, ciclo: 5.5, dura: 1.7 },
   juan: { espera: CON_PAF, cada: PUFF, festejo: VAMOS, ciclo: 4.4, dura: 1.2 },
+  mateo: { espera: CON_HELADO, cada: LENGUETAZO, festejo: PALMAZO, ciclo: 4.8, dura: 1.5 },
 };
 
 /** Cuánto lleva haciendo su gesto, de 0 (nada) a 1 (de lleno). `t`: segundos desde que apareció. */
