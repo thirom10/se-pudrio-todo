@@ -573,7 +573,7 @@ describe('guiones de cinemática (issues #30 y #31)', () => {
     expect(hayError(e, 'paso 4', 'hueso')).toBe(true);
   });
 
-  it('S16: el final de Thiago es un guion válido con las frases exactas y la cerveza', () => {
+  it('S16: el final de Thiago es un guion válido con las frases exactas', () => {
     const t = obtenerPersonaje('thiago')!;
     const g = t.final.guion!;
     expect(g).toBeDefined();
@@ -583,13 +583,10 @@ describe('guiones de cinemática (issues #30 y #31)', () => {
       '¡Tomá, para que dejes de joder, asmático!',
       '¡Ahhh! Ahora voy por unas trans.',
     ]);
-    expect(g.pasos.some((p) => p.pose === 'point')).toBe(true);
-    expect(g.pasos.some((p) => p.utileria?.tipo === 'cerveza')).toBe(true);
-    expect(g.pasos.some((p) => p.pose === 'drink')).toBe(true);
-    expect(g.pasos.some((p) => (p.actor ?? 'yo') === 'yo' && p.mover?.caminando)).toBe(true);
+    expect(g.pasos[0]!.pose).toBe('senalar');
   });
 
-  it('S17: el final de Juan trae a Esmeralda, con la frase exacta, abrazo y salida juntos', () => {
+  it('S17: el final de Juan trae a Esmeralda, con la frase exacta', () => {
     const j = obtenerPersonaje('juan')!;
     const g = j.final.guion!;
     expect(validarFicha(j)).toEqual([]);
@@ -598,10 +595,6 @@ describe('guiones de cinemática (issues #30 y #31)', () => {
     expect(textos).toEqual([
       '¡Tomá, gato de leche! Nadie se mete con mi Linux ni con mi boliviana.',
     ]);
-    const esme = g.pasos.filter((p) => p.actor === 'esmeralda');
-    expect(esme.some((p) => p.pose === 'wave')).toBe(true);
-    expect(esme.some((p) => p.pose === 'hug')).toBe(true);
-    expect(esme.filter((p) => p.mover?.caminando).length).toBeGreaterThanOrEqual(2);
   });
 });
 

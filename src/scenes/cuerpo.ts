@@ -17,6 +17,8 @@ export interface Cuerpo {
   panza?: boolean;
   aros?: boolean;
   capucha?: boolean;
+  /** Color de los labios, si los tiene pintados. */
+  labios?: string;
   /** Dibujo en el pecho (texto corto). */
   estampa?: string;
 }
@@ -51,6 +53,7 @@ const PROTOTIPO: Record<string, Cuerpo> = {
     peinado: 'largo',
     aros: true,
     capucha: true,
+    labios: '#c22f55',
   },
 };
 
