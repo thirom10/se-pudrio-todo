@@ -24,6 +24,7 @@ import { unaVez, unir } from '../geometria';
 import type { Pieza } from '../geometria';
 import type { PropsModelo } from './modelo';
 import { azar, vuelo } from './pedazos';
+import { charco, sembrar } from './salpicadura';
 
 const ALTO = 0.56;
 const PANZA = 0.225;
@@ -279,29 +280,6 @@ const DATOS = (() => {
 })();
 
 const guia = new Object3D();
-/** Pone cada copo o gota donde va en el tick `t`. */
-function sembrar(
-  m: InstancedMesh | null,
-  lista: typeof DATOS.copos,
-  t: number,
-  piso: number,
-  base: number,
-  rebote: number,
-  dura: number,
-): void {
-  if (!m) return;
-  lista.forEach((d, i) => {
-    const v = vuelo({ y0: 0.05, piso: piso + 0.012, vy: d.vy, rebote, rueda: 5 }, t);
-    guia.position.set(d.vx * v.avance, v.y, d.vz * v.avance);
-    guia.rotation.set(0, 0, 0);
-    const k = Math.max(0, 1 - t / dura);
-    const tam = base * d.tam * Math.sqrt(k);
-    guia.scale.set(tam, v.quieto ? tam * 0.35 : tam, tam);
-    guia.updateMatrix();
-    m.setMatrixAt(i, guia.matrix);
-  });
-  m.instanceMatrix.needsUpdate = true;
-}
 
 function BarrilRoto({ reloj, altura }: Pick<PropsModelo, 'reloj' | 'altura'>) {
   const { madera } = texturas();
@@ -309,18 +287,7 @@ function BarrilRoto({ reloj, altura }: Pick<PropsModelo, 'reloj' | 'altura'>) {
   const aros = useRef<Group>(null);
   const copos = useRef<InstancedMesh>(null);
   const gotas = useRef<InstancedMesh>(null);
-  const charco = useRef<Mesh>(null);
-  const borde = unaVez('charco', () => {
-    const g = new CircleGeometry(1, 72);
-    const p = g.attributes.position!;
-    for (let i = 1; i < p.count; i++) {
-      const a = Math.atan2(p.getY(i), p.getX(i));
-      const k =
-        0.86 + 0.09 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 7) + 0.03 * Math.sin(a * 13);
-      p.setXY(i, p.getX(i) * k, p.getY(i) * k);
-    }
-    return g;
-  });
+  const derrame = useRef<Mesh>(null);
 
   useFrame(() => {
     const t = reloj?.() ?? 0;
@@ -349,11 +316,11 @@ function BarrilRoto({ reloj, altura }: Pick<PropsModelo, 'reloj' | 'altura'>) {
     });
     sembrar(copos.current, DATOS.copos, t, piso, 0.026, 0.05, 190);
     sembrar(gotas.current, DATOS.gotas, t, piso, 0.018, 0.2, 100);
-    if (charco.current) {
+    if (derrame.current) {
       const k = 1 - Math.exp(-t / 26);
-      charco.current.position.y = piso + 0.009;
-      charco.current.scale.set(0.95 * k, 0.6 * k, 1);
-      (charco.current.material as MeshLambertMaterial).opacity = 0.72 * Math.min(1, t / 8);
+      derrame.current.position.y = piso + 0.009;
+      derrame.current.scale.set(0.95 * k, 0.6 * k, 1);
+      (derrame.current.material as MeshLambertMaterial).opacity = 0.72 * Math.min(1, t / 8);
     }
   });
 
@@ -383,7 +350,7 @@ function BarrilRoto({ reloj, altura }: Pick<PropsModelo, 'reloj' | 'altura'>) {
         <sphereGeometry args={[1, 7, 6]} />
         <meshLambertMaterial color="#f0ac2e" emissive="#4a2c06" />
       </instancedMesh>
-      <mesh ref={charco} geometry={borde} rotation-x={-Math.PI / 2}>
+      <mesh ref={derrame} geometry={charco()} rotation-x={-Math.PI / 2}>
         <meshLambertMaterial color="#d9952a" transparent opacity={0} depthWrite={false} />
       </mesh>
     </group>
