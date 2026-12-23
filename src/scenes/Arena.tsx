@@ -31,8 +31,8 @@ export function Arena() {
   let contenido;
   if (flujo.pantalla === 'intro' && p1 && p2) {
     contenido = <EscenaIntro key="intro" p1={p1} p2={p2} escenario={escenario} />;
-  } else if (flujo.pantalla === 'mapa' && p1 && p2) {
-    contenido = <EscenaMapa key={`mapa-${escenario.id}`} p1={p1} p2={p2} escenario={escenario} />;
+  } else if (flujo.pantalla === 'mapa') {
+    contenido = <EscenaMapa key={`mapa-${escenario.id}`} escenario={escenario} />;
   } else if (flujo.pantalla === 'pelea' && p1 && p2) {
     contenido = <EscenaPelea key="pelea" p1={p1} p2={p2} escenario={escenario} />;
   } else if (flujo.pantalla === 'victoria' && p1 && p2) {

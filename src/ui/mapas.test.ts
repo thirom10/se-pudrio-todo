@@ -1,13 +1,6 @@
 /** Selector de mapa: la lista, el paso por el flujo y el recorrido de la vista. */
 import { describe, expect, it } from 'vitest';
-import {
-  avanceEn,
-  corredorEn,
-  encuadreMapa,
-  poseCorrer,
-  VENTAJA,
-  VUELTA,
-} from '../scenes/recorridoMapa';
+import { encuadreMapa, VUELTA } from '../scenes/recorridoMapa';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import { escenarios } from '../stages/registro';
 import { ESTADO_INICIAL, siguiente } from './flujo';
@@ -62,50 +55,34 @@ describe('flujo con mapa', () => {
 });
 
 describe('recorrido de la vista', () => {
-  const pasos = Array.from({ length: 400 }, (_, i) => (i / 400) * VUELTA * 2);
-  it('los que corren y la cámara no salen del centro libre de los escenarios', () => {
-    for (const d of pasos) {
-      const c = corredorEn(d);
-      expect(Math.abs(c.x)).toBeLessThan(5);
-      expect(Math.abs(c.z)).toBeLessThan(2.5);
-    }
-    for (let t = 0; t < 60; t += 0.25) {
+  const tiempos = Array.from({ length: 240 }, (_, i) => (i / 240) * VUELTA);
+  const rumbo = (t: number) => {
+    const { pos, mira } = encuadreMapa(t, 3);
+    return Math.atan2(mira[2] - pos[2], mira[0] - pos[0]);
+  };
+  it('la cámara no sale del centro libre de los escenarios', () => {
+    for (const t of tiempos) {
       const [x, y, z] = encuadreMapa(t, 3).pos;
       expect(Math.abs(x)).toBeLessThan(6);
       expect(Math.abs(z)).toBeLessThan(3);
-      expect(y).toBeLessThan(3.6);
+      expect(y).toBeGreaterThan(1);
+      expect(y).toBeLessThan(3);
     }
   });
-  it('corren parejo y giran sin saltos, también al completar la vuelta', () => {
-    for (let i = 1; i < pasos.length; i++) {
-      const [a, b] = [corredorEn(pasos[i - 1]!), corredorEn(pasos[i]!)];
-      const avance = pasos[i]! - pasos[i - 1]!;
-      expect(Math.hypot(b.x - a.x, b.z - a.z) / avance).toBeCloseTo(1, 1);
-      expect(Math.abs(b.giro - a.giro)).toBeLessThan(0.3);
+  it('gira siempre para el mismo lado, despacio, y completa los 360º', () => {
+    let total = 0;
+    for (let i = 1; i <= tiempos.length; i++) {
+      const paso = rumbo((i / 240) * VUELTA) - rumbo(((i - 1) / 240) * VUELTA);
+      const giro = Math.atan2(Math.sin(paso), Math.cos(paso));
+      expect(giro).toBeGreaterThan(0);
+      // Nunca más de 25 grados por segundo.
+      expect(giro / (VUELTA / 240)).toBeLessThan((25 * Math.PI) / 180);
+      total += giro;
     }
+    expect(total).toBeCloseTo(Math.PI * 2);
   });
-  it('en una vuelta la cámara mira para los cuatro lados', () => {
-    const lados = new Set<string>();
-    for (let t = 0; t < 30; t += 0.5) {
-      const { pos, mira } = encuadreMapa(t, 3);
-      const [dx, dz] = [mira[0] - pos[0], mira[2] - pos[2]];
-      lados.add(
-        Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'der' : 'izq') : dz > 0 ? 'atras' : 'fondo',
-      );
-    }
-    expect([...lados].sort()).toEqual(['atras', 'der', 'fondo', 'izq']);
-  });
-  it('arranca en la esquina del fondo a la izquierda y corre hacia la derecha', () => {
-    const c = corredorEn(avanceEn(0) + VENTAJA / 2);
-    expect(c.x).toBeLessThan(0);
-    expect(c.z).toBeLessThan(0);
-    expect(corredorEn(avanceEn(3)).x).toBeGreaterThan(corredorEn(avanceEn(0)).x);
-  });
-  it('las piernas van cruzadas y despega en cada paso', () => {
-    const p = poseCorrer(2.3 / 4, false);
-    expect(p.lH![0]).toBeLessThan(-1);
-    expect(p.rH![0]).toBeGreaterThan(0.4);
-    expect(p.alto).toBeGreaterThan(0.1);
-    expect(poseCorrer(0, false).alto).toBeCloseTo(0);
+  it('arranca mirando para el fondo', () => {
+    const { pos, mira } = encuadreMapa(0, 3);
+    expect(mira[2]).toBeLessThan(pos[2]);
   });
 });
