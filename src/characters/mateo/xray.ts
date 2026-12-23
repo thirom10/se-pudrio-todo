@@ -44,6 +44,8 @@ export const XRAY: Guion = {
       desde: 0,
       duracion: 13,
       mover: { a: { x: -1.0, desde: 'rival' }, caminando: true },
+      // Mira al rival aunque ya estén pegados y el pasito sea para atrás.
+      mirar: { a: 'rival' },
     },
     { desde: 13, pose: 'taclear', sonido: 'silbido' },
     {

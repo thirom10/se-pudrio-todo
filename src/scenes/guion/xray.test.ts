@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Guion } from '../../characters/ficha';
+import { personajesJugables } from '../../characters/registro';
 import type { EngineEvent } from '../../engine/types';
 import { evaluarGuion, RITMO_LENTO } from './evaluar';
 import { RAYOS_TICKS, rayosDe, textoXray, tickGuionXray, tickVisual } from './xray';
@@ -49,5 +50,31 @@ describe('S3: hueso que se pone rojo', () => {
     expect(rayosDe(evaluarGuion(guion, 31), 'yo')).toBeNull();
     expect(rayosDe(evaluarGuion(guion, 30 + RAYOS_TICKS), 'rival')).toBeNull();
     expect(rayosDe(evaluarGuion(guion, 81), 'rival')).toBe('costillas');
+  });
+});
+
+describe('el que hace el X-ray mira al rival, estén a la distancia que estén', () => {
+  /** Para dónde miran los dos en cada tick, arrancando a `distancia` metros. */
+  const miradas = (g: Guion, distancia: number, lado: 1 | -1): string[] =>
+    Array.from({ length: g.duracion + 1 }, (_, t) => {
+      const { actores } = evaluarGuion(
+        g,
+        t,
+        { yo: { pose: 'stand' }, rival: { x: distancia, pose: 'stand', mira: -1 } },
+        lado,
+      );
+      return `${actores.yo!.mira} ${actores.rival!.mira}`;
+    });
+
+  // De 0,8 (pegados) a 2,5: lo que arma `XrayActuado`.
+  const distancias = Array.from({ length: 35 }, (_, i) => 0.8 + i * 0.05);
+
+  it.each(personajesJugables.map((f) => [f.id, f.xray.guion!] as const))('%s', (_, g) => {
+    const lejos = miradas(g, 1.6, 1);
+    expect(lejos[0]).toBe('1 -1');
+    const malas = distancias.filter((d) =>
+      ([1, -1] as const).some((lado) => miradas(g, d, lado).join() !== lejos.join()),
+    );
+    expect(malas.map((d) => d.toFixed(2))).toEqual([]);
   });
 });

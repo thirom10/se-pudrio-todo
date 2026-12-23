@@ -38,6 +38,8 @@ export const XRAY: Guion = {
       desde: 0,
       duracion: 16,
       mover: { a: { x: -0.86, desde: 'rival' }, caminando: true },
+      // Mira al rival aunque ya estén pegados y el pasito sea para atrás.
+      mirar: { a: 'rival' },
     },
     { desde: 0, actor: 'rival', pose: 'mareado', mirar: { a: 'yo' } },
     { desde: 17, pose: 'gancho_der_carga' },
