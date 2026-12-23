@@ -459,6 +459,8 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   chargeMeters(events, f1, f2);
 
   separate(f1, f2, arena);
+  stopRunOnContact(f1, f2);
+  stopRunOnContact(f2, f1);
   updateFacing(f1, f2.x);
   updateFacing(f2, f1.x);
 
@@ -850,6 +852,13 @@ const practiceRules = (f: Fighter, healthBefore: number): void => {
   if (f.health < healthBefore) f.calmTicks = 0;
   else f.calmTicks += 1;
   if (f.calmTicks >= PRACTICE_REFILL_TICKS) f.health = f.maxHealth;
+};
+
+/** El que corre se frena al chocar al rival: no lo lleva puesto hasta la pared. */
+const stopRunOnContact = (f: Fighter, rival: Fighter): void => {
+  if (f.dash?.kind !== 'run' || f.y > 0 || rival.y > 0) return;
+  const gap = Math.abs(rival.x - f.x) - f.pushBox.halfWidth - rival.pushBox.halfWidth;
+  if (gap < 0.01 && (rival.x - f.x) * f.dash.dir > 0) f.dash = null;
 };
 
 /** Los luchadores no se atraviesan: se separa la caja de empuje y se ajusta al escenario (S11). */
