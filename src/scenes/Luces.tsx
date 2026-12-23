@@ -8,6 +8,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { HemisphereLight, Object3D } from 'three';
 import type { MeshBasicMaterial, SpotLight } from 'three';
 import type { FichaEscenario } from '../stages/fichaEscenario';
+import { leerSismo } from './sismo';
 
 const TUBOS = [-4, 0, 4] as const;
 const BRILLO_TUBO = 1.12;
@@ -74,7 +75,9 @@ function Tubo({ x, falla }: { x: number; falla: boolean }) {
   }, [x]);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    const k = falla ? 0.72 + 0.16 * Math.sin(t * 5.3) * Math.sin(t * 1.7) : 1;
+    // Con un golpe pesado bajan de tensión, sin parpadeo rápido.
+    const baja = Math.min(1, leerSismo().fuerza) * (0.36 + 0.12 * Math.sin(t * 15 + x));
+    const k = (falla ? 0.72 + 0.16 * Math.sin(t * 5.3) * Math.sin(t * 1.7) : 1) * (1 - baja);
     if (luz.current) luz.current.intensity = 24 * k;
     panel.current?.color.setRGB(BRILLO_TUBO * k, BRILLO_TUBO * k, BRILLO_TUBO * 0.94 * k);
   });

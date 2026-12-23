@@ -30,6 +30,7 @@ import type { Lectura } from './LuchadorBloques';
 import { LuzDeCine } from './Luces';
 import { Oficina } from './Oficina';
 import { poseDe, poseEscena } from './poses';
+import { Sacudido } from './Sacudido';
 import type { PoseEscena } from './poses';
 
 const quieto = (x: number, facing: number, pose: PoseEscena, t: number, z = 0): Lectura => ({
@@ -251,10 +252,12 @@ export function EscenaPelea({
   };
   return (
     <>
-      <Oficina ficha={escenario} escritoriosEnPie={false} produccionCaida />
-      <Mostrar si={!!guionXray} calentar>
-        <Frente />
-      </Mostrar>
+      <Sacudido>
+        <Oficina ficha={escenario} escritoriosEnPie={false} produccionCaida />
+        <Mostrar si={!!guionXray} calentar>
+          <Frente />
+        </Mostrar>
+      </Sacudido>
       <Luchador ficha={p1} clave="p1" leer={leer(1, p1)} />
       <Luchador ficha={p2} clave="p2" leer={leer(2, p2)} />
       <Mostrar si={!guionXray}>
