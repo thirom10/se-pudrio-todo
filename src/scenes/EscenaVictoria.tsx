@@ -89,6 +89,7 @@ export function EscenaVictoria({
         guion={guion}
         actores={actores}
         origen={origen}
+        cordon={escenario.cordon}
         inicio={inicio}
         tick={tick}
       />

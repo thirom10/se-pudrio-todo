@@ -5,6 +5,7 @@
  */
 import { definirEscenario } from '../fichaEscenario';
 import type { FichaEscenario } from '../fichaEscenario';
+import { CORDON_ESTACION, VEREDA } from './medidas';
 
 const ficha: FichaEscenario = {
   id: 'plaza-monte-grande',
@@ -20,6 +21,7 @@ const ficha: FichaEscenario = {
     direccional: 1.85,
     posicion: { x: 6.5, y: 9.5, z: 5 },
   },
+  cordon: { z: CORDON_ESTACION, alto: VEREDA },
   spawnP1: { x: -2, y: 0, z: 0 },
   spawnP2: { x: 2, y: 0, z: 0 },
   camera: { x: 0, y: 1.65, z: 6 },

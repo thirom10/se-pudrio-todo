@@ -182,16 +182,16 @@ const EFECTOS: Readonly<Record<string, readonly Capa[]>> = {
   ],
   // Bisagra que chilla y el picaporte.
   puerta: [
-    R({ filtro: 'bandpass', de: 900, q: 3, dura: 0.05, vol: 0.45 }),
-    T({ tipo: 'sawtooth', de: 240, a: 410, dura: 0.42, vol: 0.05, en: 0.08 }),
-    T({ tipo: 'sawtooth', de: 330, a: 250, dura: 0.3, vol: 0.04, en: 0.44 }),
-    R({ filtro: 'lowpass', de: 500, a: 200, dura: 0.6, vol: 0.16, en: 0.08 }),
+    R({ filtro: 'bandpass', de: 900, q: 3, dura: 0.06, vol: 0.9 }),
+    T({ tipo: 'sawtooth', de: 240, a: 410, dura: 0.42, vol: 0.12, en: 0.08 }),
+    T({ tipo: 'sawtooth', de: 330, a: 250, dura: 0.3, vol: 0.09, en: 0.44 }),
+    R({ filtro: 'lowpass', de: 500, a: 200, dura: 0.6, vol: 0.4, en: 0.08 }),
   ],
   portazo: [...CAIDA, R({ filtro: 'bandpass', de: 1100, q: 2, dura: 0.05, vol: 0.4, en: 0.03 })],
   beso: [
-    R({ filtro: 'bandpass', de: 1500, a: 3400, q: 3, dura: 0.07, vol: 0.4 }),
-    T({ de: 620, a: 1500, dura: 0.07, vol: 0.22 }),
-    T({ de: 1300, a: 700, dura: 0.05, vol: 0.12, en: 0.075 }),
+    R({ filtro: 'bandpass', de: 1500, a: 3400, q: 3, dura: 0.09, vol: 1.1 }),
+    T({ de: 620, a: 1500, dura: 0.09, vol: 0.55 }),
+    T({ de: 1300, a: 700, dura: 0.06, vol: 0.3, en: 0.095 }),
   ],
   enamorado: [
     T({ de: 784, dura: 0.5, vol: 0.12 }),

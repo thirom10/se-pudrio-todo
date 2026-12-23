@@ -18,11 +18,11 @@ const SALEN = MANOS + 52;
 const DE_ATRAS = SALEN + 116;
 const CIERRA = SALEN + 256;
 const FIN = CIERRA + 90;
-/** Caminan hasta que termina la escena: atrás de la puerta, o cruzando la calle en la escuela. */
-const PASEO = FIN - SALEN;
+/** Lo que caminan: hasta quedar atrás de la puerta (o en la vereda, si el escenario no tiene). */
+const PASEO = 278;
 /** En el pasillo, del otro lado de la puerta: de dónde sale ella y hasta dónde van los dos. */
-const ENTRADA = 6.7;
-const AFUERA = 8;
+const ENTRADA = 6.45;
+const AFUERA = 6.4;
 
 export const FINAL: Guion = {
   duracion: FIN,
@@ -217,10 +217,10 @@ export const FINAL: Guion = {
       desde: CIERRA + 8,
       duracion: 60,
       ritmo: 'suave',
-      utileria: { id: 'corazon', accion: 'mover', en: { x: 0.05, y: 1.5, z: 4.4 } },
+      utileria: { id: 'corazon', accion: 'mover', en: { x: 0, y: 1.85, z: 4.4 } },
     },
     { desde: CIERRA, duracion: 40, ritmo: 'suave', puerta: 0, sonido: 'puerta' },
-    { desde: FIN - 4, pose: 'mano_der' },
-    { desde: FIN - 4, actor: 'esmeralda', pose: 'mano_izq' },
+    { desde: SALEN + PASEO, pose: 'mano_der' },
+    { desde: SALEN + PASEO, actor: 'esmeralda', pose: 'mano_izq' },
   ],
 };

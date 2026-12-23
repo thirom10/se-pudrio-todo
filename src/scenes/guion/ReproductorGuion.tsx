@@ -6,9 +6,11 @@
  * El guion está en coordenadas locales (+x hacia el rival); `origen` lo ubica en la pelea.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import type { ActorGuion, Ficha, Guion } from '../../characters/ficha';
+import type { FichaEscenario } from '../../stages/fichaEscenario';
 import { Camara } from '../Camara';
 import type { Encuadre } from '../encuadres';
 import { Luchador } from '../Luchador';
@@ -38,6 +40,8 @@ interface Props {
   inicio?: InicioGuion;
   /** Tick actual del guion (60/s). */
   tick: () => number;
+  /** Escalón del piso, si el escenario tiene uno (`FichaEscenario.cordon`). */
+  cordon?: FichaEscenario['cordon'];
 }
 
 /** Cómo puede tener un actor un objeto: en el puño, colgando de él o entre las dos manos. */
@@ -69,7 +73,7 @@ function utileriaDe(guion: Guion): Objeto[] {
   return [...vistos].map(([id, { tipo, manos }]) => ({ id, tipo, manos: [...manos.values()] }));
 }
 
-export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props) {
+export function ReproductorGuion({ guion, actores, origen, inicio, tick, cordon }: Props) {
   const cache = useRef<{ tick: number; estado: EstadoGuion } | null>(null);
   const estado = (): EstadoGuion => {
     const t = tick();
@@ -86,6 +90,9 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
   /** Segundos de escena, frenados por la cámara lenta: mueven las poses. */
   const reloj = useRef(0);
   const mundoX = (x: number) => origen.x + origen.lado * x;
+  /** Altura del piso en `z`: sube o baja el cordón en un paso. */
+  const piso = (z: number) =>
+    cordon ? cordon.alto * Math.min(1, Math.max(0, (z - cordon.z) / 0.3 + 0.5)) : 0;
 
   const leer = (id: ActorGuion) => (): Lectura => {
     const e = estado();
@@ -169,15 +176,16 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
     <>
       {Object.entries(actores).map(([id, ficha]) =>
         ficha ? (
-          <Luchador
-            key={id}
-            ficha={ficha}
-            clave={`guion-${id}`}
-            leer={leer(id)}
-            enMano={agarrados(id, 'puno')}
-            entreManos={agarrados(id, 'ambas')}
-            colgando={agarrados(id, 'cuelga')}
-          />
+          <Parado key={id} altura={() => piso(estado().actores[id]?.z ?? 0)}>
+            <Luchador
+              ficha={ficha}
+              clave={`guion-${id}`}
+              leer={leer(id)}
+              enMano={agarrados(id, 'puno')}
+              entreManos={agarrados(id, 'ambas')}
+              colgando={agarrados(id, 'cuelga')}
+            />
+          </Parado>
         ) : null,
       )}
       {objetos.map((o) => (
@@ -190,7 +198,7 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
           colores={actores.yo?.colores}
           mostrar={(u) => u.visible && !u.mano}
           ubicar={(u, g) => {
-            g.position.set(mundoX(u.x), u.y, u.z);
+            g.position.set(mundoX(u.x), u.y + piso(u.z), u.z);
             // De frente a donde mira `yo`; roto, los pedazos arrancan derechos.
             g.rotation.set(u.roto ? 0 : u.giro, (origen.lado * Math.PI) / 2, 0, 'YXZ');
           }}
@@ -208,6 +216,15 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
       <Camara encuadre={encuadre} />
     </>
   );
+}
+
+/** Sube o baja a un actor con el piso donde está parado. */
+function Parado({ altura, children }: { altura: () => number; children: ReactNode }) {
+  const g = useRef<Group>(null);
+  useFrame(() => {
+    if (g.current) g.current.position.y = altura();
+  });
+  return <group ref={g}>{children}</group>;
 }
 
 /** Un objeto de utilería: visible sólo donde corresponde (en una mano o suelto). */

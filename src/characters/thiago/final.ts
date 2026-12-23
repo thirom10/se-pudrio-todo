@@ -15,7 +15,7 @@ const TIRO = CARGA + 34;
 const ROMPE = TIRO + 15;
 const SALE = ROMPE + 58;
 const FIN = SALE + 300;
-const AFUERA = 7;
+const AFUERA = 6.4;
 /** Dónde revienta la botella: adelante, corrida del camino a la puerta. */
 const PISO = { x: 0.68, z: 0.82 } as const;
 
@@ -180,10 +180,10 @@ export const FINAL: Guion = {
         fov: 46,
       },
     },
-    { desde: SALE + 6, duracion: 288, pose: 'paseo', mover: { a: { x: 0, z: AFUERA } } },
+    { desde: SALE + 6, duracion: 264, pose: 'paseo', mover: { a: { x: 0, z: AFUERA } } },
     { desde: SALE + 70, duracion: 44, ritmo: 'suave', puerta: 1, sonido: 'puerta' },
     { desde: SALE + 252, duracion: 26, ritmo: 'acelera', puerta: 0 },
     { desde: SALE + 276, puerta: 0, sonido: 'portazo' },
-    { desde: SALE + 294, pose: 'stand' },
+    { desde: SALE + 270, pose: 'stand' },
   ],
 };

@@ -21,8 +21,9 @@ Las escenas dibujan `<Fondo>` y `<Frente>` de `Decorado.tsx`, que buscan los del
 ## Reglas
 
 - **Centro libre**: nada entre x -6 y 6, z -3 y 3, hasta 3,6 m de alto.
-- **Finales**: el ganador se va caminando hacia +z, por x entre -0,4 y 0,4, hasta z = 8. Si ahí hay una puerta,
-  `puerta: true` en la ficha y `Frente.tsx` la abre con la prop `puerta` (de 0 a 1); si no, tiene que estar libre.
+- **Finales**: el ganador se va caminando hacia +z, por x entre -0,4 y 0,4, hasta z = 6,5; eso tiene que
+  estar libre. Si hay una puerta, `puerta: true` en la ficha y `Frente.tsx` la abre con la prop `puerta`
+  (de 0 a 1). Si hay un cordón en el camino, `cordon: { z, alto }`, para que pisen bien.
 - **Fondo completo**: en los X-ray la cámara gira 360°.
 - **`Fondo.tsx` no puede tapar la cámara de la pelea**, que se aleja hasta z = 13,4: lo que estorbe va en
   `Frente.tsx`.

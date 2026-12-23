@@ -5,6 +5,7 @@
  */
 import { definirEscenario } from '../fichaEscenario';
 import type { FichaEscenario } from '../fichaEscenario';
+import { CORDON } from './medidas';
 
 const ficha: FichaEscenario = {
   id: 'escuela',
@@ -20,6 +21,7 @@ const ficha: FichaEscenario = {
     direccional: 1.75,
     posicion: { x: 5.5, y: 9, z: 6.5 },
   },
+  cordon: { z: CORDON, alto: -0.15 },
   spawnP1: { x: -2, y: 0, z: 0 },
   spawnP2: { x: 2, y: 0, z: 0 },
   camera: { x: 0, y: 1.65, z: 6 },
