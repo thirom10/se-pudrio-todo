@@ -2,42 +2,11 @@
  * Todos los carteles, afiches, grafitis y pantallas de la escuela en una sola textura: así se
  * dibujan juntos (ver `Pintado.tsx`) en vez de uno por uno. Se arma la primera vez que se usa.
  */
-import { CanvasTexture, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
-import type { BufferGeometry } from 'three';
+import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
 import { azar } from '../../scenes/guion/pedazos';
-
-type G = CanvasRenderingContext2D;
-type Dibujo = (g: G, w: number, h: number) => void;
-
-const LADO = 2048;
-const MARGEN = 10;
-const LETRA = 'Arial, Helvetica, sans-serif';
-const MANO = '"Comic Sans MS", "Segoe Print", cursive';
-
-/** Renglones centrados; si alguno no entra, se angosta. */
-function renglones(
-  g: G,
-  w: number,
-  lista: readonly (readonly [texto: string, y: number, px: number, color?: string])[],
-  fuente = LETRA,
-  peso = 'bold',
-) {
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  for (const [texto, y, px, color] of lista) {
-    if (color) g.fillStyle = color;
-    g.font = `${peso} ${px}px ${fuente}`;
-    g.fillText(texto, w / 2, y, w * 0.92);
-  }
-}
-
-function hoja(g: G, w: number, h: number, color: string) {
-  g.fillStyle = color;
-  g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#00000030';
-  g.lineWidth = 4;
-  g.strokeRect(2, 2, w - 4, h - 4);
-}
+import { crearAtlas } from '../comun/crearAtlas';
+import { LETRA, MANO, aerosol, hoja, mamposteria, renglones } from '../comun/pinceles';
+import type { Dibujo, G } from '../comun/pinceles';
 
 function pantalla(g: G, w: number, h: number, caida: boolean) {
   g.fillStyle = caida ? '#8c1016' : '#1b1e2b';
@@ -63,36 +32,6 @@ function pantalla(g: G, w: number, h: number, caida: boolean) {
   }
 }
 
-/** Pared de bloques o ladrillos con las juntas corridas. `fila` y `largo` en píxeles. */
-function mamposteria(
-  g: G,
-  w: number,
-  h: number,
-  tono: readonly [number, number, number],
-  junta: string,
-  fila: number,
-  largo: number,
-  semilla: number,
-) {
-  const r = azar(semilla);
-  g.fillStyle = junta;
-  g.fillRect(0, 0, w, h);
-  for (let f = 0; f * fila < h; f++)
-    for (let x = f % 2 ? -largo / 2 : 0; x < w; x += largo) {
-      const v = 0.9 + r() * 0.16;
-      g.fillStyle = `rgb(${tono.map((c) => Math.round(Math.min(255, c * v))).join()})`;
-      g.fillRect(x + 1, f * fila + 1, largo - 2, fila - 2);
-    }
-  // Chorreadas de humedad desde arriba.
-  for (let i = 0; i < w / 40; i++) {
-    const x = r() * w;
-    const gr = g.createLinearGradient(0, 0, 0, h * (0.3 + r() * 0.6));
-    gr.addColorStop(0, '#2b241c30');
-    gr.addColorStop(1, '#2b241c00');
-    g.fillStyle = gr;
-    g.fillRect(x, 0, 6 + r() * 22, h);
-  }
-}
 const BLOQUE_BLANCO = [214, 213, 207] as const;
 const BLOQUE_GRIS = [146, 142, 133] as const;
 
@@ -149,25 +88,6 @@ function interior(g: G, w: number, h: number, mate: boolean, abajo: boolean) {
     g.fillStyle = '#26323a';
     for (let i = 0; i < 4; i++) g.fillRect(w * (0.1 + i * 0.22), h * 0.74, w * 0.15, h * 0.05);
   }
-}
-
-function aerosol(texto: string, color: string, px: number): Dibujo {
-  return (g, w, h) => {
-    g.translate(w / 2, h / 2);
-    g.rotate(-0.05);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    g.font = `italic 900 ${px}px ${MANO}`;
-    g.shadowColor = color;
-    g.shadowBlur = 14;
-    g.fillStyle = color;
-    g.fillText(texto, 0, 0, w * 0.9);
-    g.shadowBlur = 0;
-    // Chorreadas.
-    const r = azar(texto.length * 31);
-    for (let i = 0; i < 5; i++) g.fillRect((r() - 0.5) * w * 0.7, 4, 3, h * (0.12 + r() * 0.26));
-  };
 }
 
 const DIBUJOS = {
@@ -566,78 +486,9 @@ const DIBUJOS = {
   ],
 } satisfies Record<string, readonly [number, number, Dibujo]>;
 
+/** Carteles de la escuela. */
+export const ATLAS = crearAtlas(DIBUJOS);
 export type Dibujado = keyof typeof DIBUJOS;
-
-/** Rincón de la textura donde quedó un dibujo: `u`/`v` de abajo a la izquierda y de arriba a la derecha. */
-export interface Recorte {
-  u0: number;
-  v0: number;
-  u1: number;
-  v1: number;
-}
-
-/** Acomoda los dibujos en estantes, de más alto a más bajo. Puro, para poder probar que entren. */
-export function acomodarAtlas(): Record<Dibujado, { x: number; y: number; w: number; h: number }> {
-  const orden = (Object.keys(DIBUJOS) as Dibujado[]).sort((a, b) => DIBUJOS[b][1] - DIBUJOS[a][1]);
-  const lugares = {} as Record<Dibujado, { x: number; y: number; w: number; h: number }>;
-  const estantes: { x: number; y: number; alto: number }[] = [];
-  let y = MARGEN;
-  for (const nombre of orden) {
-    const [w, h] = DIBUJOS[nombre];
-    let e = estantes.find((s) => s.x + w + MARGEN <= LADO);
-    if (!e) {
-      e = { x: MARGEN, y, alto: h };
-      estantes.push(e);
-      y += h + MARGEN;
-    }
-    lugares[nombre] = { x: e.x, y: e.y, w, h };
-    e.x += w + MARGEN;
-  }
-  if (y > LADO) throw new Error(`Los dibujos de la escuela no entran en ${LADO} px (${y})`);
-  return lugares;
-}
-
-let hecho: { textura: CanvasTexture; recortes: Record<Dibujado, Recorte> } | null = null;
-
-export function atlas() {
-  if (hecho) return hecho;
-  const c = document.createElement('canvas');
-  c.width = c.height = LADO;
-  const g = c.getContext('2d');
-  const recortes = {} as Record<Dibujado, Recorte>;
-  for (const [nombre, l] of Object.entries(acomodarAtlas())) {
-    if (g) {
-      g.save();
-      g.beginPath();
-      g.rect(l.x, l.y, l.w, l.h);
-      g.clip();
-      g.translate(l.x, l.y);
-      DIBUJOS[nombre as Dibujado][2](g, l.w, l.h);
-      g.restore();
-    }
-    recortes[nombre as Dibujado] = {
-      u0: l.x / LADO,
-      v0: 1 - (l.y + l.h) / LADO,
-      u1: (l.x + l.w) / LADO,
-      v1: 1 - l.y / LADO,
-    };
-  }
-  const textura = new CanvasTexture(c);
-  textura.colorSpace = SRGBColorSpace;
-  textura.anisotropy = 8;
-  hecho = { textura, recortes };
-  return hecho;
-}
-
-/** Plano con las coordenadas de textura apuntando a su rincón del atlas. */
-export function planoDe(dibujo: Dibujado, ancho: number, alto: number, tramos = 1): BufferGeometry {
-  const { u0, v0, u1, v1 } = atlas().recortes[dibujo];
-  const g = new PlaneGeometry(ancho, alto, tramos, tramos > 1 ? 3 : 1);
-  const uv = g.attributes.uv!;
-  for (let i = 0; i < uv.count; i++)
-    uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
-  return g;
-}
 
 let baldosa: CanvasTexture | null = null;
 

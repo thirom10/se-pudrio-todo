@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { PlaneGeometry } from 'three';
 import { Fundido } from '../../scenes/Fundido';
 import { Arbol } from './Arbol';
-import { Caja } from './Caja';
+import { Caja } from '../comun/Caja';
 import { Pintado } from './Pintado';
 import type { Plano } from './Pintado';
 import { baldosas } from './atlas';
