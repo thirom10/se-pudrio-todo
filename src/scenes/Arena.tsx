@@ -8,7 +8,9 @@ import { obtenerEscenario } from '../stages/registro';
 import { ropaAlternativa } from '../ui/flujo';
 import { useGameStore } from '../ui/store';
 import { EscenaIntro, EscenaMenu, EscenaPelea } from './Escenas';
+import { EscenaSeleccion } from './EscenaSeleccion';
 import { EscenaVictoria } from './EscenaVictoria';
+import { Fotos } from './Fotos';
 import { Posproceso } from './Posproceso';
 import { FOV_PELEA } from './encuadres';
 
@@ -41,6 +43,8 @@ export function Arena() {
         escenario={escenario}
       />
     );
+  } else if (flujo.pantalla === 'seleccion') {
+    contenido = <EscenaSeleccion key="seleccion" fichas={personajesJugables} />;
   } else {
     contenido = <EscenaMenu key="menu" fichas={personajesJugables} escenario={escenario} />;
   }
@@ -52,6 +56,7 @@ export function Arena() {
       className="arena"
     >
       {contenido}
+      <Fotos fichas={personajesJugables} />
       <Posproceso />
     </Canvas>
   );
