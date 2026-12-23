@@ -168,6 +168,18 @@ const EFECTOS: Readonly<Record<string, readonly Capa[]>> = {
       R({ filtro: 'highpass', de: 3000 + (i % 3) * 900, dura: 0.035, vol: 0.4, en }),
     ),
   ],
+  // Una de las setenta de la ráfaga: seca y livianita, para que muchas juntas no aturdan.
+  pinita_rapida: [
+    T({ de: 260, a: 120, dura: 0.045, vol: 0.24 }),
+    R({ filtro: 'bandpass', de: 2300, a: 1200, q: 0.9, dura: 0.035, vol: 0.3 }),
+  ],
+  // El estruendo que hace temblar la oficina.
+  estruendo: [
+    T({ de: 58, a: 21, dura: 1.3, vol: 0.95 }),
+    T({ tipo: 'triangle', de: 36, a: 26, dura: 1.1, vol: 0.5, en: 0.04 }),
+    R({ filtro: 'lowpass', de: 520, a: 60, dura: 1.2, vol: 0.7 }),
+    R({ filtro: 'bandpass', de: 1400, a: 300, q: 0.6, dura: 0.55, vol: 0.28, en: 0.12 }),
+  ],
   silbido: [AIRE(0.42, 0.3), AIRE(0.24, 0.42)],
   caida: [...CAIDA, R({ filtro: 'lowpass', de: 420, a: 120, dura: 0.3, vol: 0.5, en: 0.05 })],
   // Sopapo de gancho: el golpe, el crujido y la cola grave.

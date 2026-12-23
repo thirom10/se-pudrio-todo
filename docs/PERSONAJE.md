@@ -213,10 +213,10 @@ y los ids de `invitados` (arrancan ocultos; aparecen con `visible: true`).
 | `linea` | `{ texto, quien?, voz? }`: subtítulo abajo con el nombre de quien habla. `voz` es el nombre del audio en `voces/` (sin extensión); si no está grabado, sólo se ve el texto. |
 | `utileria` | `{ id, tipo?, accion, en?, de? }`. `accion`: `aparecer` (en `en`, o en la mano de `de`), `mover` (hasta `en` en `duracion`), `mano`, `romper`, `desaparecer`. `tipo`: `cerveza`, `caja`... (los modelos están en `src/scenes/guion/utileria.tsx`; uno desconocido sale como caja). |
 | `utileria` (en la mano) | `agarre: 'ambas'` la sostiene entre las dos manos; `cuelga: true` la hace colgar derecha del puño. `giro` (grados, hacia adelante) se anima con `mover` o con `accion: 'ajustar'`. Al `mover` también valen `salida` (de dónde sale) y `arco` (altura extra a mitad de camino). |
-| `impacto` | `{ en, tipo?, fuerza? }`: `chispas` (default), `polvo` o `tierra` en ese punto. |
-| `golpe` | Sólo X-ray: `{ peso, hueso: 'craneo' \| 'costillas', a?, rayos? }`. `rayos` son los ticks que se ve el esqueleto. El motor reparte el daño total según los pesos. |
+| `impacto` | `{ en, tipo?, fuerza?, onda? }`: `chispas` (default), `polvo` o `tierra` en ese punto. `onda` (1 = un gancho de los buenos) suma la onda expansiva: deforma la imagen, barre el piso, levanta polvo y papeles, baja las luces y hace temblar toda la oficina. |
+| `golpe` | Sólo X-ray: `{ peso, hueso: 'craneo' \| 'costillas' \| 'ninguno', a?, rayos? }`. Con `ninguno` se ve el esqueleto sano. `rayos` son los ticks que se ve el esqueleto. El motor reparte el daño total según los pesos. |
 | `efectos` | `['flash', 'camara_lenta', 'temblor', 'fundido']`. `flash` dura como mucho 12 ticks; `fundido` va a negro (y la pelea vuelve aclarándose). En la victoria la cámara lenta hace avanzar el guion al 40%; en el X-ray es sólo visual (ver abajo). |
-| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio` (y los del X-ray: `agarre`, `pinita`, `hueso`, `madera`, `crunch`, `silbido`, `gancho`, `caida`, `bolsazo`, `papas`, `barrilazo`, `eructo`). |
+| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio` (y los del X-ray: `agarre`, `pinita`, `hueso`, `madera`, `crunch`, `silbido`, `gancho`, `caida`, `bolsazo`, `papas`, `barrilazo`, `eructo`, `pinita_rapida`, `estruendo`). |
 
 Ejemplo (la victoria de Thiago, resumida):
 
@@ -256,7 +256,7 @@ final: {
   y los pedazos de utilería se animan al 40%. Para que se sienta, dejá la pose quieta unos ~24
   ticks después de cada golpe (el guion ya trae ese "tiempo lento").
 - **Utilería del X-ray**: `barril` (se rompe en duelas, aros que ruedan, espuma y charco),
-  `bolsa_papas` (las papas pican y ruedan, la bolsa vacía cae) y `gotas_cerveza` (el chorro del
+  `bolsa_papas` (las papas pican y ruedan, la bolsa vacía cae) `punos` (ráfaga de brazos fantasma) y `gotas_cerveza` (el chorro del
   trago). Los pedazos se calculan por fórmula (`pedazos.ts`): dependen sólo del tick.
 - **Poses del X-ray** (modelo de bloques): `agarrar`, `agarrar_carga`, `agarrar_pina`,
   `colgado` (levantado del cuello), `tirar`, `sostener`, `tomar_barril`, `sostener_camina`,
@@ -265,7 +265,7 @@ final: {
   `volteado_der`, `volteado_izq`, `tambaleo`, `casi_cae`, `reponerse`, `cayendo`, `ko_seco`,
   `ko_sacudido`, `cargar_barril`, `alzar_barril`, `jadear`, `lanzar_barril_carga`,
   `lanzar_barril`, `sacar`, `bolsa_atras`, `bolsa_arriba`, `bolsa_carga`, `bolsa_golpe`,
-  `festejo_corto`.
+  `festejo_corto`, `martillo_carga`, `martillo`, `acribillado`, `como_si_nada`, `agotado`.
 - **Dónde se arma**: la escena entra con un corte y se corre hacia el medio de la oficina, así la
   cámara puede dar toda la vuelta sin chocar con nada. Los guiones de Juan y Thiago están en su
   `xray.ts`, que sirven de ejemplo.
