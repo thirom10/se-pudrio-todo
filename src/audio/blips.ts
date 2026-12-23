@@ -216,6 +216,17 @@ const EFECTOS: Readonly<Record<string, readonly Capa[]>> = {
     T({ tipo: 'square', de: 64, a: 46, dura: 0.36, vol: 0.12 }),
     R({ filtro: 'bandpass', de: 420, a: 260, q: 2, dura: 0.32, vol: 0.22 }),
   ],
+  // Menús: pasar de opción, elegir y tocar algo bloqueado.
+  menu_mover: [T({ tipo: 'square', de: 520, a: 640, dura: 0.045, vol: 0.07 })],
+  menu_elegir: [
+    T({ tipo: 'square', de: 440, a: 880, dura: 0.12, vol: 0.09 }),
+    T({ de: 130, a: 55, dura: 0.3, vol: 0.6 }),
+    R({ filtro: 'highpass', de: 2600, dura: 0.05, vol: 0.2 }),
+  ],
+  menu_negado: [
+    T({ tipo: 'square', de: 150, dura: 0.09, vol: 0.1 }),
+    T({ tipo: 'square', de: 110, dura: 0.15, vol: 0.1, en: 0.1 }),
+  ],
   anuncio: [
     T({ tipo: 'sawtooth', de: 165, dura: 0.2, vol: 0.12 }),
     T({ tipo: 'sawtooth', de: 247, dura: 0.5, vol: 0.12, en: 0.18 }),
