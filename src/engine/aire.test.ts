@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fichaAFighter } from '../characters/ficha';
 import { personajesJugables } from '../characters/registro';
 import { AIR_LANDING_TICKS, ataqueAereo } from './aire';
+import { HOP_TICKS } from './constants';
 import { createMatch, step } from './match';
 import { FIXTURE, mkInput } from './testing/fixtures';
 import { NEUTRAL_INPUT } from './types';
@@ -18,6 +19,8 @@ interface Salto {
   /** Tick en que aprieta el botón (salta en el 0). */
   readonly en?: number;
   readonly adelante?: boolean;
+  /** Ticks que mantiene arriba (por defecto, los de un salto entero). */
+  readonly arriba?: number;
   readonly rival?: InputFrame;
   /** Entrada de p1 después del golpe en salto. */
   readonly despues?: (m: MatchState, t: number) => InputFrame;
@@ -29,12 +32,15 @@ function saltar(o: Salto) {
   const estados: MatchState[] = [m];
   const eventos: EngineEvent[] = [];
   for (let t = 0; t < (o.ticks ?? 70); t++) {
-    const p1 =
-      t === 0
-        ? mkInput({ up: true, right: o.adelante ?? true })
-        : t === o.en && o.boton
-          ? mkInput({ [o.boton]: true })
-          : (o.despues?.(m, t) ?? NEUTRAL_INPUT);
+    // Arriba se mantiene unos ticks: un toque más corto sería un salto corto.
+    const arriba = t < (o.arriba ?? HOP_TICKS + 1);
+    const base = (t > (o.en ?? 0) && o.despues?.(m, t)) || NEUTRAL_INPUT;
+    const p1 = {
+      ...base,
+      up: arriba,
+      right: t === 0 ? (o.adelante ?? true) : base.right,
+      ...(t === o.en && o.boton ? { [o.boton]: true } : {}),
+    };
     m = step(m, p1, o.rival ?? NEUTRAL_INPUT);
     estados.push(m);
     eventos.push(...m.events);
@@ -78,6 +84,30 @@ describe('golpes en salto', () => {
     const dePie = saltar({ ...base, rival: mkInput({ block: true }) });
     expect(dePie.golpes).toHaveLength(0);
     expect(dePie.eventos.filter((e) => e.type === 'block')).toHaveLength(1);
+  });
+
+  it('subiendo o en un salto corto no es un golpe de arriba: agachado se tapa', () => {
+    const cubierto = mkInput({ down: true, block: true });
+    for (const def of [FIXTURE, ...personajesJugables.map(fichaAFighter)])
+      for (const boton of ['punchLight', 'punchHeavy', 'kickLight', 'kickHeavy'] as const)
+        for (const [arriba, hasta] of [
+          [HOP_TICKS + 1, 5],
+          [1, 12],
+        ] as const)
+          for (let en = 1; en <= hasta; en++) {
+            const r = saltar({
+              p1: def,
+              p2: def,
+              distancia: 0.95,
+              adelante: false,
+              boton,
+              en,
+              arriba,
+              rival: cubierto,
+            });
+            const antesDeBajar = r.golpes.filter((g) => arriba === 1 || g.tick < 12);
+            expect(antesDeBajar).toHaveLength(0);
+          }
   });
 
   it('el que pega cae delante del rival, no detrás', () => {

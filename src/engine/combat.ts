@@ -12,6 +12,7 @@ import {
   COMBO_DAMAGE_FLOOR,
   COMBO_DAMAGE_STEP,
   COUNTER_MULT,
+  EASY_COMBO_DAMAGE,
   GRAB_RANGE,
   GRAB_ESCAPE_WINDOW,
   GUARD_CHIP,
@@ -32,6 +33,7 @@ import {
 } from './constants';
 import {
   activeHitboxesWorld,
+  attackLevelOf,
   attackPhase,
   blockIsLow,
   canBeHit,
@@ -117,6 +119,7 @@ export const holdingBack = (f: Fighter, input: InputFrame): boolean => {
     !f.grabbed &&
     f.guardBreakTicks <= 0 &&
     !f.guard.broken &&
+    f.dash === null &&
     (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch')
   );
 };
@@ -203,7 +206,8 @@ export const resolveAttack = (
   markSegmentConsumed(attacker, seg);
 
   // Un golpe alto pasa por encima del agachado: no encuentra a nadie (S13).
-  if (attack.level === 'high' && blockIsLow(defender)) {
+  const level = attackLevelOf(attacker, attack);
+  if (level === 'high' && blockIsLow(defender)) {
     events.push({
       index: events.length,
       player: attackerNum,
@@ -221,8 +225,7 @@ export const resolveAttack = (
   }
 
   const blocking =
-    isGuarding(defender, ctx.defenderInput) &&
-    blockMatchesLevel(blockIsLow(defender), attack.level);
+    isGuarding(defender, ctx.defenderInput) && blockMatchesLevel(blockIsLow(defender), level);
   if (blocking) {
     applyBlock(attacker, attackerNum, attackerDef, defender, defenderDef, attack, ctx, events);
     return;
@@ -321,7 +324,8 @@ const applyHit = (
 ): void => {
   const target: 1 | 2 = attackerNum === 1 ? 2 : 1;
   const counter = isPunishable(defender, defenderDef);
-  const raw = attack.damage * strengthScale(attackerDef);
+  const raw =
+    attack.damage * strengthScale(attackerDef) * (attacker.easy === null ? 1 : EASY_COMBO_DAMAGE);
   const scaled =
     raw * comboScale(defender.comboCount + 1, attack.heavy) * defenseScale(defenderDef);
   const damage = Math.max(1, Math.round(scaled * (counter ? COUNTER_MULT : 1)));
@@ -329,6 +333,7 @@ const applyHit = (
   defender.health = Math.max(0, defender.health - damage);
   defender.comboCount += 1;
   attacker.chainConfirmed = true;
+  attacker.hitLanded = true;
   const quality = defender.comboCount > 1 ? 'combo' : counter ? 'counter' : 'hit';
   defender.guard.crouching = false;
 
