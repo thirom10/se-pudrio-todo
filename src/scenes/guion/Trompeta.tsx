@@ -1,4 +1,4 @@
-/** La trompeta (entre las dos manos, con el pabellón adelante), las notas que larga y el reflector. */
+/** La trompeta (entre las dos manos, con el pabellón adelante), las notas que larga y la luz del cielo. */
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
@@ -143,8 +143,8 @@ function haz(): CanvasTexture {
 }
 
 const [TECHO, RADIO] = [3.7, 0.82];
-/** Reflector de escenario: se prende titilando, con el charco de luz en el piso. */
-export function Reflector() {
+/** Haz de luz que baja del cielo: entra de a poco, con el charco de luz en el piso. */
+export function LuzDelCielo() {
   const todo = useRef<Group>(null);
   const cono = useRef<MeshBasicMaterial>(null);
   const piso = useRef<MeshBasicMaterial>(null);
@@ -152,7 +152,7 @@ export function Reflector() {
   useFrame(({ clock }) => {
     const t = desde(todo.current, clock.elapsedTime);
     if (t === null) return;
-    const k = t < 0.28 ? (Math.floor(t * 18) % 2 ? 0.25 : 0.9) : 1;
+    const k = Math.min(1, t / 0.7) * (1 + Math.sin(t * 2.1) * 0.06);
     if (cono.current) cono.current.opacity = 0.34 * k;
     if (piso.current) piso.current.opacity = 0.34 * k;
   });

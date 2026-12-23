@@ -12,21 +12,22 @@ export interface Cuerpo {
   brazo: number;
   pierna: number;
   cuello: number;
-  peinado: 'rodete' | 'largo' | 'corto' | 'ondas';
-  barba?: boolean;
+  peinado: 'rodete' | 'largo' | 'corto' | 'ondas' | 'melena';
+  barba?: boolean | 'larga';
   panza?: boolean;
   aros?: boolean;
   capucha?: boolean;
-  /** Color del armazón de los anteojos; con `lentesNegros` son de sol. */
+  /** Color del armazón de los anteojos. */
   anteojos?: string;
-  lentesNegros?: boolean;
   /** Remera de manga corta y bermudas: se ven los brazos y las canillas. */
   mangaCorta?: boolean;
   bermudas?: boolean;
   /** Color de las zapatillas; sin esto, negras. */
   zapatos?: string;
-  /** Sombrero de ala corta, de este color. */
-  sombrero?: string;
+  /** Túnica larga con mangas anchas, soga en la cintura y sandalias; el valor es el color del manto. */
+  tunica?: string;
+  /** Aureola flotando arriba de la cabeza. */
+  aureola?: boolean;
   /** Tiene manos abiertas para las poses que las usan (`Pose.palmas`). */
   palmas?: boolean;
   /** Color de los labios, si los tiene pintados. */
@@ -70,17 +71,18 @@ const PROTOTIPO: Record<string, Cuerpo> = {
     zapatos: '#8b9097',
     palmas: true,
   },
-  // El de la trompeta en el final de Mateo.
-  trompetista: {
-    w: 0.44,
-    d: 0.27,
-    brazo: 0.062,
-    pierna: 0.08,
-    cuello: 1,
-    peinado: 'corto',
-    anteojos: '#0c0c10',
-    lentesNegros: true,
-    sombrero: '#1a1d33',
+  // Toca la trompeta en el final de Mateo.
+  jesus: {
+    w: 0.42,
+    d: 0.25,
+    brazo: 0.056,
+    pierna: 0.074,
+    cuello: 0.95,
+    peinado: 'melena',
+    barba: 'larga',
+    tunica: '#9c2f33',
+    aureola: true,
+    palmas: true,
   },
   esmeralda: {
     w: 0.32,
