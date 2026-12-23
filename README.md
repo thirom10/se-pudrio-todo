@@ -72,7 +72,8 @@ El primer joystick conectado es de J1 y el segundo de J2; también sirven contra
   bloquea y saca el 30% de la vida, repartido en los golpes, con efecto de rayos X en cada impacto.
   Si el rival salta, lo esquiva («¡ESQUIVÓ!») y se gasta la barra. Si está lejos (más de 2,5 m) o en
   el piso, no sale («¡ACERCATE!») y la barra se conserva.
-- **Victoria**: el ganador actúa su escena (se puede saltar con Enter o Espacio). Al terminar:
+- **Victoria**: el ganador actúa su escena (se puede saltar con Enter o Espacio). Thiago se toma una
+  botella de cerveza, la revienta contra el piso y se va; a Juan lo viene a buscar Esmeralda. Al terminar:
   **Revancha** (misma pelea, sin la intro) o **Elegir personaje**.
 
 ## Gráficos, impacto y sonido

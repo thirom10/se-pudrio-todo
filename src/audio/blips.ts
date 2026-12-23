@@ -180,6 +180,40 @@ const EFECTOS: Readonly<Record<string, readonly Capa[]>> = {
     R({ filtro: 'lowpass', de: 520, a: 60, dura: 1.2, vol: 0.7 }),
     R({ filtro: 'bandpass', de: 1400, a: 300, q: 0.6, dura: 0.55, vol: 0.28, en: 0.12 }),
   ],
+  // Bisagra que chilla y el picaporte.
+  puerta: [
+    R({ filtro: 'bandpass', de: 900, q: 3, dura: 0.05, vol: 0.45 }),
+    T({ tipo: 'sawtooth', de: 240, a: 410, dura: 0.42, vol: 0.05, en: 0.08 }),
+    T({ tipo: 'sawtooth', de: 330, a: 250, dura: 0.3, vol: 0.04, en: 0.44 }),
+    R({ filtro: 'lowpass', de: 500, a: 200, dura: 0.6, vol: 0.16, en: 0.08 }),
+  ],
+  portazo: [...CAIDA, R({ filtro: 'bandpass', de: 1100, q: 2, dura: 0.05, vol: 0.4, en: 0.03 })],
+  beso: [
+    R({ filtro: 'bandpass', de: 1500, a: 3400, q: 3, dura: 0.07, vol: 0.4 }),
+    T({ de: 620, a: 1500, dura: 0.07, vol: 0.22 }),
+    T({ de: 1300, a: 700, dura: 0.05, vol: 0.12, en: 0.075 }),
+  ],
+  enamorado: [
+    T({ de: 784, dura: 0.5, vol: 0.12 }),
+    T({ de: 988, dura: 0.5, vol: 0.11, en: 0.09 }),
+    T({ de: 1175, dura: 0.55, vol: 0.1, en: 0.18 }),
+    T({ de: 1568, dura: 0.8, vol: 0.09, en: 0.27 }),
+  ],
+  chapita: [
+    R({ filtro: 'highpass', de: 3200, dura: 0.03, vol: 0.5 }),
+    T({ de: 1900, a: 900, dura: 0.05, vol: 0.2 }),
+    R({ filtro: 'highpass', de: 5200, dura: 0.55, vol: 0.16, en: 0.03 }),
+  ],
+  // Botella contra el piso: el golpe seco, el vidrio y los pedacitos que siguen picando.
+  botellazo: [
+    ...LIVIANO,
+    ...VIDRIO,
+    R({ filtro: 'highpass', de: 3000, dura: 0.3, vol: 0.55 }),
+    R({ filtro: 'lowpass', de: 1700, a: 260, dura: 0.4, vol: 0.4, en: 0.02 }),
+    ...[0.16, 0.24, 0.31, 0.43, 0.52, 0.68].map((en, i) =>
+      T({ de: 3300 + ((i * 731) % 1900), dura: 0.07, vol: 0.06, en }),
+    ),
+  ],
   silbido: [AIRE(0.42, 0.3), AIRE(0.24, 0.42)],
   caida: [...CAIDA, R({ filtro: 'lowpass', de: 420, a: 120, dura: 0.3, vol: 0.5, en: 0.05 })],
   // Sopapo de gancho: el golpe, el crujido y la cola grave.
