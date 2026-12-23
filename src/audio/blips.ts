@@ -2,11 +2,12 @@
  * Efectos sintetizados (sin archivos), en capas: un cuerpo grave, el chasquido del impacto y, en
  * los fuertes, un crujido. Cada golpe varía un poco para que no canse.
  */
+import { JAZZ } from './jazz';
 import type { AttackSlot, EngineEvent } from '../engine/types';
 import { abrirMesa, soplido, tono, volumenes } from './mezcla';
 import type { Mesa, Soplido, Tono } from './mezcla';
 
-type Capa = ({ t: 'tono' } & Tono) | ({ t: 'ruido' } & Soplido);
+export type Capa = ({ t: 'tono' } & Tono) | ({ t: 'ruido' } & Soplido);
 
 const T = (o: Tono): Capa => ({ t: 'tono', ...o });
 const R = (o: Soplido): Capa => ({ t: 'ruido', ...o });
@@ -214,6 +215,51 @@ const EFECTOS: Readonly<Record<string, readonly Capa[]>> = {
       T({ de: 3300 + ((i * 731) % 1900), dura: 0.07, vol: 0.06, en }),
     ),
   ],
+  // Donde más duele: un "dong" finito arriba del golpe seco.
+  huevos: [
+    ...PESADO,
+    ...CRUJIDO,
+    T({ de: 1180, a: 1150, dura: 0.9, vol: 0.2, en: 0.04 }),
+    T({ de: 2960, dura: 0.45, vol: 0.09, en: 0.04 }),
+    T({ de: 620, a: 180, dura: 0.7, vol: 0.12, en: 0.3 }),
+  ],
+  // Acorde de coro, que entra de a poco.
+  coro: [262, 330, 392, 523, 659].flatMap((de, i) => [
+    T({ tipo: 'triangle', de, dura: 1.9, vol: 0.13, en: i * 0.05 }),
+    T({ de: de * 1.006, dura: 1.9, vol: 0.09, en: 0.05 + i * 0.05 }),
+  ]),
+  campanada: [
+    ...PESADO,
+    ...[
+      [196, 2.4, 0.4],
+      [392, 1.7, 0.22],
+      [466, 1.4, 0.16],
+      [588, 1.1, 0.12],
+      [1046, 0.7, 0.08],
+    ].map(([de, dura, vol]) => T({ de: de!, dura: dura!, vol: vol! })),
+  ],
+  chasquido: [
+    R({ filtro: 'highpass', de: 2400, dura: 0.025, vol: 0.9 }),
+    T({ de: 1900, a: 700, dura: 0.04, vol: 0.35 }),
+  ],
+  bostezo: [
+    T({ tipo: 'triangle', de: 210, a: 330, dura: 0.45, vol: 0.16 }),
+    T({ tipo: 'triangle', de: 330, a: 120, dura: 0.85, vol: 0.18, en: 0.4 }),
+    R({ filtro: 'bandpass', de: 700, a: 300, q: 1.5, dura: 1.1, vol: 0.16, en: 0.1 }),
+  ],
+  resorte: [0, 0.13, 0.24].map((en, i) =>
+    T({ de: 150 + i * 30, a: 420 - i * 60, dura: 0.16, vol: 0.3 - i * 0.08, en }),
+  ),
+  reflector: [
+    R({ filtro: 'lowpass', de: 900, dura: 0.05, vol: 0.9 }),
+    T({ de: 120, a: 60, dura: 0.14, vol: 0.5 }),
+  ],
+  ronquido: [
+    R({ filtro: 'bandpass', de: 220, a: 420, q: 2, dura: 0.75, vol: 0.4 }),
+    T({ tipo: 'sawtooth', de: 62, a: 78, dura: 0.7, vol: 0.1 }),
+    R({ filtro: 'bandpass', de: 900, a: 500, q: 2, dura: 0.6, vol: 0.12, en: 0.95 }),
+  ],
+  ...JAZZ,
   silbido: [AIRE(0.42, 0.3), AIRE(0.24, 0.42)],
   caida: [...CAIDA, R({ filtro: 'lowpass', de: 420, a: 120, dura: 0.3, vol: 0.5, en: 0.05 })],
   // Sopapo de gancho: el golpe, el crujido y la cola grave.

@@ -17,9 +17,11 @@ Juego de pelea 3D 1 vs 1 entre amigos, en el navegador. Reescritura seria del pr
 |---|---|---|
 | Thiago | Líder de programación full stack | Grandote y pesado, pega fuerte. X-ray: doble gancho + barril de cerveza |
 | Juan | Backend y deploy, trabaja con Thiago | Flaco y rápido. X-ray: lluvia de piñas + bolsa de papas |
+| Mateo | Gestor y adicto al helado | Equilibrado; especial: palmazo de sumo. X-ray: piernas, patada y Biblia desde el aire |
 | Darian | Tiene un emprendimiento de impresión 3D | Por definir (piezas impresas, filamento, cama caliente…) |
 | Ezequiel | Ni estudia ni trabaja: juega y come todo el día | Por definir (lento, ataques con comida y joystick…) |
 | Esmeralda | Aparece en el final de Juan | No jugable por ahora |
+| El trompetista | Aparece en el final de Mateo (inventado) | No jugable |
 
 Vendrán más personajes: el juego no está atado a programadores ni a la oficina.
 
