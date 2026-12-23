@@ -29,8 +29,8 @@ en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, 
 
 | Tecla | Acción |
 |---|---|
-| A / D | moverse |
-| W | saltar |
+| A / D | moverse; dos toques hacia el rival: correr; dos toques para atrás: esquivar |
+| W | saltar; un toque cortito: salto corto |
 | S | agacharse (para bloquear, sumale L o atrás) |
 | L o mantener atrás | bloquear (con S, los golpes bajos) |
 | J / K / U / I en el aire | golpe en salto |
@@ -50,6 +50,7 @@ eligen el mismo, el segundo va con otra ropa).
 | Acción | J1 | J2 | Joystick |
 |---|---|---|---|
 | Moverse | A D | ← → | stick o cruceta |
+| Correr / esquivar | dos toques | dos toques | dos toques |
 | Saltar / agacharse | W / S | ↑ / ↓ | arriba / abajo |
 | Puño / fuerte | F / G | J / K (o 1 / 2 del numérico) | X / Y |
 | Patada / fuerte | R / T | U / I (o 4 / 5) | A / B |
@@ -63,11 +64,17 @@ El primer joystick conectado es de J1 y el segundo de J2; también sirven contra
 ### Reglas
 
 - **Golpe fuerte**: sale más lento, pega más, empuja más y, si te lo bloquean, quedás castigable.
+- **Combo fácil**: si el golpe entra, repetir J sigue solo (J, U, K y el especial) y repetir U remata con
+  I. Pega un 20% menos que encadenar a mano y no sale contra una guardia.
+- **Correr**: mientras mantengas la dirección. Podés pegar o saltar desde la corrida; bloquear, recién
+  después del arranque.
+- **Esquivar para atrás**: al principio no te pegan, pero hasta que termina no podés hacer nada.
 - **Combos**: un golpe liviano que conecta (J o U) se encadena con el otro liviano o con un fuerte (K o I).
 - **Alturas**: las barridas se bloquean agachado y los golpes en salto, de pie. Agachado te pasan por
   arriba las piñas y la patada fuerte, pero te entran la patada liviana (U), el gancho (S + J) y la barrida
   (S + U) si no te cubrís.
-- **Golpes en salto**: uno por salto, sin perder el envión. Si conecta, al caer podés seguir el combo.
+- **Golpes en salto**: valen como golpe de arriba solo bajando de un salto entero; subiendo o en un salto
+  corto se tapan de las dos formas. Uno por salto, sin perder el envión. Si conecta, al caer podés seguir el combo.
 - **Escalado**: cada golpe de un combo saca menos (100%, 90%, 80%… mínimo 40%).
 - **Levantarse**: tirado en el piso, sin tocar nada te levantás normal; con atrás o adelante rodás;
   con un botón de ataque te levantás pegando (castigable si lo bloquean).

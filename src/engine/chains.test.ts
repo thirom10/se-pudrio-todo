@@ -142,8 +142,9 @@ describe('S8: cadenas de combos', () => {
     expect(r.hits).toHaveLength(1);
   });
 
-  it('el mismo botón dos veces no cancela', () => {
-    expect(chain('punch_light', 'punch_light').hits).toHaveLength(1);
+  it('un fuerte repetido no cancela', () => {
+    expect(chain('punch_heavy', 'punch_heavy').hits).toHaveLength(1);
+    expect(chain('kick_heavy', 'kick_heavy').hits).toHaveLength(1);
   });
 
   it('sin conectar (golpe al aire) no hay cancelación', () => {

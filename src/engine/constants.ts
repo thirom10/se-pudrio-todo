@@ -41,6 +41,20 @@ export const JUMP_APEX_MIN = 1.1;
 export const JUMP_APEX_MAX = 1.6;
 /** Velocidad horizontal del salto como múltiplo de la caminata: desde ~1.5 m pasa al rival. */
 export const JUMP_FORWARD_FACTOR = 1.8;
+/** Salto corto: soltar arriba antes de este tick (4 ticks ≈ 67 ms) lo deja en la mitad de alto. */
+export const HOP_TICKS = 4;
+/** Impulso vertical que le queda al salto corto en `HOP_TICKS`. */
+export const HOP_SPEED = 0.03;
+/** Dos toques: ticks como mucho entre el primero y el segundo (un cuarto de segundo). */
+export const DASH_TAP_TICKS = 15;
+/** Correr: velocidad como múltiplo de la caminata, igual a la del salto hacia adelante. */
+export const RUN_FACTOR = 1.8;
+/** Ticks mínimos de la corrida, aunque se suelte: mientras duran no se puede bloquear. */
+export const RUN_MIN_TICKS = 10;
+/** Esquive para atrás: duración, ticks en que no le pegan y velocidad (múltiplo de la caminata). */
+export const BACKDASH_TICKS = 20;
+export const BACKDASH_SAFE_TICKS = 8;
+export const BACKDASH_FACTOR = 1.05;
 /** Gravedad en m/tick². */
 export const GRAVITY = 0.02;
 /** Altura mínima de una hitbox para que un agachado la esquive (golpes `high`). */
@@ -114,6 +128,25 @@ export const DEFAULT_CHAINS: Readonly<Partial<Record<AttackSlot, readonly Attack
     punch_heavy: ['special'],
     kick_heavy: ['special'],
   });
+/**
+ * Paso adelante (m/tick, lo frena la fricción: ~1 m) del golpe que sale encadenado cuando el
+ * anterior entró. Compensa el empuje: sin esto el tercer golpe quedaba siempre corto.
+ */
+export const CHAIN_STEP = 0.2;
+
+/**
+ * Combo fácil: repetir el mismo liviano cuando pega sigue solo por esta ruta. Cada paso tiene que
+ * estar en las cadenas del personaje, así que nunca hace algo que a mano no se pueda.
+ */
+export const EASY_COMBO: Readonly<Partial<Record<AttackSlot, readonly AttackSlot[]>>> =
+  Object.freeze({
+    punch_light: ['punch_light', 'kick_light', 'punch_heavy', 'special'],
+    kick_light: ['kick_light', 'kick_heavy'],
+  });
+/** Ticks de arranque que se ahorra cada paso del combo fácil: perdona apretar más lento. */
+export const EASY_STARTUP_SKIP = 4;
+/** Daño de los golpes que salen por el combo fácil: encadenar a mano conviene más. */
+export const EASY_COMBO_DAMAGE = 0.8;
 /** Ticks de recovery (después de la fase activa) en los que todavía se puede cancelar. */
 export const CHAIN_CANCEL_RECOVERY_TICKS = 8;
 /** Ticks que se guarda un botón apretado durante un ataque, esperando a poder cancelar. */

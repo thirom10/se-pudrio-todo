@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { fichaAFighter } from '../characters/ficha';
 import { obtenerPersonaje } from '../characters/registro';
-import { JUMP_APEX_MAX, JUMP_APEX_MIN, HAZARD_TICKS } from './constants';
+import { HOP_TICKS, JUMP_APEX_MAX, JUMP_APEX_MIN, HAZARD_TICKS } from './constants';
 import { createMatch, step } from './match';
 import { FIXTURE, mkInput } from './testing/fixtures';
 import { NEUTRAL_INPUT } from './types';
@@ -42,6 +42,10 @@ const seq =
   (_s, t) =>
     t < frames.length ? mkInput(frames[t]) : NEUTRAL_INPUT;
 
+/** Arriba el tiempo justo para que el salto salga entero (un toque corto es un saltito). */
+const saltoEntero = (over: Partial<InputFrame> = {}): Partial<InputFrame>[] =>
+  Array.from({ length: HOP_TICKS + 1 }, () => ({ ...over, up: true }));
+
 /** ↓, ↓+dir, dir + puño, en direcciones de pantalla. */
 const motion = (screen: 'left' | 'right'): Partial<InputFrame>[] => [
   { down: true },
@@ -54,12 +58,12 @@ const gap = (s: MatchState): number =>
 
 /** Salto hacia la derecha de p1 desde cerca y espera a que todo se asiente. */
 const crossUp = (defs = thiagoJuan(), options: MatchOptions = { startDistance: 1.5 }) =>
-  run(createMatch(defs, options), seq({ up: true, right: true }), N, 70);
+  run(createMatch(defs, options), seq(...saltoEntero({ right: true })), N, 70);
 
 describe('S2: salto más bajo pero que alcanza para pasar al rival', () => {
   for (const id of ['thiago', 'juan', 'esmeralda']) {
     it(`${id}: la altura máxima queda entre ${JUMP_APEX_MIN} y ${JUMP_APEX_MAX} m`, () => {
-      const r = run(createMatch({ p1: def(id), p2: def('juan') }), seq({ up: true }), N, 80);
+      const r = run(createMatch({ p1: def(id), p2: def('juan') }), seq(...saltoEntero()), N, 80);
       const apex = Math.max(...r.states.map((s) => s.p1.y));
       expect(apex).toBeGreaterThanOrEqual(JUMP_APEX_MIN);
       expect(apex).toBeLessThanOrEqual(JUMP_APEX_MAX);
@@ -68,7 +72,7 @@ describe('S2: salto más bajo pero que alcanza para pasar al rival', () => {
     });
   }
   it('la fixture también respeta el tope', () => {
-    const r = run(createMatch({ p1: FIXTURE, p2: FIXTURE }), seq({ up: true }), N, 80);
+    const r = run(createMatch({ p1: FIXTURE, p2: FIXTURE }), seq(...saltoEntero()), N, 80);
     expect(Math.max(...r.states.map((s) => s.p1.y))).toBeLessThanOrEqual(JUMP_APEX_MAX);
   });
 });
@@ -325,7 +329,7 @@ describe('S6/D2: la mancha de cerveza', () => {
         saltó = true;
         return mkInput({ up: true, right: true });
       }
-      if (s.p1.y > 0 || s.p1.state === 'attack') return NEUTRAL_INPUT;
+      if (s.p1.y > 0 || s.p1.state === 'attack') return mkInput({ up: s.p1.vy > 0 });
       return mkInput({ down: true, kickLight: s.tick % 2 === 0 });
     };
     const r = conMancha(p2, p1, 260);

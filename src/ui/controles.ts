@@ -82,6 +82,7 @@ export function etiquetaDe(modo: Modo, jugador: 1 | 2, dificultad: string): stri
 /** Acción, J1, J2 y joystick. */
 export const AYUDA_DE_A_DOS: readonly (readonly [string, string, string, string])[] = [
   ['Moverse', 'A D', '← →', 'Stick o cruceta'],
+  ['Correr / esquivar', 'D D / A A', '→ → / ← ←', 'Dos toques'],
   ['Saltar / agacharse', 'W / S', '↑ / ↓', 'Arriba / abajo'],
   ['Puño / fuerte', 'F / G', 'J / K · 1 / 2', 'X / Y'],
   ['Patada / fuerte', 'R / T', 'U / I · 4 / 5', 'A / B'],

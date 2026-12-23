@@ -6,6 +6,7 @@
  * Solo lee campos públicos de `MatchState`; `meter` y `cinematic` pueden faltar.
  */
 
+import { HOP_TICKS } from './constants';
 import { NEUTRAL_INPUT } from './types';
 import type {
   FighterSnapshot,
@@ -59,6 +60,10 @@ export interface AiProfile {
   readonly antiAirChance: number;
   /** Probabilidad de elegir el golpe que le entra a la guardia que ve (alta o baja). */
   readonly guardReadChance: number;
+  /** Probabilidad de acercarse corriendo cuando está lejos. */
+  readonly runChance: number;
+  /** Probabilidad de esquivar para atrás en vez de bloquear, o al retirarse. */
+  readonly backdashChance: number;
 }
 
 export const AI_PROFILES: Readonly<Record<AiDifficulty, AiProfile>> = {
@@ -75,6 +80,8 @@ export const AI_PROFILES: Readonly<Record<AiDifficulty, AiProfile>> = {
     airChance: 0.3,
     antiAirChance: 0.05,
     guardReadChance: 0.15,
+    runChance: 0.1,
+    backdashChance: 0.03,
   },
   normal: {
     reactionTicks: 12,
@@ -89,6 +96,8 @@ export const AI_PROFILES: Readonly<Record<AiDifficulty, AiProfile>> = {
     airChance: 0.6,
     antiAirChance: 0.2,
     guardReadChance: 0.4,
+    runChance: 0.3,
+    backdashChance: 0.1,
   },
   dificil: {
     reactionTicks: 5,
@@ -103,11 +112,17 @@ export const AI_PROFILES: Readonly<Record<AiDifficulty, AiProfile>> = {
     airChance: 0.85,
     antiAirChance: 0.45,
     guardReadChance: 0.7,
+    runChance: 0.5,
+    backdashChance: 0.15,
   },
 };
 
 /** Distancia entre centros desde la que intenta pegar. */
 export const AI_ATTACK_RANGE = 1.3;
+/** Más lejos que esto, puede acercarse corriendo. */
+const AI_RUN_RANGE = 2.2;
+/** Hasta esta distancia, salta corto para acercarse. */
+const AI_HOP_RANGE = 2.3;
 /** Distancia para usar el X-ray. */
 export const AI_XRAY_RANGE = 1.4;
 
@@ -137,7 +152,14 @@ const ATTACK_KEYS = [...BUTTONS, 'grab'] as const;
 interface Step {
   readonly dir?: MotionDirection;
   readonly button?: Button;
+  readonly up?: boolean;
 }
+
+/** Dos toques hacia `dir`: soltar, tocar, soltar, tocar. */
+const doubleTap = (dir: 'forward' | 'back'): Step[] => [{}, { dir }, {}, { dir }];
+/** Arriba lo justo para un salto entero; con un solo tick saldría corto. */
+const fullJump = (dir?: 'forward'): Step[] =>
+  Array.from({ length: HOP_TICKS + 1 }, () => ({ up: true, dir }));
 
 /** Cada paso de la secuencia dura 2 ticks y el botón sale junto con el último. */
 const motionSteps = (special: SpecialInput): Step[] => {
@@ -218,6 +240,7 @@ export const createAi = (options: AiOptions = {}): InputSource => {
       const d = next.dir ?? '';
       return out({
         ...NEUTRAL_INPUT,
+        up: next.up === true,
         down: d.includes('down'),
         ...(d.includes('forward') ? toward : d.includes('back') ? away : {}),
         ...(next.button ? { [next.button]: true } : {}),
@@ -269,6 +292,10 @@ export const createAi = (options: AiOptions = {}): InputSource => {
         if (low) defense = rand() < profile.lowBlockChance ? 'low' : 'none';
         else defense = rand() < profile.blockChance ? 'high' : 'none';
         defenseHold = 6;
+        if (defense !== 'none' && rand() < profile.backdashChance) {
+          defense = 'none';
+          queue = doubleTap('back');
+        }
       }
     }
     if (defense === 'high' && !me.airborne) return out({ ...NEUTRAL_INPUT, block: true });
@@ -333,11 +360,14 @@ export const createAi = (options: AiOptions = {}): InputSource => {
       const r = rand();
       if (dist > AI_ATTACK_RANGE) {
         plan = r < 0.75 ? 'approach' : r < 0.85 ? 'jump' : r < 0.93 ? 'wait' : 'retreat';
+        if (plan === 'approach' && dist > AI_RUN_RANGE && rand() < profile.runChance)
+          queue = doubleTap('forward');
       } else {
         const a = profile.attackChance;
         plan = r < a ? 'attack' : r < a + 0.15 ? 'retreat' : r < a + 0.2 ? 'jump' : 'wait';
       }
       planTicks = profile.thinkTicks + Math.floor(rand() * profile.thinkTicks);
+      if (plan === 'retreat' && rand() < profile.backdashChance) queue = doubleTap('back');
     }
     planTicks -= 1;
 
@@ -352,7 +382,11 @@ export const createAi = (options: AiOptions = {}): InputSource => {
         return out({ ...NEUTRAL_INPUT, ...away });
       case 'jump':
         plan = 'wait';
-        return out({ ...NEUTRAL_INPUT, up: true, ...(dist > AI_ATTACK_RANGE ? toward : {}) });
+        // A media distancia entra con un salto corto; el entero le pasaría por encima.
+        if (dist > AI_ATTACK_RANGE && dist < AI_HOP_RANGE)
+          return out({ ...NEUTRAL_INPUT, up: true, ...toward });
+        queue = fullJump(dist > AI_ATTACK_RANGE ? 'forward' : undefined);
+        return out(NEUTRAL_INPUT);
       case 'attack': {
         if (dist > AI_ATTACK_RANGE) {
           plan = 'approach';
@@ -365,7 +399,10 @@ export const createAi = (options: AiOptions = {}): InputSource => {
         const covered = seenBlock >= profile.reactionTicks;
         if ((crouched || covered) && rand() < profile.guardReadChance) {
           if (covered) return out({ ...NEUTRAL_INPUT, down: true, kickLight: true });
-          if (foe.crouchGuard) return out({ ...NEUTRAL_INPUT, up: true });
+          if (foe.crouchGuard) {
+            queue = fullJump();
+            return out(NEUTRAL_INPUT);
+          }
           return out(
             rand() < 0.5
               ? { ...NEUTRAL_INPUT, kickLight: true }
