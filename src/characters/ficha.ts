@@ -353,6 +353,8 @@ export interface PasoGuion {
   golpe?: GolpeGuion;
   efectos?: readonly EfectoGuion[];
   impacto?: ImpactoGuion;
+  /** Puerta del frente: 0 cerrada, 1 abierta de par en par; se mueve en `duracion` ticks. */
+  puerta?: number;
   /** Efecto de sonido sintetizado (`glu`, `puf`, `campanita`, `golpe`...); los desconocidos no suenan. */
   sonido?: string;
 }
