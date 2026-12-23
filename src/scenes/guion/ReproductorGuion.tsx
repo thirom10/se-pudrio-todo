@@ -13,9 +13,10 @@ import { Camara } from '../Camara';
 import type { Encuadre } from '../encuadres';
 import { Luchador } from '../Luchador';
 import type { Lectura } from '../LuchadorBloques';
-import { poseDeGuion, rapidezDeGuion } from '../poses';
+import { caidaDeGuion, poseDeGuion, rapidezDeGuion } from '../poses';
 import { evaluarGuion, ritmoDeGuion } from './evaluar';
 import type { EstadoGuion, EstadoUtileria, InicioGuion } from './evaluar';
+import { Impactos } from './Impactos';
 import { ModeloUtileria } from './utileria';
 import { rayosDe, tickVisual } from './xray';
 
@@ -36,15 +37,33 @@ interface Props {
   tick: () => number;
 }
 
-/** Ids de utilería del guion con su tipo (el del primer paso que lo nombra). */
-function utileriaDe(guion: Guion): { id: string; tipo: string }[] {
-  const vistos = new Map<string, string>();
+/** Cómo puede tener un actor un objeto: en el puño, colgando de él o entre las dos manos. */
+type Agarre = 'puno' | 'cuelga' | 'ambas';
+const agarreDe = (u: EstadoUtileria): Agarre =>
+  u.agarre === 'ambas' ? 'ambas' : u.cuelga ? 'cuelga' : 'puno';
+
+interface Objeto {
+  id: string;
+  tipo: string;
+  /** Quiénes lo llegan a tener y cómo (sólo ahí hace falta dibujarlo). */
+  manos: readonly (readonly [ActorGuion, Agarre])[];
+}
+
+/** Utilería del guion con su tipo (el del primer paso que lo nombra) y quién la agarra. */
+function utileriaDe(guion: Guion): Objeto[] {
+  const vistos = new Map<string, { tipo: string; manos: Map<string, [ActorGuion, Agarre]> }>();
   for (const p of guion.pasos) {
     const u = p.utileria;
-    if (u && !vistos.has(u.id)) vistos.set(u.id, u.tipo ?? 'caja');
-    else if (u?.tipo && vistos.get(u.id) === 'caja') vistos.set(u.id, u.tipo);
+    if (!u) continue;
+    const o = vistos.get(u.id) ?? { tipo: 'caja', manos: new Map() };
+    if (u.tipo && o.tipo === 'caja') o.tipo = u.tipo;
+    vistos.set(u.id, o);
+    if (u.accion !== 'mano' && (u.accion !== 'aparecer' || u.en)) continue;
+    const agarre = u.agarre === 'ambas' ? 'ambas' : u.cuelga ? 'cuelga' : 'puno';
+    const quien = u.de ?? p.actor ?? 'yo';
+    o.manos.set(`${quien}|${agarre}`, [quien, agarre]);
   }
-  return [...vistos].map(([id, tipo]) => ({ id, tipo }));
+  return [...vistos].map(([id, { tipo, manos }]) => ({ id, tipo, manos: [...manos.values()] }));
 }
 
 export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props) {
@@ -52,7 +71,7 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
   const estado = (): EstadoGuion => {
     const t = tick();
     if (cache.current?.tick !== t) {
-      cache.current = { tick: t, estado: evaluarGuion(guion, t, inicio) };
+      cache.current = { tick: t, estado: evaluarGuion(guion, t, inicio, origen.lado) };
     }
     return cache.current.estado;
   };
@@ -67,13 +86,16 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
       if (!a) return { x: 0, y: 0, facing: 0, pose: poseDeGuion('stand', t), visible: false };
       // S3: el que recibe un `golpe` se ve en rayos X con el hueso golpeado en rojo.
       const hueso = rayosDe(e, id);
+      const ritmo = ritmoDeGuion(guion, e.tick);
       return {
         x: mundoX(a.x),
         y: 0,
         z: a.z,
         facing: a.mira * origen.lado,
+        giro: a.giro,
         pose: poseDeGuion(a.pose, t),
-        rapidez: rapidezDeGuion(a.pose) * ritmoDeGuion(guion, e.tick),
+        rapidez: rapidezDeGuion(a.pose) * ritmo,
+        caida: caidaDeGuion(a.pose) * ritmo,
         visible: a.visible,
         ...(hueso ? { rayos: true, hueso } : {}),
       };
@@ -87,8 +109,26 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
       pos: [mundoX(c.pos[0]), c.pos[1], c.pos[2]],
       mira: [mundoX(c.mira[0]), c.mira[1], c.mira[2]],
       k: c.rapidez,
+      ...(c.fov ? { fov: c.fov } : {}),
+      ...(c.inclina ? { inclina: c.inclina } : {}),
       ...(temblor ? { temblor: 0.35 * (1 - temblor.progreso) } : {}),
     };
+  };
+
+  /** Los objetos que este actor llega a tener agarrados así; `undefined` si ninguno. */
+  const agarrados = (id: ActorGuion, como: Agarre) => {
+    const suyos = objetos.filter((o) => o.manos.some(([q, a]) => q === id && a === como));
+    if (!suyos.length) return undefined;
+    return suyos.map((o) => (
+      <PiezaUtileria
+        key={o.id}
+        objeto={o}
+        estado={estado}
+        guion={guion}
+        mostrar={(u) => u.visible && u.mano === id && agarreDe(u) === como}
+        ubicar={(u, g) => g.rotation.set(u.giro, 0, 0)}
+      />
+    ));
   };
 
   return (
@@ -100,28 +140,35 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
             ficha={ficha}
             clave={`guion-${id}`}
             leer={leer(id)}
-            enMano={objetos.map((o) => (
-              <PiezaUtileria
-                key={o.id}
-                {...o}
-                estado={estado}
-                guion={guion}
-                mostrar={(u) => u.visible && u.mano === id}
-              />
-            ))}
+            enMano={agarrados(id, 'puno')}
+            entreManos={agarrados(id, 'ambas')}
+            colgando={agarrados(id, 'cuelga')}
           />
         ) : null,
       )}
       {objetos.map((o) => (
         <PiezaUtileria
           key={o.id}
-          {...o}
+          objeto={o}
+          suelta
           estado={estado}
           guion={guion}
           mostrar={(u) => u.visible && !u.mano}
-          ubicar={(u, g) => g.position.set(mundoX(u.x), u.y, u.z)}
+          ubicar={(u, g) => {
+            g.position.set(mundoX(u.x), u.y, u.z);
+            // De frente a donde mira `yo`; roto, los pedazos arrancan derechos.
+            g.rotation.set(u.roto ? 0 : u.giro, (origen.lado * Math.PI) / 2, 0, 'YXZ');
+          }}
         />
       ))}
+      <Impactos
+        leer={() => {
+          const e = estado();
+          const ahora = tickVisual(guion, e.tick);
+          return { impactos: e.impactos, hace: (desde) => ahora - tickVisual(guion, desde) };
+        }}
+        aMundo={([x, y, z]) => [mundoX(x), y, z]}
+      />
       <Camara encuadre={encuadre} />
     </>
   );
@@ -129,19 +176,20 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
 
 /** Un objeto de utilería: visible sólo donde corresponde (en una mano o suelto). */
 function PiezaUtileria({
-  id,
-  tipo,
+  objeto: { id, tipo },
   estado,
   guion,
   mostrar,
   ubicar,
+  suelta = false,
 }: {
-  id: string;
-  tipo: string;
+  objeto: Objeto;
   estado: () => EstadoGuion;
   guion: Guion;
   mostrar: (u: EstadoUtileria) => boolean;
-  ubicar?: (u: EstadoUtileria, g: Group) => void;
+  ubicar: (u: EstadoUtileria, g: Group) => void;
+  /** No la tiene nadie: es la única que se rompe. */
+  suelta?: boolean;
 }) {
   const g = useRef<Group>(null);
   const [roto, setRoto] = useState(false);
@@ -152,17 +200,18 @@ function PiezaUtileria({
     if (!u?.roto) return 0;
     return tickVisual(guion, e.tick) - tickVisual(guion, e.tick - u.rotoTicks);
   };
+  const altura = () => g.current?.position.y ?? 0;
   useFrame(() => {
     const u = estado().utileria.find((x) => x.id === id);
     if (!g.current) return;
     g.current.visible = !!u && mostrar(u);
     if (!u) return;
-    if (ubicar) ubicar(u, g.current);
-    if (u.roto !== roto) setRoto(u.roto);
+    ubicar(u, g.current);
+    if (suelta && u.roto !== roto) setRoto(u.roto);
   });
   return (
     <group ref={g} visible={false}>
-      <ModeloUtileria tipo={tipo} roto={roto} rotoTicks={0} reloj={reloj} />
+      <ModeloUtileria tipo={tipo} roto={roto} reloj={reloj} altura={altura} />
     </group>
   );
 }

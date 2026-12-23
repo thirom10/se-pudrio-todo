@@ -132,3 +132,92 @@ describe('evaluarGuion antes de arrancar', () => {
     expect(e.subtitulo).toBeNull();
   });
 });
+
+describe('cinemáticas: giros, viajes y cámaras que se mueven', () => {
+  const con = (...pasos: Guion['pasos']): Guion => ({ duracion: 100, pasos });
+
+  it('`lat` es a la derecha de yo, para los dos lados del escenario', () => {
+    const g = con({ desde: 0, actor: 'rival', mover: { a: { x: 1, lat: 0.5 } } });
+    expect(evaluarGuion(g, 1, {}, 1).actores.rival!.z).toBeCloseTo(0.5);
+    expect(evaluarGuion(g, 1, {}, -1).actores.rival!.z).toBeCloseTo(-0.5);
+  });
+
+  it('`ritmo` y `girar`: frena llega antes a la mitad y el giro se interpola', () => {
+    const g = con(
+      { desde: 0, duracion: 40, mover: { a: { x: 4 } }, ritmo: 'frena' },
+      { desde: 0, duracion: 40, actor: 'rival', girar: 90 },
+    );
+    const e = evaluarGuion(g, 20);
+    expect(e.actores.yo!.x).toBeGreaterThan(3);
+    expect(e.actores.rival!.giro).toBeCloseTo(Math.PI / 4);
+    expect(evaluarGuion(g, 60).actores.yo!.x).toBeCloseTo(4);
+  });
+
+  it('la órbita rodea el punto medio y termina exacta', () => {
+    const g = con({
+      desde: 10,
+      duracion: 40,
+      camara: { de: 'yo', con: 'rival', orbita: { desde: 0, hasta: 180, radio: 2, altura: 1.5 } },
+    });
+    const inicio = { rival: { x: 2 } };
+    expect(evaluarGuion(g, 10, inicio).camara.pos[2]).toBeCloseTo(2);
+    expect(evaluarGuion(g, 30, inicio).camara.pos[0]).toBeCloseTo(1 + 2);
+    const fin = evaluarGuion(g, 80, inicio).camara;
+    expect(fin.pos[2]).toBeCloseTo(-2);
+    expect(fin.mira[0]).toBeCloseTo(1);
+  });
+
+  it('`hasta` lleva la cámara de un encuadre a otro y cambia el zoom', () => {
+    const g = con({
+      desde: 0,
+      duracion: 20,
+      camara: { pos: [0, 1, 4], mira: [0, 1, 0], fov: 60, hasta: { pos: [2, 1, 4], fov: 40 } },
+    });
+    const c = evaluarGuion(g, 10).camara;
+    expect(c.pos[0]).toBeCloseTo(1);
+    expect(c.fov).toBeCloseTo(50);
+    expect(evaluarGuion(g, 90).camara.fov).toBeCloseTo(40);
+  });
+
+  it('un objeto tirado sale de `salida`, hace un arco girando y la cámara lo sigue', () => {
+    const g = con(
+      { desde: 0, utileria: { id: 'b', accion: 'aparecer', de: 'yo', agarre: 'ambas' } },
+      {
+        desde: 10,
+        duracion: 20,
+        utileria: {
+          id: 'b',
+          accion: 'mover',
+          salida: { x: 0, y: 2 },
+          en: { x: 4, y: 0 },
+          arco: 1,
+          giro: 360,
+        },
+      },
+      { desde: 10, camara: { objeto: 'b', pos: [-1, 0.5, 0], mira: [0, 0, 0] } },
+      { desde: 30, utileria: { id: 'b', accion: 'romper' } },
+    );
+    expect(evaluarGuion(g, 5).utileria[0]).toMatchObject({ mano: 'yo', agarre: 'ambas' });
+    const e = evaluarGuion(g, 20);
+    const u = e.utileria[0]!;
+    expect([u.x, u.y]).toEqual([2, 2]);
+    expect(u.giro).toBeCloseTo(Math.PI);
+    expect(u.mano).toBeNull();
+    expect(e.camara.pos[0]).toBeCloseTo(1);
+    expect(evaluarGuion(g, 40).utileria[0]).toMatchObject({ roto: true, x: 4, y: 0 });
+  });
+
+  it('los impactos se ven un rato y desaparecen; el flash no pasa de 12 ticks', () => {
+    const g = con({
+      desde: 10,
+      duracion: 40,
+      efectos: ['flash'],
+      impacto: { en: { x: 1, y: 1.6 }, fuerza: 0.5 },
+    });
+    expect(evaluarGuion(g, 9).impactos).toHaveLength(0);
+    expect(evaluarGuion(g, 20).impactos[0]).toMatchObject({ desde: 10, tipo: 'chispas' });
+    expect(evaluarGuion(g, 95).impactos).toHaveLength(0);
+    expect(evaluarGuion(g, 21).efectos).toHaveLength(1);
+    expect(evaluarGuion(g, 23).efectos).toHaveLength(0);
+  });
+});
