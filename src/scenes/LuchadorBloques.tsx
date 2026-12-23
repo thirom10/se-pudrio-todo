@@ -15,6 +15,7 @@ import {
   RepeatWrapping,
   SRGBColorSpace,
   TorusGeometry,
+  Vector3,
 } from 'three';
 import type { Group, Mesh } from 'three';
 import type { Ficha, HuesoGuion } from '../characters/ficha';
@@ -34,9 +35,13 @@ export interface Lectura {
   z?: number;
   /** 1 mira a +X, -1 a -X, 0 mira a cámara. */
   facing: number;
+  /** Giro extra sobre sí mismo (radianes). */
+  giro?: number;
   pose: Pose;
   /** Velocidad de interpolación de la pose (más alta en ataques). */
   rapidez?: number;
+  /** Qué tan rápido se cae o se levanta (acostarse y pararse). */
+  caida?: number;
   rayos?: boolean;
   /** En rayos X, el hueso golpeado que se pone rojo. */
   hueso?: HuesoGuion | null;
@@ -54,6 +59,10 @@ interface Props {
   leer: (t: number) => Lectura;
   /** Lo que tiene en la mano derecha (utilería de los guiones). */
   enMano?: ReactNode;
+  /** Lo que sostiene entre las dos manos. */
+  entreManos?: ReactNode;
+  /** Lo que le cuelga, siempre derecho, de la mano derecha (una bolsa). */
+  colgando?: ReactNode;
 }
 
 const RAYOS = new Color('#7fe3ff');
@@ -172,13 +181,19 @@ function aplicarRayos(materiales: Materiales, rayos: boolean): void {
   }
 }
 
-export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
+/** Centro del puño, medido desde el codo. */
+const PUNO = -0.33;
+
+export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, colgando }: Props) {
   const c = cuerpoDe(ficha);
   const materiales = materialesDe(ficha, clave);
   const mats = materiales.lista;
   const hueso = HUESO;
 
   const raiz = useRef<Group>(null);
+  const centro = useRef<Group>(null);
+  const gancho = useRef<Group>(null);
+  const punos = useRef([new Vector3(), new Vector3()] as const);
   const cuerpo = useRef<Group>(null);
   const cadera = useRef<Group>(null);
   const boca = useRef<Mesh>(null);
@@ -186,13 +201,14 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
   const ojos = useRef<(Group | null)[]>([]);
   const sombra = useRef<Mesh>(null);
   const huesos = useRef<Group>(null);
+  const pelvis = useRef<Mesh>(null);
   const j = useRef<Partial<Record<Articulacion, Group | undefined>>>({});
   const rayosAntes = useRef(false);
   const huesoAntes = useRef<HuesoGuion | null>(null);
   const primerFrame = useRef(true);
   const pegando = useRef<Lectura['estela']>(null);
   const brillo = useRef(0);
-  const esqueleto = useRef<Esqueleto>({ rot: {}, hy: 0, inclinacion: 0 });
+  const esqueleto = useRef<Esqueleto>({ rot: {}, hy: 0, inclinacion: 0, ladeo: 0 });
   const craneo = useRef<Mesh>(null);
   const costillas = useRef<Group>(null);
   const limbs = useRef<Group[]>([]);
@@ -231,7 +247,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
     raiz.current.position.set(l.x, l.y, l.z ?? 0);
     pegando.current = l.visible === false ? null : l.estela;
     // S2: al cambiar de lado gira rápido (pasando de frente a cámara), sin vuelta larga.
-    const giro = (l.facing * Math.PI) / 2;
+    const giro = (l.facing * Math.PI) / 2 + (l.giro ?? 0);
     const kg = primerFrame.current ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 22);
     raiz.current.rotation.y += (giro - raiz.current.rotation.y) * kg;
     const k = 1 - Math.exp(-Math.min(dt, 0.1) * (l.rapidez ?? 14));
@@ -244,9 +260,10 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
       g.rotation.z += ((r[2] ?? 0) - g.rotation.z) * k;
     }
     cadera.current.position.y += (CADERA_Y + (l.pose.hy ?? 0) - cadera.current.position.y) * k;
-    const kk = 1 - Math.exp(-Math.min(dt, 0.1) * 6);
+    const kk = 1 - Math.exp(-Math.min(dt, 0.1) * Math.max(6, l.caida ?? 0));
     cuerpo.current.rotation.x +=
       ((l.pose.lie ? INCLINACION_ACOSTADO : 0) - cuerpo.current.rotation.x) * kk;
+    cuerpo.current.rotation.z += ((l.pose.ladeo ?? 0) - cuerpo.current.rotation.z) * k;
     // S1: apoya el punto más bajo del cuerpo justo en el piso, con la pose real de este frame.
     const e = esqueleto.current;
     for (const nombre of ARTICULACIONES) {
@@ -255,12 +272,24 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
     }
     e.hy = cadera.current.position.y - CADERA_Y;
     e.inclinacion = cuerpo.current.rotation.x;
+    e.ladeo = cuerpo.current.rotation.z;
     const alto = apoyo(e, c, l.pose.suelto);
     cuerpo.current.position.y = l.pose.suelto
       ? cuerpo.current.position.y + (alto - cuerpo.current.position.y) * k
       : alto;
     cuerpo.current.position.z += ((l.pose.av ?? 0) - cuerpo.current.position.z) * k;
     primerFrame.current = false;
+    if (centro.current || gancho.current) {
+      const [izq, der] = punos.current;
+      const { lE, rE } = j.current;
+      const donde = (g: Group | undefined, v: Vector3) => {
+        g?.updateWorldMatrix(true, false);
+        return raiz.current!.worldToLocal((g ?? raiz.current!).localToWorld(v.set(0, PUNO, 0)));
+      };
+      donde(rE, der);
+      gancho.current?.position.copy(der);
+      if (centro.current) centro.current.position.copy(donde(lE, izq)).lerp(der, 0.5);
+    }
     const fogonazo = l.destello ?? 0;
     if (fogonazo !== brillo.current) {
       brillo.current = fogonazo;
@@ -296,6 +325,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
       rayosAntes.current = rayos;
       aplicarRayos(materiales, rayos);
       if (huesos.current) huesos.current.visible = rayos;
+      if (pelvis.current) pelvis.current.visible = rayos;
       if (craneo.current) craneo.current.visible = rayos;
       for (const g of limbs.current) g.visible = rayos;
     }
@@ -385,6 +415,18 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
               <mesh material={mats.ribete} position-y={0.528} rotation-x={Math.PI / 2}>
                 <torusGeometry args={[0.072 * c.cuello, 0.016, 8, 22]} />
               </mesh>
+              <group ref={huesos} visible={false}>
+                <mesh material={hueso} position-y={0.27}>
+                  <boxGeometry args={[0.035, 0.55, 0.035]} />
+                </mesh>
+                <group ref={costillas}>
+                  {[0, 1, 2, 3].map((i) => (
+                    <mesh key={i} material={hueso} position-y={0.24 + i * 0.06}>
+                      <boxGeometry args={[c.w * 0.72, 0.02, c.d * 0.66]} />
+                    </mesh>
+                  ))}
+                </group>
+              </group>
               <group name="head" position-y={0.6}>
                 <mesh
                   material={mats.piel}
@@ -473,7 +515,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
                       <cylinderGeometry args={[c.brazo * 0.92, c.brazo * 0.92, 0.04, 16]} />
                     </mesh>
                     <Puno r={c.brazo * 1.05} mat={mats.piel} lado={s} />
-                    {s < 0 && enMano && <group position-y={-0.33}>{enMano}</group>}
+                    {s < 0 && enMano && <group position-y={PUNO}>{enMano}</group>}
                   </group>
                 </group>
               ))}
@@ -519,23 +561,13 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
                 </group>
               </group>
             ))}
-            <group ref={huesos} visible={false}>
-              <mesh material={hueso} position-y={0.35}>
-                <boxGeometry args={[0.035, 0.55, 0.035]} />
-              </mesh>
-              <group ref={costillas}>
-                {[0, 1, 2, 3].map((i) => (
-                  <mesh key={i} material={hueso} position-y={0.32 + i * 0.06}>
-                    <boxGeometry args={[c.w * 0.72, 0.02, c.d * 0.66]} />
-                  </mesh>
-                ))}
-              </group>
-              <mesh material={hueso}>
-                <boxGeometry args={[c.w * 0.7, 0.08, c.d * 0.5]} />
-              </mesh>
-            </group>
+            <mesh ref={pelvis} material={hueso} visible={false}>
+              <boxGeometry args={[c.w * 0.7, 0.08, c.d * 0.5]} />
+            </mesh>
           </group>
         </group>
+        {entreManos && <group ref={centro}>{entreManos}</group>}
+        {colgando && <group ref={gancho}>{colgando}</group>}
       </group>
     </>
   );

@@ -391,7 +391,7 @@ export function Oficina({ ficha, escritoriosEnPie, produccionCaida }: PropsOfici
       </mesh>
       <mesh rotation-x={Math.PI / 2} position={[0, 3.8, 0.5]}>
         <planeGeometry args={[18, 12]} />
-        <meshLambertMaterial map={tex.cieloraso} emissiveMap={tex.cieloraso} emissive="#232838" />
+        <meshLambertMaterial map={tex.cieloraso} emissiveMap={tex.cieloraso} emissive="#3b4256" />
       </mesh>
       {/* Cambia de clave con los escritorios para volver a fundir lo que quedó en escena. */}
       <Fundido key={escritoriosEnPie ? 'en-pie' : 'volcados'}>
