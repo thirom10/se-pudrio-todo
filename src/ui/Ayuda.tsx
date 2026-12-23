@@ -4,8 +4,9 @@ import { AYUDA_DE_A_DOS } from './controles';
 const CONTROLES: readonly [string, string][] = [
   ['A / D', 'moverse'],
   ['W', 'saltar'],
-  ['S', 'agacharse'],
+  ['S', 'agacharse (para bloquear, sumale L o atrás)'],
   ['L / atrás', 'bloquear (agachado con S + L para los bajos)'],
+  ['Golpe en el aire', 'le entra al que bloquea agachado; se tapa de pie'],
   ['J / K', 'puño normal / puño fuerte'],
   ['U / I', 'patada normal / patada fuerte'],
   ['H', 'agarrar un objeto cercano · H otra vez: tirarlo'],
