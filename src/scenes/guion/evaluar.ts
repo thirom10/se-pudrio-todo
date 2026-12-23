@@ -94,6 +94,8 @@ export interface ImpactoActivo {
   pos: V3;
   tipo: TipoImpacto;
   fuerza: number;
+  /** Onda expansiva; 0 si no tiene. */
+  onda: number;
 }
 
 export interface EstadoGuion {
@@ -129,6 +131,8 @@ export const DURACION_EFECTO: Readonly<Record<EfectoGuion, number>> = {
 const FLASH_MAX = 12;
 /** Ticks que un impacto sigue en pantalla. */
 export const DURACION_IMPACTO = 60;
+/** Con onda expansiva sigue hasta que se apaga el temblor y cae el polvillo del techo. */
+const DURACION_CON_ONDA = 160;
 /** Rapidez de una cámara que va exacta (cortes, órbitas y viajes): no se atrasa. */
 export const RAPIDEZ_EXACTA = 1000;
 export const DURACION_GOLPE = 20;
@@ -315,9 +319,9 @@ export function evaluarGuion(
       };
     }
     if (p.camara) camara = p;
-    if (p.impacto && t < s + DURACION_IMPACTO) {
-      const { en, tipo = 'chispas', fuerza = 1 } = p.impacto;
-      impactos.push({ desde: s, pos: resolver(en, s), tipo, fuerza });
+    if (p.impacto && t < s + (p.impacto.onda ? DURACION_CON_ONDA : DURACION_IMPACTO)) {
+      const { en, tipo = 'chispas', fuerza = 1, onda = 0 } = p.impacto;
+      impactos.push({ desde: s, pos: resolver(en, s), tipo, fuerza, onda });
     }
     for (const e of p.efectos ?? []) {
       const pedida = p.duracion ?? DURACION_EFECTO[e];

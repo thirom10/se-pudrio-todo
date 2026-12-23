@@ -5,7 +5,7 @@
  *
  * El guion está en coordenadas locales (+x hacia el rival); `origen` lo ubica en la pelea.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import type { ActorGuion, Ficha, Guion } from '../../characters/ficha';
@@ -16,7 +16,10 @@ import type { Lectura } from '../LuchadorBloques';
 import { caidaDeGuion, poseDeGuion, rapidezDeGuion } from '../poses';
 import { evaluarGuion, ritmoDeGuion } from './evaluar';
 import type { EstadoGuion, EstadoUtileria, InicioGuion } from './evaluar';
+import { leerSismo, ponerSismo, sismoDe } from '../sismo';
+import type { Sismo } from '../sismo';
 import { Impactos } from './Impactos';
+import { Onda } from './Onda';
 import { ModeloUtileria } from './utileria';
 import { rayosDe, tickVisual } from './xray';
 
@@ -101,17 +104,35 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
       };
     };
 
+  // Onda expansiva: manda el golpe que más está sacudiendo ahora.
+  useFrame(() => {
+    const e = estado();
+    const ahora = tickVisual(guion, e.tick);
+    let mayor: Sismo | null = null;
+    for (const i of e.impactos) {
+      const [x, y, z] = i.pos;
+      const s = sismoDe(i.onda, [mundoX(x), y, z], ahora - tickVisual(guion, i.desde));
+      if (s && (!mayor || s.fuerza >= mayor.fuerza)) mayor = s;
+    }
+    ponerSismo(mayor);
+  });
+  useEffect(() => () => ponerSismo(null), []);
+
   const encuadre = (): Encuadre => {
     const e = estado();
     const c = e.camara;
-    const temblor = e.efectos.find((x) => x.tipo === 'temblor');
+    const pedido = e.efectos.find((x) => x.tipo === 'temblor');
+    const temblor = Math.max(
+      pedido ? 0.35 * (1 - pedido.progreso) : 0,
+      Math.min(0.55, leerSismo().fuerza * 0.42),
+    );
     return {
       pos: [mundoX(c.pos[0]), c.pos[1], c.pos[2]],
       mira: [mundoX(c.mira[0]), c.mira[1], c.mira[2]],
       k: c.rapidez,
       ...(c.fov ? { fov: c.fov } : {}),
       ...(c.inclina ? { inclina: c.inclina } : {}),
-      ...(temblor ? { temblor: 0.35 * (1 - temblor.progreso) } : {}),
+      ...(temblor > 0.01 ? { temblor } : {}),
     };
   };
 
@@ -125,6 +146,7 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
         objeto={o}
         estado={estado}
         guion={guion}
+        colores={actores.yo?.colores}
         mostrar={(u) => u.visible && u.mano === id && agarreDe(u) === como}
         ubicar={(u, g) => g.rotation.set(u.giro, 0, 0)}
       />
@@ -153,6 +175,7 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
           suelta
           estado={estado}
           guion={guion}
+          colores={actores.yo?.colores}
           mostrar={(u) => u.visible && !u.mano}
           ubicar={(u, g) => {
             g.position.set(mundoX(u.x), u.y, u.z);
@@ -169,6 +192,7 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
         }}
         aMundo={([x, y, z]) => [mundoX(x), y, z]}
       />
+      <Onda />
       <Camara encuadre={encuadre} />
     </>
   );
@@ -179,6 +203,7 @@ function PiezaUtileria({
   objeto: { id, tipo },
   estado,
   guion,
+  colores,
   mostrar,
   ubicar,
   suelta = false,
@@ -186,6 +211,7 @@ function PiezaUtileria({
   objeto: Objeto;
   estado: () => EstadoGuion;
   guion: Guion;
+  colores: Ficha['colores'] | undefined;
   mostrar: (u: EstadoUtileria) => boolean;
   ubicar: (u: EstadoUtileria, g: Group) => void;
   /** No la tiene nadie: es la única que se rompe. */
@@ -211,7 +237,7 @@ function PiezaUtileria({
   });
   return (
     <group ref={g} visible={false}>
-      <ModeloUtileria tipo={tipo} roto={roto} reloj={reloj} altura={altura} />
+      <ModeloUtileria tipo={tipo} roto={roto} reloj={reloj} altura={altura} colores={colores} />
     </group>
   );
 }
