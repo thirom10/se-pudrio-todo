@@ -24,5 +24,5 @@ export function comboDe(m: MatchState, jugador: 1 | 2): number {
   return rival.comboCount > 1 ? rival.comboCount : 0;
 }
 
-/** Ticks que se ve el cartel "X-RAY" al arrancar la cinemática (~1,1 s, como el prototipo). */
-export const TICKS_CARTEL_XRAY = 66;
+/** Ticks que se ve el cartel "X-RAY" al arrancar la cinemática (~0,7 s). */
+export const TICKS_CARTEL_XRAY = 42;
