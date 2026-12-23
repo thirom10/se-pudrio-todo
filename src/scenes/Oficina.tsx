@@ -11,6 +11,8 @@ import type { FichaEscenario } from '../stages/fichaEscenario';
 import { Fundido } from './Fundido';
 import { bloque } from './geometria';
 import { Luces } from './Luces';
+import { leerSismo, saltoPorOnda } from './sismo';
+import type { Sismo } from './sismo';
 
 type Dibujo = (g: CanvasRenderingContext2D, w: number, h: number) => void;
 
@@ -391,7 +393,7 @@ export function Oficina({ ficha, escritoriosEnPie, produccionCaida }: PropsOfici
       </mesh>
       <mesh rotation-x={Math.PI / 2} position={[0, 3.8, 0.5]}>
         <planeGeometry args={[18, 12]} />
-        <meshLambertMaterial map={tex.cieloraso} emissiveMap={tex.cieloraso} emissive="#232838" />
+        <meshLambertMaterial map={tex.cieloraso} emissiveMap={tex.cieloraso} emissive="#3b4256" />
       </mesh>
       {/* Cambia de clave con los escritorios para volver a fundir lo que quedó en escena. */}
       <Fundido key={escritoriosEnPie ? 'en-pie' : 'volcados'}>
@@ -624,29 +626,51 @@ function Servidores({ x, tex }: { x: number; tex: Texturas }) {
 
 const CANTIDAD_PAPELES = 26;
 
-/** Papeles que volaron con los escritorios, a los costados del pasillo. */
+const PAPELES = (() => {
+  const r = azar(23);
+  return Array.from({ length: CANTIDAD_PAPELES }, (_, i) => {
+    const atras = i % 4 !== 0;
+    return {
+      x: (r() - 0.5) * 12,
+      y: 0.013 + i * 0.0004,
+      z: atras ? -0.9 - r() * 2.4 : 1.1 + r() * 0.6,
+      giro: r() * Math.PI,
+    };
+  });
+})();
+const papel = new Object3D();
+function acomodar(m: InstancedMesh, s: Sismo): void {
+  PAPELES.forEach((p, i) => {
+    const { y, k } = saltoPorOnda(s, p.x, p.z);
+    papel.position.set(p.x, p.y + y, p.z);
+    // Da una vuelta en el aire y cae como estaba.
+    papel.rotation.set(-Math.PI / 2 + k * Math.PI * 2, k * Math.sin(k * 9) * 0.7, p.giro);
+    papel.updateMatrix();
+    m.setMatrixAt(i, papel.matrix);
+  });
+  m.instanceMatrix.needsUpdate = true;
+}
+
+/** Papeles que volaron con los escritorios, a los costados del pasillo. La onda los levanta. */
 function Papeles() {
   const malla = useRef<InstancedMesh>(null);
+  const volando = useRef(false);
   useLayoutEffect(() => {
-    const m = malla.current;
-    if (!m) return;
-    const r = azar(23);
-    const o = new Object3D();
-    for (let i = 0; i < CANTIDAD_PAPELES; i++) {
-      const atras = i % 4 !== 0;
-      o.position.set(
-        (r() - 0.5) * 12,
-        0.013 + i * 0.0004,
-        atras ? -0.9 - r() * 2.4 : 1.1 + r() * 0.6,
-      );
-      o.rotation.set(-Math.PI / 2, 0, r() * Math.PI);
-      o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
-    }
-    m.instanceMatrix.needsUpdate = true;
+    if (malla.current) acomodar(malla.current, leerSismo());
   }, []);
+  useFrame(() => {
+    const s = leerSismo();
+    if (!malla.current || (s.onda <= 0 && !volando.current)) return;
+    volando.current = s.onda > 0;
+    acomodar(malla.current, s);
+  });
   return (
-    <instancedMesh ref={malla} args={[undefined, undefined, CANTIDAD_PAPELES]} receiveShadow>
+    <instancedMesh
+      ref={malla}
+      args={[undefined, undefined, CANTIDAD_PAPELES]}
+      receiveShadow
+      frustumCulled={false}
+    >
       <planeGeometry args={[0.21, 0.297]} />
       <meshLambertMaterial color="#8d8a82" />
     </instancedMesh>

@@ -479,6 +479,23 @@ kbd {
   animation: aparece 0.25s ease-out;
 }
 
+.fundido {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+}
+
+.fundido.vuelve {
+  animation: aclarar 0.35s ease-out forwards;
+}
+
+@keyframes aclarar {
+  to {
+    opacity: 0;
+  }
+}
+
 .flash {
   position: absolute;
   inset: 0;

@@ -158,11 +158,16 @@ export type ActorGuion = string;
 /** Un punto del guion, en metros. */
 export interface PuntoGuion {
   /** Adelante (+) / atrás (-). */
-  x: number;
+  x?: number;
   /** Altura; sólo la usa la utilería (los actores siempre pisan el piso). Default 0. */
   y?: number;
   /** Hacia la cámara (+) / hacia el fondo (-). Default 0. */
   z?: number;
+  /**
+   * A la derecha (+) / izquierda (-) de `yo`, se suma a `z`. A diferencia de `z` no se espeja:
+   * sirve cuando importa con qué mano pega (un gancho de derecha tira al otro a la izquierda).
+   */
+  lat?: number;
   /** Si está, el punto es relativo a la posición de ese actor en el tick del paso. */
   desde?: ActorGuion;
 }
@@ -180,6 +185,23 @@ export type MirarGuion = 'adelante' | 'atras' | 'camara' | { a: ActorGuion };
  */
 export type EncuadreGuion = 'general' | 'plano' | 'primer_plano' | 'seguir' | 'dos';
 
+/** Vuelta de cámara alrededor del punto medio entre `de` y `con`, durante la `duracion` del paso. */
+export interface OrbitaGuion {
+  /** Ángulo en grados: 0 es la cámara de siempre (de costado), 90 detrás de `con`. */
+  desde: number;
+  hasta: number;
+  radio: number;
+  radioHasta?: number;
+  altura: number;
+  alturaHasta?: number;
+  /** Altura a la que mira. Default 1,3. */
+  mira?: number;
+}
+
+/** Cómo avanza un movimiento: parejo, fuerte y después frena, de menos a más, o suave en las puntas. */
+export type RitmoGuion = 'parejo' | 'frena' | 'acelera' | 'suave';
+export const RITMOS_GUION: readonly RitmoGuion[] = ['parejo', 'frena', 'acelera', 'suave'];
+
 export interface CamaraGuion {
   encuadre?: EncuadreGuion;
   /** Actor del encuadre; default el `actor` del paso, o `yo`. */
@@ -190,7 +212,29 @@ export interface CamaraGuion {
   pos?: readonly [number, number, number];
   /** Punto al que mira [x, y, z], con la misma referencia que `pos`. */
   mira?: readonly [number, number, number];
-  /** Rapidez con la que la cámara llega al encuadre (1 lento, 5 rápido). Default 2,5. */
+  /** Actor de referencia de `mira`, si no es el mismo que el de `pos`. */
+  miraDe?: ActorGuion;
+  /** La tercera coordenada de `pos` y `mira` es "a la derecha de `yo`" (ver `PuntoGuion.lat`). */
+  lateral?: boolean;
+  /** `pos` y `mira` son relativas a este objeto de utilería: la cámara lo acompaña. */
+  objeto?: string;
+  /** A dónde viaja la cámara durante la `duracion` del paso. */
+  hasta?: {
+    pos?: readonly [number, number, number];
+    mira?: readonly [number, number, number];
+    fov?: number;
+  };
+  orbita?: OrbitaGuion;
+  /** Campo visual en grados (más chico = más zoom). Default el de la pelea. */
+  fov?: number;
+  /** Inclinación de la cámara en grados. */
+  inclina?: number;
+  /** Corte: aparece directo en el encuadre, sin barrido. */
+  corte?: boolean;
+  /**
+   * Rapidez con la que la cámara llega al encuadre (1 lento, 5 rápido). Default 2,5; con `corte`,
+   * `hasta`, `orbita` u `objeto` va exacta.
+   */
   rapidez?: number;
 }
 
@@ -208,10 +252,11 @@ export interface DichoGuion {
  * - `aparecer`: aparece en `en`, o en la mano de `de` si no hay `en`.
  * - `mover`: va hasta `en` durante la `duracion` del paso.
  * - `mano`: pasa a la mano derecha de `de` (default el `actor` del paso).
- * - `romper`: se rompe donde está (la escena dibuja los pedazos).
+ * - `ajustar`: cambia `giro` (en la `duracion` del paso) sin moverse de donde está.
+ * - `romper`: se rompe donde está, o en `en` (la escena dibuja los pedazos).
  * - `desaparecer`: se va.
  */
-export type AccionUtileria = 'aparecer' | 'mover' | 'mano' | 'romper' | 'desaparecer';
+export type AccionUtileria = 'aparecer' | 'mover' | 'mano' | 'ajustar' | 'romper' | 'desaparecer';
 
 export interface UtileriaGuion {
   /** Identifica el objeto a lo largo del guion (por ejemplo `'lata'`). */
@@ -222,13 +267,26 @@ export interface UtileriaGuion {
   en?: PuntoGuion;
   /** Actor en cuya mano aparece o queda. */
   de?: ActorGuion;
+  /** Con qué lo agarra: la mano derecha (default) o entre las dos. */
+  agarre?: 'derecha' | 'ambas';
+  /** En la mano, cuelga derecho (como una bolsa) en vez de girar con el brazo. */
+  cuelga?: boolean;
+  /** Giro en grados hacia adelante (como una rueda que avanza), al final del movimiento. */
+  giro?: number;
+  /** `mover`: de dónde sale; default, de donde está. */
+  salida?: PuntoGuion;
+  /** `mover`: altura extra a mitad de camino (tiro en arco), en metros. */
+  arco?: number;
 }
 
-export type HuesoGuion = 'craneo' | 'costillas';
-export const HUESOS_GUION: readonly HuesoGuion[] = ['craneo', 'costillas'];
+/** Hueso que se rompe; con `ninguno` se ve el esqueleto y está todo sano. */
+export type HuesoGuion = 'craneo' | 'costillas' | 'ninguno';
+export const HUESOS_GUION: readonly HuesoGuion[] = ['craneo', 'costillas', 'ninguno'];
 
 /** Golpe de X-ray: el motor reparte el daño total entre los golpes según su `peso`. */
 export interface GolpeGuion {
+  /** Ticks que se ve en rayos X. Default 42 (~0,7 s). */
+  rayos?: number;
   /** Peso relativo del golpe (por ejemplo 8 + 8 + 14). */
   peso: number;
   /** Hueso que se pone rojo en el efecto de rayos X. */
@@ -237,9 +295,32 @@ export interface GolpeGuion {
   a?: ActorGuion;
 }
 
-/** `flash` de pantalla, `camara_lenta` (el guion avanza al 40%) y `temblor` de cámara. */
-export type EfectoGuion = 'flash' | 'camara_lenta' | 'temblor';
-export const EFECTOS_GUION: readonly EfectoGuion[] = ['flash', 'camara_lenta', 'temblor'];
+/** Destello en el punto de contacto: chispas de un golpe, polvo de una caída o tierra. */
+export type TipoImpacto = 'chispas' | 'polvo' | 'tierra';
+export const TIPOS_IMPACTO: readonly TipoImpacto[] = ['chispas', 'polvo', 'tierra'];
+export interface ImpactoGuion {
+  en: PuntoGuion;
+  tipo?: TipoImpacto;
+  /** Tamaño, 1 es un golpe fuerte. Default 1. */
+  fuerza?: number;
+  /**
+   * Onda expansiva: barre el piso, levanta polvo y papeles y hace temblar toda la oficina. 1 es un
+   * gancho de los buenos; sin esto no hay onda.
+   */
+  onda?: number;
+}
+
+/**
+ * `flash` de pantalla, `camara_lenta` (el guion avanza al 40%), `temblor` de cámara y `fundido`
+ * a negro (para tapar un salto al terminar).
+ */
+export type EfectoGuion = 'flash' | 'camara_lenta' | 'temblor' | 'fundido';
+export const EFECTOS_GUION: readonly EfectoGuion[] = [
+  'flash',
+  'camara_lenta',
+  'temblor',
+  'fundido',
+];
 
 /** Un paso de la línea de tiempo. Todo es opcional salvo `desde`; se combinan libremente. */
 export interface PasoGuion {
@@ -261,12 +342,17 @@ export interface PasoGuion {
   visible?: boolean;
   /** Ir hasta un punto en `duracion` ticks; `caminando` pone la animación de caminar. */
   mover?: { a: PuntoGuion; caminando?: boolean };
+  /** Cómo avanzan `mover`, `girar`, la utilería y la cámara de este paso. Default `parejo`. */
+  ritmo?: RitmoGuion;
   mirar?: MirarGuion;
+  /** Gira el cuerpo sobre sí mismo estos grados (respecto de para dónde mira) en `duracion` ticks. */
+  girar?: number;
   camara?: CamaraGuion;
   linea?: DichoGuion;
   utileria?: UtileriaGuion;
   golpe?: GolpeGuion;
   efectos?: readonly EfectoGuion[];
+  impacto?: ImpactoGuion;
   /** Efecto de sonido sintetizado (`glu`, `puf`, `campanita`, `golpe`...); los desconocidos no suenan. */
   sonido?: string;
 }
@@ -650,8 +736,18 @@ export function validarGuion(donde: string, guion: Guion, errores: string[]): vo
     if (p.mirar && typeof p.mirar === 'object') actor(p.mirar.a);
     actor(p.camara?.de);
     actor(p.camara?.con);
+    actor(p.camara?.miraDe);
     actor(p.utileria?.de);
     actor(p.utileria?.en?.desde);
+    actor(p.utileria?.salida?.desde);
+    actor(p.impacto?.en.desde);
+    if (p.ritmo && !RITMOS_GUION.includes(p.ritmo))
+      errores.push(`${aqui}: ritmo desconocido «${p.ritmo}» (${RITMOS_GUION.join(', ')})`);
+    if (p.impacto?.tipo && !TIPOS_IMPACTO.includes(p.impacto.tipo))
+      errores.push(`${aqui}: impacto desconocido «${p.impacto.tipo}»`);
+    const objeto = p.camara?.objeto;
+    if (objeto && !guion.pasos.some((q) => q.utileria?.id === objeto))
+      errores.push(`${aqui}: la cámara sigue a «${objeto}», que no aparece en el guion`);
     actor(p.golpe?.a);
     if (p.pose !== undefined && !p.pose.trim()) errores.push(`${aqui}: pose vacía`);
     if (p.linea) {

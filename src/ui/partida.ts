@@ -32,6 +32,8 @@ export interface Partida {
   impactos?: readonly [Impacto | null, Impacto | null];
   /** El golpe que está frenando la pelea ahora. */
   impacto?: Impacto | null;
+  /** El K.O. fue con un X-ray: el que perdió ya quedó en el piso, no sale volando. */
+  koDeXray?: boolean;
   /** Práctica: sin carteles ni espera entre rounds. */
   practica?: boolean;
 }
@@ -103,6 +105,8 @@ export function tickPartida(p: Partida, in1: InputFrame, in2: InputFrame): Parti
   }
   const { impacto, pausa } = leerImpacto(match.events);
   const antes = p.impactos ?? [null, null];
+  const termino = match.events.some((e) => e.type === 'xray_end' && (e.health ?? 1) <= 0);
+  const koDeXray = termino || (!!p.koDeXray && match.round === p.match.round);
   return {
     match,
     pausa,
@@ -114,6 +118,7 @@ export function tickPartida(p: Partida, in1: InputFrame, in2: InputFrame): Parti
     final,
     terminada: false,
     eventos: match.events,
+    ...(koDeXray ? { koDeXray } : {}),
     ...(p.practica ? { practica: true } : {}),
   };
 }

@@ -13,6 +13,8 @@ import type {
   HuesoGuion,
   PasoGuion,
   PuntoGuion,
+  RitmoGuion,
+  TipoImpacto,
 } from '../../characters/ficha';
 
 export type V3 = [number, number, number];
@@ -29,6 +31,8 @@ export interface EstadoActor {
   poseTicks: number;
   caminando: boolean;
   visible: boolean;
+  /** Giro extra sobre sí mismo, en radianes. */
+  giro: number;
 }
 
 export interface EstadoUtileria {
@@ -40,6 +44,10 @@ export interface EstadoUtileria {
   z: number;
   /** Actor en cuya mano está; la escena la cuelga de la mano y `x/y/z` es aproximado. */
   mano: ActorGuion | null;
+  agarre: 'derecha' | 'ambas';
+  cuelga: boolean;
+  /** Giro hacia adelante, en radianes. */
+  giro: number;
   roto: boolean;
   /** Ticks desde que se rompió (0 si no está rota). */
   rotoTicks: number;
@@ -57,6 +65,10 @@ export interface EncuadreLocal {
   pos: V3;
   mira: V3;
   rapidez: number;
+  /** Campo visual en grados; sin esto, el de la pelea. */
+  fov?: number;
+  /** Inclinación en radianes. */
+  inclina?: number;
 }
 
 export interface EfectoActivo {
@@ -72,6 +84,18 @@ export interface GolpeActivo {
   hueso: HuesoGuion;
   /** Ticks desde el impacto. */
   hace: number;
+  /** Ticks que se ve en rayos X. */
+  rayos?: number;
+}
+
+export interface ImpactoActivo {
+  /** Tick del paso: lo identifica y le da su dibujo. */
+  desde: number;
+  pos: V3;
+  tipo: TipoImpacto;
+  fuerza: number;
+  /** Onda expansiva; 0 si no tiene. */
+  onda: number;
 }
 
 export interface EstadoGuion {
@@ -83,6 +107,7 @@ export interface EstadoGuion {
   camara: EncuadreLocal;
   efectos: EfectoActivo[];
   golpe: GolpeActivo | null;
+  impactos: ImpactoActivo[];
 }
 
 /** Cómo arranca cada actor; lo que falte toma el default. */
@@ -100,7 +125,16 @@ export const DURACION_EFECTO: Readonly<Record<EfectoGuion, number>> = {
   flash: 8,
   camara_lenta: 24,
   temblor: 18,
+  fundido: 20,
 };
+/** Lo más que dura un `flash`. */
+const FLASH_MAX = 12;
+/** Ticks que un impacto sigue en pantalla. */
+export const DURACION_IMPACTO = 60;
+/** Con onda expansiva sigue hasta que se apaga el temblor y cae el polvillo del techo. */
+const DURACION_CON_ONDA = 160;
+/** Rapidez de una cámara que va exacta (cortes, órbitas y viajes): no se atrasa. */
+export const RAPIDEZ_EXACTA = 1000;
 export const DURACION_GOLPE = 20;
 /** El guion avanza a este ritmo durante `camara_lenta`. */
 export const RITMO_LENTO = 0.4;
@@ -117,14 +151,37 @@ interface Pista {
   a: V3;
   t0: number;
   t1: number;
+  ritmo?: RitmoGuion | undefined;
+  /** Altura extra a mitad de camino. */
+  arco?: number | undefined;
 }
 const fija = (p: V3): Pista => ({ de: p, a: p, t0: 0, t1: 0 });
+
+/** Avance de 0 a 1 según el ritmo del paso. */
+export function conRitmo(k: number, ritmo: RitmoGuion = 'parejo'): number {
+  const x = Math.min(1, Math.max(0, k));
+  switch (ritmo) {
+    case 'frena':
+      return 1 - (1 - x) ** 3;
+    case 'acelera':
+      return x * x;
+    case 'suave':
+      return x * x * (3 - 2 * x);
+    default:
+      return x;
+  }
+}
+
 function enPista(p: Pista, t: number): V3 {
   if (t >= p.t1 || p.t1 <= p.t0) return p.a;
   if (t <= p.t0) return p.de;
-  const k = (t - p.t0) / (p.t1 - p.t0);
-  return [0, 1, 2].map((i) => p.de[i]! + (p.a[i]! - p.de[i]!) * k) as V3;
+  const x = (t - p.t0) / (p.t1 - p.t0);
+  const k = conRitmo(x, p.ritmo);
+  const v = [0, 1, 2].map((i) => p.de[i]! + (p.a[i]! - p.de[i]!) * k) as V3;
+  if (p.arco) v[1] += p.arco * 4 * x * (1 - x);
+  return v;
 }
+const RAD = Math.PI / 180;
 
 interface Actor {
   pista: Pista;
@@ -134,6 +191,8 @@ interface Actor {
   visible: boolean;
   caminaDesde: number;
   caminaHasta: number;
+  /** Giro sobre sí mismo (grados) en la primera coordenada. */
+  giro: Pista;
 }
 
 interface Objeto {
@@ -141,21 +200,36 @@ interface Objeto {
   visible: boolean;
   pista: Pista;
   mano: ActorGuion | null;
+  agarre: 'derecha' | 'ambas';
+  cuelga: boolean;
+  giro: Pista;
   rotoDesde: number | null;
 }
 
 const ALTURA_MANO = 1.2;
 
+const listas = new WeakMap<Guion, PasoGuion[]>();
 /** Pasos ordenados por `desde`, estable (a igual tick, el que está más abajo en la lista gana). */
 function ordenados(guion: Guion): PasoGuion[] {
-  return [...guion.pasos].sort((a, b) => a.desde - b.desde);
+  let lista = listas.get(guion);
+  if (!lista) {
+    lista = [...guion.pasos].sort((a, b) => a.desde - b.desde);
+    listas.set(guion, lista);
+  }
+  return lista;
 }
 
 /**
  * Estado del guion en `tick` (se acota a la duración). Un tick negativo devuelve el estado
  * inicial antes de cualquier paso (sirve para mostrar la escena quieta antes de arrancar).
+ * `lado` es para dónde queda el rival en el mundo: define dónde cae la derecha de `yo` (`lat`).
  */
-export function evaluarGuion(guion: Guion, tick: number, inicio: InicioGuion = {}): EstadoGuion {
+export function evaluarGuion(
+  guion: Guion,
+  tick: number,
+  inicio: InicioGuion = {},
+  lado: 1 | -1 = 1,
+): EstadoGuion {
   const t = Math.min(guion.duracion, tick);
   const ids = ['yo', 'rival', ...(guion.invitados ?? [])];
   const actores = new Map<ActorGuion, Actor>();
@@ -175,11 +249,13 @@ export function evaluarGuion(guion: Guion, tick: number, inicio: InicioGuion = {
       visible: i.visible ?? def.visible,
       caminaDesde: -1,
       caminaHasta: -1,
+      giro: fija([0, 0, 0]),
     });
   }
   const objetos = new Map<string, Objeto>();
   let subtitulo: Subtitulo | null = null;
-  let camara: { spec: CamaraGuion; actor: ActorGuion } | null = null;
+  let camara: PasoGuion | null = null;
+  const impactos: ImpactoActivo[] = [];
   const efectos: EfectoActivo[] = [];
   let golpe: GolpeActivo | null = null;
 
@@ -189,7 +265,7 @@ export function evaluarGuion(guion: Guion, tick: number, inicio: InicioGuion = {
   };
   const resolver = (p: PuntoGuion, s: number): V3 => {
     const b: V3 = p.desde ? posDe(p.desde, s) : [0, 0, 0];
-    return [b[0] + p.x, p.y ?? 0, b[2] + (p.z ?? 0)];
+    return [b[0] + (p.x ?? 0), p.y ?? 0, b[2] + (p.z ?? 0) + (p.lat ?? 0) * lado];
   };
 
   for (const p of ordenados(guion)) {
@@ -207,11 +283,20 @@ export function evaluarGuion(guion: Guion, tick: number, inicio: InicioGuion = {
         const de = enPista(a.pista, s);
         const hacia = resolver(p.mover.a, s);
         hacia[1] = 0;
-        a.pista = { de, a: hacia, t0: s, t1: s + (p.duracion ?? 0) };
+        a.pista = { de, a: hacia, t0: s, t1: s + (p.duracion ?? 0), ritmo: p.ritmo };
         const dx = hacia[0] - de[0];
         if (!p.mirar && p.mover.caminando && Math.abs(dx) > 1e-6) a.mira = Math.sign(dx);
         a.caminaDesde = p.mover.caminando ? s : -1;
         a.caminaHasta = p.mover.caminando ? s + (p.duracion ?? 0) : -1;
+      }
+      if (p.girar !== undefined) {
+        a.giro = {
+          de: enPista(a.giro, s),
+          a: [p.girar, 0, 0],
+          t0: s,
+          t1: s + (p.duracion ?? 0),
+          ritmo: p.ritmo,
+        };
       }
       if (p.mirar) {
         if (p.mirar === 'adelante') a.mira = 1;
@@ -233,14 +318,27 @@ export function evaluarGuion(guion: Guion, tick: number, inicio: InicioGuion = {
         ...(p.linea.voz ? { voz: p.linea.voz } : {}),
       };
     }
-    if (p.camara) camara = { spec: p.camara, actor: p.actor ?? 'yo' };
+    if (p.camara) camara = p;
+    if (p.impacto && t < s + (p.impacto.onda ? DURACION_CON_ONDA : DURACION_IMPACTO)) {
+      const { en, tipo = 'chispas', fuerza = 1, onda = 0 } = p.impacto;
+      impactos.push({ desde: s, pos: resolver(en, s), tipo, fuerza, onda });
+    }
     for (const e of p.efectos ?? []) {
-      const d = p.duracion ?? DURACION_EFECTO[e];
+      const pedida = p.duracion ?? DURACION_EFECTO[e];
+      // El destello es un golpe de luz: por más que el paso dure, no tapa la escena.
+      const d = e === 'flash' ? Math.min(pedida, FLASH_MAX) : pedida;
       if (t < s + d) efectos.push({ tipo: e, progreso: d > 0 ? (t - s) / d : 1 });
     }
-    if (p.golpe && t < s + (p.duracion ?? DURACION_GOLPE)) {
-      const { peso, hueso } = p.golpe;
-      golpe = { actor: quien, a: p.golpe.a ?? 'rival', peso, hueso, hace: t - s };
+    if (p.golpe && t < s + (p.golpe.rayos ?? p.duracion ?? DURACION_GOLPE)) {
+      const { peso, hueso, rayos } = p.golpe;
+      golpe = {
+        actor: quien,
+        a: p.golpe.a ?? 'rival',
+        peso,
+        hueso,
+        hace: t - s,
+        ...(rayos ? { rayos } : {}),
+      };
     }
     if (p.utileria) aplicarUtileria(p, quien, s, objetos, resolver, posDe);
   }
@@ -259,6 +357,7 @@ export function evaluarGuion(guion: Guion, tick: number, inicio: InicioGuion = {
       poseTicks: caminando ? t - a.caminaDesde : t - a.poseDesde,
       caminando,
       visible: a.visible,
+      giro: enPista(a.giro, t)[0] * RAD,
     };
   }
 
@@ -274,6 +373,9 @@ export function evaluarGuion(guion: Guion, tick: number, inicio: InicioGuion = {
       y,
       z,
       mano: o.mano,
+      agarre: o.agarre,
+      cuelga: o.cuelga,
+      giro: enPista(o.giro, t)[0] * RAD,
       roto: o.rotoDesde !== null,
       rotoTicks: o.rotoDesde !== null ? t - o.rotoDesde : 0,
     });
@@ -285,9 +387,18 @@ export function evaluarGuion(guion: Guion, tick: number, inicio: InicioGuion = {
     actores: estados,
     subtitulo,
     utileria,
-    camara: resolverCamara(camara?.spec ?? { encuadre: 'general' }, camara?.actor, estados),
+    camara: resolverCamara(camara?.camara ?? { encuadre: 'general' }, camara?.actor, estados, {
+      avance: camara?.duracion
+        ? conRitmo((t - camara.desde) / camara.duracion, camara.ritmo)
+        : camara
+          ? 1
+          : 0,
+      lado,
+      utileria,
+    }),
     efectos,
     golpe,
+    impactos,
   };
 }
 
@@ -301,6 +412,13 @@ function aplicarUtileria(
 ): void {
   const u = p.utileria!;
   const previo = objetos.get(u.id);
+  const giroHasta = (o: Objeto): Pista => ({
+    de: enPista(o.giro, s),
+    a: [u.giro!, 0, 0],
+    t0: s,
+    t1: s + (p.duracion ?? 0),
+    ritmo: p.ritmo,
+  });
   const dondeEsta = (o: Objeto): V3 => {
     if (!o.mano) return enPista(o.pista, s);
     const m = posDe(o.mano, s);
@@ -314,6 +432,9 @@ function aplicarUtileria(
         visible: true,
         pista: fija(u.en ? resolver(u.en, s) : [0, 0, 0]),
         mano: enMano ? (u.de ?? quien) : null,
+        agarre: u.agarre ?? 'derecha',
+        cuelga: u.cuelga ?? false,
+        giro: fija([u.giro ?? 0, 0, 0]),
         rotoDesde: null,
       });
       return;
@@ -321,19 +442,29 @@ function aplicarUtileria(
     case 'mover':
       if (!previo || !u.en) return;
       previo.pista = {
-        de: dondeEsta(previo),
+        de: u.salida ? resolver(u.salida, s) : dondeEsta(previo),
         a: resolver(u.en, s),
         t0: s,
         t1: s + (p.duracion ?? 0),
+        ritmo: p.ritmo,
+        arco: u.arco,
       };
       previo.mano = null;
+      if (u.giro !== undefined) previo.giro = giroHasta(previo);
       return;
     case 'mano':
-      if (previo) previo.mano = u.de ?? quien;
+      if (!previo) return;
+      previo.mano = u.de ?? quien;
+      previo.agarre = u.agarre ?? previo.agarre;
+      previo.cuelga = u.cuelga ?? previo.cuelga;
+      return;
+    case 'ajustar':
+      if (!previo) return;
+      if (u.giro !== undefined) previo.giro = giroHasta(previo);
       return;
     case 'romper':
       if (!previo) return;
-      previo.pista = fija(dondeEsta(previo));
+      previo.pista = fija(u.en ? resolver(u.en, s) : dondeEsta(previo));
       previo.mano = null;
       previo.rotoDesde = s;
       return;
@@ -343,13 +474,26 @@ function aplicarUtileria(
   }
 }
 
+/** Lo que la cámara necesita saber además de los actores. */
+export interface MomentoCamara {
+  /** Avance del viaje o la órbita, de 0 a 1 (ya con el ritmo aplicado). */
+  avance: number;
+  lado: 1 | -1;
+  utileria: readonly EstadoUtileria[];
+}
+
+const entre = (a: number, b: number, k: number) => a + (b - a) * k;
+
 /** Convierte un encuadre del guion a posición y mira locales, siguiendo a los actores. */
 export function resolverCamara(
   spec: CamaraGuion,
   actorPaso: ActorGuion | undefined,
   actores: Record<ActorGuion, EstadoActor>,
+  { avance, lado, utileria }: MomentoCamara = { avance: 1, lado: 1, utileria: [] },
 ): EncuadreLocal {
-  const rapidez = spec.rapidez ?? 2.5;
+  const exacta = spec.corte || spec.hasta || spec.orbita || spec.objeto;
+  const rapidez = spec.rapidez ?? (exacta ? RAPIDEZ_EXACTA : 2.5);
+  const k = avance;
   const de = actores[spec.de ?? actorPaso ?? 'yo'] ?? actores.yo!;
   const x = de.x;
   let pos: V3;
@@ -386,28 +530,66 @@ export function resolverCamara(
       mira = [m, 1, 0];
     }
   }
+  const objeto = spec.objeto ? utileria.find((u) => u.id === spec.objeto) : undefined;
+  if (objeto) mira = [objeto.x, objeto.y, objeto.z];
   if (spec.pos || spec.mira) {
-    const base: V3 = spec.de ? [de.x, 0, de.z] : [0, 0, 0];
-    const suma = (v: readonly [number, number, number]): V3 => [
-      base[0] + v[0],
-      base[1] + v[1],
-      base[2] + v[2],
+    const base: V3 = objeto
+      ? [objeto.x, objeto.y, objeto.z]
+      : spec.de
+        ? [de.x, 0, de.z]
+        : [0, 0, 0];
+    const otro = spec.miraDe ? actores[spec.miraDe] : undefined;
+    const baseMira: V3 = otro ? [otro.x, 0, otro.z] : base;
+    const suma = (b: V3, v: readonly [number, number, number]): V3 => [
+      b[0] + v[0],
+      b[1] + v[1],
+      b[2] + v[2] * (spec.lateral ? lado : 1),
     ];
-    if (spec.pos) pos = suma(spec.pos);
-    if (spec.mira) mira = suma(spec.mira);
+    const viaje = (
+      b: V3,
+      v: readonly [number, number, number],
+      fin: readonly [number, number, number] | undefined,
+    ): V3 => suma(b, fin ? ([0, 1, 2].map((i) => entre(v[i]!, fin[i]!, k)) as unknown as V3) : v);
+    if (spec.pos) pos = viaje(base, spec.pos, spec.hasta?.pos);
+    if (spec.mira) mira = viaje(baseMira, spec.mira, spec.hasta?.mira);
   }
-  return { pos, mira, rapidez };
+  if (spec.orbita) {
+    const o = spec.orbita;
+    const otro = actores[spec.con ?? 'rival'] ?? de;
+    const cx = (de.x + otro.x) / 2;
+    const cz = (de.z + otro.z) / 2;
+    const ang = entre(o.desde, o.hasta, k) * RAD;
+    const radio = entre(o.radio, o.radioHasta ?? o.radio, k);
+    pos = [
+      cx + Math.sin(ang) * radio,
+      entre(o.altura, o.alturaHasta ?? o.altura, k),
+      cz + Math.cos(ang) * radio,
+    ];
+    mira = [cx, o.mira ?? 1.3, cz];
+  }
+  const fov = spec.fov && entre(spec.fov, spec.hasta?.fov ?? spec.fov, k);
+  return {
+    pos,
+    mira,
+    rapidez,
+    ...(fov ? { fov } : {}),
+    ...(spec.inclina ? { inclina: spec.inclina * RAD } : {}),
+  };
 }
+
+/** Tramos con cámara lenta de cada guion, para no recorrer todos los pasos en cada tick. */
+const lentos = new WeakMap<Guion, readonly (readonly [number, number])[]>();
 
 /** Ritmo al que avanza el guion en ese tick: 1 normal, `RITMO_LENTO` con cámara lenta. */
 export function ritmoDeGuion(guion: Guion, tick: number): number {
-  const lento = guion.pasos.some(
-    (p) =>
-      p.efectos?.includes('camara_lenta') &&
-      tick >= p.desde &&
-      tick < p.desde + (p.duracion ?? DURACION_EFECTO.camara_lenta),
-  );
-  return lento ? RITMO_LENTO : 1;
+  let tramos = lentos.get(guion);
+  if (!tramos) {
+    tramos = guion.pasos
+      .filter((p) => p.efectos?.includes('camara_lenta'))
+      .map((p) => [p.desde, p.desde + (p.duracion ?? DURACION_EFECTO.camara_lenta)] as const);
+    lentos.set(guion, tramos);
+  }
+  return tramos.some(([a, b]) => tick >= a && tick < b) ? RITMO_LENTO : 1;
 }
 
 /** Pasos que arrancan en el intervalo (a, b]: para disparar sonidos y voces una sola vez. */

@@ -3,20 +3,22 @@
  * luchadores del fondo y los tubos del techo. El rojo de las pantallas y el neón son halos pintados
  * (`Oficina.tsx`), que no cuestan nada.
  */
-import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
-import { Object3D } from 'three';
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { HemisphereLight, Object3D } from 'three';
 import type { MeshBasicMaterial, SpotLight } from 'three';
 import type { FichaEscenario } from '../stages/fichaEscenario';
+import { leerSismo } from './sismo';
 
 const TUBOS = [-4, 0, 4] as const;
 const BRILLO_TUBO = 1.12;
+const AMBIENTE = 'ambiente';
 
 export function Luces({ ficha, alarma }: { ficha: FichaEscenario; alarma: boolean }) {
   const { ambiental, direccional, posicion } = ficha.luz;
   return (
     <>
-      <hemisphereLight args={['#b9c4e2', '#6b5546', ambiental * 1.75]} />
+      <hemisphereLight name={AMBIENTE} args={['#b9c4e2', '#6b5546', ambiental * 1.75]} />
       <directionalLight
         position={[posicion.x, posicion.y, posicion.z]}
         color="#ffe2bd"
@@ -42,6 +44,26 @@ export function Luces({ ficha, alarma }: { ficha: FichaEscenario; alarma: boolea
   );
 }
 
+/**
+ * Mientras está montado sube la luz que viene de abajo: en las tomas desde el piso la cara y el
+ * cielo raso quedaban en negro. No agrega luces, así no hay que recompilar los materiales.
+ */
+export function LuzDeCine() {
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    const luz = get().scene.getObjectByName(AMBIENTE);
+    if (!(luz instanceof HemisphereLight)) return;
+    const antes = { color: luz.groundColor.clone(), fuerza: luz.intensity };
+    luz.groundColor.set('#a8927f');
+    luz.intensity = antes.fuerza * 1.25;
+    return () => {
+      luz.groundColor.copy(antes.color);
+      luz.intensity = antes.fuerza;
+    };
+  }, [get]);
+  return null;
+}
+
 /** Panel del techo con su luz. El que falla parpadea apenas, sin destellos fuertes. */
 function Tubo({ x, falla }: { x: number; falla: boolean }) {
   const luz = useRef<SpotLight>(null);
@@ -53,7 +75,9 @@ function Tubo({ x, falla }: { x: number; falla: boolean }) {
   }, [x]);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    const k = falla ? 0.72 + 0.16 * Math.sin(t * 5.3) * Math.sin(t * 1.7) : 1;
+    // Con un golpe pesado bajan de tensión, sin parpadeo rápido.
+    const baja = Math.min(1, leerSismo().fuerza) * (0.36 + 0.12 * Math.sin(t * 15 + x));
+    const k = (falla ? 0.72 + 0.16 * Math.sin(t * 5.3) * Math.sin(t * 1.7) : 1) * (1 - baja);
     if (luz.current) luz.current.intensity = 24 * k;
     panel.current?.color.setRGB(BRILLO_TUBO * k, BRILLO_TUBO * k, BRILLO_TUBO * 0.94 * k);
   });

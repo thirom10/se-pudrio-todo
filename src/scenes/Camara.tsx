@@ -1,8 +1,9 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { leerImpacto } from '../ui/impacto';
 import { useGameStore } from '../ui/store';
+import { FOV_PELEA } from './encuadres';
 import type { Encuadre } from './encuadres';
 
 /** Mueve la cámara hacia el encuadre pedido, con temblor en los golpes. */
@@ -51,6 +52,14 @@ export function Camara({ encuadre }: { encuadre: (t: number) => Encuadre }) {
       temblor.current *= Math.exp(-dt * 9);
     }
     camera.lookAt(mira.current);
+    if (e.inclina) camera.rotateZ(e.inclina);
+    if (camera instanceof PerspectiveCamera) {
+      const fov = camera.fov + ((e.fov ?? FOV_PELEA) - camera.fov) * k;
+      if (Math.abs(fov - camera.fov) > 0.01) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+    }
   });
   return null;
 }

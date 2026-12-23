@@ -84,6 +84,15 @@ function AnuncioXray() {
   return null;
 }
 
+/** Si el X-ray terminó fundido a negro, la pelea vuelve aclarándose. */
+function VueltaDelXray({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
+  const eventos = useGameStore((s) => s.eventos);
+  const fin = [...eventos].reverse().find((e) => e.ev.type === 'xray_end');
+  const guion = (fin?.ev.player === 1 ? p1 : p2).xray.guion;
+  if (!fin || !guion?.pasos.some((p) => p.efectos?.includes('fundido'))) return null;
+  return <div key={fin.id} className="fundido vuelve" />;
+}
+
 export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const partida = useGameStore((s) => s.partida);
   const practica = useGameStore((s) => s.flujo.modo === 'practica');
@@ -94,6 +103,7 @@ export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const guion = atacante?.xray.guion;
   const efectos = cin && guion ? evaluarGuion(guion, tickGuionXray(cin)).efectos : [];
   const flash = efectos.find((e) => e.tipo === 'flash');
+  const fundido = efectos.find((e) => e.tipo === 'fundido');
   return (
     <div className="hud">
       <div className="barra-superior">
@@ -115,6 +125,7 @@ export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
       )}
       <Destello p1={p1} p2={p2} />
       <AnuncioXray />
+      <VueltaDelXray p1={p1} p2={p2} />
       {cin && atacante && guion && (
         <div className="xray-cine">
           <div className="cine cine-arriba" />
@@ -125,7 +136,8 @@ export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
               <div className="rayos-nombre">{atacante.xray.nombre}</div>
             </div>
           )}
-          {flash && <div className="flash" style={{ opacity: 1 - flash.progreso }} />}
+          {flash && <div className="flash" style={{ opacity: 0.8 * (1 - flash.progreso) }} />}
+          {fundido && <div className="fundido" style={{ opacity: fundido.progreso }} />}
         </div>
       )}
       {cin && atacante && !guion && (

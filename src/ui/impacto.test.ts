@@ -122,3 +122,37 @@ describe('toques cortos de tecla (issue #36)', () => {
     expect(t.input().punchLight).toBe(true);
   });
 });
+
+describe('K.O. con X-ray', () => {
+  const xray = { ...NEUTRAL_INPUT, punchHeavy: true, kickHeavy: true };
+  const hastaElFin = (vida: number): Partida => {
+    const def = {
+      p1: fichaAFighter(obtenerPersonaje('juan')!),
+      p2: fichaAFighter(obtenerPersonaje('thiago')!),
+    };
+    const m = createMatch(def, { startDistance: 1, initialMeter: 1 }) as MatchState & {
+      internals: { f2: { health: number } };
+    };
+    const debil = { ...m, internals: { ...m.internals, f2: { ...m.internals.f2, health: vida } } };
+    let p: Partida = { ...crearPartida(debil), espera: 0 };
+    p = tickPartida(p, xray, NEUTRAL_INPUT);
+    expect(p.match.cinematic).not.toBeNull();
+    while (p.match.cinematic) p = tickPartida(p, NEUTRAL_INPUT, NEUTRAL_INPUT);
+    return p;
+  };
+
+  it('marca que ya quedó en el piso (no sale volando) y se borra al round siguiente', () => {
+    let p = hastaElFin(10);
+    expect(p.match.p2.health).toBe(0);
+    expect(p.koDeXray).toBe(true);
+    const round = p.match.round;
+    for (let i = 0; i < 600 && p.match.round === round; i++)
+      p = tickPartida(p, NEUTRAL_INPUT, NEUTRAL_INPUT);
+    expect(p.match.round).toBe(round + 1);
+    expect(p.koDeXray).toBeUndefined();
+  });
+
+  it('si no lo noquea no marca nada', () => {
+    expect(hastaElFin(100).koDeXray).toBeUndefined();
+  });
+});

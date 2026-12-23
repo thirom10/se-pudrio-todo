@@ -10,6 +10,10 @@ export interface Encuadre {
   k: number;
   /** Temblor pedido por el encuadre (efecto `temblor` de los guiones), 0 a 1. */
   temblor?: number;
+  /** Campo visual en grados; default `FOV_PELEA`. */
+  fov?: number;
+  /** Inclinación en radianes. */
+  inclina?: number;
 }
 
 /** Campo visual vertical de la cámara de pelea (grados), el del `Canvas` de `Arena`. */
@@ -21,7 +25,7 @@ const MARGEN = 0.25;
 const acotar = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Cámara de costado de la pelea, siguiendo el punto medio y alejándose si se separan. */
-export function encuadrePelea(m: MatchState): Encuadre {
+export function encuadrePelea(m: MatchState, koDeXray = false): Encuadre {
   const cin = m.cinematic;
   if (cin) {
     // X-ray: zoom sobre el que lo recibe.
@@ -42,8 +46,8 @@ export function encuadrePelea(m: MatchState): Encuadre {
   // K.O.: se acerca y baja para mirar al que quedó en el piso.
   if (m.phase !== 'fighting' && (m.p1.health <= 0 || m.p2.health <= 0)) {
     // Los dos en cuadro contando el vuelo del que cayó y que queda acostado.
-    const x1 = m.p1.x + vueloKO(m, 1, 9).dx;
-    const x2 = m.p2.x + vueloKO(m, 2, 9).dx;
+    const x1 = m.p1.x + (koDeXray ? 0 : vueloKO(m, 1, 9).dx);
+    const x2 = m.p2.x + (koDeXray ? 0 : vueloKO(m, 2, 9).dx);
     const x = acotar((x1 + x2) / 2, -3.2, 3.2);
     const lejos = Math.max(3.6, (Math.abs(x1 - x2) + 3.4) * 0.95);
     return { pos: [x, 1.15, lejos], mira: [x, 0.95, 0], k: 2.6 };

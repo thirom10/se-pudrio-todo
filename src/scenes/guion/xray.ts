@@ -34,17 +34,20 @@ export function tickGuionXray(cin: Cinematic): number {
   return cin.tick;
 }
 
+const visuales = new WeakMap<Guion, number[]>();
+
 /** Tiempo "visual" acumulado hasta `tick`: avanza a `ritmoDeGuion` (0,4 en cámara lenta). */
 export function tickVisual(guion: Guion, tick: number): number {
-  let v = 0;
-  const entero = Math.floor(tick);
-  for (let t = 0; t < entero; t++) v += ritmoDeGuion(guion, t);
-  return v + (tick - entero) * ritmoDeGuion(guion, entero);
+  let suma = visuales.get(guion);
+  if (!suma) visuales.set(guion, (suma = [0]));
+  const entero = Math.max(0, Math.floor(tick));
+  for (let t = suma.length; t <= entero; t++) suma.push(suma[t - 1]! + ritmoDeGuion(guion, t - 1));
+  return suma[entero]! + Math.max(0, tick - entero) * ritmoDeGuion(guion, entero);
 }
 
 /** Hueso en rojo si `actor` está en rayos X por un golpe reciente; `null` si no. */
 export function rayosDe(estado: EstadoGuion, actor: ActorGuion): HuesoGuion | null {
   const g = estado.golpe;
-  if (!g || g.a !== actor || g.hace < 0 || g.hace >= RAYOS_TICKS) return null;
+  if (!g || g.a !== actor || g.hace < 0 || g.hace >= (g.rayos ?? RAYOS_TICKS)) return null;
   return g.hueso;
 }

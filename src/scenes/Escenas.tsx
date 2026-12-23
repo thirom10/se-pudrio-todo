@@ -3,7 +3,9 @@
  * `EscenaVictoria.tsx`).
  */
 import { useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import type { Group } from 'three';
 import type { Ficha } from '../characters/ficha';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import type { FighterSnapshot } from '../engine/types';
@@ -15,16 +17,20 @@ import { Chispas } from './Chispas';
 import { sonarEfecto } from '../audio/blips';
 import { pasosEntre } from './guion/evaluar';
 import type { InicioGuion } from './guion/evaluar';
+import { Precarga } from './guion/Precarga';
 import { ReproductorGuion } from './guion/ReproductorGuion';
 import type { OrigenGuion } from './guion/ReproductorGuion';
 import { tickGuionXray } from './guion/xray';
+import { Frente } from './Frente';
 import { encuadrePelea } from './encuadres';
 import type { Encuadre } from './encuadres';
 import { Luchador } from './Luchador';
 import { Objetos } from './ObjetosTirables';
 import type { Lectura } from './LuchadorBloques';
+import { LuzDeCine } from './Luces';
 import { Oficina } from './Oficina';
 import { poseDe, poseEscena } from './poses';
+import { Sacudido } from './Sacudido';
 import type { PoseEscena } from './poses';
 
 const quieto = (x: number, facing: number, pose: PoseEscena, t: number, z = 0): Lectura => ({
@@ -205,7 +211,9 @@ export function EscenaPelea({
       if (!fuera) caida.current[jugador - 1] = null;
       else if (pausa === 0) caida.current[jugador - 1] ??= t;
       const inicioCaida = caida.current[jugador - 1];
-      const vuelo = inicioCaida != null ? vueloKO(m, jugador, t - inicioCaida) : null;
+      // Si lo dejó K.O. un X-ray ya está tirado en el piso: no sale volando.
+      const vuelo =
+        inicioCaida != null && !partida.koDeXray ? vueloKO(m, jugador, t - inicioCaida) : null;
       // Mientras dura la pausa, el que recibe tiembla (menos si bloqueó).
       const temblor = recibe
         ? Math.sin(t * 110) * (partida.impacto?.bloqueado ? 0.012 : 0.035) * (0.4 + pausa / 12)
@@ -215,9 +223,12 @@ export function EscenaPelea({
         y: s.y + (vuelo?.dy ?? 0),
         facing: s.facing,
         pose:
-          ganó && m.phase === 'match_over'
-            ? poseEscena('win', t)
-            : poseDe(s, ficha, t, impacto?.zona),
+          guionXray && cin && cin.attacker !== jugador
+            ? // Oculto mientras lo actúa el guion: ya acostado para cuando vuelva.
+              poseEscena('ko', t)
+            : ganó && m.phase === 'match_over'
+              ? poseEscena('win', t)
+              : poseDe(s, ficha, t, impacto?.zona),
         destello: recibe && !partida.impacto?.bloqueado ? Math.min(1, pausa / 5) : 0,
         estela: extremidad(s, ficha),
         rapidez:
@@ -237,15 +248,23 @@ export function EscenaPelea({
     const m = partida?.match;
     // Con el cartel del round la cámara ya está puesta en su lugar, sin barrido (issue #33).
     if (partida && m && partida.espera > 0) return { ...encuadrePelea(m), k: 40 };
-    return m ? encuadrePelea(m) : { pos: [0, 1.65, 6], mira: [0, 1.2, 0], k: 3 };
+    return m ? encuadrePelea(m, partida?.koDeXray) : { pos: [0, 1.65, 6], mira: [0, 1.2, 0], k: 3 };
   };
   return (
     <>
-      <Oficina ficha={escenario} escritoriosEnPie={false} produccionCaida />
+      <Sacudido>
+        <Oficina ficha={escenario} escritoriosEnPie={false} produccionCaida />
+        <Mostrar si={!!guionXray} calentar>
+          <Frente />
+        </Mostrar>
+      </Sacudido>
       <Luchador ficha={p1} clave="p1" leer={leer(1, p1)} />
       <Luchador ficha={p2} clave="p2" leer={leer(2, p2)} />
-      <Objetos />
+      <Mostrar si={!guionXray}>
+        <Objetos />
+      </Mostrar>
       <Chispas />
+      <Precarga guiones={[p1.xray.guion, p2.xray.guion]} />
       {guionXray && fichaAtacante ? (
         <XrayActuado
           key={atacante}
@@ -260,6 +279,28 @@ export function EscenaPelea({
     </>
   );
 }
+
+/** Muestra u oculta sin desmontar. `calentar` lo dibuja al principio, para que después no trabe. */
+function Mostrar({
+  si,
+  calentar = false,
+  children,
+}: {
+  si: boolean;
+  calentar?: boolean;
+  children: ReactNode;
+}) {
+  const g = useRef<Group>(null);
+  const cuadros = useRef(0);
+  useFrame(() => {
+    if (cuadros.current < 4) cuadros.current++;
+    if (g.current) g.current.visible = si || (calentar && cuadros.current < 4);
+  });
+  return <group ref={g}>{children}</group>;
+}
+
+/** Lo más lejos del medio que se arma la cinemática: que entren los dos y no choque con nada. */
+const CENTRO_XRAY = 2.2;
 
 /**
  * La cinemática de X-ray actuada (issue #30): el guion del atacante, con el reloj del motor
@@ -284,7 +325,10 @@ function XrayActuado({
     const xa = a?.x ?? 0;
     const xb = b?.x ?? 1.2;
     const lado: 1 | -1 = xb === xa ? ((a?.facing ?? 1) >= 0 ? 1 : -1) : xb > xa ? 1 : -1;
-    const o: OrigenGuion = { x: xa, lado };
+    // La escena entra con un corte, así que se puede correr hacia el medio de la oficina.
+    const medio = xa + lado * 0.8;
+    const corrido = Math.max(-CENTRO_XRAY, Math.min(CENTRO_XRAY, medio)) - medio;
+    const o: OrigenGuion = { x: xa + corrido, lado };
     const i: InicioGuion = {
       yo: { pose: 'stand' },
       rival: { x: Math.min(2.5, Math.max(0.8, Math.abs(xb - xa))), pose: 'stand', mira: -1 },
@@ -305,6 +349,15 @@ function XrayActuado({
     visto.current = t;
   });
   return (
-    <ReproductorGuion guion={guion} actores={actores} origen={origen} inicio={inicio} tick={tick} />
+    <>
+      <LuzDeCine />
+      <ReproductorGuion
+        guion={guion}
+        actores={actores}
+        origen={origen}
+        inicio={inicio}
+        tick={tick}
+      />
+    </>
   );
 }

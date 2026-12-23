@@ -60,8 +60,8 @@ El primer joystick conectado es de J1 y el segundo de J2; también sirven contra
 - **Modo práctica**: el muñeco no ataca (desde la pausa lo hacés bloquear parado o agachado), la vida
   se recupera sola y la barra de X-ray arranca llena.
 - **X-ray**: la barra se llena más o menos una vez por round, más rápido cuando te pegan. Con la barra
-  llena, K + I juntos arranca la cinemática de X-ray del personaje (Thiago: lo agarra del cuello, dos
-  piñas y le parte un barril de cerveza; Juan: 24 piñas y una bolsa de papas en la cabeza). No se
+  llena, K + I juntos arranca la cinemática de X-ray del personaje (Thiago: gancho de derecha,
+  gancho de izquierda y un barril de cerveza en la cabeza; Juan: más de 70 piñas que no hacen nada y una bolsa de papas). No se
   bloquea y saca el 30% de la vida, repartido en los golpes, con efecto de rayos X en cada impacto.
   Si el rival salta, lo esquiva («¡ESQUIVÓ!») y se gasta la barra. Si está lejos (más de 2,5 m) o en
   el piso, no sale («¡ACERCATE!») y la barra se conserva.

@@ -9,12 +9,15 @@ import { useFrame } from '@react-three/fiber';
 import {
   CanvasTexture,
   Color,
+  CylinderGeometry,
   IcosahedronGeometry,
   MeshBasicMaterial,
   MeshLambertMaterial,
   RepeatWrapping,
+  SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
+  Vector3,
 } from 'three';
 import type { Group, Mesh } from 'three';
 import type { Ficha, HuesoGuion } from '../characters/ficha';
@@ -34,9 +37,13 @@ export interface Lectura {
   z?: number;
   /** 1 mira a +X, -1 a -X, 0 mira a cámara. */
   facing: number;
+  /** Giro extra sobre sí mismo (radianes). */
+  giro?: number;
   pose: Pose;
   /** Velocidad de interpolación de la pose (más alta en ataques). */
   rapidez?: number;
+  /** Qué tan rápido se cae o se levanta (acostarse y pararse). */
+  caida?: number;
   rayos?: boolean;
   /** En rayos X, el hueso golpeado que se pone rojo. */
   hueso?: HuesoGuion | null;
@@ -54,11 +61,84 @@ interface Props {
   leer: (t: number) => Lectura;
   /** Lo que tiene en la mano derecha (utilería de los guiones). */
   enMano?: ReactNode;
+  /** Lo que sostiene entre las dos manos. */
+  entreManos?: ReactNode;
+  /** Lo que le cuelga, siempre derecho, de la mano derecha (una bolsa). */
+  colgando?: ReactNode;
 }
 
 const RAYOS = new Color('#7fe3ff');
-const HUESO = new MeshBasicMaterial({ color: '#f2f6ff' });
-const HUESO_ROJO = new MeshBasicMaterial({ color: '#ff2a2a' });
+const HUESO = new MeshLambertMaterial({ color: '#eef3ff', emissive: '#6f7a8c' });
+const HUESO_ROJO = new MeshLambertMaterial({ color: '#ff3b30', emissive: '#a5120c' });
+const HUECO = new MeshBasicMaterial({ color: '#0b1a26' });
+
+/** Hueso largo, con las dos puntas más gordas. */
+const huesoLargo = (alto: number) =>
+  unir(`hueso${alto}`, () => [
+    { g: new CylinderGeometry(0.0145, 0.0145, alto * 0.9, 10), pos: [0, 0, 0] },
+    ...[-1, 1].flatMap((lado) =>
+      [-1, 1].map((x) => ({
+        g: new SphereGeometry(0.021, 10, 8),
+        pos: [x * 0.013, (lado * alto) / 2 - lado * 0.012, 0] as const,
+      })),
+    ),
+  ]);
+
+const columna = () =>
+  unir('columna', () =>
+    Array.from({ length: 11 }, (_, i) => ({
+      g: bloque(0.05, 0.034, 0.045, 0.01),
+      pos: [0, 0.03 + i * 0.05, -0.045] as const,
+    })),
+  );
+
+/** Cinco pares de costillas, más anchas en el medio, y el esternón. */
+const cajaToracica = (w: number, d: number) =>
+  unir(`costillas${w}|${d}`, () => [
+    ...[0.74, 0.92, 1, 0.96, 0.82].map((k, i) => ({
+      g: new TorusGeometry(w * 0.36 * k, 0.0125, 8, 30, Math.PI * 1.86)
+        .rotateZ(Math.PI * 0.57)
+        .rotateX(Math.PI / 2)
+        .scale(1, 1, (d * 0.4) / (w * 0.36)),
+      pos: [0, 0.21 + i * 0.058, 0.005] as const,
+      rot: [0.16, 0, 0] as const,
+    })),
+    { g: bloque(0.04, 0.22, 0.022, 0.01), pos: [0, 0.35, d * 0.4] },
+  ]);
+
+const caderaOsea = (w: number) =>
+  unir(`pelvis${w}`, () => [
+    ...[1, -1].map((s) => ({
+      g: bloque(w * 0.32, 0.12, 0.045, 0.022),
+      pos: [s * w * 0.18, 0.02, -0.01] as const,
+      rot: [0, s * 0.35, s * 0.3] as const,
+    })),
+    { g: bloque(0.07, 0.11, 0.06, 0.02), pos: [0, 0, -0.03] },
+  ]);
+
+/** Calavera de bloques: bóveda, pómulos, mandíbula y dientes. */
+const craneoOseo = (hw: number, hh: number, hd: number) =>
+  unir('craneo', () => [
+    { g: bloque(hw * 0.8, hh * 0.52, hd * 0.82, 0.05), pos: [0, hh * 0.68, -0.005] },
+    { g: bloque(hw * 0.66, hh * 0.26, hd * 0.66, 0.025), pos: [0, hh * 0.38, 0.018] },
+    { g: bloque(hw * 0.56, hh * 0.13, hd * 0.6, 0.02), pos: [0, hh * 0.13, 0.024] },
+    ...[1, -1].map((s) => ({
+      g: bloque(0.022, hh * 0.26, 0.05, 0.008),
+      pos: [s * hw * 0.27, hh * 0.24, -0.02] as const,
+    })),
+    ...[-2, -1, 0, 1, 2].map((i) => ({
+      g: bloque(0.017, 0.026, 0.014, 0.004),
+      pos: [i * 0.0205, hh * 0.225, hd * 0.36] as const,
+    })),
+  ]);
+const huecosDelCraneo = (hw: number, hh: number, hd: number) =>
+  unir('huecos', () => [
+    ...[1, -1].map((s) => ({
+      g: bloque(0.056, 0.05, 0.03, 0.014),
+      pos: [s * hw * 0.2, hh * 0.56, hd * 0.4] as const,
+    })),
+    { g: bloque(0.024, 0.036, 0.02, 0.008), pos: [0, hh * 0.4, hd * 0.385] },
+  ]);
 
 /** Trama de tela (relieve), compartida por toda la ropa. */
 let trama: CanvasTexture | null = null;
@@ -169,16 +249,24 @@ function aplicarRayos(materiales: Materiales, rayos: boolean): void {
     mat.transparent = rayos || transparente;
     mat.opacity = rayos ? 0.22 : 1;
     mat.depthWrite = !rayos && !transparente;
+    // Pasar de opaco a translúcido cambia el programa de la placa: sin esto queda como una estatua.
+    mat.needsUpdate = true;
   }
 }
 
-export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
+/** Centro del puño, medido desde el codo. */
+const PUNO = -0.33;
+
+export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, colgando }: Props) {
   const c = cuerpoDe(ficha);
   const materiales = materialesDe(ficha, clave);
   const mats = materiales.lista;
   const hueso = HUESO;
 
   const raiz = useRef<Group>(null);
+  const centro = useRef<Group>(null);
+  const gancho = useRef<Group>(null);
+  const punos = useRef([new Vector3(), new Vector3()] as const);
   const cuerpo = useRef<Group>(null);
   const cadera = useRef<Group>(null);
   const boca = useRef<Mesh>(null);
@@ -186,15 +274,17 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
   const ojos = useRef<(Group | null)[]>([]);
   const sombra = useRef<Mesh>(null);
   const huesos = useRef<Group>(null);
+  const pelvis = useRef<Mesh>(null);
   const j = useRef<Partial<Record<Articulacion, Group | undefined>>>({});
   const rayosAntes = useRef(false);
   const huesoAntes = useRef<HuesoGuion | null>(null);
   const primerFrame = useRef(true);
   const pegando = useRef<Lectura['estela']>(null);
   const brillo = useRef(0);
-  const esqueleto = useRef<Esqueleto>({ rot: {}, hy: 0, inclinacion: 0 });
+  const esqueleto = useRef<Esqueleto>({ rot: {}, hy: 0, inclinacion: 0, ladeo: 0 });
   const craneo = useRef<Mesh>(null);
-  const costillas = useRef<Group>(null);
+  const calavera = useRef<Group>(null);
+  const costillas = useRef<Mesh>(null);
   const limbs = useRef<Group[]>([]);
   /** Hueso largo de un brazo o una pierna (sólo se ve en rayos X). */
   const largo = (y: number, alto: number) => (
@@ -204,9 +294,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
       }}
       visible={false}
     >
-      <mesh material={hueso} position-y={y}>
-        <boxGeometry args={[0.03, alto, 0.03]} />
-      </mesh>
+      <mesh material={hueso} geometry={huesoLargo(alto)} position-y={y} />
     </group>
   );
 
@@ -231,7 +319,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
     raiz.current.position.set(l.x, l.y, l.z ?? 0);
     pegando.current = l.visible === false ? null : l.estela;
     // S2: al cambiar de lado gira rápido (pasando de frente a cámara), sin vuelta larga.
-    const giro = (l.facing * Math.PI) / 2;
+    const giro = (l.facing * Math.PI) / 2 + (l.giro ?? 0);
     const kg = primerFrame.current ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 22);
     raiz.current.rotation.y += (giro - raiz.current.rotation.y) * kg;
     const k = 1 - Math.exp(-Math.min(dt, 0.1) * (l.rapidez ?? 14));
@@ -244,9 +332,10 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
       g.rotation.z += ((r[2] ?? 0) - g.rotation.z) * k;
     }
     cadera.current.position.y += (CADERA_Y + (l.pose.hy ?? 0) - cadera.current.position.y) * k;
-    const kk = 1 - Math.exp(-Math.min(dt, 0.1) * 6);
+    const kk = 1 - Math.exp(-Math.min(dt, 0.1) * Math.max(6, l.caida ?? 0));
     cuerpo.current.rotation.x +=
       ((l.pose.lie ? INCLINACION_ACOSTADO : 0) - cuerpo.current.rotation.x) * kk;
+    cuerpo.current.rotation.z += ((l.pose.ladeo ?? 0) - cuerpo.current.rotation.z) * k;
     // S1: apoya el punto más bajo del cuerpo justo en el piso, con la pose real de este frame.
     const e = esqueleto.current;
     for (const nombre of ARTICULACIONES) {
@@ -255,12 +344,24 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
     }
     e.hy = cadera.current.position.y - CADERA_Y;
     e.inclinacion = cuerpo.current.rotation.x;
+    e.ladeo = cuerpo.current.rotation.z;
     const alto = apoyo(e, c, l.pose.suelto);
     cuerpo.current.position.y = l.pose.suelto
       ? cuerpo.current.position.y + (alto - cuerpo.current.position.y) * k
       : alto;
     cuerpo.current.position.z += ((l.pose.av ?? 0) - cuerpo.current.position.z) * k;
     primerFrame.current = false;
+    if (centro.current || gancho.current) {
+      const [izq, der] = punos.current;
+      const { lE, rE } = j.current;
+      const donde = (g: Group | undefined, v: Vector3) => {
+        g?.updateWorldMatrix(true, false);
+        return raiz.current!.worldToLocal((g ?? raiz.current!).localToWorld(v.set(0, PUNO, 0)));
+      };
+      donde(rE, der);
+      gancho.current?.position.copy(der);
+      if (centro.current) centro.current.position.copy(donde(lE, izq)).lerp(der, 0.5);
+    }
     const fogonazo = l.destello ?? 0;
     if (fogonazo !== brillo.current) {
       brillo.current = fogonazo;
@@ -296,16 +397,15 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
       rayosAntes.current = rayos;
       aplicarRayos(materiales, rayos);
       if (huesos.current) huesos.current.visible = rayos;
-      if (craneo.current) craneo.current.visible = rayos;
+      if (pelvis.current) pelvis.current.visible = rayos;
+      if (calavera.current) calavera.current.visible = rayos;
       for (const g of limbs.current) g.visible = rayos;
     }
     const rojo = rayos ? (l.hueso ?? null) : null;
     if (rojo !== huesoAntes.current) {
       huesoAntes.current = rojo;
       if (craneo.current) craneo.current.material = rojo === 'craneo' ? HUESO_ROJO : hueso;
-      costillas.current?.children.forEach((m) => {
-        (m as Mesh).material = rojo === 'costillas' ? HUESO_ROJO : hueso;
-      });
+      if (costillas.current) costillas.current.material = rojo === 'costillas' ? HUESO_ROJO : hueso;
     }
   });
 
@@ -385,6 +485,10 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
               <mesh material={mats.ribete} position-y={0.528} rotation-x={Math.PI / 2}>
                 <torusGeometry args={[0.072 * c.cuello, 0.016, 8, 22]} />
               </mesh>
+              <group ref={huesos} visible={false}>
+                <mesh material={hueso} geometry={columna()} />
+                <mesh ref={costillas} material={hueso} geometry={cajaToracica(c.w, c.d)} />
+              </group>
               <group name="head" position-y={0.6}>
                 <mesh
                   material={mats.piel}
@@ -441,9 +545,10 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
                 </mesh>
                 {c.barba && <Barba mat={mats.pelo} hw={hw} hd={hd} />}
                 <Pelo c={c.peinado} mat={mats.pelo} hw={hw} hh={hh} hd={hd} />
-                <mesh ref={craneo} material={hueso} position-y={hh / 2} visible={false}>
-                  <boxGeometry args={[hw * 0.7, hh * 0.75, hd * 0.7]} />
-                </mesh>
+                <group ref={calavera} visible={false}>
+                  <mesh ref={craneo} material={hueso} geometry={craneoOseo(hw, hh, hd)} />
+                  <mesh material={HUECO} geometry={huecosDelCraneo(hw, hh, hd)} />
+                </group>
               </group>
               {lados.map((s) => (
                 <group
@@ -473,7 +578,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
                       <cylinderGeometry args={[c.brazo * 0.92, c.brazo * 0.92, 0.04, 16]} />
                     </mesh>
                     <Puno r={c.brazo * 1.05} mat={mats.piel} lado={s} />
-                    {s < 0 && enMano && <group position-y={-0.33}>{enMano}</group>}
+                    {s < 0 && enMano && <group position-y={PUNO}>{enMano}</group>}
                   </group>
                 </group>
               ))}
@@ -519,23 +624,11 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano }: Props) {
                 </group>
               </group>
             ))}
-            <group ref={huesos} visible={false}>
-              <mesh material={hueso} position-y={0.35}>
-                <boxGeometry args={[0.035, 0.55, 0.035]} />
-              </mesh>
-              <group ref={costillas}>
-                {[0, 1, 2, 3].map((i) => (
-                  <mesh key={i} material={hueso} position-y={0.32 + i * 0.06}>
-                    <boxGeometry args={[c.w * 0.72, 0.02, c.d * 0.66]} />
-                  </mesh>
-                ))}
-              </group>
-              <mesh material={hueso}>
-                <boxGeometry args={[c.w * 0.7, 0.08, c.d * 0.5]} />
-              </mesh>
-            </group>
+            <mesh ref={pelvis} material={hueso} geometry={caderaOsea(c.w)} visible={false} />
           </group>
         </group>
+        {entreManos && <group ref={centro}>{entreManos}</group>}
+        {colgando && <group ref={gancho}>{colgando}</group>}
       </group>
     </>
   );

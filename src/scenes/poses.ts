@@ -29,6 +29,8 @@ export interface Pose extends Partial<Record<Articulacion, Rot>> {
   hy?: number;
   /** Cuánto se tira el cuerpo hacia adelante (m); solo visual, no mueve la caja. */
   av?: number;
+  /** Cuerpo entero volcado de costado (radianes, + hacia su derecha): a punto de caerse. */
+  ladeo?: number;
   /** Acostado en el piso. */
   lie?: boolean;
   /** Boca abierta. */
@@ -66,7 +68,39 @@ export type PoseEscena =
   | 'pina_izq'
   | 'aturdido'
   | 'sacudido'
-  | 'sacar';
+  | 'sacar'
+  // X-ray cinematográficos
+  | 'pina_der_baja'
+  | 'pina_izq_baja'
+  | 'doblado'
+  | 'gancho_der_carga'
+  | 'gancho_der'
+  | 'gancho_izq_carga'
+  | 'gancho_izq'
+  | 'volteado_der'
+  | 'volteado_izq'
+  | 'tambaleo'
+  | 'casi_cae'
+  | 'reponerse'
+  | 'cayendo'
+  | 'ko_seco'
+  | 'ko_sacudido'
+  | 'mareado'
+  | 'cargar_barril'
+  | 'alzar_barril'
+  | 'lanzar_barril_carga'
+  | 'lanzar_barril'
+  | 'bolsa_atras'
+  | 'bolsa_arriba'
+  | 'bolsa_carga'
+  | 'bolsa_golpe'
+  | 'jadear'
+  | 'festejo_corto'
+  | 'martillo_carga'
+  | 'martillo'
+  | 'acribillado'
+  | 'como_si_nada'
+  | 'agotado';
 
 const POSES_ESCENA: readonly string[] = [
   'stand',
@@ -94,23 +128,87 @@ const POSES_ESCENA: readonly string[] = [
   'aturdido',
   'sacudido',
   'sacar',
+  'pina_der_baja',
+  'pina_izq_baja',
+  'doblado',
+  'gancho_der_carga',
+  'gancho_der',
+  'gancho_izq_carga',
+  'gancho_izq',
+  'volteado_der',
+  'volteado_izq',
+  'tambaleo',
+  'casi_cae',
+  'reponerse',
+  'cayendo',
+  'ko_seco',
+  'ko_sacudido',
+  'mareado',
+  'cargar_barril',
+  'alzar_barril',
+  'lanzar_barril_carga',
+  'lanzar_barril',
+  'bolsa_atras',
+  'bolsa_arriba',
+  'bolsa_carga',
+  'bolsa_golpe',
+  'jadear',
+  'festejo_corto',
+  'martillo_carga',
+  'martillo',
+  'acribillado',
+  'como_si_nada',
+  'agotado',
 ];
 
-/** Poses rápidas (piñas, golpes) que tienen que llegar en pocos ticks. */
-const RAPIDAS: readonly string[] = [
-  'agarrar_carga',
-  'agarrar_pina',
-  'aplastar',
-  'pina_der',
-  'pina_izq',
-  'sacudido',
-  'aturdido',
-];
+/** Rapidez con la que se llega a cada pose de guion; las que no están, 10. */
+const RAPIDEZ: Readonly<Record<string, number>> = {
+  agarrar_carga: 42,
+  agarrar_pina: 42,
+  aplastar: 42,
+  pina_der: 62,
+  pina_izq: 62,
+  pina_der_baja: 62,
+  pina_izq_baja: 62,
+  sacudido: 42,
+  aturdido: 42,
+  doblado: 42,
+  gancho_der: 34,
+  gancho_izq: 34,
+  volteado_der: 30,
+  volteado_izq: 30,
+  tambaleo: 7,
+  casi_cae: 7,
+  reponerse: 5,
+  cayendo: 12,
+  ko: 7,
+  ko_seco: 12,
+  ko_sacudido: 26,
+  mareado: 6,
+  gancho_der_carga: 8,
+  gancho_izq_carga: 9,
+  alzar_barril: 6,
+  tomar_barril: 6,
+  lanzar_barril_carga: 7,
+  lanzar_barril: 26,
+  bolsa_arriba: 8,
+  bolsa_carga: 9,
+  bolsa_golpe: 26,
+  martillo_carga: 7,
+  martillo: 13,
+  acribillado: 45,
+  como_si_nada: 9,
+  agotado: 8,
+};
 
 /** Rapidez de interpolación de una pose de guion. */
 export function rapidezDeGuion(nombre: string): number {
-  if (nombre === 'ko') return 7;
-  return RAPIDAS.includes(nombre) ? 42 : 10;
+  return RAPIDEZ[nombre] ?? 10;
+}
+
+/** Qué tan rápido se acuesta (o se para) en esa pose. */
+export function caidaDeGuion(nombre: string): number {
+  return nombre === 'ko_seco' ? 11 : nombre === 'ko_sacudido' ? 20 : 6;
 }
 
 /** Pose intermedia entre `a` (k = 0) y `b` (k = 1). */
@@ -119,6 +217,7 @@ export function mezclar(a: Pose, b: Pose, k: number): Pose {
   if (k >= 1) return b;
   const n = (x = 0, y = 0) => x + (y - x) * k;
   const out: Pose = { ...(k < 0.5 ? a : b), hy: n(a.hy, b.hy), av: n(a.av, b.av) };
+  if (a.ladeo || b.ladeo) out.ladeo = n(a.ladeo, b.ladeo);
   for (const j of ARTICULACIONES) {
     const p = a[j];
     const q = b[j];
@@ -600,6 +699,102 @@ const GESTOS: Partial<Record<PoseEscena, Gesto>> = {
   pina_izq: 'furia',
   aturdido: 'dolor',
   sacudido: 'dolor',
+  pina_der_baja: 'furia',
+  pina_izq_baja: 'furia',
+  doblado: 'dolor',
+  gancho_der_carga: 'furia',
+  gancho_der: 'furia',
+  gancho_izq_carga: 'furia',
+  gancho_izq: 'furia',
+  volteado_der: 'dolor',
+  volteado_izq: 'dolor',
+  tambaleo: 'dolor',
+  casi_cae: 'dolor',
+  reponerse: 'dolor',
+  cayendo: 'dolor',
+  ko_seco: 'dolor',
+  ko_sacudido: 'dolor',
+  mareado: 'dolor',
+  tomar_barril: 'feliz',
+  lanzar_barril_carga: 'furia',
+  lanzar_barril: 'furia',
+  bolsa_arriba: 'feliz',
+  bolsa_carga: 'furia',
+  bolsa_golpe: 'furia',
+  festejo_corto: 'feliz',
+  martillo_carga: 'furia',
+  martillo: 'furia',
+  agotado: 'dolor',
+};
+
+/** Bien parado, con las piernas abiertas. */
+const PLANTADO: Pose = {
+  lH: [-0.22, 0, 0.16],
+  lK: [0.24],
+  rH: [0.06, 0, -0.16],
+  rK: [0.22],
+};
+
+/** La misma pose del otro lado: cambia izquierda por derecha. */
+function espejar(p: Pose): Pose {
+  const dar = (r: Rot | undefined): Rot => (r ? [r[0], -(r[1] ?? 0), -(r[2] ?? 0)] : [0]);
+  return {
+    ...p,
+    lS: dar(p.rS),
+    rS: dar(p.lS),
+    lE: dar(p.rE),
+    rE: dar(p.lE),
+    lH: dar(p.rH),
+    rH: dar(p.lH),
+    lK: dar(p.rK),
+    rK: dar(p.lK),
+    torso: dar(p.torso),
+    head: dar(p.head),
+    ladeo: -(p.ladeo ?? 0),
+  };
+}
+
+const GANCHO_IZQ_CARGA: Pose = {
+  lS: [0.3, 0, 0.95],
+  lE: [-1.75],
+  rS: [-1.15, 0, -0.35],
+  rE: [-2.1],
+  torso: [0.16, 0.85, 0.12],
+  head: [0, -0.6],
+  lH: [0.25, 0, 0.14],
+  lK: [0.75],
+  rH: [-0.45, 0, -0.12],
+  rK: [0.55],
+  av: -0.08,
+};
+const GANCHO_IZQ: Pose = {
+  lS: [-0.12, 0, 1.5],
+  lE: [-1.2],
+  rS: [-0.75, 0, -0.45],
+  rE: [-2.2],
+  torso: [0.2, -1.15, -0.12],
+  head: [0, 0.7],
+  lH: [0.55, 0, 0.12],
+  lK: [0.5],
+  rH: [-0.65, 0, -0.1],
+  rK: [0.55],
+  av: 0.12,
+  open: true,
+};
+/** Cabeza y torso girados de un sopapo, el cuerpo volcado para la derecha. */
+const VOLTEADO: Pose = {
+  lS: [-0.9, 0, 1.35],
+  lE: [-0.4],
+  rS: [-0.3, 0, -0.9],
+  rE: [-0.5],
+  torso: [-0.1, -0.7, 0.38],
+  head: [-0.15, -0.85, 0.4],
+  lH: [-0.1, 0, 0.42],
+  lK: [0.25],
+  rH: [-0.2, 0, -0.2],
+  rK: [0.6],
+  ladeo: 0.28,
+  open: true,
 };
 
 /** Poses de cinemática (intro y finales), con la expresión que les toca. */
@@ -757,14 +952,15 @@ function articularEscena(p: PoseEscena, t: number): Pose {
         hy: br,
       };
     case 'tomar_barril':
+      // Bien echado para atrás, con el barril volcado sobre la boca.
       return {
-        ...DOWN,
-        lS: [-2.75, 0, 0.35],
-        lE: [-0.5],
-        rS: [-2.75, 0, -0.35],
-        rE: [-0.5],
-        head: [-0.55 + Math.sin(t * 9) * 0.05],
-        torso: [-0.25],
+        ...PLANTADO,
+        lS: [-2.4, 0, 0.16],
+        lE: [-0.14],
+        rS: [-2.4, 0, -0.16],
+        rE: [-0.14],
+        head: [-0.6 + Math.sin(t * 11) * 0.035],
+        torso: [-0.14 + Math.sin(t * 5.5) * 0.015],
         open: true,
       };
     case 'sostener_camina':
@@ -819,8 +1015,361 @@ function articularEscena(p: PoseEscena, t: number): Pose {
     }
     case 'sacar':
       return { ...DOWN, rS: [-1.3, 0, -0.2], rE: [-0.8], torso: [-0.05], hy: br };
+    case 'pina_der_baja':
+    case 'pina_izq_baja': {
+      // Al cuerpo: agachado, el puño entra a la altura de las costillas.
+      const r = p === 'pina_der_baja';
+      const pega: Rot = [-0.8, 0, r ? 0.06 : -0.06];
+      return {
+        ...STANCE,
+        lH: [-0.85, 0, 0.06],
+        lK: [0.95],
+        rH: [0.25, 0, -0.06],
+        rK: [0.95],
+        torso: [0.42, r ? 0.55 : -0.55],
+        head: [-0.3, r ? -0.3 : 0.3],
+        rS: r ? pega : [-1.0, 0, -0.35],
+        rE: r ? [-0.9] : [-2.1],
+        lS: r ? [-1.0, 0, 0.35] : pega,
+        lE: r ? [-2.1] : [-0.9],
+      };
+    }
+    case 'doblado':
+      return {
+        lS: [-0.75, 0, 0.15],
+        lE: [-1.6],
+        rS: [-0.75, 0, -0.15],
+        rE: [-1.6],
+        torso: [0.62],
+        head: [-0.1],
+        lH: [-0.5, 0, 0.08],
+        lK: [0.7],
+        rH: [0.1, 0, -0.08],
+        rK: [0.6],
+        open: true,
+      };
+    // --- Ganchos de Thiago: van de costado, por eso el brazo sale a la altura del hombro ---
+    case 'gancho_der_carga':
+      return espejar(GANCHO_IZQ_CARGA);
+    case 'gancho_der':
+      return espejar(GANCHO_IZQ);
+    case 'gancho_izq_carga':
+      return GANCHO_IZQ_CARGA;
+    case 'gancho_izq':
+      return GANCHO_IZQ;
+    // --- El que los recibe: sale despedido para su derecha (o su izquierda) ---
+    case 'volteado_der':
+      return VOLTEADO;
+    case 'volteado_izq':
+      return espejar(VOLTEADO);
+    case 'tambaleo': {
+      const w = Math.sin(t * 13) * 0.25;
+      return {
+        lS: [-0.3 + w, 0, 1.7],
+        lE: [-0.35],
+        rS: [-0.2 - w, 0, -1.1],
+        rE: [-0.3],
+        torso: [0.12, 0.35, 0.28],
+        head: [0.05, 0.1, 0.25],
+        lH: [-0.25, 0, 0.62],
+        lK: [0.55],
+        rH: [-0.35 + w * 0.6, 0, -0.32],
+        rK: [0.75],
+        ladeo: 0.42,
+        open: true,
+      };
+    }
+    case 'casi_cae':
+      // Queda en una pata, con la mano derecha apoyada en el piso.
+      return {
+        lS: [-0.35 + Math.sin(t * 15) * 0.12, 0, 2.0],
+        lE: [-0.25],
+        rS: [-0.12, 0, -1.22],
+        rE: [-0.12],
+        torso: [0.22, 0.12, 0.5],
+        head: [-0.15, 0.25, -0.2],
+        lH: [-0.15, 0, 0.72 + Math.sin(t * 9) * 0.05],
+        lK: [0.35],
+        rH: [-1.0, 0, -0.42],
+        rK: [1.5],
+        ladeo: 0.6,
+        open: true,
+      };
+    case 'reponerse':
+      return {
+        lS: [-0.35, 0, 0.75],
+        lE: [-0.6],
+        rS: [-0.75, 0, -0.35],
+        rE: [-1.3],
+        torso: [0.42, 0.1, 0.12],
+        head: [0.22, 0, 0.1],
+        lH: [-0.45, 0, 0.24],
+        lK: [0.7],
+        rH: [-0.35, 0, -0.16],
+        rK: [0.8],
+        ladeo: 0.06,
+        open: true,
+      };
+    case 'mareado': {
+      // Parado de milagro: se hamaca y la cabeza le da vueltas.
+      const v = Math.sin(t * 5);
+      return {
+        lS: [-0.15, 0, 0.3 + v * 0.06],
+        lE: [-0.35],
+        rS: [-0.15, 0, -0.3 + v * 0.06],
+        rE: [-0.35],
+        torso: [0.1, 0, v * 0.07],
+        head: [0.12 + Math.cos(t * 5) * 0.12, 0, v * 0.16],
+        lH: [-0.18, 0, 0.12],
+        lK: [0.32],
+        rH: [0.06, 0, -0.12],
+        rK: [0.34],
+        ladeo: v * 0.05,
+        open: true,
+      };
+    }
+    case 'cayendo':
+      return {
+        lS: [-0.9, 0, 1.5],
+        lE: [-0.3],
+        rS: [-1.6, 0, -0.8],
+        rE: [-0.4],
+        torso: [-0.35, -0.3, -0.25],
+        head: [-0.4, -0.5, -0.25],
+        lH: [-0.7, 0, 0.2],
+        lK: [0.8],
+        rH: [-0.25, 0, -0.45],
+        rK: [0.5],
+        ladeo: -0.55,
+        open: true,
+      };
+    case 'ko_seco':
     case 'ko':
       return LIE;
+    case 'ko_sacudido':
+      // Ya en el piso: el golpe le hace saltar brazos y piernas.
+      return {
+        ...LIE,
+        lS: [-1.9, 0, 0.9],
+        rS: [-1.9, 0, -0.9],
+        lE: [-0.7],
+        rE: [-0.7],
+        torso: [0.28],
+        head: [0.3],
+        lH: [-0.95, 0, 0.25],
+        lK: [0.5],
+        rH: [-0.7, 0, -0.25],
+        rK: [0.35],
+        open: true,
+      };
+    // --- El barril ---
+    case 'cargar_barril':
+      return {
+        ...PLANTADO,
+        lH: [-0.85, 0, 0.2],
+        lK: [1.2],
+        rH: [-0.6, 0, -0.2],
+        rK: [1.15],
+        lS: [-0.75, 0, 0.1],
+        lE: [-0.7],
+        rS: [-0.75, 0, -0.1],
+        rE: [-0.7],
+        torso: [0.4],
+        head: [0.1],
+      };
+    case 'alzar_barril':
+      return {
+        ...PLANTADO,
+        lS: [-2.75, 0, 0.16],
+        lE: [-0.35],
+        rS: [-2.75, 0, -0.16],
+        rE: [-0.35],
+        torso: [-0.12],
+        head: [-0.35],
+      };
+    case 'jadear':
+      return {
+        ...PLANTADO,
+        lS: [-1.25, 0, 0.12],
+        lE: [-0.95],
+        rS: [-1.25, 0, -0.12],
+        rE: [-0.95],
+        torso: [-0.1 + Math.sin(t * 7) * 0.03],
+        head: [-0.2],
+        open: true,
+      };
+    case 'lanzar_barril_carga':
+      return {
+        ...PLANTADO,
+        lH: [-0.5, 0, 0.1],
+        lK: [0.45],
+        rH: [0.45, 0, -0.1],
+        rK: [0.5],
+        lS: [-3.0, 0, 0.16],
+        lE: [-1.05],
+        rS: [-3.0, 0, -0.16],
+        rE: [-1.05],
+        torso: [-0.42],
+        head: [0.1],
+        open: true,
+      };
+    case 'lanzar_barril':
+      return {
+        ...PLANTADO,
+        lH: [-0.95, 0, 0.1],
+        lK: [0.85],
+        rH: [0.6, 0, -0.1],
+        rK: [0.25],
+        lS: [-1.45, 0, 0.16],
+        lE: [-0.08],
+        rS: [-1.45, 0, -0.16],
+        rE: [-0.08],
+        torso: [0.5],
+        head: [-0.35],
+        av: 0.14,
+        open: true,
+      };
+    // --- La bolsa de papas: siempre en la mano derecha ---
+    case 'bolsa_atras':
+      return {
+        ...PLANTADO,
+        rS: [0.75, 0, -0.35],
+        rE: [-0.35],
+        lS: [-0.5, 0, 0.3],
+        lE: [-1.2],
+        torso: [0.12, -0.6],
+        head: [0, 0.5],
+      };
+    case 'bolsa_arriba':
+      return {
+        ...PLANTADO,
+        rS: [-2.5 + Math.sin(t * 4) * 0.02, 0, -0.78],
+        rE: [-0.18],
+        lS: [-0.25, 0, 0.55],
+        lE: [-1.75],
+        torso: [-0.06, 0.12],
+        head: [0.3, -0.12],
+        open: true,
+      };
+    case 'bolsa_carga':
+      return {
+        ...PLANTADO,
+        lH: [-0.5, 0, 0.08],
+        lK: [0.45],
+        rH: [0.4, 0, -0.08],
+        rK: [0.55],
+        rS: [-3.1, 0, -0.35],
+        rE: [-1.0],
+        lS: [-1.2, 0, 0.35],
+        lE: [-0.7],
+        torso: [-0.3, -0.5],
+        head: [0.05, 0.4],
+        open: true,
+      };
+    case 'bolsa_golpe':
+      return {
+        ...PLANTADO,
+        lH: [-0.85, 0, 0.08],
+        lK: [0.8],
+        rH: [0.55, 0, -0.08],
+        rK: [0.25],
+        rS: [-1.75, 0, 0.32],
+        rE: [-0.06],
+        lS: [0.2, 0, 0.5],
+        lE: [-0.9],
+        torso: [0.42, 0.5],
+        head: [-0.3, -0.4],
+        av: 0.1,
+        open: true,
+      };
+    // --- Barrilazo de arriba hacia abajo, parado encima del otro ---
+    case 'martillo_carga':
+      return {
+        ...PLANTADO,
+        lH: [-0.12, 0, 0.24],
+        lK: [0.1],
+        rH: [0.04, 0, -0.24],
+        rK: [0.1],
+        lS: [-2.95, 0, 0.14],
+        lE: [-0.2],
+        rS: [-2.95, 0, -0.14],
+        rE: [-0.2],
+        torso: [-0.12],
+        head: [0.32],
+        open: true,
+      };
+    case 'martillo':
+      return {
+        ...PLANTADO,
+        lH: [-1.0, 0, 0.3],
+        lK: [1.15],
+        rH: [-0.75, 0, -0.3],
+        rK: [1.1],
+        lS: [-1.62, 0, 0.12],
+        lE: [-0.12],
+        rS: [-1.62, 0, -0.12],
+        rE: [-0.12],
+        torso: [1.08],
+        head: [-0.55],
+        open: true,
+      };
+    // --- El chiste de Juan: mil piñas y el otro ni se entera ---
+    case 'acribillado': {
+      const v = Math.sin(t * 62);
+      const w = Math.sin(t * 47 + 1);
+      return {
+        lS: [-0.12 + w * 0.05, 0, 0.2 + v * 0.04],
+        lE: [-0.25],
+        rS: [-0.12 - w * 0.05, 0, -0.2 + v * 0.04],
+        rE: [-0.25],
+        torso: [-0.04 + v * 0.05, w * 0.09],
+        head: [-0.05 + w * 0.08, v * 0.16, w * 0.05],
+        lH: [-0.12, 0, 0.12],
+        lK: [0.14],
+        rH: [0.1, 0, -0.12],
+        rK: [0.14],
+      };
+    }
+    case 'como_si_nada':
+      // Manos en la cintura y que no con la cabeza.
+      return {
+        lS: [0.28, 0, 0.82],
+        lE: [-1.35, 0, -0.95],
+        rS: [0.28, 0, -0.82],
+        rE: [-1.35, 0, 0.95],
+        torso: [-0.05],
+        head: [0.08, Math.sin(t * 7.5) * 0.34],
+        lH: [-0.08, 0, 0.13],
+        lK: [0.08],
+        rH: [0.06, 0, -0.13],
+        rK: [0.08],
+      };
+    case 'agotado':
+      // Doblado, con las manos en las rodillas, sin aire.
+      return {
+        lS: [-0.95, 0, 0.12],
+        lE: [-0.3],
+        rS: [-0.95, 0, -0.12],
+        rE: [-0.3],
+        torso: [0.82 + Math.sin(t * 9) * 0.05],
+        head: [-0.42 + Math.sin(t * 9) * 0.06],
+        lH: [-0.55, 0, 0.16],
+        lK: [0.72],
+        rH: [-0.45, 0, -0.16],
+        rK: [0.7],
+        open: true,
+      };
+    case 'festejo_corto':
+      return {
+        ...PLANTADO,
+        lS: [-2.7, 0, 0.45],
+        lE: [-0.55 + Math.sin(t * 9) * 0.12],
+        rS: [-2.7, 0, -0.45],
+        rE: [-0.55 + Math.sin(t * 9) * 0.12],
+        torso: [-0.12],
+        head: [-0.25],
+        open: true,
+      };
     case 'stand':
     default:
       return { ...DOWN, hy: br };

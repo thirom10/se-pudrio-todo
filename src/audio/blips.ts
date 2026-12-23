@@ -168,6 +168,54 @@ const EFECTOS: Readonly<Record<string, readonly Capa[]>> = {
       R({ filtro: 'highpass', de: 3000 + (i % 3) * 900, dura: 0.035, vol: 0.4, en }),
     ),
   ],
+  // Una de las setenta de la ráfaga: seca y livianita, para que muchas juntas no aturdan.
+  pinita_rapida: [
+    T({ de: 260, a: 120, dura: 0.045, vol: 0.24 }),
+    R({ filtro: 'bandpass', de: 2300, a: 1200, q: 0.9, dura: 0.035, vol: 0.3 }),
+  ],
+  // El estruendo que hace temblar la oficina.
+  estruendo: [
+    T({ de: 58, a: 21, dura: 1.3, vol: 0.95 }),
+    T({ tipo: 'triangle', de: 36, a: 26, dura: 1.1, vol: 0.5, en: 0.04 }),
+    R({ filtro: 'lowpass', de: 520, a: 60, dura: 1.2, vol: 0.7 }),
+    R({ filtro: 'bandpass', de: 1400, a: 300, q: 0.6, dura: 0.55, vol: 0.28, en: 0.12 }),
+  ],
+  silbido: [AIRE(0.42, 0.3), AIRE(0.24, 0.42)],
+  caida: [...CAIDA, R({ filtro: 'lowpass', de: 420, a: 120, dura: 0.3, vol: 0.5, en: 0.05 })],
+  // Sopapo de gancho: el golpe, el crujido y la cola grave.
+  gancho: [
+    AIRE(0.3, 0.12),
+    ...PESADO,
+    ...CRUJIDO,
+    T({ de: 74, a: 24, dura: 0.75, vol: 0.75 }),
+    R({ filtro: 'lowpass', de: 700, a: 90, dura: 0.5, vol: 0.35 }),
+  ],
+  // La bolsa llena: seco y pesado, y la arpillera que se raja.
+  bolsazo: [
+    ...PESADO,
+    T({ de: 88, a: 30, dura: 0.5, vol: 0.85 }),
+    R({ filtro: 'bandpass', de: 3200, a: 900, q: 0.7, dura: 0.34, vol: 0.5, en: 0.02 }),
+    ...CRUJIDO,
+  ],
+  // Papas que pican en el piso.
+  papas: [0, 0.07, 0.11, 0.19, 0.24, 0.33, 0.39, 0.5, 0.58, 0.71, 0.86].map((en, i) =>
+    T({ de: 150 + ((i * 53) % 90), a: 60, dura: 0.075, vol: 0.42 - i * 0.022, en }),
+  ),
+  // El barril que revienta: duelas, aros y toda la cerveza.
+  barrilazo: [
+    ...PESADO,
+    T({ de: 62, a: 24, dura: 0.9, vol: 0.85 }),
+    ...[0.02, 0.05, 0.09, 0.14, 0.2, 0.29, 0.4].map((en, i) =>
+      R({ filtro: 'bandpass', de: 1500 - (i % 4) * 260, q: 3, dura: 0.07, vol: 0.62, en }),
+    ),
+    ...[1830, 2470].map((de, i) => T({ de, dura: 0.5, vol: 0.06, en: 0.06 + i * 0.09 })),
+    R({ filtro: 'lowpass', de: 2600, a: 260, dura: 0.7, vol: 0.55, en: 0.04 }),
+  ],
+  eructo: [
+    T({ tipo: 'sawtooth', de: 128, a: 84, dura: 0.34, vol: 0.2 }),
+    T({ tipo: 'square', de: 64, a: 46, dura: 0.36, vol: 0.12 }),
+    R({ filtro: 'bandpass', de: 420, a: 260, q: 2, dura: 0.32, vol: 0.22 }),
+  ],
   anuncio: [
     T({ tipo: 'sawtooth', de: 165, dura: 0.2, vol: 0.12 }),
     T({ tipo: 'sawtooth', de: 247, dura: 0.5, vol: 0.12, en: 0.18 }),

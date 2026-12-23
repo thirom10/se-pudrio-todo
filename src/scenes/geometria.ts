@@ -5,7 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const cache = new Map<string, BufferGeometry>();
 
-function unaVez(clave: string, crear: () => BufferGeometry): BufferGeometry {
+/** Crea la geometría la primera vez que se pide `clave` y después la reutiliza. */
+export function unaVez(clave: string, crear: () => BufferGeometry): BufferGeometry {
   let g = cache.get(clave);
   if (!g) {
     g = crear();
