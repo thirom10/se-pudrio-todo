@@ -1,6 +1,6 @@
 /**
- * Lo que cada personaje tiene en la mano en el selector: Thiago un vaso grande de cerveza y Juan el
- * paf. Se cuelgan de la mano derecha (`colgando` de `Luchador`), así quedan derechos en cualquier
+ * Lo que cada personaje tiene en la mano en el selector: Thiago un vaso grande de cerveza, Juan el paf
+ * y Mateo un helado. Se cuelgan de la mano derecha (`colgando` de `Luchador`), así quedan derechos en cualquier
  * pose; el origen es el centro del puño. Para otro personaje, sumar una entrada a `OBJETOS`.
  */
 import { useRef } from 'react';
@@ -125,9 +125,44 @@ function Paf({ tiempo }: PropsObjeto) {
   );
 }
 
+/** Helado de tres bochas, con la oblea clavada; se lo acerca a la boca para darle un lengüetazo. */
+function Helado({ tiempo }: PropsObjeto) {
+  const helado = useRef<Group>(null);
+  useFrame(() => {
+    const g = gestoDe('mateo', tiempo());
+    helado.current?.rotation.set(-g * 0.35, 0, -g * 0.3);
+  });
+  const cono = unir('cono', () => [
+    { g: new CylinderGeometry(0.052, 0.012, 0.17, 16), pos: [0, 0, 0] },
+    { g: new CylinderGeometry(0.057, 0.055, 0.026, 16), pos: [0, 0.078, 0] },
+    { g: bloque(0.022, 0.13, 0.05, 0.006), pos: [-0.052, 0.225, -0.01], rot: [0, 0, 0.42] },
+  ]);
+  const bochas = [
+    { color: '#f7a8c0', pos: [0.022, 0.118, 0.014], r: 0.054 },
+    { color: '#5a3420', pos: [-0.026, 0.128, -0.006], r: 0.052 },
+    { color: '#fff1cf', pos: [0.002, 0.192, 0.006], r: 0.052 },
+  ] as const;
+  return (
+    <group position={[0, 0.03, 0.045]}>
+      <group ref={helado}>
+        <mesh geometry={cono}>
+          <meshLambertMaterial color="#d99a4e" emissive="#3d2408" />
+        </mesh>
+        {bochas.map(({ color, pos, r }) => (
+          <mesh key={color} position={pos}>
+            <icosahedronGeometry args={[r, 3]} />
+            <meshLambertMaterial color={color} emissive={color} emissiveIntensity={0.16} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
 const OBJETOS: Readonly<Record<string, (p: PropsObjeto) => JSX.Element>> = {
   thiago: Vaso,
   juan: Paf,
+  mateo: Helado,
 };
 
 export function EnLaMano({ id, tiempo }: PropsObjeto & { id: string }) {
