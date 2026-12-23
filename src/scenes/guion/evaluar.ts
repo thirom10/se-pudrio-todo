@@ -108,6 +108,8 @@ export interface EstadoGuion {
   efectos: EfectoActivo[];
   golpe: GolpeActivo | null;
   impactos: ImpactoActivo[];
+  /** Cuánto está abierta la puerta del frente, de 0 a 1. */
+  puerta: number;
 }
 
 /** Cómo arranca cada actor; lo que falte toma el default. */
@@ -256,6 +258,7 @@ export function evaluarGuion(
   let subtitulo: Subtitulo | null = null;
   let camara: PasoGuion | null = null;
   const impactos: ImpactoActivo[] = [];
+  let puerta: Pista = fija([0, 0, 0]);
   const efectos: EfectoActivo[] = [];
   let golpe: GolpeActivo | null = null;
 
@@ -307,6 +310,15 @@ export function evaluarGuion(
           if (Math.abs(dx) > 1e-6) a.mira = Math.sign(dx);
         }
       }
+    }
+    if (p.puerta !== undefined) {
+      puerta = {
+        de: enPista(puerta, s),
+        a: [p.puerta, 0, 0],
+        t0: s,
+        t1: s + (p.duracion ?? 0),
+        ritmo: p.ritmo,
+      };
     }
     if (p.linea) {
       // La última frase empezada reemplaza a la anterior; se ve hasta que termina su duración.
@@ -399,6 +411,7 @@ export function evaluarGuion(
     efectos,
     golpe,
     impactos,
+    puerta: enPista(puerta, t)[0],
   };
 }
 

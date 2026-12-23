@@ -79,30 +79,36 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
     return cache.current.estado;
   };
   const objetos = useMemo(() => utileriaDe(guion), [guion]);
+  const agarrables = useMemo(
+    () => new Set(objetos.filter((o) => o.tipo === 'botella').map((o) => o.id)),
+    [objetos],
+  );
+  /** Segundos de escena, frenados por la cámara lenta: mueven las poses. */
+  const reloj = useRef(0);
   const mundoX = (x: number) => origen.x + origen.lado * x;
 
-  const leer =
-    (id: ActorGuion) =>
-    (t: number): Lectura => {
-      const e = estado();
-      const a = e.actores[id];
-      if (!a) return { x: 0, y: 0, facing: 0, pose: poseDeGuion('stand', t), visible: false };
-      // S3: el que recibe un `golpe` se ve en rayos X con el hueso golpeado en rojo.
-      const hueso = rayosDe(e, id);
-      const ritmo = ritmoDeGuion(guion, e.tick);
-      return {
-        x: mundoX(a.x),
-        y: 0,
-        z: a.z,
-        facing: a.mira * origen.lado,
-        giro: a.giro,
-        pose: poseDeGuion(a.pose, t),
-        rapidez: rapidezDeGuion(a.pose) * ritmo,
-        caida: caidaDeGuion(a.pose) * ritmo,
-        visible: a.visible,
-        ...(hueso ? { rayos: true, hueso } : {}),
-      };
+  const leer = (id: ActorGuion) => (): Lectura => {
+    const e = estado();
+    const a = e.actores[id];
+    if (!a)
+      return { x: 0, y: 0, facing: 0, pose: poseDeGuion('stand', reloj.current), visible: false };
+    // S3: el que recibe un `golpe` se ve en rayos X con el hueso golpeado en rojo.
+    const hueso = rayosDe(e, id);
+    const ritmo = ritmoDeGuion(guion, e.tick);
+    return {
+      x: mundoX(a.x),
+      y: 0,
+      z: a.z,
+      facing: a.mira * origen.lado,
+      giro: a.giro,
+      pose: poseDeGuion(a.pose, reloj.current),
+      agarra: e.utileria.some((u) => agarrables.has(u.id) && u.visible && u.mano === id),
+      rapidez: rapidezDeGuion(a.pose) * ritmo,
+      caida: caidaDeGuion(a.pose) * ritmo,
+      visible: a.visible,
+      ...(hueso ? { rayos: true, hueso } : {}),
     };
+  };
 
   // Onda expansiva: manda el golpe que más está sacudiendo ahora.
   useFrame(() => {
@@ -117,6 +123,11 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
     ponerSismo(mayor);
   });
   useEffect(() => () => ponerSismo(null), []);
+
+  // En cámara lenta también caminan y respiran más lento.
+  useFrame((_, dt) => {
+    reloj.current += Math.min(dt, 0.1) * ritmoDeGuion(guion, estado().tick);
+  });
 
   const encuadre = (): Encuadre => {
     const e = estado();
@@ -148,6 +159,7 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick }: Props
         guion={guion}
         colores={actores.yo?.colores}
         mostrar={(u) => u.visible && u.mano === id && agarreDe(u) === como}
+        enMano={como === 'puno'}
         ubicar={(u, g) => g.rotation.set(u.giro, 0, 0)}
       />
     ));
@@ -207,6 +219,7 @@ function PiezaUtileria({
   mostrar,
   ubicar,
   suelta = false,
+  enMano = false,
 }: {
   objeto: Objeto;
   estado: () => EstadoGuion;
@@ -216,11 +229,12 @@ function PiezaUtileria({
   ubicar: (u: EstadoUtileria, g: Group) => void;
   /** No la tiene nadie: es la única que se rompe. */
   suelta?: boolean;
+  enMano?: boolean;
 }) {
   const g = useRef<Group>(null);
   const [roto, setRoto] = useState(false);
   // Ticks visuales desde que se rompió: en cámara lenta los pedazos vuelan al 40%.
-  const reloj = () => {
+  const desdeQueSeRompio = () => {
     const e = estado();
     const u = e.utileria.find((x) => x.id === id);
     if (!u?.roto) return 0;
@@ -237,7 +251,14 @@ function PiezaUtileria({
   });
   return (
     <group ref={g} visible={false}>
-      <ModeloUtileria tipo={tipo} roto={roto} reloj={reloj} altura={altura} colores={colores} />
+      <ModeloUtileria
+        tipo={tipo}
+        roto={roto}
+        reloj={desdeQueSeRompio}
+        altura={altura}
+        colores={colores}
+        enMano={enMano}
+      />
     </group>
   );
 }
