@@ -1,3 +1,38 @@
 # Escenarios
 
-Una carpeta por escenario con su `ficha.ts` y `escenario.glb`. Ver docs/ARTE.md.
+Una carpeta por escenario. Aparece sola en el registro: no hay que inscribir nada a mano.
+
+| Archivo | Qué es |
+|---|---|
+| `ficha.ts` | nombre, colores, luz, dónde arrancan y objetos tirables |
+| `Fondo.tsx` | lo que se ve en la pelea, con piso, cielo o techo y luces (exporta el componente por defecto) |
+| `Frente.tsx` | lo que queda a espaldas de la cámara: sólo se ve en los X-ray |
+| `escenario.glb` | el modelo de Blender, cuando esté (docs/ARTE.md) |
+
+Las escenas dibujan `<Fondo>` y `<Frente>` de `Decorado.tsx`, que buscan los del escenario elegido.
+
+## Elegir escenario
+
+- `escenarios` (`registro.ts`) es la lista de fichas para mostrar: `id`, `nombre` y `descripcion`.
+- `despachar({ tipo: 'escenario', id })` lo elige, desde el menú o la selección. Queda en
+  `flujo.escenario` y se conserva al volver.
+- `?escenario=<id>` en la dirección arranca con ese.
+
+## Reglas
+
+- **Centro libre**: nada entre x -6 y 6, z -3 y 3, hasta 3,6 m de alto.
+- **Fondo completo**: en los X-ray la cámara gira 360°.
+- **`Fondo.tsx` no puede tapar la cámara de la pelea**, que se aleja hasta z = 13,4: lo que estorbe va en
+  `Frente.tsx`.
+- **Intro**: con `escritoriosEnPie` tiene que haber dos asientos en x = ±2,33 (asiento a 0,5 m) y algo adelante
+  de cada uno; sin eso, ya volaron.
+- **Temblor**: lo suelto reacciona leyendo `scenes/sismo.ts`.
+- **Luces**: una de ambiente con el nombre `AMBIENTE` (`scenes/Luces.tsx`) y una sola con sombra.
+- **Rendimiento**: materiales mate, lo fijo adentro de `<Fundido>` y los carteles en un atlas
+  (`escuela/atlas.ts`).
+
+## Los que hay
+
+- `oficina`: la oficina de noche. El decorado está en `scenes/Oficina.tsx` y `scenes/Frente.tsx`.
+- `escuela`: la vereda de la Escuela Técnica Nº1 "Malvinas Argentinas", con el kiosco de enfrente. Está
+  hecha a partir de fotos del lugar.
