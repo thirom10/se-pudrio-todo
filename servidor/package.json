@@ -1,0 +1,11 @@
+{
+  "name": "salas-se-pudrio-todo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node servidor.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

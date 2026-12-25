@@ -1,0 +1,12 @@
+services:
+  salas:
+    build: .
+    restart: unless-stopped
+    # Solo desde el mismo VPS: a internet sale por el proxy, con https.
+    ports:
+      - '127.0.0.1:8787:8787'
+    environment:
+      ORIGENES: https://thirom10.github.io
+      # Opcionales, en un archivo .env al lado de este (no se sube a git): ver README.md.
+      TURN_ID: ${TURN_ID:-}
+      TURN_TOKEN: ${TURN_TOKEN:-}
