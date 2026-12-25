@@ -168,7 +168,10 @@ export interface Fighter {
   extraSpecial: number | null;
   /** Id del especial en curso (`special` o el del extra), o null. */
   specialId: string | null;
-  /** Señal de este tick para que `step` suelte el proyectil del especial extra (su índice). */
+  /**
+   * Señal de este tick para que `step` suelte el proyectil del especial: el índice del extra, o -1
+   * si es el de la ranura.
+   */
   projectileSignal: number | null;
   /** Está en el piso por resbalarse en una mancha: se le puede pegar con un golpe bajo (OTG). */
   slipped: boolean;
@@ -800,11 +803,13 @@ export const advanceFighter = (
     f.attackTick += 1;
     if (f.attackSlot === 'grab') f.grabTick += 1;
     const extra = f.extraSpecial === null ? undefined : def.extraSpecials?.[f.extraSpecial];
-    if (
-      extra?.projectile &&
-      f.attackTick === (extra.projectile.releaseTick ?? extra.attack.frames.startup)
-    )
-      f.projectileSignal = f.extraSpecial;
+    const projectile = extra
+      ? extra.projectile
+      : f.attackSlot === 'special'
+        ? def.specialProjectile
+        : undefined;
+    if (projectile && f.attackTick === (projectile.releaseTick ?? attack.frames.startup))
+      f.projectileSignal = f.extraSpecial ?? -1;
     // Cadenas (S8): guardar el botón unos ticks y cancelar apenas se pueda.
     const pick = motionSpecial(f, def, input, prev);
     const pressed = pressedAttackSlot(f, def, input, prev);
