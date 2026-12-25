@@ -79,7 +79,9 @@ export function App() {
       {flujo.pantalla === 'menu' && <Menu />}
       {flujo.pantalla === 'seleccion' && <Selector />}
       {flujo.pantalla === 'mapa' && p1 && p2 && <SelectorMapa p1={p1} p2={p2} />}
-      {flujo.pantalla === 'intro' && p1 && p2 && <Intro p1={p1} p2={p2} />}
+      {flujo.pantalla === 'intro' && p1 && p2 && (
+        <Intro p1={p1} p2={p2} hayPuerta={!!obtenerEscenario(flujo.escenario)?.puerta} />
+      )}
       {flujo.pantalla === 'pelea' && p1 && p2 && <Pelea p1={p1} p2={p2} />}
       {flujo.pantalla === 'victoria' && p1 && p2 && (
         <Victoria p1={p1} p2={p2} hayPuerta={!!obtenerEscenario(flujo.escenario)?.puerta} />

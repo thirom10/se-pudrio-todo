@@ -17,12 +17,11 @@ import {
 } from 'three';
 import type { InstancedMesh, Mesh, MeshLambertMaterial } from 'three';
 import { bloque, unaVez, unir } from '../geometria';
-import type { Pieza } from '../geometria';
 import type { PropsModelo } from './modelo';
+import { dedos, RADIO } from './dedos';
 import { azar, vuelo } from './pedazos';
 import { charco, gotas, sembrar } from './salpicadura';
 
-const RADIO = 0.043;
 const FONDO = -0.075;
 const HOMBRO = 0.145;
 const CUELLO = 0.212;
@@ -140,39 +139,6 @@ const frio = () =>
         pos: [Math.sin(a) * (RADIO + 0.0012), y, Math.cos(a) * (RADIO + 0.0012)] as const,
       };
     });
-  });
-
-/**
- * Dedos cerrados sobre la botella: cuatro que la rodean por adelante y el pulgar del otro lado. La
- * palma es la del luchador, que queda atrás (en -z de la botella).
- */
-const dedos = () =>
-  unir('dedos-botella', () => {
-    const alto = 0.027;
-    const afuera = RADIO + 0.0125;
-    const falange = (y: number, a: number, largo: number): Pieza => ({
-      g: bloque(largo, alto, 0.026, 0.008),
-      pos: [Math.sin(a) * afuera, y, Math.cos(a) * afuera],
-      rot: [0, a, 0],
-    });
-    return [
-      // Palma apoyada en el vidrio y el talón de la mano hacia la muñeca.
-      { g: bloque(0.112, 0.122, 0.034, 0.014), pos: [-0.006, 0, -(RADIO + 0.014)] },
-      { g: bloque(0.098, 0.1, 0.05, 0.02), pos: [0, 0, -(RADIO + 0.045)] },
-      ...[-1.5, -0.5, 0.5, 1.5].flatMap((i) => {
-        const y = i * (alto + 0.0025);
-        const corto = Math.abs(i) > 1 ? 0.92 : 1;
-        return [
-          falange(y, -2.15, 0.046),
-          falange(y, -1.36, 0.047 * corto),
-          falange(y, -0.55, 0.047 * corto),
-          falange(y, 0.18 * corto, 0.036 * corto),
-        ];
-      }),
-      // Pulgar, cruzado más arriba.
-      { ...falange(0.03, 2.2, 0.046), rot: [0, 2.2, 0.3] },
-      { ...falange(0.045, 1.42, 0.044), rot: [0, 1.42, 0.25] },
-    ];
   });
 
 export function Botella({ roto, reloj, altura, enMano, colores }: PropsModelo) {

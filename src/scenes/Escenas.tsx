@@ -1,5 +1,5 @@
 /**
- * Las escenas 3D de cada pantalla: menú, cinemática de la oficina y pelea (la victoria está en
+ * Las escenas 3D de cada pantalla: menú, entradas y pelea (la victoria está en
  * `EscenaVictoria.tsx`).
  */
 import { useMemo, useRef, useState } from 'react';
@@ -11,12 +11,12 @@ import { Fondo, Frente } from '../stages/Decorado';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import type { FighterSnapshot } from '../engine/types';
 import { vueloKO } from '../ui/impacto';
-import { armarGuion, lineaEn } from '../ui/intro';
+import { entradaDe, faseIntro, inicioDe } from '../ui/intro';
 import { useGameStore } from '../ui/store';
 import { Camara } from './Camara';
 import { Chispas } from './Chispas';
 import { sonarEfecto } from '../audio/blips';
-import { pasosEntre } from './guion/evaluar';
+import { evaluarGuion, pasosEntre } from './guion/evaluar';
 import type { InicioGuion } from './guion/evaluar';
 import { Precarga } from './guion/Precarga';
 import { ReproductorGuion } from './guion/ReproductorGuion';
@@ -73,9 +73,10 @@ export function EscenaMenu({
   );
 }
 
-/** Segundos desde que arrancó la intro (lo marca el store al elegir personaje). */
-const segundosIntro = () => (performance.now() - useGameStore.getState().introDesde) / 1000;
-
+/**
+ * Las entradas (`ficha.entrada`): primero la del jugador 1, después la del 2, espejada, y los dos en
+ * su lugar para el cartel. El escenario ya está como en la pelea.
+ */
 export function EscenaIntro({
   p1,
   p2,
@@ -85,85 +86,48 @@ export function EscenaIntro({
   p2: Ficha;
   escenario: FichaEscenario;
 }) {
-  const guion = useMemo(() => armarGuion(p1, p2), [p1, p2]);
-  const vuelo = guion.lineas[Math.max(0, guion.lineas.length - 3)]?.desde ?? 0;
-  const cierre = guion.lineas[guion.lineas.length - 1]?.desde ?? 0;
-
-  const leer =
-    (jugador: 1 | 2) =>
-    (t: number): Lectura => {
-      const s = segundosIntro();
-      const lado = jugador === 1 ? -1 : 1;
-      const spawn = jugador === 1 ? escenario.spawnP1.x : escenario.spawnP2.x;
-      const linea = lineaEn(guion, s);
-      const habló = guion.lineas.some((l) => l.hablante === jugador && l.desde <= s);
-      const habla = linea?.hablante === jugador;
-      const indice = linea ? guion.lineas.indexOf(linea) : -1;
-      if (s >= cierre) {
-        const k = Math.min(1, (s - cierre) / 0.8);
-        const x = lado * 2.33 + (spawn - lado * 2.33) * k;
-        return { x, y: 0, facing: -lado, pose: poseEscena(k < 1 ? 'stroll' : 'stand', t) };
-      }
-      const pose: PoseEscena = habla
-        ? indice < 2
-          ? 'sit'
-          : indice % 2
-            ? 'shout'
-            : 'point'
-        : habló
-          ? 'stand'
-          : 'sit';
-      return { x: lado * 2.33, y: 0, facing: -lado, pose: poseEscena(pose, t), rapidez: 10 };
-    };
-
-  const encuadre = (): Encuadre => {
-    const s = segundosIntro();
-    if (s < guion.apertura) {
-      const k = s / guion.apertura;
-      return { pos: [0, 2.5 - k * 0.4, 5.6 - k * 1.3], mira: [0, 0.95, 0], k: 3 };
-    }
-    const linea = lineaEn(guion, s);
-    // Cortes en vez de barridos: así la cámara nunca atraviesa los escritorios (#33, #34).
-    if (!linea || linea.hablante === 0) return { pos: [0, 1.65, 5], mira: [0, 1.2, 0], k: 60 };
-    const x = linea.hablante === 1 ? -2.33 : 2.33;
-    const avance = (s - linea.desde) * 0.06;
-    return {
-      pos: [x * (0.36 + avance * 0.2), 1.62, 2.15 - avance],
-      mira: [x * 0.96, 1.22, 0],
-      k: 60,
-    };
+  const turno = useGameStore((s) => faseIntro(p1, p2, s.tickIntro).turno);
+  const fase = () => faseIntro(p1, p2, useGameStore.getState().tickIntro);
+  const { guion } = fase();
+  const inicio = useMemo(() => inicioDe(turno), [turno]);
+  const actores = useMemo(
+    () => (turno === 2 ? { yo: p2, rival: p1 } : { yo: p1, rival: p2 }),
+    [turno, p1, p2],
+  );
+  const origen = useMemo(
+    (): OrigenGuion => ({ x: 0, lado: turno === 2 ? -1 : 1, espejo: true }),
+    [turno],
+  );
+  const tick = () => {
+    const f = fase();
+    // El store ya pasó al siguiente y esta escena todavía no: se queda en el final.
+    return f.turno === turno ? f.tick : guion.duracion;
   };
-
   return (
     <>
-      <OficinaIntro escenario={escenario} vuelo={vuelo} apertura={guion.apertura} />
-      <Luchador ficha={p1} leer={leer(1)} />
-      <Luchador ficha={p2} leer={leer(2)} />
-      <Camara encuadre={encuadre} />
+      <Sacudido>
+        <Fondo ficha={escenario} escritoriosEnPie={false} produccionCaida />
+        {/* En el cartel la cámara ya está donde va en la pelea: del otro lado del frente. */}
+        <Mostrar si={turno !== 0}>
+          <Frente
+            id={escenario.id}
+            puerta={() => evaluarGuion(guion, tick(), inicio, origen.lado).puerta}
+          />
+        </Mostrar>
+      </Sacudido>
+      <LuzDeCine />
+      <Precarga guiones={[entradaDe(p1), entradaDe(p2)]} />
+      <ReproductorGuion
+        key={turno}
+        guion={guion}
+        actores={actores}
+        origen={origen}
+        cordon={escenario.cordon}
+        inicio={inicio}
+        tick={tick}
+      />
     </>
   );
-}
-
-/**
- * Oficina de la intro: primero el código en las pantallas, después "BUILD FAILED" y con las dos
- * últimas frases vuelan los escritorios del medio (como en el prototipo).
- */
-function OficinaIntro({
-  escenario,
-  vuelo,
-  apertura,
-}: {
-  escenario: FichaEscenario;
-  vuelo: number;
-  apertura: number;
-}) {
-  const [fase, setFase] = useState(0);
-  useFrame(() => {
-    const s = segundosIntro();
-    const nueva = s < apertura ? 0 : s < vuelo ? 1 : 2;
-    if (nueva !== fase) setFase(nueva);
-  });
-  return <Fondo ficha={escenario} escritoriosEnPie={fase < 2} produccionCaida={fase >= 1} />;
 }
 
 /** Con qué pega cada ranura, para la estela; `null` fuera de la fase activa. */
@@ -175,6 +139,7 @@ function extremidad(s: FighterSnapshot, ficha: Ficha): Lectura['estela'] {
   if (slot === 'punch_heavy') return 'lE';
   if (slot === 'punch_light' || slot === 'crouch_punch') return 'rE';
   if (slot === 'special' && ficha.especial.pose === 'embestida') return null;
+  if (slot === 'special' && ficha.especial.pose === 'panzazo') return null;
   if (slot === 'special' && ficha.especial.pose === 'palma') return 'rE';
   return 'rK';
 }
