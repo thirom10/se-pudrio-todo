@@ -621,3 +621,100 @@
     animation: none !important;
   }
 }
+
+/* ---------- Joystick ---------- */
+
+.aviso-mando {
+  position: absolute;
+  bottom: 9vh;
+  left: 50%;
+  z-index: 5;
+  padding: 0.5rem 1.1rem;
+  border-radius: 8px;
+  background: #0b0d14e6;
+  border: 1px solid #ffffff33;
+  font-weight: 700;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%);
+  animation: aviso-mando 2.8s ease-out;
+}
+/* En la pelea va al ras de abajo: ahí no pisa la pausa. */
+.app[data-screen='pelea'] .aviso-mando {
+  bottom: 0.8vh;
+  padding: 0.3rem 1rem;
+}
+@keyframes aviso-mando {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0.8rem);
+  }
+  10%,
+  75% {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+.joystick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  width: 100%;
+}
+.joystick p {
+  margin: 0;
+}
+.joystick-buscando {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.joystick-nombre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 700;
+}
+.joystick-cruz {
+  display: flex;
+  gap: 0.25rem;
+}
+.joystick-cruz i {
+  width: 1.5rem;
+  border-radius: 4px;
+  background: #ffffff1a;
+  font-style: normal;
+  line-height: 1.5rem;
+  text-align: center;
+}
+.joystick-botones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.joystick-botones li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #0b0d14b3;
+}
+.joystick-botones li.toca {
+  border-color: var(--dorado);
+}
+.joystick-botones li.prendido,
+.joystick-cruz i.prendido {
+  background: #ff7a35;
+  color: #14100c;
+}
+.joystick-pide {
+  font-size: 1.05rem;
+}
+.joystick-pide b {
+  color: var(--dorado);
+}

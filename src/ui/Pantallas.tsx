@@ -9,6 +9,8 @@ import { NOMBRE_DIFICULTAD } from './flujo';
 import { PanelMovimientos } from './PanelMovimientos';
 import { NOMBRE_MUNECO } from './practica';
 import { armarGuion, lineaEn } from './intro';
+import { nombreElegir } from './mandos';
+import { useMandos } from './useMandos';
 import { useGameStore } from './store';
 import { Radio } from './Radio';
 
@@ -18,6 +20,7 @@ export function Intro({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const desde = useGameStore((s) => s.introDesde);
   const guion = useMemo(() => armarGuion(p1, p2), [p1, p2]);
   const [t, setT] = useState(0);
+  const mando = useMandos((s) => s.lista[0]);
   useEffect(() => {
     let frame = requestAnimationFrame(function cuadro(ahora) {
       const s = (ahora - desde) / 1000;
@@ -47,7 +50,9 @@ export function Intro({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
           <strong style={{ color: quien.colores.acento }}>{quien.nombre}:</strong> {linea.texto}
         </div>
       )}
-      <div className="saltar">Enter / Espacio para saltar</div>
+      <div className="saltar">
+        Enter / Espacio{mando ? ` / ${nombreElegir(mando)}` : ''} para saltar
+      </div>
     </div>
   );
 }

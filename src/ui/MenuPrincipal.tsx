@@ -6,7 +6,9 @@ import { useRadio, APAGADA, dialDe } from '../audio/radio';
 import { Ayuda, AyudaDeADos } from './Ayuda';
 import { NOMBRE_DIFICULTAD } from './flujo';
 import type { Accion, Dificultad } from './flujo';
+import { Joystick } from './Joystick';
 import { Radio } from './Radio';
+import { useMandos } from './useMandos';
 import { useGameStore } from './store';
 import { moverFoco } from './useMandoMenu';
 import { Volumen } from './Volumen';
@@ -77,9 +79,13 @@ export function Menu() {
   );
 }
 
+/** Cómo se juega de a dos según cuántos joysticks haya. */
+const DE_A_DOS = ['En el mismo teclado', 'Joystick y teclado', 'Un joystick cada uno'];
+
 function Inicio({ ir, foco }: { ir: (v: Vista) => void; foco: Vista }) {
   const despachar = useGameStore((s) => s.despachar);
   const dificultad = useGameStore((s) => s.flujo.dificultad);
+  const mandos = useMandos((s) => s.lista.length);
   const id = useRadio((s) => s.id);
   const propias = useRadio((s) => s.propias);
   const tema =
@@ -97,7 +103,7 @@ function Inicio({ ir, foco }: { ir: (v: Vista) => void; foco: Vista }) {
       >
         Jugar
       </Opcion>
-      <Opcion detalle="En la misma compu" onClick={jugar({ tipo: 'dosJugadores' })}>
+      <Opcion detalle={DE_A_DOS[Math.min(2, mandos)]!} onClick={jugar({ tipo: 'dosJugadores' })}>
         2 jugadores
       </Opcion>
       <Opcion detalle="Contra un muñeco, sin reloj" onClick={jugar({ tipo: 'practicar' })}>
@@ -193,19 +199,26 @@ function Opciones() {
   );
 }
 
-const CUANTOS = { uno: '1 jugador', dos: '2 jugadores' } as const;
+const CUANTOS = { uno: '1 jugador', dos: '2 jugadores', mando: 'Joystick' } as const;
 
 function Controles() {
   const [cuantos, setCuantos] = useState<keyof typeof CUANTOS>('uno');
+  const mandos = useMandos((s) => s.lista.length);
   return (
     <>
-      <Eleccion
-        nombre="Cuántos jugadores"
-        valor={cuantos}
-        opciones={CUANTOS}
-        alElegir={setCuantos}
-      />
-      {cuantos === 'uno' ? <Ayuda /> : <AyudaDeADos />}
+      <Eleccion nombre="Qué controles" valor={cuantos} opciones={CUANTOS} alElegir={setCuantos} />
+      {cuantos === 'uno' && <Ayuda />}
+      {cuantos === 'dos' && (
+        <>
+          <AyudaDeADos />
+          {mandos === 0 && (
+            <p className="nota">
+              Con un joystick conectado, uno lo usa y el otro juega con todo el teclado.
+            </p>
+          )}
+        </>
+      )}
+      {cuantos === 'mando' && <Joystick salir={() => setCuantos('uno')} />}
     </>
   );
 }

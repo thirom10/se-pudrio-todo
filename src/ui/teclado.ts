@@ -1,5 +1,5 @@
 /**
- * Teclado del jugador 1: guarda los `e.code` apretados y los traduce a `InputFrame` con la
+ * Teclado de un jugador: guarda los `e.code` apretados y los traduce a `InputFrame` con la
  * tabla del motor (`inputFromKeyCodes`). La parte pura (`crearTeclado`) se prueba sin DOM;
  * `escucharTeclado` la engancha a `window`.
  */
@@ -14,12 +14,19 @@ export interface Teclado {
   arriba: (code: string) => void;
   /** Suelta todo (al perder el foco, para que no quede una tecla "pegada"). */
   limpiar: () => void;
+  /** Olvida los botones apretados, pero no las direcciones: lo de la pausa no pega al volver. */
+  soltarBotones: () => void;
+  /** Cambia qué hace cada tecla (se enchufó o se fue un joystick). Suelta todo. */
+  fijarMapa: (mapa: Mapa) => void;
   input: () => InputFrame;
   /** Como `InputSource`, para usarlo igual que la IA. */
   fuente: InputSource;
 }
 
-export function crearTeclado(mapa: Mapa = KEYBOARD_MAP): Teclado {
+const DIRECCIONES: readonly string[] = ['left', 'right', 'up', 'down'];
+
+export function crearTeclado(inicial: Mapa = KEYBOARD_MAP): Teclado {
+  let mapa = inicial;
   const apretadas = new Set<string>();
   /** Teclas apretadas que todavía no salieron en ningún tick (un toque corto no se pierde). */
   const nuevas = new Set<string>();
@@ -36,6 +43,10 @@ export function crearTeclado(mapa: Mapa = KEYBOARD_MAP): Teclado {
     antes = salen;
     return inputFromKeyCodes(salen, mapa);
   };
+  const limpiar = () => {
+    apretadas.clear();
+    nuevas.clear();
+  };
   return {
     abajo: (code) => {
       if (apretadas.has(code)) return; // repetición automática del teclado
@@ -43,9 +54,15 @@ export function crearTeclado(mapa: Mapa = KEYBOARD_MAP): Teclado {
       nuevas.add(code);
     },
     arriba: (code) => void apretadas.delete(code),
-    limpiar: () => {
-      apretadas.clear();
+    limpiar,
+    soltarBotones: () => {
       nuevas.clear();
+      for (const code of apretadas)
+        if (!DIRECCIONES.includes(mapa[code] ?? '')) apretadas.delete(code);
+    },
+    fijarMapa: (nuevo) => {
+      mapa = nuevo;
+      limpiar();
     },
     input,
     fuente: () => input(),

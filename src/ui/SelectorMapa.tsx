@@ -11,6 +11,8 @@ import { Candado } from './Candado';
 import { claveDeMapa, useFotos } from './fotos';
 import { armarMapas, moverMapa } from './mapas';
 import { useGameStore } from './store';
+import { nombreElegir } from './mandos';
+import { useMandos } from './useMandos';
 import { useOrdenes } from './useSeleccion';
 import type { Orden } from './useSeleccion';
 
@@ -25,6 +27,7 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const modo = useGameStore((s) => s.flujo.modo);
   const visto = useGameStore((s) => s.flujo.escenario);
   const fotos = useFotos((s) => s.fotos);
+  const mando = useMandos((s) => s.lista[0]);
   const [i, setI] = useState(() =>
     Math.max(
       0,
@@ -67,7 +70,7 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
     useCallback(
       (_: 0 | 1, orden: Orden) => {
         if (orden === 'volver') volver();
-        else if (listo) return;
+        else if (listo || orden === 'lados') return;
         else if (orden === 'elegir') elegir(i);
         else ir(moverMapa(MAPAS.length, i, orden === 'abajo' || orden === 'derecha' ? 1 : -1));
       },
@@ -155,6 +158,12 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
         <p>
           <kbd>W S</kbd> o <kbd>↑ ↓</kbd> para moverte · <kbd>Enter</kbd> o <kbd>Espacio</kbd> para
           elegir
+          {mando && (
+            <>
+              {' '}
+              · Joystick: <kbd>{nombreElegir(mando)}</kbd>
+            </>
+          )}
         </p>
       </footer>
     </div>

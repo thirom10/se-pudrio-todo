@@ -6,12 +6,14 @@ import { useCallback, useEffect } from 'react';
 import { create } from 'zustand';
 import { personajesJugables } from '../characters/registro';
 import { sonarEfecto } from '../audio/blips';
-import { BOTON, leerMando, mandosConectados } from './mandos';
-import type { EstadoMando } from './mandos';
+import { aparatoDe, jugadorDeMando } from './controles';
+import { leerMenu, mandosConectados } from './mandos';
+import type { OrdenDeMenu } from './mandos';
 import type { Modo } from './flujo';
 import { useGameStore } from './store';
 import { confirmar, deshacer, empezar, frenar, moverCursor, ponerCursor } from './seleccion';
 import type { Direccion, Lugar, Seleccion } from './seleccion';
+import { useMandos } from './useMandos';
 
 interface Guardado {
   s: Seleccion;
@@ -58,7 +60,8 @@ useGameStore.subscribe((s, previo) => {
     useSeleccion.getState().empezar(s.flujo.modo);
 });
 
-export type Orden = Direccion | 'elegir' | 'volver';
+/** `lados`: de a dos con joystick, cambiar quién usa cada cosa. */
+export type Orden = Direccion | 'elegir' | 'volver' | 'lados';
 
 const WASD: Readonly<Record<string, Orden>> = {
   KeyA: 'izquierda',
@@ -79,36 +82,52 @@ const FLECHAS: Readonly<Record<string, Orden>> = {
   Numpad1: 'elegir',
 };
 
-/** Qué pide una tecla y de quién es. De a dos, WASD es de J1 y las flechas de J2; si no, todo es de J1. */
-export function ordenDeTecla(code: string, modo: Modo): { jugador: 0 | 1; orden: Orden } | null {
+/**
+ * Qué pide una tecla y de quién es. De a dos en un teclado, WASD es de J1 y las flechas de J2; con un
+ * joystick, todo el teclado es del que no lo tiene; si no, todo es de J1.
+ */
+export function ordenDeTecla(
+  code: string,
+  modo: Modo,
+  mandos = 0,
+  cambiado = false,
+): { jugador: 0 | 1; orden: Orden } | null {
   if (code === 'Escape' || code === 'Backspace') return { jugador: 0, orden: 'volver' };
-  if (WASD[code]) return { jugador: 0, orden: WASD[code] };
-  if (FLECHAS[code]) return { jugador: modo === 'dos' ? 1 : 0, orden: FLECHAS[code] };
-  return null;
+  if (code === 'Tab' && modo === 'dos' && mandos > 0) return { jugador: 0, orden: 'lados' };
+  const orden = WASD[code] ?? FLECHAS[code];
+  if (!orden) return null;
+  if (modo !== 'dos') return { jugador: 0, orden };
+  if (mandos === 1)
+    return { jugador: aparatoDe(modo, 1, mandos, cambiado) === 'teclado' ? 0 : 1, orden };
+  return { jugador: WASD[code] ? 0 : 1, orden };
 }
 
-/** Lo que pide un joystick: cruceta o stick, A o Start eligen y B vuelve. */
-export function ordenesDeMando(m: EstadoMando): Set<Orden> {
-  const a = leerMando(m);
-  const out = new Set<Orden>();
-  if (a.has('left')) out.add('izquierda');
-  if (a.has('right')) out.add('derecha');
-  if (a.has('up')) out.add('arriba');
-  if (a.has('down')) out.add('abajo');
-  if (m.buttons[BOTON.a]?.pressed || m.buttons[BOTON.start]?.pressed) out.add('elegir');
-  if (m.buttons[1]?.pressed) out.add('volver');
-  return out;
-}
+/** Con el joystick: cruceta o stick, A o Start eligen, B vuelve y Select cambia de lado. */
+export const DE_MANDO: Readonly<Record<OrdenDeMenu, Orden>> = {
+  left: 'izquierda',
+  right: 'derecha',
+  up: 'arriba',
+  down: 'abajo',
+  elegir: 'elegir',
+  pausa: 'elegir',
+  volver: 'volver',
+  select: 'lados',
+};
 
 export function useControlesSeleccion(modo: Modo, volver: () => void): void {
   const cumplir = useCallback(
     (jugador: 0 | 1, orden: Orden) => {
       const sel = useSeleccion.getState();
+      const { lista, cambiarLados } = useMandos.getState();
       if (orden === 'volver') volver();
-      else if (orden === 'elegir') sel.confirmar(jugador);
+      else if (orden === 'lados') {
+        if (modo !== 'dos' || lista.length === 0) return;
+        sonarEfecto('menu_mover');
+        cambiarLados();
+      } else if (orden === 'elegir') sel.confirmar(jugador);
       else sel.mover(jugador, orden);
     },
-    [volver],
+    [modo, volver],
   );
   useOrdenes(modo, cumplir);
 }
@@ -117,25 +136,27 @@ export function useControlesSeleccion(modo: Modo, volver: () => void): void {
 export function useOrdenes(modo: Modo, cumplir: (jugador: 0 | 1, orden: Orden) => void): void {
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      const o = ordenDeTecla(e.code, modo);
+      const { lista, cambiado } = useMandos.getState();
+      const o = ordenDeTecla(e.code, modo, lista.length, cambiado);
       if (!o || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
       // Mantener apretado mueve de a pasos, pero no elige ni vuelve de nuevo.
-      if (e.repeat && (o.orden === 'elegir' || o.orden === 'volver')) return;
+      if (e.repeat && ['elegir', 'volver', 'lados'].includes(o.orden)) return;
       cumplir(o.jugador, o.orden);
     };
     window.addEventListener('keydown', tecla);
     // El primer cuadro solo anota: el botón que abrió esta pantalla puede seguir apretado.
-    let antes: Set<Orden>[] | null = null;
+    let antes: Set<OrdenDeMenu>[] = [];
     let frame = requestAnimationFrame(function cuadro() {
       frame = requestAnimationFrame(cuadro);
-      const ahora = mandosConectados().slice(0, 2).map(ordenesDeMando);
-      if (antes)
-        ahora.forEach((ordenes, i) => {
-          for (const o of ordenes)
-            if (antes?.[i] && !antes[i].has(o)) cumplir(modo === 'dos' && i === 1 ? 1 : 0, o);
-        });
-      antes = ahora;
+      const previo = antes;
+      antes = mandosConectados().map((m, i) => leerMenu(m, previo[i]));
+      antes.forEach((ordenes, i) => {
+        const jugador = jugadorDeMando(modo, i, useMandos.getState().cambiado);
+        // Uno recién enchufado también arranca anotando.
+        if (!previo[i] || jugador === null) return;
+        for (const o of ordenes) if (!previo[i].has(o)) cumplir(jugador, DE_MANDO[o]);
+      });
     });
     return () => {
       window.removeEventListener('keydown', tecla);

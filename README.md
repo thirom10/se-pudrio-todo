@@ -44,8 +44,14 @@ en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, 
 
 ### 2 jugadores
 
-En el menú, **2 jugadores**: eligen los dos a la vez, J1 con WASD y F, J2 con las flechas y J o Enter (si
-eligen el mismo, el segundo va con otra ropa).
+En el menú, **2 jugadores**: eligen los dos a la vez (si eligen el mismo, el segundo va con otra ropa).
+Según lo que haya enchufado:
+
+- **Un joystick**: J1 juega con el joystick y J2 con todo el teclado, con las mismas teclas que contra la
+  CPU. En el selector, Tab (o Select) los cambia de lado.
+- **Dos joysticks**: uno cada uno.
+- **Ninguno**: el teclado se parte al medio, como en la tabla. J1 elige con WASD y F, y J2 con las flechas
+  y J o Enter.
 
 | Acción | J1 | J2 | Joystick |
 |---|---|---|---|
@@ -58,8 +64,14 @@ eligen el mismo, el segundo va con otra ropa).
 | Objeto | H | O (o 3) | LB |
 | X-ray | G + T | K + I (o 2 + 5) | RT |
 
-El primer joystick conectado es de J1 y el segundo de J2; también sirven contra la CPU y en los menús
-(A elige, Start pausa). El teclado sigue andando al mismo tiempo.
+### Joystick
+
+Se enchufa (o se conecta por Bluetooth) y se le aprieta un botón: recién ahí lo ve el navegador. Sirve en
+todos los modos y en los menús: A o Start eligen, B vuelve y Start pausa. Contra la CPU anda a la vez que
+el teclado. Si se desconecta en plena pelea, el juego se pausa.
+
+Reconoce los de Xbox, PlayStation y Nintendo, y supone el orden más común en los USB genéricos. Si algún
+botón no cae donde tiene que caer, en **Controles → Joystick** se prueban y se configuran; se recuerda por modelo.
 
 ### Reglas
 

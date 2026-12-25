@@ -12,6 +12,7 @@ import { SelectorMapa } from './SelectorMapa';
 import { Victoria } from './Victoria';
 import { useGameStore } from './store';
 import { useMandoMenu } from './useMandoMenu';
+import { useMandos } from './useMandos';
 import { useMusica } from './useMusica';
 import { usePelea } from './usePelea';
 import './app.css';
@@ -50,6 +51,16 @@ function Pelea({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   );
 }
 
+/** "Joystick conectado" un ratito, estés donde estés. */
+function AvisoDeMando() {
+  const aviso = useMandos((s) => s.aviso);
+  return aviso ? (
+    <div key={aviso.n} className="aviso-mando" role="status">
+      {aviso.texto}
+    </div>
+  ) : null;
+}
+
 export function App() {
   useMusica();
   useMandoMenu();
@@ -73,6 +84,7 @@ export function App() {
       {flujo.pantalla === 'victoria' && p1 && p2 && (
         <Victoria p1={p1} p2={p2} hayPuerta={!!obtenerEscenario(flujo.escenario)?.puerta} />
       )}
+      <AvisoDeMando />
     </main>
   );
 }
