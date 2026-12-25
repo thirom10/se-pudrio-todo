@@ -20,7 +20,8 @@ import {
 } from './seleccion';
 import type { Lugar } from './seleccion';
 import { useGameStore } from './store';
-import { ordenDeTecla, ordenesDeMando, useSeleccion } from './useSeleccion';
+import { leerMenu } from './mandos';
+import { DE_MANDO, ordenDeTecla, useSeleccion } from './useSeleccion';
 
 const IDS = ['juan', 'thiago'];
 const primero = () => 0;
@@ -155,14 +156,33 @@ describe('controles del selector', () => {
     expect(ordenDeTecla('Enter', 'dos')).toEqual({ jugador: 1, orden: 'elegir' });
     expect(ordenDeTecla('KeyZ', 'dos')).toBeNull();
   });
+  it('de a dos con un joystick, todo el teclado es del que no lo tiene', () => {
+    for (const code of ['KeyD', 'ArrowRight', 'Enter', 'KeyF']) {
+      expect(ordenDeTecla(code, 'dos', 1, false)?.jugador).toBe(1);
+      expect(ordenDeTecla(code, 'dos', 1, true)?.jugador).toBe(0);
+      expect(ordenDeTecla(code, 'versus', 1, false)?.jugador).toBe(0);
+    }
+    // Sin joystick, o con dos, el teclado sigue partido.
+    for (const n of [0, 2])
+      expect([
+        ordenDeTecla('KeyD', 'dos', n)?.jugador,
+        ordenDeTecla('ArrowRight', 'dos', n)?.jugador,
+      ]).toEqual([0, 1]);
+    expect(ordenDeTecla('Tab', 'dos', 1)?.orden).toBe('lados');
+    expect(ordenDeTecla('Tab', 'dos', 0)).toBeNull();
+    expect(ordenDeTecla('Tab', 'versus', 1)).toBeNull();
+  });
   it('joystick: A elige, B vuelve y la cruceta mueve', () => {
     const mando = (i: number) => ({
       buttons: Array.from({ length: 16 }, (_, n) => ({ pressed: n === i })),
       axes: [0, 0],
     });
-    expect([...ordenesDeMando(mando(0))]).toEqual(['elegir']);
-    expect([...ordenesDeMando(mando(1))]).toEqual(['volver']);
-    expect([...ordenesDeMando(mando(15))]).toEqual(['derecha']);
+    const ordenes = (i: number) => [...leerMenu(mando(i))].map((o) => DE_MANDO[o]);
+    expect(ordenes(0)).toEqual(['elegir']);
+    expect(ordenes(9)).toEqual(['elegir']);
+    expect(ordenes(1)).toEqual(['volver']);
+    expect(ordenes(15)).toEqual(['derecha']);
+    expect(ordenes(8)).toEqual(['lados']);
   });
   it('cada vez que se entra al selector arranca de cero y con el modo elegido', () => {
     const juego = useGameStore.getState();
