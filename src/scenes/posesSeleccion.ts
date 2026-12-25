@@ -152,6 +152,40 @@ const PANZAZO: Pose = {
   open: true,
 };
 
+/** La llave fija en la mano, derecha, y la otra en la cintura. */
+const CON_LLAVE: Pose = {
+  ...PLANTADO,
+  rS: [-0.42, 0, -0.32],
+  rE: [-1.45],
+  lS: [0.32, 0, 0.72],
+  lE: [-0.55, 0, -1.5],
+  torso: [-0.03, 0.06],
+  head: [0.02, -0.06],
+};
+/** La hace girar y la vuelve a agarrar, siguiéndola con la mirada. */
+const MALABAR: Pose = {
+  ...CON_LLAVE,
+  rS: [-0.72, 0, -0.3],
+  rE: [-1.35],
+  torso: [-0.08, 0.08],
+  head: [-0.28, -0.12],
+  gesto: 'feliz',
+};
+/** La grulla. */
+const GRULLA: Pose = {
+  lH: [0, 0, 0.02],
+  lK: [0.04],
+  rH: [-1.6, 0, -0.02],
+  rK: [1.7],
+  lS: [-0.12, 0, 1.92],
+  lE: [-0.35, 0, 0.75],
+  rS: [-0.12, 0, -1.92],
+  rE: [-0.35, 0, -0.75],
+  torso: [-0.03],
+  gesto: 'furia',
+  open: true,
+};
+
 interface Estilo {
   espera: Pose;
   /** Lo que hace cada tanto mientras espera (tomar, darse un puff). */
@@ -165,6 +199,7 @@ interface Estilo {
 const ESTILOS: Readonly<Record<string, Estilo>> = {
   thiago: { espera: CON_VASO, cada: TOMANDO, festejo: SALUD, ciclo: 5.5, dura: 1.7 },
   juan: { espera: CON_PAF, cada: PUFF, festejo: VAMOS, ciclo: 4.4, dura: 1.2 },
+  mariano: { espera: CON_LLAVE, cada: MALABAR, festejo: GRULLA, ciclo: 4.6, dura: 1.5 },
   mateo: { espera: CON_HELADO, cada: LENGUETAZO, festejo: PALMAZO, ciclo: 4.8, dura: 1.5 },
   workill: { espera: CON_LATA, cada: BRINDANDO, festejo: PANZAZO, ciclo: 5.2, dura: 1.6 },
 };
