@@ -167,6 +167,10 @@ aparecen en el piso al empezar **cada** round. `state.props` siempre es un array
   los golpes bajos (`level: 'low'` o las ranuras `crouch_punch`/`crouch_kick`) si sus hitboxes
   tocan la hurtbox de tirado. Entra uno solo por resbalón y no reinicia la caída. Una caída por
   golpe sigue siendo invulnerable como siempre (los objetos tampoco le pegan al caído).
+- El especial de la ranura también puede tirar algo: `FighterDefinition.specialProjectile` (la llave de
+  Mariano). `projectile` acepta además `damage`, `speed` y `lift` propios; sin ellos, los de cualquier
+  objeto. Sin `hazard`, el que no pega queda `ground` y se puede levantar; al tirar otro igual, el que
+  había quedado de ese jugador pasa a `gone`.
 - Al empezar cada round no quedan manchas ni botellas. En práctica funciona igual.
 
 ## Levantarse (issue #9)

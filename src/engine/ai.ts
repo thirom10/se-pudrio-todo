@@ -26,6 +26,8 @@ export interface AiOptions {
   readonly specials?: readonly AiSpecial[];
   /** Agilidad (1-10): los rápidos entran, pegan y salen; los pesados se quedan encima. */
   readonly speed?: number;
+  /** Pelea de lejos: usa mucho más los especiales, entra menos y sale después de pegar. */
+  readonly zoner?: boolean;
 }
 
 export interface AiSpecial {
@@ -161,6 +163,9 @@ const doubleTap = (dir: 'forward' | 'back'): Step[] => [{}, { dir }, {}, { dir }
 const fullJump = (dir?: 'forward'): Step[] =>
   Array.from({ length: HOP_TICKS + 1 }, () => ({ up: true, dir }));
 
+/** Cuántas veces más usa los especiales el que pelea de lejos. */
+const ZONER_SPECIALS = 4;
+
 /** Cada paso de la secuencia dura 2 ticks y el botón sale junto con el último. */
 const motionSteps = (special: SpecialInput): Step[] => {
   const button: Button = special.button === 'kick' ? 'kickLight' : 'punchLight';
@@ -206,7 +211,9 @@ export const createAi = (options: AiOptions = {}): InputSource => {
   /** Ya decidió si sigue la cadena desde el ataque en curso. */
   let chainDecided: string | null = null;
   const specials = options.specials ?? [];
-  const agile = (options.speed ?? 5) >= 8;
+  const zoner = options.zoner === true;
+  /** Los ágiles y los que pelean de lejos pegan y salen. */
+  const agile = zoner || (options.speed ?? 5) >= 8;
 
   const out = (frame: InputFrame): InputFrame => {
     // Flanco de subida: si un botón de ataque quedó apretado, se suelta este tick.
@@ -351,7 +358,7 @@ export const createAi = (options: AiOptions = {}): InputSource => {
     // --- Plan de movimiento / ataque ---
     if (planTicks <= 0) {
       const usable = specials.filter((s) => s.from <= dist && dist <= s.to);
-      if (usable.length > 0 && rand() < profile.specialChance) {
+      if (usable.length > 0 && rand() < profile.specialChance * (zoner ? ZONER_SPECIALS : 1)) {
         queue = motionSteps(usable[Math.floor(rand() * usable.length)]!.input);
         plan = 'wait';
         planTicks = profile.thinkTicks;
@@ -359,7 +366,22 @@ export const createAi = (options: AiOptions = {}): InputSource => {
       }
       const r = rand();
       if (dist > AI_ATTACK_RANGE) {
-        plan = r < 0.75 ? 'approach' : r < 0.85 ? 'jump' : r < 0.93 ? 'wait' : 'retreat';
+        // El que tira cosas no tiene apuro por acercarse.
+        plan = zoner
+          ? r < 0.5
+            ? 'approach'
+            : r < 0.56
+              ? 'jump'
+              : r < 0.8
+                ? 'wait'
+                : 'retreat'
+          : r < 0.75
+            ? 'approach'
+            : r < 0.85
+              ? 'jump'
+              : r < 0.93
+                ? 'wait'
+                : 'retreat';
         if (plan === 'approach' && dist > AI_RUN_RANGE && rand() < profile.runChance)
           queue = doubleTap('forward');
       } else {
