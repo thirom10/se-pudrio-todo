@@ -32,6 +32,12 @@ interface Props {
   entreManos?: ReactNode;
   /** Utilería que cuelga de la mano derecha. */
   colgando?: ReactNode;
+  /** Utilería en la boca (un cigarrillo). */
+  enBoca?: ReactNode;
+  /** Utilería arriba de la cabeza. */
+  enCabeza?: ReactNode;
+  /** Utilería pegada al cuerpo desde los pies: una moto, las llamas. */
+  montura?: ReactNode;
 }
 
 export function Luchador({ ficha, leer, ...resto }: Props) {
