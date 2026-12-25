@@ -109,13 +109,19 @@ export interface SpecialInput {
 /**
  * Proyectil de un especial extra: un objeto que sale volando de la mano en el tick `releaseTick`
  * del ataque (por defecto, el primero de la fase activa) y usa la misma física y el mismo golpe que
- * los objetos tirados del escenario. Con `hazard`, si toca el piso sin pegarle a nadie deja una mancha.
+ * los objetos tirados del escenario. Con `hazard`, si toca el piso sin pegarle a nadie deja una mancha;
+ * sin él queda tirado y cualquiera lo puede levantar (uno solo por jugador: el nuevo saca al viejo).
  */
 export interface SpecialProjectile {
   /** Qué objeto es (`PropSnapshot.kind`), por ejemplo `botella`. */
   readonly kind: string;
   readonly releaseTick?: number;
   readonly hazard?: 'cerveza';
+  /** Daño del objeto; si falta, el de cualquier objeto tirado (`PROP_DAMAGE`). */
+  readonly damage?: number;
+  /** Con qué velocidad sale, en m/tick (`PROP_THROW_SPEED`), y cuánto para arriba (`PROP_THROW_LIFT`). */
+  readonly speed?: number;
+  readonly lift?: number;
 }
 
 /** Especial adicional (además de la ranura `special`), con su propia secuencia. */
@@ -154,6 +160,8 @@ export interface FighterDefinition {
   readonly xray?: XrayScript;
   /** Secuencia que dispara el ataque de la ranura `special`; si falta, no hay especial por secuencia. */
   readonly specialInput?: SpecialInput;
+  /** Lo que tira el especial de la ranura `special`, si es de tirar algo. */
+  readonly specialProjectile?: SpecialProjectile;
   /**
    * Especiales extra con su propia secuencia (corren en la ranura `special`, con su propio ataque).
    * Si varias secuencias coinciden en el mismo tick gana la más larga; a igual largo, la que
