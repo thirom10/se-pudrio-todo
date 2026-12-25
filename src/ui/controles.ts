@@ -110,9 +110,10 @@ export function teclasXray(
   return aparato === 'ambos' ? `${teclas} o ${boton}` : teclas;
 }
 
-/** Cómo se llama cada jugador en el HUD. */
-export function etiquetaDe(modo: Modo, jugador: 1 | 2, dificultad: string): string {
+/** Cómo se llama cada jugador en el HUD; online, `yo` es el de esta compu. */
+export function etiquetaDe(modo: Modo, jugador: 1 | 2, dificultad: string, yo: 1 | 2 = 1): string {
   if (modo === 'dos') return `J${jugador}`;
+  if (modo === 'online') return jugador === yo ? 'VOS' : 'RIVAL';
   if (jugador === 1) return 'VOS';
   return modo === 'practica' ? 'MUÑECO' : `CPU · ${dificultad.toUpperCase()}`;
 }

@@ -30,7 +30,10 @@ interface GameStore {
   muneco: ModoMuneco;
   /** Panel de movimientos visible (Tab). */
   verMovimientos: boolean;
+  /** Lo que pide el jugador. Online, algunas cosas dependen del otro: ver `ponerGuardia`. */
   despachar: (accion: Accion) => void;
+  /** Lo mismo, sin preguntar. */
+  aplicar: (accion: Accion) => void;
   fijarTickVictoria: (tick: number) => void;
   fijarTickIntro: (tick: number) => void;
   alternarMuneco: () => void;
@@ -43,7 +46,14 @@ interface GameStore {
 const MAX_EVENTOS = 32;
 let correlativo = 0;
 
-export const useGameStore = create<GameStore>((set) => ({
+/** Mira cada acción antes de que se cumpla; `false` la frena. */
+type Guardia = (accion: Accion, flujo: EstadoFlujo) => boolean;
+let guardia: Guardia | null = null;
+export const ponerGuardia = (g: Guardia | null): void => {
+  guardia = g;
+};
+
+export const useGameStore = create<GameStore>((set, get) => ({
   flujo: ESTADO_INICIAL,
   pausado: false,
   tickIntro: 0,
@@ -52,7 +62,10 @@ export const useGameStore = create<GameStore>((set) => ({
   eventos: [],
   muneco: 'quieto',
   verMovimientos: true,
-  despachar: (accion) =>
+  despachar: (accion) => {
+    if (!guardia || guardia(accion, get().flujo)) get().aplicar(accion);
+  },
+  aplicar: (accion) =>
     set((s) => {
       const flujo = siguiente(s.flujo, accion);
       if (flujo === s.flujo) return s;

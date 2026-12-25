@@ -11,7 +11,16 @@ import { leerMenu, mandosConectados } from './mandos';
 import type { OrdenDeMenu } from './mandos';
 import type { Modo } from './flujo';
 import { useGameStore } from './store';
-import { confirmar, deshacer, empezar, frenar, moverCursor, ponerCursor } from './seleccion';
+import {
+  confirmar,
+  deshacer,
+  deshacerLado,
+  empezar,
+  fijarLado,
+  frenar,
+  moverCursor,
+  ponerCursor,
+} from './seleccion';
 import type { Direccion, Lugar, Seleccion } from './seleccion';
 import { useMandos } from './useMandos';
 
@@ -22,8 +31,10 @@ interface Guardado {
   apuntar: (jugador: 0 | 1, lugar: Lugar) => void;
   confirmar: (jugador: 0 | 1) => void;
   frenar: (lado: 0 | 1) => void;
-  /** Deshace la última elección; `false` si no había nada que deshacer. */
-  deshacer: () => boolean;
+  /** Deshace la última elección, o la de ese lado; `false` si no había nada que deshacer. */
+  deshacer: (lado?: 0 | 1) => boolean;
+  /** Online: el rival movió o eligió en su compu. */
+  recibir: (lado: 0 | 1, como: Parameters<typeof fijarLado>[2]) => void;
 }
 
 const ids = personajesJugables.map((f) => f.id);
@@ -41,13 +52,15 @@ export const useSeleccion = create<Guardado>((set, get) => {
   };
   return {
     s: empezar(ids, 'versus'),
-    empezar: (modo) => set({ s: empezar(ids, modo) }),
+    // Online cada uno elige lo suyo, como de a dos.
+    empezar: (modo) => set({ s: empezar(ids, modo === 'online' ? 'dos' : modo) }),
     mover: (jugador, hacia) => aplicar(moverCursor(get().s, jugador, hacia)),
     apuntar: (jugador, lugar) => aplicar(ponerCursor(get().s, jugador, lugar)),
     confirmar: (jugador) => aplicar(confirmar(get().s, jugador)),
     frenar: (lado) => aplicar(frenar(get().s, lado)),
-    deshacer: () => {
-      const s = deshacer(get().s);
+    recibir: (lado, como) => aplicar(fijarLado(get().s, lado, como)),
+    deshacer: (lado) => {
+      const s = lado === undefined ? deshacer(get().s) : deshacerLado(get().s, lado);
       if (s) set({ s });
       return !!s;
     },
@@ -114,9 +127,14 @@ export const DE_MANDO: Readonly<Record<OrdenDeMenu, Orden>> = {
   select: 'lados',
 };
 
+/** Online, de qué lado estoy. */
+export const ladoMio = (): 0 | 1 => (useGameStore.getState().flujo.yo === 2 ? 1 : 0);
+
 export function useControlesSeleccion(modo: Modo, volver: () => void): void {
   const cumplir = useCallback(
-    (jugador: 0 | 1, orden: Orden) => {
+    (quien: 0 | 1, orden: Orden) => {
+      // Online, todo lo de esta compu es de un solo jugador.
+      const jugador = modo === 'online' ? ladoMio() : quien;
       const sel = useSeleccion.getState();
       const { lista, cambiarLados } = useMandos.getState();
       if (orden === 'volver') volver();
