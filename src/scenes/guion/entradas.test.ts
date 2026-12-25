@@ -134,3 +134,84 @@ describe('X-ray de Workill: la birra y el cigarro', () => {
     expect(ticks.at(-1)!.actores.rival).toMatchObject({ tizne: 1, pose: 'ko_seco' });
   });
 });
+
+describe('entrada de Mariano: la kata', () => {
+  const guion = obtenerPersonaje('mariano')!.entrada!;
+  const ticks = todos(guion);
+
+  it('calor, saludo, piñas, patada, grulla, salto y mate, en ese orden', () => {
+    const orden = [
+      'calor',
+      'kata_saludo',
+      'kata_puno_der',
+      'kata_patada',
+      'grulla',
+      'grulla_salto',
+      'ofrecer_mate',
+    ].map((pose) => guion.pasos.find((p) => p.pose === pose)!.desde);
+    expect(orden).toEqual([...orden].sort((a, b) => a - b));
+    const frases = guion.pasos.flatMap((p) => p.linea?.texto ?? []);
+    expect(frases).toEqual(['¡Qué calooor, uraa!', '¡WATATATATA!', '¿Querés un mate?']);
+  });
+
+  it('está en el aire sólo durante el salto, y no llega al techo', () => {
+    for (const { actores } of ticks) {
+      const { y, pose } = actores.yo!;
+      if (y > 0.01) expect(pose).toBe('grulla_salto');
+      expect(y).toBeLessThan(1);
+    }
+  });
+});
+
+describe('X-ray de Mariano: la patada y la moto', () => {
+  const guion = obtenerPersonaje('mariano')!.xray.guion!;
+  const RADIO = 0.33;
+  /** Dónde apoya cada goma, medido desde los pies y sin inclinar (`Moto.tsx`, y él mide 1,055). */
+  const GOMAS = [0.78, -0.72].map((x) => x * 1.055);
+  const CINTURA = 0.97;
+
+  describe.each([0.8, 1.6, 2.5])('arrancando a %s m', (x) => {
+    const ticks = Array.from({ length: guion.duracion + 1 }, (_, t) =>
+      evaluarGuion(guion, t, { yo: {}, rival: { x, pose: 'stand', mira: -1 } }),
+    );
+    const montado = ticks.filter((e) => cosa(e, 'moto') && e.actores.yo!.visible);
+
+    it('suma 30, y los golpes caen con la patada, el piso y las dos gomas', () => {
+      const golpes = guion.pasos.filter((p) => p.golpe);
+      expect(golpes.map((p) => p.golpe!.peso).reduce((a, b) => a + b)).toBe(30);
+      const [patada, , adelante, atras] = golpes.map((p) => ticks[p.desde]!);
+      expect(patada!.actores.yo!.pose).toBe('voladora');
+      // Cada goma está justo arriba de la cabeza cuando pega.
+      const cabeza = adelante!.actores.rival!.x;
+      for (const [e, goma] of [
+        [adelante!, GOMAS[0]!],
+        [atras!, GOMAS[1]!],
+      ] as const)
+        expect(Math.abs(e.actores.yo!.x + goma - cabeza)).toBeLessThan(0.12);
+    });
+
+    it('ninguna goma se hunde en el piso ni en la cabeza', () => {
+      for (const e of montado) {
+        const { x: mx, y, vuelco } = e.actores.yo!;
+        for (const goma of GOMAS) {
+          // El eje gira alrededor de la cintura (vuelco + es para adelante).
+          const alto = RADIO - CINTURA;
+          const eje = {
+            x: mx + goma * Math.cos(vuelco) + alto * Math.sin(vuelco),
+            y: y + CINTURA + alto * Math.cos(vuelco) - goma * Math.sin(vuelco),
+          };
+          expect(eje.y - RADIO).toBeGreaterThan(-0.05);
+          const rival = e.actores.rival!;
+          if (e.actores.yo!.giro === 0 && Math.abs(eje.x - rival.x) < 0.06)
+            expect(eje.y - RADIO).toBeGreaterThan(0.1);
+        }
+      }
+    });
+
+    it('el otro termina en el piso con la goma marcada en la cara', () => {
+      const fin = ticks.at(-1)!;
+      expect(fin.actores.rival!.pose).toBe('ko');
+      expect(cosa(fin, 'huella')).toMatchObject({ mano: 'rival', agarre: 'cabeza' });
+    });
+  });
+});

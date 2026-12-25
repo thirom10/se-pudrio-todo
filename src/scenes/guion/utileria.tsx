@@ -5,7 +5,8 @@
  * punta de abajo), `biblia`, `resplandor` y `aureola`, `cama`, `manta` y `zetas`, `trompeta`, `notas`
  * y `luz_cielo` (la cama, la manta y la luz tienen el origen en el piso); de las entradas, `cielo`,
  * `nubes`, `avion`, `tiburon`, `aleta`, `moto` y `humo_goma`; de Workill, `lata`, `chorro_lata`, `espuma`,
- * `cigarrillo`, `cigarrillo_apagado`, `encendedor`, `bocanada`, `tufo`, `fuego` y `humareda`. Para agregar un tipo sumá
+ * `cigarrillo`, `cigarrillo_apagado`, `encendedor`, `bocanada`, `tufo`, `fuego` y `humareda`; de Mariano,
+ * `moto_mariano`, `llave_fija`, `casco_puesto` y `huella` (en la `cabeza`) y `mate`. Para agregar un tipo sumá
  * una entrada a `MODELOS`; uno desconocido se dibuja como una caja. Las medidas están en metros y el origen del objeto es su centro (en la mano, queda en el
  * puño).
  */
@@ -18,7 +19,7 @@ import { Avion, Cielo, NubesCayendo } from './Cielo';
 import { Corazon } from './Corazon';
 import { Fuego, Humareda } from './Fuego';
 import type { PropsModelo } from './modelo';
-import { HumoDeGoma, Moto } from './Moto';
+import { HumoDeGoma, MotoDeMariano, MotoDeWorkill } from './Moto';
 import {
   Bocanada,
   ChorroDeLata,
@@ -31,6 +32,7 @@ import {
 } from './Pucho';
 import { PunosRafaga } from './PunosRafaga';
 import { Cama, Manta, Zetas } from './Siesta';
+import { CascoPuesto, HuellaDeGoma, LlaveFija, MateEnMano } from './Taller';
 import { Aleta, Tiburon } from './Tiburon';
 import { LuzDelCielo, Notas, Trompeta } from './Trompeta';
 
@@ -92,7 +94,7 @@ const MODELOS: Record<string, (p: PropsModelo) => JSX.Element> = {
   avion: Avion,
   tiburon: Tiburon,
   aleta: Aleta,
-  moto: Moto,
+  moto: MotoDeWorkill,
   humo_goma: HumoDeGoma,
   lata: Lata,
   chorro_lata: ChorroDeLata,
@@ -104,6 +106,11 @@ const MODELOS: Record<string, (p: PropsModelo) => JSX.Element> = {
   tufo: Tufo,
   fuego: Fuego,
   humareda: Humareda,
+  moto_mariano: MotoDeMariano,
+  llave_fija: LlaveFija,
+  casco_puesto: CascoPuesto,
+  mate: MateEnMano,
+  huella: HuellaDeGoma,
 };
 
 export function ModeloUtileria({ tipo, ...p }: PropsModelo & { tipo: string }) {

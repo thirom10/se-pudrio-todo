@@ -5,11 +5,23 @@
 import type { EngineEvent, HazardSnapshot, MatchState, PropSnapshot } from '../engine/types';
 
 export interface Forma {
-  tipo: 'monitor' | 'silla' | 'taza' | 'botella' | 'mochila' | 'pelota' | 'termo' | 'caja';
+  tipo:
+    | 'monitor'
+    | 'silla'
+    | 'taza'
+    | 'botella'
+    | 'mochila'
+    | 'pelota'
+    | 'termo'
+    | 'llave'
+    | 'casco'
+    | 'caja';
   w: number;
   h: number;
   d: number;
   color: string;
+  /** En el piso queda acostado, no parado. */
+  plano?: boolean;
 }
 
 const FORMAS: readonly Forma[] = [
@@ -22,6 +34,9 @@ const FORMAS: readonly Forma[] = [
   { tipo: 'mochila', w: 0.36, h: 0.44, d: 0.24, color: '#2c4f8a' },
   { tipo: 'pelota', w: 0.24, h: 0.24, d: 0.24, color: '#efece2' },
   { tipo: 'termo', w: 0.11, h: 0.34, d: 0.11, color: '#1f6b46' },
+  // Los de Mariano.
+  { tipo: 'llave', w: 0.11, h: 0.44, d: 0.03, color: '#b4bac1', plano: true },
+  { tipo: 'casco', w: 0.29, h: 0.27, d: 0.33, color: '#e4e1d8' },
 ];
 const CAJA: Forma = { tipo: 'caja', w: 0.3, h: 0.3, d: 0.3, color: '#8a6a44' };
 const ALIAS: Readonly<Record<string, Forma['tipo']>> = { chair: 'silla', mug: 'taza' };
@@ -46,6 +61,8 @@ export interface Ubicacion {
   y: number;
   /** Giro en radianes (vuela dando vueltas). */
   giro: number;
+  /** Tirado en el piso, de plano. */
+  acostado?: boolean;
 }
 
 /** `t` en segundos, para el giro en vuelo. */
@@ -60,6 +77,7 @@ export function ubicarObjeto(p: PropSnapshot, m: MatchState, t = 0): Ubicacion {
     const sentido = p.vx < 0 ? 1 : -1;
     return { visible: true, x: p.x, y: p.y + f.h / 2, giro: sentido * t * 12 };
   }
+  if (f.plano) return { visible: true, x: p.x, y: p.y + f.d / 2, giro: 0.7, acostado: true };
   return { visible: true, x: p.x, y: p.y + f.h / 2, giro: 0 };
 }
 

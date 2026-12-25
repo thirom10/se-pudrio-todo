@@ -5,6 +5,8 @@
 import type { Ficha } from '../characters/ficha';
 
 export interface Cuerpo {
+  /** Altura en proporción a los demás; default 1. */
+  alto?: number;
   /** Ancho y profundidad del torso. */
   w: number;
   d: number;
@@ -12,8 +14,9 @@ export interface Cuerpo {
   brazo: number;
   pierna: number;
   cuello: number;
-  peinado: 'rodete' | 'largo' | 'corto' | 'ondas' | 'melena' | 'flequillo';
-  barba?: boolean | 'larga';
+  peinado: 'rodete' | 'largo' | 'corto' | 'ondas' | 'melena' | 'flequillo' | 'rulos';
+  /** `true` tupida y corta; `chivito`, bigote finito y unos pelos en la pera. */
+  barba?: boolean | 'larga' | 'chivito';
   panza?: boolean;
   aros?: boolean;
   capucha?: boolean;
@@ -26,6 +29,8 @@ export interface Cuerpo {
   over?: boolean;
   /** Jean ancho que cae arriba de la zapatilla. */
   baggy?: boolean;
+  /** Reloj en la muñeca izquierda. */
+  reloj?: boolean;
   /** Antebrazos tatuados. */
   tatuajes?: boolean;
   /** Color de las zapatillas; sin esto, negras. */
@@ -91,6 +96,21 @@ const PROTOTIPO: Record<string, Cuerpo> = {
     baggy: true,
     tatuajes: true,
     zapatos: '#e9e8e4',
+    palmas: true,
+  },
+  // Alto y flaquito: rulos arriba, bigotito y chivito, remera roja, pantalón negro y reloj.
+  mariano: {
+    alto: 1.055,
+    w: 0.35,
+    d: 0.2,
+    brazo: 0.048,
+    pierna: 0.068,
+    cuello: 0.9,
+    peinado: 'rulos',
+    barba: 'chivito',
+    mangaCorta: true,
+    reloj: true,
+    zapatos: '#33363c',
     palmas: true,
   },
   // Toca la trompeta en el final de Mateo.
