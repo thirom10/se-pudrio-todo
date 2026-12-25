@@ -1,23 +1,8 @@
-/**
- * Poses de las cinemáticas de Mateo (X-ray y final) y de Jesús con la trompeta. `poseDeGuion` las busca acá
- * por nombre antes que en `poses.ts`. Puro.
- */
-import type { Pose, Rot } from './poses';
+/** Poses de las cinemáticas de Mateo (entrada, X-ray y final) y de Jesús con la trompeta. Puro. */
+import type { Pose } from './poses';
+import { brazos, PIERNAS } from './posesComunes';
+import type { PoseDeGuion } from './posesComunes';
 
-interface PoseDeGuion {
-  pose: (t: number) => Pose;
-  /** Qué tan rápido llega a la pose; default 10. */
-  rapidez?: number;
-  /** Qué tan rápido se acuesta o se para; default 6. */
-  caida?: number;
-}
-
-/** Los dos brazos iguales, en espejo, a partir del izquierdo. */
-const brazos = (hombro: Rot, codo: Rot): Pose => {
-  const der = ([x, y = 0, z = 0]: Rot): Rot => [x, -y, -z];
-  return { lS: hombro, lE: codo, rS: der(hombro), rE: der(codo) };
-};
-const PIERNAS: Pose = { lH: [-0.2, 0, 0.14], lK: [0.22], rH: [0.06, 0, -0.14], rK: [0.2] };
 /** Tirado de espaldas con las patas para arriba, bien abiertas. */
 const PATAS_ARRIBA: Pose = {
   lie: true,
@@ -31,6 +16,89 @@ const PATAS_ARRIBA: Pose = {
 const CON_LAS_PATAS = brazos([-0.53, 0, 0.27], [-0.46, 0, -0.07]);
 
 export const POSES_MATEO: Readonly<Record<string, PoseDeGuion>> = {
+  // --- Entrada: del avión al piso, montado en un tiburón ---
+  montar_tiburon: {
+    rapidez: 12,
+    pose: (t) => ({
+      suelto: true,
+      hy: -0.02,
+      lH: [-0.62, 0, 0.92],
+      lK: [0.95],
+      rH: [-0.62, 0, -0.92],
+      rK: [0.95],
+      // Las dos manos en la aleta.
+      lS: [-0.62, -0.1, -0.2],
+      lE: [-1.12, 0, -0.3],
+      rS: [-0.62, 0.1, 0.2],
+      rE: [-1.12, 0, 0.3],
+      torso: [0.24 + Math.sin(t * 7) * 0.02, 0, Math.sin(t * 5) * 0.04],
+      head: [-0.3, Math.sin(t * 2.3) * 0.12],
+      gesto: 'feliz',
+      open: Math.sin(t * 2.3) > 0,
+    }),
+  },
+  /** En el aire, con los brazos abiertos. */
+  caer_parado: {
+    rapidez: 14,
+    pose: (t) => ({
+      suelto: true,
+      ...brazos([-0.5 + Math.sin(t * 14) * 0.1, 0, 1.5], [-0.35]),
+      lH: [-0.85, 0, 0.18],
+      lK: [1.1],
+      rH: [-0.2, 0, -0.18],
+      rK: [0.8],
+      torso: [0.12],
+      head: [0.12],
+      gesto: 'furia',
+      open: true,
+    }),
+  },
+  /** Cae agachado, con una mano en el piso. */
+  aterrizar: {
+    rapidez: 34,
+    pose: () => ({
+      lS: [0.5, 0, 0.7],
+      lE: [-0.5],
+      rS: [-1.05, 0, -0.1],
+      rE: [-0.1],
+      lH: [-1.5, 0, 0.3],
+      lK: [2.0],
+      rH: [-0.7, 0, -0.3],
+      rK: [1.95],
+      torso: [0.62],
+      head: [-0.5],
+      gesto: 'furia',
+    }),
+  },
+  /** Hecho una bolita, para la voltereta. */
+  bolita: {
+    rapidez: 26,
+    pose: () => ({
+      suelto: true,
+      ...brazos([-1.0, 0, 0.1], [-1.35, 0, -0.2]),
+      lH: [-1.95, 0, 0.1],
+      lK: [2.2],
+      rH: [-1.95, 0, -0.1],
+      rK: [2.2],
+      torso: [0.4],
+      head: [0.3],
+      gesto: 'furia',
+    }),
+  },
+  acomodarse_anteojos: {
+    rapidez: 9,
+    pose: (t) => ({
+      ...PIERNAS,
+      rS: [-1.38, 0.05, 0.24],
+      rE: [-1.78 + Math.sin(t * 6) * 0.02, 0, 0.47],
+      lS: [0.12, 0, 0.3],
+      lE: [-0.7, 0, -0.75],
+      torso: [-0.02, 0.05],
+      head: [0.05, 0, 0.03],
+      gesto: 'feliz',
+    }),
+  },
+
   // --- X-ray: lo agarra de las piernas ---
   taclear: {
     rapidez: 20,

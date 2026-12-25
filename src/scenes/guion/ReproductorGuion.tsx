@@ -9,13 +9,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
-import type { ActorGuion, Ficha, Guion } from '../../characters/ficha';
+import type { ActorGuion, AgarreGuion, Ficha, Guion, UtileriaGuion } from '../../characters/ficha';
 import type { FichaEscenario } from '../../stages/fichaEscenario';
 import { Camara } from '../Camara';
 import type { Encuadre } from '../encuadres';
 import { Luchador } from '../Luchador';
 import type { Lectura } from '../LuchadorBloques';
 import { caidaDeGuion, poseDeGuion, rapidezDeGuion } from '../poses';
+import { Edad } from './aparicion';
 import { evaluarGuion, ritmoDeGuion } from './evaluar';
 import type { EstadoGuion, EstadoUtileria, InicioGuion } from './evaluar';
 import { leerSismo, ponerSismo, sismoDe } from '../sismo';
@@ -30,6 +31,11 @@ export interface OrigenGuion {
   x: number;
   /** 1 si el rival está a la derecha de `yo` (+X del mundo), -1 si está a la izquierda. */
   lado: 1 | -1;
+  /**
+   * Con `lado` -1, espeja también los giros (izquierda por derecha). Sin esto la escena se da vuelta
+   * entera, que es lo que quieren los X-ray (`lat`); las entradas usan la puerta, que está fija.
+   */
+  espejo?: boolean;
 }
 
 interface Props {
@@ -44,10 +50,13 @@ interface Props {
   cordon?: FichaEscenario['cordon'];
 }
 
-/** Cómo puede tener un actor un objeto: en el puño, colgando de él o entre las dos manos. */
-type Agarre = 'puno' | 'cuelga' | 'ambas';
-const agarreDe = (u: EstadoUtileria): Agarre =>
-  u.agarre === 'ambas' ? 'ambas' : u.cuelga ? 'cuelga' : 'puno';
+/** Cómo puede tener un actor un objeto: en el puño, colgando de él, entre las dos manos... */
+type Agarre = 'puno' | 'cuelga' | Exclude<AgarreGuion, 'derecha'>;
+const agarreDe = (u: Pick<UtileriaGuion, 'agarre' | 'cuelga'>): Agarre =>
+  u.agarre && u.agarre !== 'derecha' ? u.agarre : u.cuelga ? 'cuelga' : 'puno';
+
+/** Los que se dibujan con los dedos alrededor: el puño del luchador se esconde. */
+const CON_DEDOS: readonly string[] = ['botella', 'lata'];
 
 interface Objeto {
   id: string;
@@ -66,7 +75,7 @@ function utileriaDe(guion: Guion): Objeto[] {
     if (u.tipo && o.tipo === 'caja') o.tipo = u.tipo;
     vistos.set(u.id, o);
     if (u.accion !== 'mano' && (u.accion !== 'aparecer' || u.en)) continue;
-    const agarre = u.agarre === 'ambas' ? 'ambas' : u.cuelga ? 'cuelga' : 'puno';
+    const agarre = agarreDe(u);
     const quien = u.de ?? p.actor ?? 'yo';
     o.manos.set(`${quien}|${agarre}`, [quien, agarre]);
   }
@@ -84,12 +93,13 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick, cordon 
   };
   const objetos = useMemo(() => utileriaDe(guion), [guion]);
   const agarrables = useMemo(
-    () => new Set(objetos.filter((o) => o.tipo === 'botella').map((o) => o.id)),
+    () => new Set(objetos.filter((o) => CON_DEDOS.includes(o.tipo)).map((o) => o.id)),
     [objetos],
   );
   /** Segundos de escena, frenados por la cámara lenta: mueven las poses. */
   const reloj = useRef(0);
   const mundoX = (x: number) => origen.x + origen.lado * x;
+  const reves = origen.espejo ? origen.lado : 1;
   /** Altura del piso en `z`: sube o baja el cordón en un paso. */
   const piso = (z: number) =>
     cordon ? cordon.alto * Math.min(1, Math.max(0, (z - cordon.z) / 0.3 + 0.5)) : 0;
@@ -107,7 +117,9 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick, cordon 
       y: a.y,
       z: a.z,
       facing: a.mira * origen.lado,
-      giro: a.giro,
+      giro: a.giro * reves,
+      vuelco: a.vuelco,
+      tizne: a.tizne,
       pose: poseDeGuion(a.pose, reloj.current),
       agarra: e.utileria.some((u) => agarrables.has(u.id) && u.visible && u.mano === id),
       rapidez: rapidezDeGuion(a.pose) * ritmo,
@@ -184,6 +196,9 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick, cordon 
               enMano={agarrados(id, 'puno')}
               entreManos={agarrados(id, 'ambas')}
               colgando={agarrados(id, 'cuelga')}
+              enBoca={agarrados(id, 'boca')}
+              enCabeza={agarrados(id, 'cabeza')}
+              montura={agarrados(id, 'montura')}
             />
           </Parado>
         ) : null,
@@ -200,7 +215,8 @@ export function ReproductorGuion({ guion, actores, origen, inicio, tick, cordon 
           ubicar={(u, g) => {
             g.position.set(mundoX(u.x), u.y + piso(u.z), u.z);
             // De frente a donde mira `yo`; roto, los pedazos arrancan derechos.
-            g.rotation.set(u.roto ? 0 : u.giro, (origen.lado * Math.PI) / 2, 0, 'YXZ');
+            const rumbo = (origen.lado * Math.PI) / 2 + u.rumbo * reves;
+            g.rotation.set(u.roto ? 0 : u.giro, rumbo, 0, 'YXZ');
           }}
         />
       ))}
@@ -258,6 +274,11 @@ function PiezaUtileria({
     return tickVisual(guion, e.tick) - tickVisual(guion, e.tick - u.rotoTicks);
   };
   const altura = () => g.current?.position.y ?? 0;
+  const edad = () => {
+    const e = estado();
+    const u = e.utileria.find((x) => x.id === id);
+    return u ? (tickVisual(guion, e.tick) - tickVisual(guion, u.desde)) / 60 : 0;
+  };
   useFrame(() => {
     const u = estado().utileria.find((x) => x.id === id);
     if (!g.current) return;
@@ -268,14 +289,16 @@ function PiezaUtileria({
   });
   return (
     <group ref={g} visible={false}>
-      <ModeloUtileria
-        tipo={tipo}
-        roto={roto}
-        reloj={desdeQueSeRompio}
-        altura={altura}
-        colores={colores}
-        enMano={enMano}
-      />
+      <Edad.Provider value={edad}>
+        <ModeloUtileria
+          tipo={tipo}
+          roto={roto}
+          reloj={desdeQueSeRompio}
+          altura={altura}
+          colores={colores}
+          enMano={enMano}
+        />
+      </Edad.Provider>
     </group>
   );
 }
