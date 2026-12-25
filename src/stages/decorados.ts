@@ -8,7 +8,7 @@ import type { FichaEscenario } from './fichaEscenario';
 
 export interface PropsFondo {
   ficha: FichaEscenario;
-  /** En la intro los dos asientos del medio están en su lugar; en la pelea ya volaron. */
+  /** En el menú los dos asientos del medio están en su lugar; en las entradas y la pelea ya volaron. */
   escritoriosEnPie: boolean;
   /** Pantallas con "BUILD FAILED" (después de que se cae producción). */
   produccionCaida: boolean;

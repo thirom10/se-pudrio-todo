@@ -6,6 +6,7 @@
  */
 import { ataque, definirFicha } from '../ficha';
 import type { Ficha } from '../ficha';
+import { ENTRADA } from './entrada';
 import { FINAL } from './final';
 import { XRAY } from './xray';
 
@@ -133,7 +134,6 @@ const ficha: Ficha = {
     guion: XRAY,
   },
   frases: {
-    // Orden de la cinemática de la oficina (prototipo): se intercalan con las de Thiago.
     intro: [
       'A mí no me mires. Fue tu commit de anoche.',
       '¡Por lo menos mi código compila!',
@@ -144,6 +144,8 @@ const ficha: Ficha = {
     golpe: ['¡Deploy!', 'Rápido, como mi pipeline.'],
     especial: ['¡Dos a uno!'],
   },
+  // Simple por ahora: está en `entrada.ts`.
+  entrada: ENTRADA,
   final: {
     texto:
       'Juan señala al rival tirado en el piso; se abre la puerta y entra Esmeralda, que lo deja ' +

@@ -7,6 +7,7 @@
  */
 import { ataque, definirFicha } from '../ficha';
 import type { Ficha } from '../ficha';
+import { ENTRADA } from './entrada';
 import { FINAL } from './final';
 import { XRAY } from './xray';
 
@@ -139,6 +140,8 @@ const ficha: Ficha = {
     golpe: ['¡Mal ahí!', 'La típica.', 'Mmmm, reksai.'],
     especial: ['¡Por eso te gorrean!'],
   },
+  // Cae de un avión montado en un tiburón: está en `entrada.ts`.
+  entrada: ENTRADA,
   final: {
     texto:
       'Mateo chasquea los dedos y le cae una cama del cielo. Se tira a dormir la siesta y baja Jesús ' +
