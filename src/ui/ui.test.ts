@@ -10,7 +10,7 @@ import { crearRival } from './rival';
 import { ESTADO_INICIAL, elegirRival, siguiente } from './flujo';
 import { comboDe, porcentajeBarra, porcentajeVida, segundosRestantes } from './hud';
 import { crearPartida, tickPartida } from './partida';
-import { armarGuion, lineaEn } from './intro';
+import { entradaDe, faseIntro, inicioDe, TICKS_A_PELEAR } from './intro';
 import { useGameStore } from './store';
 
 function partidaDePrueba(): MatchState {
@@ -206,21 +206,30 @@ describe('partida (rounds y carteles)', () => {
 });
 
 describe('cinemática de entrada', () => {
-  it('intercala las frases de intro de los dos y cierra con ¡A PELEAR!', () => {
-    const thiago = obtenerPersonaje('thiago')!;
-    const juan = obtenerPersonaje('juan')!;
-    const guion = armarGuion(thiago, juan);
-    const hablantes = guion.lineas.map((l) => l.hablante);
-    expect(hablantes.slice(0, 2)).toEqual([1, 2]);
-    expect(guion.lineas[0]!.texto).toBe(thiago.frases.intro[0]);
-    expect(guion.lineas[1]!.texto).toBe(juan.frases.intro[0]);
-    const ultima = guion.lineas[guion.lineas.length - 1]!;
-    expect(ultima.texto).toBe('¡A PELEAR!');
-    expect(lineaEn(guion, guion.duracion + 1)).toBeNull();
-    expect(lineaEn(guion, guion.lineas[1]!.desde)?.texto).toBe(juan.frases.intro[0]);
+  const ficha = (id: string) => obtenerPersonaje(id)!;
+
+  it('primero entra el 1, después el 2, y cierra con los dos para el ¡A PELEAR!', () => {
+    const [a, b] = [ficha('mateo'), ficha('workill')];
+    const [da, db] = [a.entrada!.duracion, b.entrada!.duracion];
+    expect(faseIntro(a, b, 0)).toMatchObject({ turno: 1, guion: a.entrada, tick: 0, fin: false });
+    expect(faseIntro(a, b, da - 1)).toMatchObject({ turno: 1, tick: da - 1 });
+    expect(faseIntro(a, b, da)).toMatchObject({ turno: 2, guion: b.entrada, tick: 0 });
+    expect(faseIntro(a, b, da + db)).toMatchObject({ turno: 0, tick: 0, fin: false });
+    expect(faseIntro(a, b, da + db + TICKS_A_PELEAR).fin).toBe(true);
+    // En la entrada del primero el otro todavía no llegó.
+    expect(inicioDe(1).rival?.visible).toBe(false);
+    expect(inicioDe(2).rival?.visible).toBe(true);
+  });
+
+  it('el que no trae entrada propia entra caminando y dice su primera frase', () => {
+    const resto = { ...ficha('juan') };
+    delete resto.entrada;
+    const guion = entradaDe(resto);
+    expect(entradaDe(resto)).toBe(guion);
+    expect(guion.pasos.find((p) => p.linea)?.linea?.texto).toBe(resto.frases.intro[0]);
   });
 
   it('las fichas jugables existen', () => {
-    expect(personajesJugables.map((f) => f.id)).toEqual(['juan', 'mateo', 'thiago']);
+    expect(personajesJugables.map((f) => f.id)).toEqual(['juan', 'mateo', 'thiago', 'workill']);
   });
 });

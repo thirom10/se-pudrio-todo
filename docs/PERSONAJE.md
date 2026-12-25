@@ -23,7 +23,8 @@ especial, el X-ray, qué dice, cuál es su final y de qué color es el modelo de
    la carpeta `voces/` con los audios grabados. No cambia nada el código.
 
 El cuerpo de bloques sale de los `colores` y la fuerza. Para darle proporciones, peinado, anteojos,
-manga corta, bermudas o túnica, sumá una entrada con su `id` en `src/scenes/cuerpo.ts`.
+manga corta, bermudas, remera over, jean baggy, tatuajes o túnica, sumá una entrada con su `id` en
+`src/scenes/cuerpo.ts`.
 
 En el selector aparece solo, en el primer casillero con candado, con su foto sacada del modelo. Si
 querés que tenga algo en la mano o una pose propia, sumá una entrada con su `id` en
@@ -46,6 +47,7 @@ Todo va tipado por `Ficha` en `src/characters/ficha.ts`. Las unidades son las de
 | `xray` | Nombre, descripción y las animaciones `xray_*` en orden. `daño` es opcional y se ignora: el X-ray hace siempre el 30% de la vida máxima del rival. |
 | `cadenas` | Opcional. A qué ranuras cancela cada ataque al conectar; reemplaza la tabla default del motor por ranura (ver `src/engine/README.md`). |
 | `frases` | `intro`, `victoria`, `derrota`, `golpe` (y `especial` opcional): arrays de strings. |
+| `entrada` | Opcional. El guion de su entrada, antes de la pelea (ver "La entrada"). Sin esto entra caminando y dice su primera frase de `intro`. |
 | `final` | El texto del final (descripción y respaldo), sus `personajes` por id y el `guion` de la escena de victoria actuada (ver abajo). |
 | `colores` | Hex (`#1a2b3c`) del modelo de bloques: `primario` (remera), `secundario` (pantalón), `piel`, `pelo`, `acento` (el color del nombre en el HUD). |
 | `jugable` | `false` si el personaje sólo aparece en cinemáticas (como Esmeralda en el final de Juan). |
@@ -80,13 +82,14 @@ especial: {
 - `especial.pose` (opcional, solo visual) elige la animación del especial en pelea:
   `'embestida'` (inclinado, hombro de adelante al frente y bajo, brazos recogidos, piernas
   empujando; se endereza en el recovery), `'barrida'` (al ras del piso con la pierna estirada),
-  `'palma'` (empujón de sumo con la mano abierta) o `'patada'` (patada alta, la que se usa si falta). La validación rechaza otros valores.
+  `'palma'` (empujón de sumo con la mano abierta), `'panzazo'` (se tira con la panza) o `'patada'` (patada alta, la que se usa si falta). La validación rechaza otros valores.
 - Un ataque con `knockdown` tira al rival y la caída se frena con la fricción del piso: viaja
   ~1x su `pushback`, no hasta la pared.
 
 Thiago: embestida con el hombro (↓ → + puño, `pose: 'embestida'`, avanza, tira, castigable en
 bloqueo). Juan: barrida rápida (↓ → + patada, `pose: 'barrida'`, baja, rápida, tira). Mateo: palmazo
-de sumo (↓ → + puño, `pose: 'palma'`, lo manda lejos sin tirarlo).
+de sumo (↓ → + puño, `pose: 'palma'`, lo manda lejos sin tirarlo). Workill: panzazo (↓ → + puño,
+`pose: 'panzazo'`, avanza, tira, castigable en bloqueo).
 
 ## Especiales extra (con proyectil)
 
@@ -198,8 +201,8 @@ prefijo, la validación la rechaza.
 
 ## El guion de una cinemática
 
-Las escenas actuadas se escriben como datos en la ficha: `final.guion` es la victoria (issue #31)
-y `xray.guion` el X-ray (issue #30). Las interpreta `src/scenes/guion/` (`evaluar.ts` es puro y
+Las escenas actuadas se escriben como datos en la ficha: `entrada` es la de antes de la pelea,
+`final.guion` la victoria (issue #31) y `xray.guion` el X-ray (issue #30). Las interpreta `src/scenes/guion/` (`evaluar.ts` es puro y
 está testeado; `ReproductorGuion.tsx` lo dibuja). El resultado son datos: sólo números y textos (si es largo, se puede armar con código,
 como la ráfaga de `juan/xray.ts`).
 
@@ -222,18 +225,20 @@ calla la radio, si el guion trae su música) y `pasos`. Cada paso:
 | `visible` | Muestra u oculta al actor. |
 | `mover` | `{ a: { x?, y?, z?, lat?, desde? }, caminando? }`: va hasta ese punto en `duracion` ticks. Con `y` queda a esa altura (un salto, arriba de una cama) hasta el próximo `mover`. `lat` es a la derecha (+) o izquierda (-) de `yo`; a diferencia de `z`, respeta con qué mano pega aunque la escena se espeje. Con `desde: 'rival'` el punto es relativo a ese actor. `caminando` pone la animación de caminar y lo hace mirar hacia donde va. |
 | `girar` | Gira el cuerpo sobre sí mismo esos grados en `duracion` ticks. |
+| `volcar` | Lo vuelca entero alrededor de la cintura: + adelante, - atrás (`-360` es una voltereta para atrás). |
+| `tizne` | De 0 a 1: qué tan chamuscado queda, en `duracion` ticks. |
 | `ritmo` | Cómo avanzan `mover`, `girar`, la utilería y la cámara del paso: `parejo` (default), `frena`, `acelera` o `suave`. |
 | `mirar` | `'adelante'`, `'atras'`, `'camara'` o `{ a: 'rival' }`. |
 | `camara` | `{ encuadre?, de?, con?, pos?, mira?, rapidez? }`. Encuadres: `general` (todos), `plano` (plano medio de `de`), `primer_plano` (la cara), `seguir` (lo acompaña al caminar), `dos` (`de` y `con`). `pos`/`mira` son `[x, y, z]` relativos a `de` (o al origen) y pisan el encuadre. Vale hasta el próximo paso con cámara. |
 | `camara` (en movimiento) | `hasta: { pos?, mira?, fov? }` viaja hasta ahí en `duracion`; `orbita: { desde, hasta, radio, altura, radioHasta?, alturaHasta?, mira? }` da vueltas (en grados) alrededor del medio entre `de` y `con`; `objeto: 'id'` sigue a la utilería (`pos` y `mira` relativas a ella); `miraDe` mira a otro actor; `lateral: true` hace que la tercera coordenada sea `lat`; `fov` es el zoom, `inclina` ladea la cámara y `corte` entra sin barrido. |
 | `linea` | `{ texto, quien?, voz? }`: subtítulo abajo con el nombre de quien habla. `voz` es el nombre del audio en `voces/` (sin extensión); si no está grabado, sólo se ve el texto. |
-| `utileria` | `{ id, tipo?, accion, en?, de? }`. `accion`: `aparecer` (en `en`, o en la mano de `de`), `mover` (hasta `en` en `duracion`), `mano`, `romper`, `desaparecer`. `tipo`: `cerveza`, `botella` (en la mano va con `giro: 90`; al `romper` deja vidrios y charco), `tapita`, `corazon`, `biblia` (entre las dos manos), `resplandor`, `aureola`, `cama`, `manta`, `zetas`, `trompeta` (entre las dos manos), `notas`, `luz_cielo`, `caja`... (los modelos están en `src/scenes/guion/utileria.tsx`; uno desconocido sale como caja). |
-| `utileria` (en la mano) | `agarre: 'ambas'` la sostiene entre las dos manos; `cuelga: true` la hace colgar derecha del puño. `giro` (grados, hacia adelante) se anima con `mover` o con `accion: 'ajustar'`. Al `mover` también valen `salida` (de dónde sale) y `arco` (altura extra a mitad de camino). |
+| `utileria` | `{ id, tipo?, accion, en?, de? }`. `accion`: `aparecer` (en `en`, o en la mano de `de`), `mover` (hasta `en` en `duracion`), `mano`, `romper`, `desaparecer`. `tipo`: `cerveza`, `botella` (en la mano va con `giro: 90`; al `romper` deja vidrios y charco), `tapita`, `corazon`, `biblia` (entre las dos manos), `resplandor`, `aureola`, `cama`, `manta`, `zetas`, `trompeta` (entre las dos manos), `notas`, `luz_cielo`; de las entradas `cielo`, `nubes`, `avion`, `tiburon`, `aleta`, `moto`, `humo_goma`; de Workill `lata` (con `giro: 90`), `chorro_lata`, `espuma`, `cigarrillo`, `cigarrillo_apagado`, `encendedor`, `bocanada`, `tufo`, `fuego`, `humareda`; `caja`... (los modelos están en `src/scenes/guion/utileria.tsx`; uno desconocido sale como caja). |
+| `utileria` (en la mano) | `agarre: 'ambas'` la sostiene entre las dos manos; `'boca'` y `'cabeza'` la ponen ahí; `'montura'` la pega al cuerpo desde los pies, así se mueve, gira y se vuelca con él (la moto, el tiburón, las llamas); `cuelga: true` la hace colgar derecha del puño. `giro` (grados, hacia adelante) se anima con `mover` o con `accion: 'ajustar'`. Al `mover` también valen `salida` (de dónde sale) y `arco` (altura extra a mitad de camino). Suelta en el piso, `rumbo` es para dónde apunta: 0 adelante, y crece para el mismo lado que `girar`. |
 | `impacto` | `{ en, tipo?, fuerza?, onda? }`: `chispas` (default), `polvo` o `tierra` en ese punto. `onda` (1 = un gancho de los buenos) suma la onda expansiva: deforma la imagen, barre el piso, levanta polvo y papeles, baja las luces y hace temblar toda la oficina. |
 | `golpe` | Sólo X-ray: `{ peso, hueso: 'craneo' \| 'costillas' \| 'pelvis' \| 'ninguno', a?, rayos? }`. Con `ninguno` se ve el esqueleto sano. `rayos` son los ticks que se ve el esqueleto. El motor reparte el daño total según los pesos. |
 | `efectos` | `['flash', 'camara_lenta', 'temblor', 'fundido']`. `flash` dura como mucho 12 ticks; `fundido` va a negro (y la pelea vuelve aclarándose). En la victoria la cámara lenta hace avanzar el guion al 40%; en el X-ray es sólo visual (ver abajo). |
 | `puerta` | De 0 (cerrada) a 1 (abierta): la puerta del frente de la oficina, la que está detrás de la cámara. Se abre o se cierra en `duracion` ticks y entra la luz del pasillo. El hueco está en `x` de -0.9 a 0.9 y `z` 5.35; las hojas barren hasta `z` 4.3. |
-| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio` (y los del X-ray: `agarre`, `pinita`, `hueso`, `madera`, `crunch`, `silbido`, `gancho`, `caida`, `bolsazo`, `papas`, `barrilazo`, `eructo`, `pinita_rapida`, `estruendo`; y los de los finales: `puerta`, `portazo`, `beso`, `enamorado`, `chapita`, `botellazo`, `chasquido`, `bostezo`, `resorte`, `ronquido`, `jazz_1` y `jazz_2`; y del X-ray de Mateo: `huevos`, `coro`, `campanada`). |
+| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio` (y los del X-ray: `agarre`, `pinita`, `hueso`, `madera`, `crunch`, `silbido`, `gancho`, `caida`, `bolsazo`, `papas`, `barrilazo`, `eructo`, `pinita_rapida`, `estruendo`; y los de los finales: `puerta`, `portazo`, `beso`, `enamorado`, `chapita`, `botellazo`, `chasquido`, `bostezo`, `resorte`, `ronquido`, `jazz_1` y `jazz_2`; y del X-ray de Mateo: `huevos`, `coro`, `campanada`; de las entradas: `pasos`, `moto_llega`, `moto_regula`, `derrape`, `eructo_fuerte`, `avion`, `viento`, `tarascon`, `zambullida`; y de Workill: `lata`, `lata_cae`, `chorro`, `encendedor`, `pitada`, `exhalar`, `fuego`, `grito`, `toser`, `risa`). |
 
 En la victoria la escena se arma siempre igual, en el medio de la oficina: el ganador en `x` 0, el
 que perdió tirado en `x` 1.15, `z` -0.4, y la puerta del frente hacia +z. Así cada toma se compone
@@ -259,8 +264,25 @@ export const FINAL: Guion = {
 Poses de los finales (modelo de bloques): `senalar`, `botella_mostrar`, `botella_destapar`,
 `botella_beber`, `botella_brindis`, `botella_carga`, `botella_tiro`, `anonadado`, `beso`, `besado`,
 `enamorado`, `mano_der`, `mano_izq` (de la mano), `paseo`, `paseo_der`, `paseo_izq` y `camina_ella`.
-Las de Mateo y Jesús están en `src/scenes/posesMateo.ts`, con su rapidez al lado: para otro
-personaje conviene copiar ese archivo.
+Las de Mateo y Jesús están en `src/scenes/posesMateo.ts` y las de Workill en `posesWorkill.ts`, con su
+rapidez al lado: para otro personaje conviene copiar ese archivo y sumarlo a `posesPropias.ts`.
+
+### La entrada
+
+`entrada` usa los mismos pasos. Primero entra el jugador 1 (solo), después el 2 (con el otro ya parado en
+su lugar) y cierra el cartel "¡A PELEAR!"; el orden está en `src/ui/intro.ts`. Para tener en cuenta:
+
+- El origen es el medio del escenario, **+x hacia el rival** y +z hacia el frente. `yo` arranca y **tiene
+  que terminar** en `x: ENTRADA_X` (-2), `z` 0, mirando `'adelante'` y en `stand`: ahí empieza la pelea.
+- Se escribe para el jugador 1; para el 2 se espeja sola, giros incluidos.
+- Pasa en el escenario elegido. Para entrar desde afuera, por el pasillo libre del medio (`x` entre -0,4 y
+  0,4) desde +z: en la oficina hay que abrir la `puerta`, y en los otros es la calle.
+- La oficina tiene cielo raso a 3,8 m: saltando, los pies no pueden pasar de los 2 m.
+- Lo que no pasa en el escenario se arma bien arriba, como el cielo de Mateo (`y: 60`, con `cielo`).
+- Que dure menos de diez segundos. `src/scenes/guion/entradas.test.ts` revisa todo esto.
+
+La de Mateo (el avión y el tiburón) y la de Workill (la moto) están en su `entrada.ts`; las de Juan y
+Thiago son simples por ahora.
 
 ### El guion del X-ray
 
