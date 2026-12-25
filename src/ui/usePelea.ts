@@ -1,6 +1,6 @@
 /**
  * El loop de la pelea: requestAnimationFrame acumula tiempo y avanza la partida a 60 Hz fijos.
- * Jugador 1 = teclado o joystick; jugador 2 = `crearRival` con la dificultad elegida, la otra
+ * Jugador 1 = teclado o joystick (de a dos se reparten, ver `controles.ts`); jugador 2 = `crearRival` con la dificultad elegida, la otra
  * persona en el modo de a dos, o el muñeco en práctica. Publica cada frame en el store y avisa al terminar la partida.
  */
 import { useEffect } from 'react';
@@ -17,9 +17,10 @@ import { crearPartida, tickPartida } from './partida';
 import { crearMuneco, opcionesDePartida } from './practica';
 import { crearRival } from './rival';
 import { useGameStore } from './store';
-import { mapaDe } from './controles';
-import { crearLectorDeMandos } from './mandos';
+import { mapaDe, repartirMandos } from './controles';
+import { crearLectorDeMandos, mandosConectados } from './mandos';
 import { crearTeclado, escucharTeclado } from './teclado';
+import { useMandos } from './useMandos';
 
 export function usePelea(
   p1: Ficha,
@@ -39,11 +40,27 @@ export function usePelea(
       practica,
     );
     store().publicar(partida, []);
-    const teclado = crearTeclado(mapaDe(modo, 1));
-    const teclado2 = crearTeclado(mapaDe(modo, 2));
+    const teclado = crearTeclado();
+    const teclado2 = crearTeclado();
     const teclados = modo === 'dos' ? [teclado, teclado2] : [teclado];
     const soltar = escucharTeclado(teclados, () => !store().pausado);
     const leerMandos = crearLectorDeMandos(teclados);
+    /** Con cuántos joysticks y de qué lado se repartieron los controles. */
+    let reparto = '';
+    /** En el cuadro anterior no se estaba peleando: recién arranca o venía en pausa. */
+    let quieto = true;
+    const leerControles = () => {
+      const { cambiado } = useMandos.getState();
+      const mandos = mandosConectados();
+      const nuevo = `${mandos.length} ${cambiado}`;
+      if (nuevo !== reparto)
+        teclados.forEach((t, i) => t.fijarMapa(mapaDe(modo, i ? 2 : 1, mandos.length, cambiado)));
+      leerMandos(repartirMandos(modo, mandos, cambiado));
+      // El botón que salteó la intro o sacó la pausa no tiene que salir como golpe.
+      if (quieto || store().pausado) teclados.forEach((t) => t.soltarBotones());
+      quieto = store().pausado;
+      reparto = nuevo;
+    };
     const cpu = crearRival(dificultad, undefined, p2);
     // En práctica el muñeco se relee cada tick: se cambia desde la pausa.
     const rival: InputSource = practica
@@ -58,7 +75,7 @@ export function usePelea(
       frame = requestAnimationFrame(cuadro);
       const dt = (ahora - antes) / 1000;
       antes = ahora;
-      leerMandos();
+      leerControles();
       if (store().pausado) {
         acumulado = 0;
         return;

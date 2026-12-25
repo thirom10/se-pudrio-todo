@@ -1,10 +1,12 @@
 /**
- * El joystick en los menús: la cruceta o el stick pasan de botón en botón, A elige (y saltea las
- * cinemáticas) y Start pausa la pelea.
+ * El joystick en los menús: la cruceta o el stick pasan de botón en botón (y mueven los volúmenes),
+ * A o Start eligen y saltean las cinemáticas, B vuelve y Start pausa la pelea.
  */
 import { useEffect } from 'react';
-import { BOTON, leerMando, mandosConectados } from './mandos';
+import { leerMenu, mandosConectados } from './mandos';
+import type { OrdenDeMenu } from './mandos';
 import { useGameStore } from './store';
+import { sincronizarMandos, useMandos } from './useMandos';
 
 /** Índice que sigue al moverse `paso` lugares en una lista circular; sin foco, el primero. */
 export function siguienteFoco(actual: number, total: number, paso: 1 | -1): number {
@@ -33,34 +35,44 @@ function aceptar(): void {
   else if (flujo.pantalla === 'victoria') despachar({ tipo: 'victoriaTerminada' });
 }
 
+/** Izquierda y derecha sobre un volumen lo cambian; `false` si el foco no está en uno. */
+function moverVolumen(paso: 1 | -1): boolean {
+  const foco = document.activeElement;
+  if (!(foco instanceof HTMLInputElement) || foco.type !== 'range') return false;
+  if (paso > 0) foco.stepUp(5);
+  else foco.stepDown(5);
+  foco.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+
 export function useMandoMenu(): void {
   useEffect(() => {
-    let antes = new Set<string>();
+    let antes: Set<OrdenDeMenu>[] = [];
     let frame = requestAnimationFrame(function cuadro() {
       frame = requestAnimationFrame(cuadro);
-      const ahora = new Set<string>();
-      for (const m of mandosConectados()) {
-        const a = leerMando(m);
-        if (a.has('up') || a.has('left')) ahora.add('antes');
-        if (a.has('down') || a.has('right')) ahora.add('despues');
-        if (m.buttons[BOTON.a]?.pressed) ahora.add('ok');
-        if (m.buttons[1]?.pressed) ahora.add('volver');
-        if (m.buttons[BOTON.start]?.pressed) ahora.add('pausa');
+      sincronizarMandos();
+      const previo = antes;
+      antes = mandosConectados().map((m, i) => leerMenu(m, previo[i]));
+      if (useMandos.getState().probando) return;
+      // Uno recién enchufado solo anota: el botón que lo despertó no elige nada.
+      const nuevas = new Set(
+        antes.flatMap((a, i) => (previo[i] ? [...a].filter((x) => !previo[i]!.has(x)) : [])),
+      );
+      const nuevo = (x: OrdenDeMenu) => nuevas.has(x);
+      const { flujo, pausado, alternarPausa, alternarMovimientos } = useGameStore.getState();
+      if (flujo.pantalla === 'pelea' && nuevo('pausa')) return alternarPausa();
+      if (flujo.pantalla === 'pelea' && !pausado) {
+        if (flujo.modo === 'practica' && nuevo('select')) alternarMovimientos();
+        return;
       }
-      const nuevo = (x: string) => ahora.has(x) && !antes.has(x);
-      const { flujo, pausado, alternarPausa } = useGameStore.getState();
-      const peleando = flujo.pantalla === 'pelea' && !pausado;
-      if (flujo.pantalla === 'pelea' && nuevo('pausa')) alternarPausa();
       // Los selectores tienen sus propios controles (`useSeleccion.ts`).
-      else if (!peleando && !['seleccion', 'mapa'].includes(flujo.pantalla)) {
-        if (nuevo('antes')) moverFoco(-1);
-        if (nuevo('despues')) moverFoco(1);
-        if (nuevo('ok')) aceptar();
-        // B vuelve, igual que Esc.
-        if (nuevo('volver') && flujo.pantalla === 'menu')
-          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
-      }
-      antes = ahora;
+      if (flujo.pantalla === 'seleccion' || flujo.pantalla === 'mapa') return;
+      if (nuevo('up') || (nuevo('left') && !moverVolumen(-1))) moverFoco(-1);
+      if (nuevo('down') || (nuevo('right') && !moverVolumen(1))) moverFoco(1);
+      if (nuevo('elegir') || nuevo('pausa')) aceptar();
+      // B vuelve, igual que Esc.
+      if (nuevo('volver') && flujo.pantalla === 'menu')
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
     });
     return () => cancelAnimationFrame(frame);
   }, []);
