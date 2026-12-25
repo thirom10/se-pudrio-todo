@@ -292,6 +292,135 @@ const EFECTOS: Readonly<Record<string, readonly Capa[]>> = {
     T({ tipo: 'square', de: 64, a: 46, dura: 0.36, vol: 0.12 }),
     R({ filtro: 'bandpass', de: 420, a: 260, q: 2, dura: 0.32, vol: 0.22 }),
   ],
+  // --- Entradas ---
+  // Moto grande que llega acelerando: explosiones cada vez más seguidas y el aire de la toma.
+  moto_llega: [
+    ...Array.from({ length: 44 }, (_, i) => {
+      const k = i / 43;
+      const en = 1.35 * (1 - (1 - k) ** 1.45);
+      return T({
+        tipo: 'sawtooth',
+        de: 58 + k * 74,
+        a: 46 + k * 60,
+        dura: 0.075,
+        vol: 0.1 + k * 0.17,
+        en,
+      });
+    }),
+    R({ filtro: 'bandpass', de: 240, a: 1250, q: 1.1, dura: 1.4, vol: 0.32 }),
+    T({ tipo: 'square', de: 44, a: 92, dura: 1.4, vol: 0.12 }),
+  ],
+  // Regulando en el lugar.
+  moto_regula: [
+    ...Array.from({ length: 15 }, (_, i) =>
+      T({ tipo: 'sawtooth', de: 62, a: 44, dura: 0.07, vol: 0.13, en: i * 0.085 }),
+    ),
+    ...Array.from({ length: 15 }, (_, i) =>
+      R({ filtro: 'lowpass', de: 260, dura: 0.05, vol: 0.2, en: i * 0.085 }),
+    ),
+  ],
+  derrape: [
+    R({ filtro: 'bandpass', de: 1500, a: 820, q: 7, dura: 0.75, vol: 0.62 }),
+    T({ tipo: 'sawtooth', de: 1180, a: 760, dura: 0.62, vol: 0.06 }),
+    R({ filtro: 'highpass', de: 2800, dura: 0.5, vol: 0.13 }),
+  ],
+  // El eructo: arranca de adentro, tiembla y termina en burbujas.
+  eructo_fuerte: [
+    ...Array.from({ length: 30 }, (_, i) => {
+      const k = i / 29;
+      const base = 118 - k * 42 + Math.sin(i * 1.9) * 9;
+      return T({
+        tipo: 'sawtooth',
+        de: base,
+        a: base * 0.8,
+        dura: 0.07,
+        vol: 0.34 * (1 - k * 0.45),
+        en: i * 0.046,
+      });
+    }),
+    T({ tipo: 'square', de: 62, a: 34, dura: 1.45, vol: 0.2 }),
+    R({ filtro: 'bandpass', de: 520, a: 210, q: 2.2, dura: 1.4, vol: 0.62 }),
+    R({ filtro: 'bandpass', de: 1050, a: 480, q: 3, dura: 1.1, vol: 0.24 }),
+    ...[1.36, 1.44, 1.55].map((en) => T({ de: 150, a: 240, dura: 0.06, vol: 0.18, en })),
+  ],
+  avion: [
+    ...[84, 88.5].map((de) => T({ tipo: 'sawtooth', de, a: de * 0.86, dura: 1.9, vol: 0.12 })),
+    R({ filtro: 'lowpass', de: 420, a: 300, dura: 1.9, vol: 0.42 }),
+  ],
+  viento: [
+    R({ filtro: 'bandpass', de: 420, a: 1150, q: 0.9, dura: 1.8, vol: 0.4 }),
+    R({ filtro: 'highpass', de: 2400, dura: 1.7, vol: 0.1 }),
+  ],
+  tarascon: [
+    R({ filtro: 'bandpass', de: 1900, q: 3, dura: 0.05, vol: 0.8 }),
+    T({ de: 190, a: 70, dura: 0.12, vol: 0.5 }),
+  ],
+  zambullida: [
+    ...PESADO,
+    R({ filtro: 'lowpass', de: 1500, a: 160, dura: 0.9, vol: 0.75 }),
+    ...[0.1, 0.18, 0.29, 0.42].map((en, i) =>
+      R({ filtro: 'bandpass', de: 900 - i * 140, q: 2, dura: 0.09, vol: 0.4, en }),
+    ),
+  ],
+  pasos: [0, 0.36, 0.72, 1.08].map((en) =>
+    R({ filtro: 'lowpass', de: 700, a: 200, dura: 0.07, vol: 0.45, en }),
+  ),
+  // --- Workill ---
+  lata: [
+    R({ filtro: 'highpass', de: 3600, dura: 0.035, vol: 0.7 }),
+    R({ filtro: 'highpass', de: 5200, dura: 0.5, vol: 0.16, en: 0.03 }),
+  ],
+  lata_cae: [0, 0.17, 0.28].map((en, i) =>
+    T({ tipo: 'triangle', de: 1500 - i * 130, a: 900, dura: 0.07, vol: 0.2 - i * 0.05, en }),
+  ),
+  chorro: [
+    R({ filtro: 'bandpass', de: 1100, a: 700, q: 1.2, dura: 1.35, vol: 0.4 }),
+    ...Array.from({ length: 12 }, (_, i) =>
+      T({ de: 420 + ((i * 197) % 380), a: 760, dura: 0.05, vol: 0.09, en: i * 0.11 }),
+    ),
+  ],
+  encendedor: [
+    R({ filtro: 'highpass', de: 3200, dura: 0.05, vol: 0.55 }),
+    R({ filtro: 'highpass', de: 2600, dura: 0.06, vol: 0.6, en: 0.2 }),
+    R({ filtro: 'bandpass', de: 700, a: 380, q: 1, dura: 0.4, vol: 0.2, en: 0.25 }),
+  ],
+  pitada: [R({ filtro: 'bandpass', de: 2600, a: 3400, q: 1.6, dura: 0.65, vol: 0.14 })],
+  exhalar: [R({ filtro: 'bandpass', de: 1200, a: 520, q: 0.9, dura: 1.0, vol: 0.2 })],
+  fuego: [
+    R({ filtro: 'bandpass', de: 220, a: 1500, q: 0.8, dura: 0.42, vol: 0.95 }),
+    T({ de: 120, a: 44, dura: 0.6, vol: 0.6 }),
+    R({ filtro: 'lowpass', de: 900, a: 380, dura: 1.8, vol: 0.5, en: 0.25 }),
+    ...Array.from({ length: 16 }, (_, i) =>
+      R({ filtro: 'highpass', de: 2600, dura: 0.02, vol: 0.4, en: 0.3 + i * 0.1 + (i % 3) * 0.03 }),
+    ),
+  ],
+  grito: Array.from({ length: 9 }, (_, i) =>
+    T({
+      tipo: 'triangle',
+      de: i % 2 ? 640 : 760,
+      a: i % 2 ? 760 : 640,
+      dura: 0.12,
+      vol: 0.17,
+      en: i * 0.11,
+    }),
+  ),
+  toser: [0, 0.24].flatMap((en) => [
+    R({ filtro: 'bandpass', de: 780, a: 420, q: 1.4, dura: 0.13, vol: 0.6, en }),
+    T({ tipo: 'sawtooth', de: 190, a: 110, dura: 0.1, vol: 0.12, en }),
+  ]),
+  // Ja, ja, ja, ja, ja: grave y desde la panza.
+  risa: [0, 1, 2, 3, 4].flatMap((i) => [
+    T({
+      tipo: 'sawtooth',
+      de: 214 - i * 13,
+      a: 142 - i * 9,
+      dura: 0.17,
+      vol: 0.25 - i * 0.02,
+      en: i * 0.27,
+    }),
+    R({ filtro: 'bandpass', de: 920, a: 640, q: 3, dura: 0.15, vol: 0.4, en: i * 0.27 }),
+    R({ filtro: 'highpass', de: 2400, dura: 0.05, vol: 0.12, en: i * 0.27 - (i ? 0.02 : 0) }),
+  ]),
   // Menús: pasar de opción, elegir y tocar algo bloqueado.
   menu_mover: [T({ tipo: 'square', de: 520, a: 640, dura: 0.045, vol: 0.07 })],
   menu_elegir: [
