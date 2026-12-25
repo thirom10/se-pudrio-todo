@@ -3,7 +3,9 @@
  * `gotas_cerveza` (el chorro del trago), `bolsa_papas`, `punos`, `botella` (en la mano va con
  * `giro: 90`, para que el pico quede del lado del pulgar), `tapita`, `corazon` (el origen es la
  * punta de abajo), `biblia`, `resplandor` y `aureola`, `cama`, `manta` y `zetas`, `trompeta`, `notas`
- * y `luz_cielo` (la cama, la manta y la luz tienen el origen en el piso). Para agregar un tipo sumá
+ * y `luz_cielo` (la cama, la manta y la luz tienen el origen en el piso); de las entradas, `cielo`,
+ * `nubes`, `avion`, `tiburon`, `aleta`, `moto` y `humo_goma`; de Workill, `lata`, `chorro_lata`, `espuma`,
+ * `cigarrillo`, `cigarrillo_apagado`, `encendedor`, `bocanada`, `tufo`, `fuego` y `humareda`. Para agregar un tipo sumá
  * una entrada a `MODELOS`; uno desconocido se dibuja como una caja. Las medidas están en metros y el origen del objeto es su centro (en la mano, queda en el
  * puño).
  */
@@ -12,10 +14,24 @@ import { Barril, ChorroCerveza } from './Barril';
 import { Aureola, Biblia, Resplandor } from './Biblia';
 import { BolsaPapas } from './BolsaPapas';
 import { Botella, Tapita } from './Botella';
+import { Avion, Cielo, NubesCayendo } from './Cielo';
 import { Corazon } from './Corazon';
+import { Fuego, Humareda } from './Fuego';
 import type { PropsModelo } from './modelo';
+import { HumoDeGoma, Moto } from './Moto';
+import {
+  Bocanada,
+  ChorroDeLata,
+  Cigarrillo,
+  CigarrilloApagado,
+  Encendedor,
+  Espuma,
+  Lata,
+  Tufo,
+} from './Pucho';
 import { PunosRafaga } from './PunosRafaga';
 import { Cama, Manta, Zetas } from './Siesta';
+import { Aleta, Tiburon } from './Tiburon';
 import { LuzDelCielo, Notas, Trompeta } from './Trompeta';
 
 function Cerveza({ roto }: PropsModelo) {
@@ -71,6 +87,23 @@ const MODELOS: Record<string, (p: PropsModelo) => JSX.Element> = {
   trompeta: Trompeta,
   notas: Notas,
   luz_cielo: LuzDelCielo,
+  cielo: Cielo,
+  nubes: NubesCayendo,
+  avion: Avion,
+  tiburon: Tiburon,
+  aleta: Aleta,
+  moto: Moto,
+  humo_goma: HumoDeGoma,
+  lata: Lata,
+  chorro_lata: ChorroDeLata,
+  espuma: Espuma,
+  cigarrillo: Cigarrillo,
+  cigarrillo_apagado: CigarrilloApagado,
+  encendedor: Encendedor,
+  bocanada: Bocanada,
+  tufo: Tufo,
+  fuego: Fuego,
+  humareda: Humareda,
 };
 
 export function ModeloUtileria({ tipo, ...p }: PropsModelo & { tipo: string }) {

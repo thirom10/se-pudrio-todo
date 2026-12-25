@@ -1,11 +1,21 @@
 /** Para la utilería con animación propia: cuánto hace que se ve y cómo ponerla de frente a la cámara. */
-import { useMemo, useRef } from 'react';
+import { createContext, useContext, useMemo, useRef } from 'react';
 import { Quaternion } from 'three';
 import type { Camera, Object3D } from 'three';
 
-/** Segundos desde que el objeto se ve; `null` mientras está oculto (y vuelve a empezar al salir). */
-export function useDesdeQueAparece(): (o: Object3D | null, ahora: number) => number | null {
+/** Segundos que lleva en escena el objeto, según el guion; lo pone `ReproductorGuion`. */
+export const Edad = createContext<(() => number) | null>(null);
+
+/**
+ * Segundos desde que el objeto se ve; `null` mientras está oculto (y vuelve a empezar al salir). Con
+ * `delGuion` cuenta los ticks del guion y no el reloj: para lo que pasa una sola vez (una bocanada)
+ * y tiene que ir a tiempo con lo demás, también en cámara lenta.
+ */
+export function useDesdeQueAparece(
+  delGuion = false,
+): (o: Object3D | null, ahora: number) => number | null {
   const desde = useRef<number | null>(null);
+  const edad = useContext(Edad);
   return (o, ahora) => {
     let visible = !!o;
     o?.traverseAncestors((p) => {
@@ -15,6 +25,7 @@ export function useDesdeQueAparece(): (o: Object3D | null, ahora: number) => num
       desde.current = null;
       return null;
     }
+    if (delGuion && edad) return edad();
     desde.current ??= ahora;
     return ahora - desde.current;
   };
