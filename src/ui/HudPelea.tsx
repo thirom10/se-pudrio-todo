@@ -14,7 +14,9 @@ import {
   segundosRestantes,
 } from './hud';
 import { textoDeEvento } from './practica';
+import { nombresDe } from './mandos';
 import { useGameStore } from './store';
+import { useAparato, useMandoDe, useMandos } from './useMandos';
 
 /** Cartel corto del último especial, llave, zafada u objetazo (se desvanece solo). */
 function Destello({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
@@ -36,6 +38,9 @@ function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
   const partida = useGameStore((s) => s.partida);
   const flujo = useGameStore((s) => s.flujo);
   const etiqueta = etiquetaDe(flujo.modo, jugador, NOMBRE_DIFICULTAD[flujo.dificultad]);
+  const aparato = useAparato(flujo.modo, jugador);
+  const boton = nombresDe(useMandoDe(flujo.modo, jugador)).xray;
+  const mandos = useMandos((s) => s.lista.length);
   if (!partida) return null;
   const m = partida.match;
   const f = jugador === 1 ? m.p1 : m.p2;
@@ -62,7 +67,11 @@ function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
       </div>
       <div className={`xray ${barra >= 100 ? 'llena' : ''}`}>
         <div className="xray-relleno" style={{ width: `${barra}%` }} />
-        <span>{barra >= 100 ? `X-RAY LISTO (${teclasXray(flujo.modo, jugador)})` : 'X-RAY'}</span>
+        <span>
+          {barra >= 100
+            ? `X-RAY LISTO (${teclasXray(flujo.modo, jugador, aparato, boton, mandos)})`
+            : 'X-RAY'}
+        </span>
       </div>
       {combo > 1 && (
         <div key={combo} className="combo">

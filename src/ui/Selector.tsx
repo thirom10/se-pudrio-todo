@@ -8,13 +8,15 @@ import { anunciar } from '../audio/blips';
 import type { Ficha } from '../characters/ficha';
 import { obtenerPersonaje, personajesJugables } from '../characters/registro';
 import { Candado } from './Candado';
-import { etiquetaDe } from './controles';
+import { aparatoDe, etiquetaDe } from './controles';
 import { NOMBRE_DIFICULTAD } from './flujo';
 import type { Modo } from './flujo';
 import { useFotos } from './fotos';
+import { nombreElegir } from './mandos';
 import { ladoDe, mostrado, pelea } from './seleccion';
 import type { Casilla, Seleccion } from './seleccion';
 import { useGameStore } from './store';
+import { useMandos } from './useMandos';
 import { useControlesSeleccion, useSeleccion } from './useSeleccion';
 
 /** Lo que tarda "al azar" en decidirse, y cuánto se festeja antes de ir al mapa (ms). */
@@ -61,6 +63,16 @@ export function Selector() {
     return () => clearTimeout(espera);
   }, [p1, p2, despachar]);
 
+  const mandos = useMandos((e) => e.lista);
+  const cambiado = useMandos((e) => e.cambiado);
+  /** De a dos con joystick se dice con qué juega cada uno. */
+  const etiqueta = (jugador: 1 | 2) => {
+    const base = etiquetaDe(modo, jugador, NOMBRE_DIFICULTAD[dificultad]);
+    if (modo !== 'dos' || mandos.length === 0) return base;
+    const con = aparatoDe(modo, jugador, mandos.length, cambiado);
+    return `${base} · ${con === 'mando' ? 'JOYSTICK' : 'TECLADO'}`;
+  };
+
   const eligeMuneco = modo === 'practica' && !!s.elegido[0];
   return (
     <div className={`selector ${final ? 'listo' : ''}`}>
@@ -69,30 +81,52 @@ export function Selector() {
       </h2>
       <Grilla s={s} modo={modo} />
       {([0, 1] as const).map((lado) => (
-        <Placa
-          key={lado}
-          s={s}
-          lado={lado}
-          etiqueta={etiquetaDe(modo, lado ? 2 : 1, NOMBRE_DIFICULTAD[dificultad])}
-        />
+        <Placa key={lado} s={s} lado={lado} etiqueta={etiqueta(lado ? 2 : 1)} />
       ))}
       <footer className="selector-pie">
         <button className="secundario" onClick={volver}>
           Volver <kbd>Esc</kbd>
         </button>
-        {modo === 'dos' ? (
-          <p>
-            J1: <kbd>W A S D</kbd> y <kbd>F</kbd> · J2: <kbd>← ↑ ↓ →</kbd> y <kbd>J</kbd> o{' '}
-            <kbd>Enter</kbd>
-          </p>
-        ) : (
-          <p>
-            <kbd>W A S D</kbd> o flechas para moverte · <kbd>Enter</kbd> o <kbd>Espacio</kbd> para
-            elegir
-          </p>
-        )}
+        <Teclas modo={modo} />
       </footer>
     </div>
+  );
+}
+
+/** Con qué se elige, según lo que haya enchufado. */
+function Teclas({ modo }: { modo: Modo }) {
+  const mandos = useMandos((s) => s.lista);
+  const cambiarLados = useMandos((s) => s.cambiarLados);
+  const elegir = <kbd>{nombreElegir(mandos[0])}</kbd>;
+  if (modo === 'dos' && mandos.length > 0)
+    return (
+      <>
+        <p>
+          Joystick: cruceta y {elegir}
+          {mandos.length === 1 && (
+            <>
+              {' '}
+              · Teclado: <kbd>W A S D</kbd> y <kbd>Enter</kbd>
+            </>
+          )}
+        </p>
+        <button className="secundario" onClick={cambiarLados}>
+          Cambiar de lado <kbd>Tab</kbd>
+        </button>
+      </>
+    );
+  if (modo === 'dos')
+    return (
+      <p>
+        J1: <kbd>W A S D</kbd> y <kbd>F</kbd> · J2: <kbd>← ↑ ↓ →</kbd> y <kbd>J</kbd> o{' '}
+        <kbd>Enter</kbd> · Con joystick: apretale un botón
+      </p>
+    );
+  return (
+    <p>
+      <kbd>W A S D</kbd> o flechas para moverte · <kbd>Enter</kbd> o <kbd>Espacio</kbd> para elegir
+      {mandos.length > 0 && <> · Joystick: {elegir}</>}
+    </p>
   );
 }
 

@@ -1,4 +1,6 @@
-import { AYUDA_DE_A_DOS } from './controles';
+import { ayudaDeADos } from './controles';
+import { nombresDe } from './mandos';
+import { useMandos } from './useMandos';
 
 /** Tabla de controles de docs/PLAN.md (1 jugador). */
 const CONTROLES: readonly [string, string][] = [
@@ -14,15 +16,18 @@ const CONTROLES: readonly [string, string][] = [
   ['Liviano → fuerte', 'combo a mano, pega más: J o U y K o I'],
   ['K + I juntos', 'X-ray (con la barra llena)'],
   ['Esc', 'pausa'],
-  ['Joystick', 'X Y puños · A B patadas · RB bloquear · LB objeto · RT X-ray · Start pausa'],
   ['Tab', 'práctica: mostrar u ocultar los movimientos'],
 ];
 
 export function Ayuda() {
+  const n = nombresDe(useMandos((s) => s.lista[0]));
+  const mando =
+    `${n.punchLight} ${n.punchHeavy} puños · ${n.kickLight} ${n.kickHeavy} patadas · ` +
+    `${n.block} bloquear · ${n.grab} objeto · ${n.xray} X-ray · ${n.pausa} pausa`;
   return (
     <table className="ayuda">
       <tbody>
-        {CONTROLES.map(([tecla, accion]) => (
+        {[...CONTROLES, ['Joystick', mando] as const].map(([tecla, accion]) => (
           <tr key={tecla}>
             <td>
               <kbd>{tecla}</kbd>
@@ -35,20 +40,23 @@ export function Ayuda() {
   );
 }
 
-/** Controles de los dos jugadores y del joystick, lado a lado. */
+/** Controles de los dos jugadores, según haya joystick o no. */
 export function AyudaDeADos() {
+  const mandos = useMandos((s) => s.lista);
+  const cambiado = useMandos((s) => s.cambiado);
+  const { columnas, filas } = ayudaDeADos(mandos.length, cambiado, nombresDe(mandos[0]));
   return (
     <table className="ayuda ayuda-dos">
       <thead>
         <tr>
           <th />
-          <th>J1</th>
-          <th>J2</th>
-          <th>Joystick</th>
+          {columnas.map((c) => (
+            <th key={c}>{c}</th>
+          ))}
         </tr>
       </thead>
       <tbody>
-        {AYUDA_DE_A_DOS.map(([accion, ...teclas]) => (
+        {filas.map(([accion, ...teclas]) => (
           <tr key={accion}>
             <th scope="row">{accion}</th>
             {teclas.map((t, i) => (
