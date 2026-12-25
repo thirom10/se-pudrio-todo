@@ -7,6 +7,7 @@ import { createPortal, useFrame } from '@react-three/fiber';
 import { PerspectiveCamera, Scene } from 'three';
 import type { Ficha } from '../characters/ficha';
 import { useFotos } from '../ui/fotos';
+import { cuerpoDe } from './cuerpo';
 import { fotografiar } from './fotografiar';
 import { Luchador } from './Luchador';
 import { poseEscena } from './poses';
@@ -27,7 +28,7 @@ function Foto({ ficha, alTerminar }: { ficha: Ficha; alTerminar: () => void }) {
   const cuadros = useRef(0);
   useFrame(({ gl }) => {
     if (++cuadros.current !== ESPERA) return;
-    const foto = fotografiar(gl, escena, carnet(), LADO, LADO);
+    const foto = fotografiar(gl, escena, carnet(cuerpoDe(ficha).alto), LADO, LADO);
     if (foto) useFotos.getState().guardar(ficha.id, foto);
     alTerminar();
   });
@@ -52,9 +53,10 @@ function Foto({ ficha, alTerminar }: { ficha: Ficha; alTerminar: () => void }) {
   );
 }
 
-function carnet(): PerspectiveCamera {
+/** Todos entran igual en la foto, midan lo que midan. */
+function carnet(alto = 1): PerspectiveCamera {
   const camara = new PerspectiveCamera(24, 1, 0.1, 10);
-  camara.position.set(0, 1.7, 1.75);
-  camara.lookAt(0, 1.66, 0);
+  camara.position.set(0, 1.7 * alto, 1.75 * alto);
+  camara.lookAt(0, 1.66 * alto, 0);
   return camara;
 }

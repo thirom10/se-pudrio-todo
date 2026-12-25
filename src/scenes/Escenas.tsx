@@ -25,10 +25,10 @@ import { tickGuionXray } from './guion/xray';
 import { encuadrePelea } from './encuadres';
 import type { Encuadre } from './encuadres';
 import { Luchador } from './Luchador';
-import { Objetos } from './ObjetosTirables';
+import { Objetos, PorTirar } from './ObjetosTirables';
 import type { Lectura } from './LuchadorBloques';
 import { LuzDeCine } from './Luces';
-import { poseDe, poseEscena } from './poses';
+import { poseDe, poseEscena, tiroDe } from './poses';
 import { Sacudido } from './Sacudido';
 import type { PoseEscena } from './poses';
 
@@ -130,10 +130,26 @@ export function EscenaIntro({
   );
 }
 
+/** Lo que tiran los especiales de un personaje, en su mano hasta que lo suelta. */
+function porTirar(jugador: 1 | 2, ficha: Ficha): ReactNode {
+  const tipos = [ficha.especial, ...(ficha.especiales ?? [])].flatMap(
+    (e) => e.proyectil?.tipo ?? [],
+  );
+  if (!tipos.length) return undefined;
+  const cual = () => {
+    const m = useGameStore.getState().partida?.match;
+    const s = m && (jugador === 1 ? m.p1 : m.p2);
+    if (!s || s.state !== 'attack') return null;
+    const tiro = tiroDe(s, ficha);
+    return tiro && s.attackTick < tiro.datos.frames.startup ? tiro.tipo : null;
+  };
+  return <PorTirar tipos={tipos} cual={cual} />;
+}
+
 /** Con qué pega cada ranura, para la estela; `null` fuera de la fase activa. */
 function extremidad(s: FighterSnapshot, ficha: Ficha): Lectura['estela'] {
   const slot = s.state === 'attack' ? s.attackSlot : null;
-  if (!slot || slot === 'grab' || s.specialId === 'botella') return null;
+  if (!slot || slot === 'grab' || tiroDe(s, ficha)) return null;
   const { startup, active } = ficha.ataques[slot].frames;
   if (s.attackTick < startup - 2 || s.attackTick > startup + active + 2) return null;
   if (slot === 'punch_heavy') return 'lE';
@@ -223,8 +239,8 @@ export function EscenaPelea({
           <Frente id={escenario.id} />
         </Mostrar>
       </Sacudido>
-      <Luchador ficha={p1} clave="p1" leer={leer(1, p1)} />
-      <Luchador ficha={p2} clave="p2" leer={leer(2, p2)} />
+      <Luchador ficha={p1} clave="p1" leer={leer(1, p1)} enMano={porTirar(1, p1)} />
+      <Luchador ficha={p2} clave="p2" leer={leer(2, p2)} enMano={porTirar(2, p2)} />
       <Mostrar si={!guionXray}>
         <Objetos />
       </Mostrar>
