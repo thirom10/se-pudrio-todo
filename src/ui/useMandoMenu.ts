@@ -20,7 +20,7 @@ const MENUS = ':is(.panel, .menu-arcade)';
 export function moverFoco(paso: 1 | -1): void {
   const lista = [
     ...document.querySelectorAll<HTMLElement>(
-      `${MENUS} :is(button:not([disabled]), select, input[type='range'])`,
+      `${MENUS} :is(button:not([disabled]), select, input:is([type='range'], [type='text']))`,
     ),
   ];
   const i = siguienteFoco(lista.indexOf(document.activeElement as HTMLElement), lista.length, paso);

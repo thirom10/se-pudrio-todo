@@ -718,3 +718,89 @@
 .joystick-pide b {
   color: var(--dorado);
 }
+
+/* ---------- Online ---------- */
+
+.online {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  width: 100%;
+}
+.online p {
+  margin: 0;
+}
+.online-aviso {
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid #ff5a5a;
+  background: #ff5a5a26;
+}
+.online-estado {
+  font-weight: 700;
+}
+.online-codigo {
+  font: 400 clamp(2.6rem, 11vh, 4.6rem) / 1 var(--letra);
+  letter-spacing: 0.12em;
+  color: var(--dorado);
+  user-select: all;
+}
+.online-entrar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.online-entrar div {
+  display: flex;
+  gap: 0.5rem;
+}
+.online-entrar input {
+  width: 9rem;
+  padding: 0.5rem 0.7rem;
+  border: 2px solid #4a5168;
+  border-radius: 8px;
+  background: #0b0d14;
+  color: #fff;
+  font: 700 1.2rem/1.2 system-ui;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.online-entrar input:focus {
+  outline: none;
+  border-color: var(--naranja);
+}
+.online-ping {
+  position: absolute;
+  bottom: 0.6vh;
+  left: 0.8vw;
+  z-index: 3;
+  padding: 0.1rem 0.5rem;
+  border-radius: 5px;
+  background: #0b0d1499;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.online-cartel {
+  position: absolute;
+  bottom: 3vh;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid #ffffff33;
+  border-radius: 8px;
+  background: #0b0d14e6;
+  font-weight: 700;
+}
+/* Al final, los botones están en el medio: el cartel va arriba. */
+.app[data-screen='victoria'] .online-cartel {
+  top: 2.5vh;
+  bottom: auto;
+}
+.online-desfase {
+  z-index: 6;
+}

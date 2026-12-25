@@ -17,7 +17,7 @@ import { ladoDe, mostrado, pelea } from './seleccion';
 import type { Casilla, Seleccion } from './seleccion';
 import { useGameStore } from './store';
 import { useMandos } from './useMandos';
-import { useControlesSeleccion, useSeleccion } from './useSeleccion';
+import { ladoMio, useControlesSeleccion, useSeleccion } from './useSeleccion';
 
 /** Lo que tarda "al azar" en decidirse, y cuánto se festeja antes de ir al mapa (ms). */
 const SORTEO = 1200;
@@ -29,6 +29,7 @@ const fichaDe = (c: Casilla): Ficha | undefined =>
 const TITULOS: Readonly<Record<Modo, string>> = {
   versus: 'Elegí tu luchador',
   dos: 'Elijan su luchador',
+  online: 'Elegí tu luchador',
   practica: 'Elegí tu luchador',
 };
 
@@ -36,11 +37,14 @@ export function Selector() {
   const s = useSeleccion((e) => e.s);
   const modo = useGameStore((e) => e.flujo.modo);
   const dificultad = useGameStore((e) => e.flujo.dificultad);
+  const yo = useGameStore((e) => e.flujo.yo);
   const despachar = useGameStore((e) => e.despachar);
 
   const volver = useCallback(() => {
-    if (!useSeleccion.getState().deshacer()) despachar({ tipo: 'volver' });
-  }, [despachar]);
+    // Online cada uno deshace lo suyo; sin nada que deshacer, sale de la sala.
+    const lado = modo === 'online' ? ladoMio() : undefined;
+    if (!useSeleccion.getState().deshacer(lado)) despachar({ tipo: 'volver' });
+  }, [despachar, modo]);
   useControlesSeleccion(modo, volver);
 
   // "Al azar" da unas vueltas y frena.
@@ -67,7 +71,7 @@ export function Selector() {
   const cambiado = useMandos((e) => e.cambiado);
   /** De a dos con joystick se dice con qué juega cada uno. */
   const etiqueta = (jugador: 1 | 2) => {
-    const base = etiquetaDe(modo, jugador, NOMBRE_DIFICULTAD[dificultad]);
+    const base = etiquetaDe(modo, jugador, NOMBRE_DIFICULTAD[dificultad], yo);
     if (modo !== 'dos' || mandos.length === 0) return base;
     const con = aparatoDe(modo, jugador, mandos.length, cambiado);
     return `${base} · ${con === 'mando' ? 'JOYSTICK' : 'TECLADO'}`;
@@ -157,7 +161,7 @@ function Grilla({ s, modo }: { s: Seleccion; modo: Modo }) {
   const saltos = [useSalto(s.girando[0]), useSalto(s.girando[1])];
   const { apuntar, confirmar } = useSeleccion.getState();
   // El mouse maneja al primero que todavía no eligió.
-  const jugador = ladoDe(s, 0) === null && modo === 'dos' ? 1 : 0;
+  const jugador = modo === 'online' ? ladoMio() : ladoDe(s, 0) === null && modo === 'dos' ? 1 : 0;
 
   /** Quiénes están parados en una casilla: `1`, `2` o los dos. */
   const cursores = (f: number, c: number, casilla: Casilla): (1 | 2)[] =>
@@ -174,7 +178,17 @@ function Grilla({ s, modo }: { s: Seleccion; modo: Modo }) {
       return s.cursor[lado][0] === f && s.cursor[lado][1] === c ? [n] : [];
     });
   const corta = (n: 1 | 2) =>
-    modo === 'dos' ? `J${n}` : n === 1 ? 'VOS' : modo === 'versus' ? 'CPU' : 'MUÑECO';
+    modo === 'online'
+      ? n - 1 === ladoMio()
+        ? 'VOS'
+        : 'RIVAL'
+      : modo === 'dos'
+        ? `J${n}`
+        : n === 1
+          ? 'VOS'
+          : modo === 'versus'
+            ? 'CPU'
+            : 'MUÑECO';
 
   return (
     <div className="grilla">
