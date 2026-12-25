@@ -16,8 +16,9 @@ import {
 import type { Group, Mesh, MeshLambertMaterial } from 'three';
 import { useGameStore } from '../ui/store';
 import { bloque, unir } from './geometria';
-import { efectoDeBotella, formaDeObjeto, opacidadMancha, ubicarObjeto } from './objetos';
+import { efectoDeBotella, formaDe, formaDeObjeto, opacidadMancha, ubicarObjeto } from './objetos';
 import type { Forma } from './objetos';
+import { Casco, LlaveFija } from './guion/Taller';
 
 /** Botella de cerveza de bloques: cuerpo verde, cuello, tapita y etiqueta (S5). */
 function Botella({ forma }: { forma: Forma }) {
@@ -215,6 +216,37 @@ function Termo({ forma: f }: { forma: Forma }) {
   );
 }
 
+/** Un objeto con su forma, centrado en el origen. */
+function Dibujo({ forma }: { forma: Forma }) {
+  switch (forma.tipo) {
+    case 'botella':
+      return <Botella forma={forma} />;
+    case 'monitor':
+      return <Monitor forma={forma} />;
+    case 'silla':
+      return <SillaTirable forma={forma} />;
+    case 'taza':
+      return <Taza forma={forma} />;
+    case 'mochila':
+      return <Mochila forma={forma} />;
+    case 'pelota':
+      return <Pelota forma={forma} />;
+    case 'termo':
+      return <Termo forma={forma} />;
+    case 'llave':
+      return <LlaveFija />;
+    case 'casco':
+      return <Casco />;
+    default:
+      return (
+        <mesh castShadow>
+          <boxGeometry args={[forma.w, forma.h, forma.d]} />
+          <meshLambertMaterial color={forma.color} />
+        </mesh>
+      );
+  }
+}
+
 function Objeto({ id }: { id: string }) {
   const grupo = useRef<Group>(null);
   const forma = useMemo(() => {
@@ -233,32 +265,46 @@ function Objeto({ id }: { id: string }) {
     const u = ubicarObjeto(p, m, estado.clock.elapsedTime);
     g.visible = u.visible;
     g.position.set(u.x, u.y, 0);
-    g.rotation.set(0, 0, u.giro);
+    g.rotation.set(u.acostado ? -Math.PI / 2 : 0, 0, u.giro);
   });
   return (
     <group ref={grupo} visible={false}>
-      {forma.tipo === 'botella' ? (
-        <Botella forma={forma} />
-      ) : forma.tipo === 'monitor' ? (
-        <Monitor forma={forma} />
-      ) : forma.tipo === 'silla' ? (
-        <SillaTirable forma={forma} />
-      ) : forma.tipo === 'taza' ? (
-        <Taza forma={forma} />
-      ) : forma.tipo === 'mochila' ? (
-        <Mochila forma={forma} />
-      ) : forma.tipo === 'pelota' ? (
-        <Pelota forma={forma} />
-      ) : forma.tipo === 'termo' ? (
-        <Termo forma={forma} />
-      ) : (
-        <mesh castShadow>
-          <boxGeometry args={[forma.w, forma.h, forma.d]} />
-          <meshLambertMaterial color={forma.color} />
-        </mesh>
-      )}
+      <Dibujo forma={forma} />
     </group>
   );
+}
+
+/**
+ * Lo que está por tirar un especial, en la mano derecha mientras lleva el brazo para atrás. `cual`
+ * dice en cada cuadro qué tiene (`null` si nada).
+ */
+export function PorTirar({ tipos, cual }: { tipos: readonly string[]; cual: () => string | null }) {
+  const grupos = useRef<(Group | null)[]>([]);
+  useFrame(() => {
+    const ahora = cual();
+    tipos.forEach((tipo, i) => {
+      const g = grupos.current[i];
+      if (g) g.visible = tipo === ahora;
+    });
+  });
+  return tipos.map((tipo, i) => {
+    const forma = formaDe(tipo);
+    // Agarrado de una punta: el resto sale para el lado del pulgar.
+    return (
+      <group
+        key={tipo}
+        ref={(g) => {
+          grupos.current[i] = g;
+        }}
+        visible={false}
+        rotation-x={Math.PI / 2}
+      >
+        <group position-y={forma.h * (forma.tipo === 'casco' ? 0.55 : 0.32)}>
+          <Dibujo forma={forma} />
+        </group>
+      </group>
+    );
+  });
 }
 
 /** Mancha de cerveza en el piso (S6): ámbar translúcida, se desvanece al final. */

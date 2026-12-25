@@ -60,6 +60,10 @@ const VIDRIO: readonly Capa[] = [
   R({ filtro: 'highpass', de: 4200, dura: 0.16, vol: 0.4 }),
   ...[2900, 3700, 4600, 5400].map((de, i) => T({ de, dura: 0.12, vol: 0.07, en: i * 0.028 })),
 ];
+/** Un fierro que pega: agudo, desafinado y que queda sonando. */
+const FIERRO: readonly Capa[] = [1480, 2230, 3370].map((de, i) =>
+  T({ tipo: 'triangle', de, a: de * 0.985, dura: 0.42 - i * 0.09, vol: 0.15 - i * 0.035 }),
+);
 const AIRE = (vol: number, dura: number): Capa =>
   R({ filtro: 'bandpass', de: 500, a: 1900, q: 1.2, dura, vol });
 
@@ -96,8 +100,11 @@ export function sonarEvento(ev: EngineEvent): void {
       sonar([AIRE(0.32, 0.3), T({ tipo: 'sawtooth', de: 110, a: 260, dura: 0.22, vol: 0.12 })]);
       break;
     case 'throw':
-    case 'prop_hit':
       sonar([...PESADO, ...CRUJIDO]);
+      break;
+    case 'prop_hit':
+      // La llave de Mariano además suena a fierro.
+      sonar([...PESADO, ...CRUJIDO, ...(ev.prop?.startsWith('llave') ? FIERRO : [])]);
       break;
     case 'throw_tech':
       sonar([T({ tipo: 'triangle', de: 600, a: 1200, dura: 0.12, vol: 0.2 })]);
@@ -365,6 +372,81 @@ const EFECTOS: Readonly<Record<string, readonly Capa[]>> = {
   pasos: [0, 0.36, 0.72, 1.08].map((en) =>
     R({ filtro: 'lowpass', de: 700, a: 200, dura: 0.07, vol: 0.45, en }),
   ),
+  // --- Mariano ---
+  gong: [
+    ...LIVIANO,
+    ...[
+      [98, 2.6, 0.34],
+      [147, 2.2, 0.2],
+      [233, 1.7, 0.13],
+      [311, 1.3, 0.09],
+      [466, 0.9, 0.06],
+    ].map(([de, dura, vol]) => T({ de: de!, a: de! * 0.97, dura: dura!, vol: vol! })),
+    R({ filtro: 'bandpass', de: 900, a: 300, q: 0.8, dura: 0.9, vol: 0.12 }),
+  ],
+  // Dos patadas que no agarran y a la tercera arranca.
+  moto_arranca: [
+    ...[0, 0.24].flatMap((en) => [
+      R({ filtro: 'lowpass', de: 700, a: 220, dura: 0.12, vol: 0.45, en }),
+      T({ tipo: 'sawtooth', de: 70, a: 40, dura: 0.1, vol: 0.13, en: en + 0.04 }),
+    ]),
+    R({ filtro: 'lowpass', de: 700, a: 220, dura: 0.12, vol: 0.5, en: 0.46 }),
+    ...Array.from({ length: 18 }, (_, i) => {
+      const k = Math.sin((i / 17) * Math.PI);
+      return T({
+        tipo: 'sawtooth',
+        de: 64 + k * 66,
+        a: 46 + k * 50,
+        dura: 0.07,
+        vol: 0.12 + k * 0.12,
+        en: 0.52 + i * 0.045,
+      });
+    }),
+  ],
+  // La goma que le pasa por arriba: un "crac" y el rebote.
+  aplastada: [
+    ...PESADO,
+    ...CRUJIDO,
+    T({ de: 66, a: 26, dura: 0.6, vol: 0.8 }),
+    R({ filtro: 'lowpass', de: 600, a: 140, dura: 0.3, vol: 0.6 }),
+    T({ de: 190, a: 420, dura: 0.12, vol: 0.2, en: 0.12 }),
+  ],
+  sacudirse: [0, 0.2, 0.4, 0.6].flatMap((en) => [
+    R({ filtro: 'bandpass', de: 1700, a: 1100, q: 1.2, dura: 0.05, vol: 0.55, en }),
+  ]),
+  // Un compás y medio de cumbia para el festejo: güiro, bajo y campana.
+  cumbia: [
+    ...Array.from({ length: 12 }, (_, i) =>
+      R({
+        filtro: 'highpass',
+        de: i % 3 ? 4600 : 3400,
+        dura: i % 3 ? 0.035 : 0.09,
+        vol: i % 3 ? 0.11 : 0.2,
+        en: i * 0.105,
+      }),
+    ),
+    ...[
+      [0, 98],
+      [0.315, 147],
+      [0.63, 98],
+      [0.945, 131],
+    ].map(([en, de]) => T({ tipo: 'triangle', de: de!, dura: 0.2, vol: 0.3, en: en! })),
+    ...[
+      [0, 587],
+      [0.21, 698],
+      [0.42, 880],
+      [0.63, 784],
+      [0.84, 698],
+      [1.05, 587],
+    ].map(([en, de]) => T({ tipo: 'square', de: de!, dura: 0.12, vol: 0.05, en: en! })),
+  ],
+  // El final del mate, haciendo ruido.
+  sorbo: [
+    R({ filtro: 'bandpass', de: 900, a: 1900, q: 3, dura: 0.5, vol: 0.28 }),
+    ...[0.42, 0.5, 0.57, 0.66, 0.73, 0.84].map((en, i) =>
+      R({ filtro: 'bandpass', de: 1500 + (i % 3) * 420, q: 5, dura: 0.055, vol: 0.4, en }),
+    ),
+  ],
   // --- Workill ---
   lata: [
     R({ filtro: 'highpass', de: 3600, dura: 0.035, vol: 0.7 }),

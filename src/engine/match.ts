@@ -65,6 +65,12 @@ type Prop = { -readonly [K in keyof PropSnapshot]: PropSnapshot[K] } & {
   kind: string;
   /** Mancha que deja si toca el piso sin pegarle a nadie (la botella). */
   hazard?: 'cerveza';
+  /** Quién lo sacó con un especial: de esos hay uno solo por jugador. */
+  owner?: 1 | 2;
+  /** Daño y envión propios, si no son los de cualquier objeto. */
+  damage?: number;
+  speed?: number;
+  lift?: number;
 };
 
 /** Mancha interna: `immune[i]` = el jugador i+1 ya se resbaló y todavía no salió de la mancha. */
@@ -387,9 +393,16 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
       });
     handlePropRequest(f, player, props, events, base);
     if (f.projectileSignal !== null) {
+      const def = defs[player === 1 ? 'p1' : 'p2'];
       const projectile =
-        defs[player === 1 ? 'p1' : 'p2'].extraSpecials?.[f.projectileSignal]?.projectile;
+        f.projectileSignal < 0
+          ? def.specialProjectile
+          : def.extraSpecials?.[f.projectileSignal]?.projectile;
       if (projectile) {
+        // El que había quedado tirado de antes desaparece: si no, el piso se llena.
+        for (const q of props)
+          if (q.owner === player && q.kind === projectile.kind && q.state === 'ground')
+            q.state = 'gone';
         const p: Prop = {
           id: `${projectile.kind}-${seq.next++}`,
           x: f.x,
@@ -399,7 +412,11 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
           state: 'held',
           holder: player,
           kind: projectile.kind,
+          owner: player,
           ...(projectile.hazard ? { hazard: projectile.hazard } : {}),
+          ...(projectile.damage !== undefined ? { damage: projectile.damage } : {}),
+          ...(projectile.speed !== undefined ? { speed: projectile.speed } : {}),
+          ...(projectile.lift !== undefined ? { lift: projectile.lift } : {}),
         };
         props.push(p);
         launchProp(p, f, player, events, base);
@@ -675,7 +692,7 @@ const handlePropRequest = (
 
 /**
  * Tira un objeto desde la mano de `f` hacia donde mira (`prop_throw`). Lo usan los objetos del
- * escenario (H) y los proyectiles de los especiales (la botella): misma velocidad y arco (S5).
+ * escenario (H) y los proyectiles de los especiales (la botella, la llave, el casco).
  */
 const launchProp = (
   p: Prop,
@@ -688,8 +705,8 @@ const launchProp = (
   p.holder = player;
   p.x = f.x + f.facing * f.pushBox.halfWidth;
   p.y = PROP_HAND_HEIGHT;
-  p.vx = f.facing * PROP_THROW_SPEED;
-  p.vy = PROP_THROW_LIFT;
+  p.vx = f.facing * (p.speed ?? PROP_THROW_SPEED);
+  p.vy = p.lift ?? PROP_THROW_LIFT;
   events.push({ ...base, index: events.length, player, type: 'prop_throw', prop: p.id });
 };
 
@@ -749,7 +766,15 @@ const advanceProps = (
     );
     if (touches && canBeHit(target)) {
       const input = thrower === 1 ? input2 : input1;
-      applyPropHit(thrower, target, p.id, p.vx, { ...base, defenderInput: input }, events);
+      applyPropHit(
+        thrower,
+        target,
+        p.id,
+        p.vx,
+        { ...base, defenderInput: input },
+        events,
+        p.damage,
+      );
       p.state = 'gone';
       p.holder = null;
       p.vx = 0;

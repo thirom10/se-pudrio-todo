@@ -12,19 +12,26 @@ import type { Dificultad } from './flujo';
 
 export type { Dificultad };
 
+/** A qué distancia conviene tirar algo. */
+const DE_LEJOS = { from: 2.2, to: 4.4 } as const;
+
 /** Lo que la IA necesita saber del personaje que maneja. */
-export function estiloDe(ficha: Ficha): Pick<AiOptions, 'specials' | 'speed'> {
+export function estiloDe(ficha: Ficha): Pick<AiOptions, 'specials' | 'speed' | 'zoner'> {
   const specials: AiSpecial[] = [];
   if (ficha.especial.entrada) {
     // Alcance: lo que avanza mientras sale más el largo de la hitbox.
-    const a = ataqueDelEspecial(ficha);
-    const avance = (a.advance ?? 0) * (a.frames.startup + a.frames.active);
-    const largo = Math.max(...a.hitboxes.map((h) => h.box.x + h.box.w));
-    specials.push({ input: ficha.especial.entrada, from: 1.15, to: largo + avance * 0.7 });
+    if (ficha.especial.proyectil) specials.push({ input: ficha.especial.entrada, ...DE_LEJOS });
+    else {
+      const a = ataqueDelEspecial(ficha);
+      const avance = (a.advance ?? 0) * (a.frames.startup + a.frames.active);
+      const largo = Math.max(...a.hitboxes.map((h) => h.box.x + h.box.w));
+      specials.push({ input: ficha.especial.entrada, from: 1.15, to: largo + avance * 0.7 });
+    }
   }
   for (const e of ficha.especiales ?? [])
-    if (e.proyectil) specials.push({ input: e.entrada, from: 2.2, to: 4.4 });
-  return { specials, speed: ficha.stats.velocidad };
+    if (e.proyectil) specials.push({ input: e.entrada, ...DE_LEJOS });
+  // Si lo suyo es tirar cosas, pelea de lejos.
+  return { specials, speed: ficha.stats.velocidad, zoner: !!ficha.especial.proyectil };
 }
 
 /** Crea el rival. Sin semilla, cada pelea es distinta; con semilla, se repite igual. */

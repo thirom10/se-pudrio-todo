@@ -19,8 +19,15 @@ function pelear(
   const golpes: EngineEvent[] = [];
   const bloqueos: EngineEvent[] = [];
   for (let t = 0; t < ticks; t++) {
+    const aturdido = m.p2.state === 'hit';
     m = step(m, mkInput(entrada(t)), mkInput(p2));
-    golpes.push(...m.events.filter((e) => e.type === 'hit' && e.player === 1));
+    for (const e of m.events) {
+      if (e.player !== 1) continue;
+      if (e.type === 'hit') golpes.push(e);
+      // El especial que tira algo pega con el objeto; entra en el combo si el otro sigue aturdido.
+      if (e.type === 'prop_hit' && e.quality === 'hit')
+        golpes.push({ ...e, slot: 'special', quality: aturdido ? 'combo' : 'hit' });
+    }
     bloqueos.push(...m.events.filter((e) => e.type === 'block' && e.player === 1));
   }
   return { golpes, bloqueos, m };

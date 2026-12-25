@@ -1,5 +1,6 @@
 /**
- * La moto de Workill: una pistera de mucha cilindrada, negra y roja. Mira a +z y el origen es el piso
+ * Las motos: la de Workill, una pistera de mucha cilindrada negra y roja, y la de Mariano, el mismo
+ * fierro en azul y pelado, sin carenado y con el motor a la vista. Mira a +z y el origen es el piso
  * abajo del asiento, así sirve igual de `montura` (con él arriba) y suelta. Las ruedas giran con lo
  * que avanza de verdad.
  */
@@ -90,22 +91,52 @@ const negro = () =>
       rot: [0, 0, Math.PI / 2],
     },
   ]);
-const pintura = () =>
-  unir('moto-pintura', () => [
+const pintura = (pelada: boolean) =>
+  unir(`moto-pintura${pelada}`, () => [
     // Tanque, con las rodilleras marcadas.
     { g: bloque(0.3, 0.2, 0.42, 0.085), pos: [0, 0.89, 0.24], rot: [0.12, 0, 0] },
     { g: bloque(0.22, 0.09, 0.16, 0.04), pos: [0, 0.83, 0.02], rot: [0.2, 0, 0] },
-    // Carenado y máscara.
-    ...[1, -1].map((s) => ({
-      g: bloque(0.03, 0.34, 0.4, 0.014),
-      pos: [s * 0.16, 0.6, 0.38] as const,
-      rot: [-0.32, s * -0.08, 0] as const,
-    })),
-    { g: bloque(0.26, 0.22, 0.2, 0.07), pos: [0, 0.93, 0.68], rot: [0.32, 0, 0] },
+    // Carenado y máscara, o las cachas de los costados.
+    ...(pelada
+      ? [1, -1].map((s) => ({
+          g: bloque(0.024, 0.17, 0.26, 0.012),
+          pos: [s * 0.118, 0.66, -0.2] as const,
+          rot: [0.12, 0, 0] as const,
+        }))
+      : [
+          ...[1, -1].map((s) => ({
+            g: bloque(0.03, 0.34, 0.4, 0.014),
+            pos: [s * 0.16, 0.6, 0.38] as const,
+            rot: [-0.32, s * -0.08, 0] as const,
+          })),
+          {
+            g: bloque(0.26, 0.22, 0.2, 0.07),
+            pos: [0, 0.93, 0.68] as const,
+            rot: [0.32, 0, 0] as const,
+          },
+        ]),
     // Cola levantada y guardabarros.
     { g: bloque(0.2, 0.09, 0.4, 0.04), pos: [0, 0.85, -0.5], rot: [0.26, 0, 0] },
     { g: bloque(0.12, 0.03, 0.34, 0.014), pos: [0, 0.69, 0.76], rot: [0.12, 0, 0] },
-    { g: bloque(0.24, 0.1, 0.36, 0.04), pos: [0, 0.26, 0.14] },
+    ...(pelada ? [] : [{ g: bloque(0.24, 0.1, 0.36, 0.04), pos: [0, 0.26, 0.14] as const }]),
+  ]);
+/** Lo que se ve sin el carenado: los caños del cuadro, el radiador y el farol redondo. */
+const alAire = () =>
+  unir('moto-al-aire', () => [
+    ...[1, -1].flatMap((s) => [
+      {
+        g: new CylinderGeometry(0.018, 0.018, 0.5, 12),
+        pos: [s * 0.11, 0.64, 0.42] as const,
+        rot: [0.5, 0, 0] as const,
+      },
+      {
+        g: new CylinderGeometry(0.018, 0.018, 0.62, 12),
+        pos: [s * 0.12, 0.73, 0.2] as const,
+        rot: [1.2, 0, 0] as const,
+      },
+    ]),
+    { g: bloque(0.2, 0.24, 0.04, 0.012), pos: [0, 0.62, 0.46], rot: [-0.12, 0, 0] },
+    { g: new CylinderGeometry(0.105, 0.075, 0.13, 22), pos: [0, 0.94, 0.7], rot: [1.45, 0, 0] },
   ]);
 const metal = () =>
   unir('moto-metal', () => [
@@ -126,9 +157,9 @@ const metal = () =>
     },
     { g: new CylinderGeometry(0.03, 0.03, 0.2, 10), pos: [0, 0.5, -0.3], rot: [0.5, 0, 0] },
   ]);
-const blanco = () =>
-  unir('moto-blanco', () => [
-    ...[1, -1].map((s) => ({
+const blanco = (pelada: boolean) =>
+  unir(`moto-blanco${pelada}`, () => [
+    ...(pelada ? [] : [1, -1]).map((s) => ({
       g: bloque(0.006, 0.05, 0.26, 0.002),
       pos: [s * 0.177, 0.66, 0.38] as const,
       rot: [-0.5, s * -0.08, 0] as const,
@@ -156,7 +187,7 @@ function resplandor(): CanvasTexture {
 
 const ahora = new Vector3();
 
-export function Moto() {
+function Moto({ color, pelada = false }: { color: string; pelada?: boolean }) {
   const todo = useRef<Group>(null);
   const cuerpo = useRef<Group>(null);
   const ruedas = useRef<(Group | null)[]>([]);
@@ -190,7 +221,7 @@ export function Moto() {
             <meshLambertMaterial color="#131316" />
           </mesh>
           <mesh geometry={llanta()}>
-            <meshLambertMaterial color="#c3252c" />
+            <meshLambertMaterial color={pelada ? '#9aa0a7' : color} />
           </mesh>
           <mesh geometry={disco()}>
             <meshLambertMaterial color="#8f949b" />
@@ -201,13 +232,18 @@ export function Moto() {
         <mesh geometry={negro()} castShadow>
           <meshLambertMaterial color="#1c1d21" />
         </mesh>
-        <mesh geometry={pintura()} castShadow>
-          <meshLambertMaterial color="#c3252c" />
+        <mesh geometry={pintura(pelada)} castShadow>
+          <meshLambertMaterial color={color} />
         </mesh>
+        {pelada && (
+          <mesh geometry={alAire()} castShadow>
+            <meshLambertMaterial color="#2b2d33" />
+          </mesh>
+        )}
         <mesh geometry={metal()} castShadow>
           <meshLambertMaterial color="#a3a8ae" />
         </mesh>
-        <mesh geometry={blanco()}>
+        <mesh geometry={blanco(pelada)}>
           <meshLambertMaterial color="#f1efe8" />
         </mesh>
         <mesh position={[0, 0.94, 0.785]} rotation-x={0.32} scale={[1, 0.6, 0.35]}>
@@ -233,6 +269,14 @@ export function Moto() {
       </group>
     </group>
   );
+}
+
+export function MotoDeWorkill() {
+  return <Moto color="#c3252c" />;
+}
+
+export function MotoDeMariano() {
+  return <Moto color="#2553a0" pelada />;
 }
 
 /** Lo que levanta la goma de atrás al derrapar. */

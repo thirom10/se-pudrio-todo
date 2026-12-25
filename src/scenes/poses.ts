@@ -5,7 +5,7 @@
  */
 import type { Ficha } from '../characters/ficha';
 import { BACKDASH_TICKS } from '../engine/constants';
-import type { FighterSnapshot } from '../engine/types';
+import type { AttackData, FighterSnapshot } from '../engine/types';
 import type { Zona } from '../ui/impacto';
 import { POSES_PROPIAS } from './posesPropias';
 
@@ -525,12 +525,25 @@ function posePanzazo(wind: boolean, act: boolean, P: Pose): Pose {
   return P;
 }
 
+/** El especial que está haciendo (el de la ranura o uno extra), si tira algo con la mano. */
+export function tiroDe(
+  s: Pick<FighterSnapshot, 'attackSlot' | 'specialId'>,
+  ficha: Ficha | undefined,
+): { pose: 'lanzar' | 'revolear'; datos: AttackData; tipo: string | null } | null {
+  if (!ficha || s.attackSlot !== 'special') return null;
+  const extra = ficha.especiales?.find((e) => e.id === s.specialId);
+  const e = extra ?? ficha.especial;
+  if (e.pose !== 'lanzar' && e.pose !== 'revolear') return null;
+  const datos = extra?.datos ?? ficha.especial.datos ?? ficha.ataques.special;
+  return { pose: e.pose, datos, tipo: e.proyectil?.tipo ?? null };
+}
+
 /**
- * Tiro de la botella (`specialId: 'botella'`, S4): en startup lleva el brazo derecho atrás y
+ * Tiro por arriba del hombro (`pose: 'lanzar'`, S4): en startup lleva el brazo derecho atrás y
  * arriba con el torso echado hacia atrás; en la fase activa la suelta por arriba (brazo
  * estirado adelante, torso que acompaña); en recovery sigue el movimiento hacia abajo.
  */
-function poseBotella(wind: boolean, act: boolean, P: Pose): Pose {
+function poseLanzar(wind: boolean, act: boolean, P: Pose): Pose {
   if (wind)
     return {
       ...P,
@@ -552,6 +565,44 @@ function poseBotella(wind: boolean, act: boolean, P: Pose): Pose {
       hy: -0.1,
     };
   return { ...P, rS: [-0.35, 0, 0.35], rE: [-0.3], torso: [0.3, 0.3], hy: -0.08 };
+}
+
+/**
+ * Tiro desde abajo (`pose: 'revolear'`): agachado, el brazo va bien para atrás y sube de un envión
+ * que lo deja con la mano en alto. Es el que sale en arco.
+ */
+function poseRevolear(wind: boolean, act: boolean, P: Pose): Pose {
+  if (wind)
+    return {
+      ...P,
+      rS: [1.15, 0, -0.3],
+      rE: [-0.25],
+      lS: [-1.0, 0, 0.35],
+      lE: [-0.5],
+      lH: [-0.95, 0, 0.1],
+      lK: [1.2],
+      rH: [0.15, 0, -0.1],
+      rK: [0.95],
+      torso: [0.55, -0.4],
+      head: [-0.45, 0.3],
+      hy: -0.2,
+    };
+  if (act)
+    return {
+      ...P,
+      rS: [-1.95, 0, 0.05],
+      rE: [-0.1],
+      lS: [0.4, 0, 0.6],
+      lE: [-0.8],
+      lH: [-0.3, 0, 0.08],
+      lK: [0.3],
+      rH: [0.3, 0, -0.08],
+      rK: [0.2],
+      torso: [-0.18, 0.4],
+      head: [-0.2, -0.3],
+      hy: -0.02,
+    };
+  return { ...P, rS: [-2.5, 0, 0.1], rE: [-0.5], torso: [-0.12, 0.3], head: [-0.15, -0.2] };
 }
 
 /**
@@ -614,14 +665,18 @@ function poseAerea(s: FighterSnapshot): Pose {
 /** Pose de ataque: `wind` en startup, `act` en la fase activa (+4 ticks para que se lea). */
 function poseAtaque(s: FighterSnapshot, ficha: Ficha | undefined): Pose {
   const slot = s.attackSlot;
-  const frames =
-    slot && ficha ? ficha.ataques[slot].frames : { startup: 8, active: 4, recovery: 10 };
+  const tiro = tiroDe(s, ficha);
+  const frames = tiro
+    ? tiro.datos.frames
+    : slot && ficha
+      ? ficha.ataques[slot].frames
+      : { startup: 8, active: 4, recovery: 10 };
   const wind = s.attackTick < frames.startup;
   const act = !wind && s.attackTick < frames.startup + frames.active + 4;
   const P: Pose = { ...GUARD, ...STANCE, hy: -0.06, torso: [0.1] };
   const pose = articularAtaque(s, ficha, wind, act, P);
-  // La botella ya trae su propio final de movimiento.
-  if (wind || act || s.specialId === 'botella') return pose;
+  // Los tiros ya traen su propio final de movimiento.
+  if (wind || act || tiro) return pose;
   // Recuperación: el golpe vuelve de a poco a la guardia en vez de cortarse.
   const desde = frames.startup + frames.active + 4;
   const largo = Math.max(1, frames.recovery - 6);
@@ -637,8 +692,8 @@ function articularAtaque(
   P: Pose,
 ): Pose {
   const slot = s.attackSlot;
-  // Especial extra en curso (el motor manda `specialId`); sin él, lo de siempre por ranura.
-  if (s.specialId === 'botella') return poseBotella(wind, act, P);
+  const tiro = tiroDe(s, ficha);
+  if (tiro) return (tiro.pose === 'lanzar' ? poseLanzar : poseRevolear)(wind, act, P);
   switch (slot) {
     case 'punch_light':
       return wind

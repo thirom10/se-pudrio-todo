@@ -19,6 +19,7 @@ Juego de pelea 3D 1 vs 1 entre amigos, en el navegador. Reescritura seria del pr
 | Juan | Backend y deploy, trabaja con Thiago | Flaco y rápido. X-ray: lluvia de piñas + bolsa de papas |
 | Mateo | Gestor y adicto al helado | Equilibrado; especial: palmazo de sumo. X-ray: piernas, patada y Biblia desde el aire |
 | Workill | Programador, vicio de los jueguitos y la birra | El más grandote; especial: panzazo. X-ray: lo baña en birra y lo prende con el cigarro |
+| Mariano | Mecánico de autos y motos, instalador de aire acondicionado | Alto, flaco y tramposo: pelea de lejos; especiales: tira la llave fija y el casco. X-ray: piruetas, patada y la moto por arriba de la cabeza |
 | Darian | Tiene un emprendimiento de impresión 3D | Por definir (piezas impresas, filamento, cama caliente…) |
 | Ezequiel | Ni estudia ni trabaja: juega y come todo el día | Por definir (lento, ataques con comida y joystick…) |
 | Esmeralda | Aparece en el final de Juan | No jugable por ahora |

@@ -554,7 +554,7 @@ const pushKo = (
 };
 
 /**
- * Un objeto tirado toca al rival (issue #8, S4): `PROP_DAMAGE` y hitstun, o chip y blockstun si
+ * Un objeto tirado toca al rival (issue #8, S4): `rawDamage` y hitstun, o chip y blockstun si
  * lo bloquea mirando al objeto. Emite `prop_hit` con `quality` `hit` o `blocked`.
  */
 export const applyPropHit = (
@@ -564,11 +564,12 @@ export const applyPropHit = (
   propVx: number,
   ctx: Pick<CombatCtx, 'tick' | 'round' | 'defenderInput'>,
   events: EngineEvent[],
+  rawDamage: number = PROP_DAMAGE,
 ): void => {
   const target: 1 | 2 = throwerNum === 1 ? 2 : 1;
   const dir = propVx >= 0 ? 1 : -1;
   const blocked = dir === -defender.facing && isGuarding(defender, ctx.defenderInput);
-  const damage = blocked ? Math.max(1, Math.round(PROP_DAMAGE * CHIP_RATIO)) : PROP_DAMAGE;
+  const damage = blocked ? Math.max(1, Math.round(rawDamage * CHIP_RATIO)) : rawDamage;
   defender.health = Math.max(0, defender.health - damage);
   if (blocked) {
     defender.blockstun = Math.max(defender.blockstun, PROP_BLOCKSTUN);
@@ -592,7 +593,7 @@ export const applyPropHit = (
     type: 'prop_hit',
     quality: blocked ? 'blocked' : 'hit',
     damage,
-    rawDamage: PROP_DAMAGE,
+    rawDamage,
     health: defender.health,
     prop: propId,
   });

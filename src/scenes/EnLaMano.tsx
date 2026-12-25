@@ -1,6 +1,6 @@
 /**
  * Lo que cada personaje tiene en la mano en el selector: Thiago un vaso grande de cerveza, Juan el paf,
- * Mateo un helado y Workill una lata (y el cigarro en la boca). Se cuelgan de la mano derecha
+ * Mateo un helado, Mariano la llave fija y Workill una lata (y el cigarro en la boca). Se cuelgan de la mano derecha
  * (`colgando` de `Luchador`), así quedan derechos en cualquier pose; el origen es el centro del puño.
  * Para otro personaje, sumar una entrada a `OBJETOS`.
  */
@@ -11,6 +11,7 @@ import { CylinderGeometry, SphereGeometry } from 'three';
 import type { Group, Mesh, MeshBasicMaterial } from 'three';
 import { bloque, unir } from './geometria';
 import { Cigarrillo, Lata } from './guion/Pucho';
+import { LlaveFija } from './guion/Taller';
 import { gestoDe } from './posesSeleccion';
 
 interface PropsObjeto {
@@ -170,9 +171,33 @@ function Laton() {
   );
 }
 
+/** La llave fija: cada tanto la tira para arriba y da dos vueltas en el aire. */
+function Llave({ tiempo }: PropsObjeto) {
+  const llave = useRef<Group>(null);
+  const antes = useRef(0);
+  const vuelta = useRef(0);
+  useFrame((_, dt) => {
+    const g = gestoDe('mariano', tiempo());
+    // Arranca cuando la mano ya subió.
+    if (g > 0.85 && antes.current <= 0.85) vuelta.current = 0.001;
+    antes.current = g;
+    if (vuelta.current > 0) vuelta.current = Math.min(1, vuelta.current + dt / 0.85);
+    const k = vuelta.current;
+    llave.current?.position.set(0, 0.1 + Math.sin(k * Math.PI) * 0.46, 0.05);
+    llave.current?.rotation.set(0, 0, -0.12 - k * Math.PI * 4);
+    if (k >= 1) vuelta.current = 0;
+  });
+  return (
+    <group ref={llave}>
+      <LlaveFija />
+    </group>
+  );
+}
+
 const OBJETOS: Readonly<Record<string, (p: PropsObjeto) => JSX.Element>> = {
   thiago: Vaso,
   juan: Paf,
+  mariano: Llave,
   mateo: Helado,
   workill: Laton,
 };
