@@ -14,6 +14,7 @@ import type {
   FrameBox,
   MotionDirection,
   SpecialInput,
+  SpecialProjectile,
   XrayScript,
 } from '../engine/types';
 
@@ -67,9 +68,27 @@ export interface FichaEspecial {
   /**
    * Cómo se ve en pelea (solo la escena, el motor no lo usa): `embestida` (carga con el hombro),
    * `barrida` (barrida baja al ras del piso), `palma` (empujón de sumo con la mano abierta),
-   * `panzazo` (se tira con la panza) o `patada` (patada alta). Si falta, `patada`.
+   * `panzazo` (se tira con la panza), `patada` (patada alta), `lanzar` (tira algo por arriba del
+   * hombro) o `revolear` (lo larga desde abajo, en arco). Si falta, `patada`.
    */
   pose?: PoseEspecial;
+  /** Si el especial es tirar algo: el objeto pega por él y no hace falta hitbox. */
+  proyectil?: FichaProyectil;
+}
+
+/**
+ * Objeto que sale volando de la mano en el primer tick activo y pega con el daño del ataque (la cuarta
+ * parte si lo bloquean). Si no le pega a nadie queda en el piso y cualquiera lo puede levantar con H.
+ */
+export interface FichaProyectil {
+  /** Qué es (`src/scenes/objetos.ts`): `botella`, `llave`, `casco`... */
+  tipo: string;
+  /** Se rompe contra el piso y deja una mancha, en vez de quedar tirado. */
+  mancha?: 'cerveza';
+  /** Velocidad de salida en m/tick; default 0.16. */
+  velocidad?: number;
+  /** Cuánto sale para arriba, en m/tick; default 0.04. Más arco pasa por encima de un agachado. */
+  arco?: number;
 }
 
 /**
@@ -85,35 +104,23 @@ export interface FichaEspecialExtra {
   entrada: SpecialInput;
   /** Frame data propio. Con `proyectil` puede no tener hitboxes (pega el objeto, no el cuerpo). */
   datos: AttackData;
-  /** Cómo se ve en pelea (solo la escena): las del especial o `lanzar`. Si falta, `patada`. */
-  pose?: PoseEspecialExtra;
-  /**
-   * Objeto que sale volando de la mano en el primer tick activo y pega como los objetos del
-   * escenario (8 de daño, 2 bloqueado). Con `mancha`, si cae al piso sin pegar deja una mancha.
-   */
-  proyectil?: { tipo: string; mancha?: 'cerveza' };
+  /** Cómo se ve en pelea (solo la escena), como en `FichaEspecial.pose`. Si falta, `patada`. */
+  pose?: PoseEspecial;
+  /** Lo que tira, como en `FichaEspecial.proyectil`. */
+  proyectil?: FichaProyectil;
 }
 
-/** Poses de un especial extra: las del especial más `lanzar` (tira algo con la mano). */
-export type PoseEspecialExtra = PoseEspecial | 'lanzar';
-export const POSES_ESPECIAL_EXTRA: readonly PoseEspecialExtra[] = [
+/** Animaciones disponibles para un especial (`FichaEspecial.pose`). */
+export const POSES_ESPECIAL = [
   'embestida',
   'barrida',
   'patada',
   'palma',
   'panzazo',
   'lanzar',
-];
-
-/** Animaciones disponibles para el especial (`FichaEspecial.pose`). */
-export type PoseEspecial = 'embestida' | 'barrida' | 'patada' | 'palma' | 'panzazo';
-export const POSES_ESPECIAL: readonly PoseEspecial[] = [
-  'embestida',
-  'barrida',
-  'patada',
-  'palma',
-  'panzazo',
-];
+  'revolear',
+] as const;
+export type PoseEspecial = (typeof POSES_ESPECIAL)[number];
 
 /** La cinemática que se dispara con la barra llena. */
 export interface FichaXray {
@@ -506,6 +513,14 @@ export function ataqueDelEspecial(ficha: Ficha): AttackData {
   return ficha.especial.datos ?? ficha.ataques[ficha.especial.ranura];
 }
 
+const proyectilDe = (p: FichaProyectil, datos: AttackData): SpecialProjectile => ({
+  kind: p.tipo,
+  damage: datos.damage,
+  ...(p.mancha ? { hazard: p.mancha } : {}),
+  ...(p.velocidad !== undefined ? { speed: p.velocidad } : {}),
+  ...(p.arco !== undefined ? { lift: p.arco } : {}),
+});
+
 /** Lo que el motor necesita del personaje; el resto de la ficha es para la UI y las cinemáticas. */
 export function fichaAFighter(ficha: Ficha): FighterDefinition {
   return {
@@ -518,20 +533,16 @@ export function fichaAFighter(ficha: Ficha): FighterDefinition {
     attacks: ficha.ataques,
     ...(ficha.cadenas ? { chains: ficha.cadenas } : {}),
     ...(ficha.especial?.entrada ? { specialInput: ficha.especial.entrada } : {}),
+    ...(ficha.especial?.proyectil
+      ? { specialProjectile: proyectilDe(ficha.especial.proyectil, ataqueDelEspecial(ficha)) }
+      : {}),
     ...(ficha.especiales && ficha.especiales.length > 0
       ? {
           extraSpecials: ficha.especiales.map((e) => ({
             id: e.id,
             input: e.entrada,
             attack: e.datos,
-            ...(e.proyectil
-              ? {
-                  projectile: {
-                    kind: e.proyectil.tipo,
-                    ...(e.proyectil.mancha ? { hazard: e.proyectil.mancha } : {}),
-                  },
-                }
-              : {}),
+            ...(e.proyectil ? { projectile: proyectilDe(e.proyectil, e.datos) } : {}),
           })),
         }
       : {}),
@@ -646,7 +657,9 @@ export function validarFicha(ficha: Ficha, opciones: OpcionesValidacion = {}): s
       errores.push(`falta el ataque de la ranura ${ranura}`);
       continue;
     }
-    validarAtaque(ranura, dato, errores);
+    // Un especial de tirar algo no pega con el cuerpo.
+    const tira = ranura === 'special' && ranura === ficha.especial?.ranura;
+    validarAtaque(ranura, dato, errores, !(tira && ficha.especial.proyectil));
   }
   validarPesados(ataques, errores);
   validarCadenas(ficha.cadenas, errores);
@@ -845,7 +858,9 @@ function validarEspecial(ficha: Ficha, errores: string[]): void {
   if (!(RANURAS as readonly AttackSlot[]).includes(e.ranura)) {
     errores.push(`el especial usa una ranura desconocida: ${e.ranura}`);
   }
-  if (e.datos) validarAtaque('especial', e.datos, errores);
+  if (e.datos) validarAtaque('especial', e.datos, errores, !e.proyectil);
+  if (e.proyectil && !e.proyectil.tipo?.trim())
+    errores.push('especial.proyectil: necesita un tipo (por ejemplo llave)');
   if (e.entrada) validarEntrada(e.entrada, errores);
   if (e.pose !== undefined && !POSES_ESPECIAL.includes(e.pose)) {
     errores.push(`especial.pose desconocida «${e.pose}» (${POSES_ESPECIAL.join(', ')})`);
@@ -892,8 +907,8 @@ function validarEspeciales(ficha: Ficha, errores: string[]): void {
     }
     if (!e.datos) errores.push(`${donde}: faltan los datos (frame data)`);
     else validarAtaque(donde, e.datos, errores, !e.proyectil);
-    if (e.pose !== undefined && !POSES_ESPECIAL_EXTRA.includes(e.pose))
-      errores.push(`${donde}.pose desconocida «${e.pose}» (${POSES_ESPECIAL_EXTRA.join(', ')})`);
+    if (e.pose !== undefined && !POSES_ESPECIAL.includes(e.pose))
+      errores.push(`${donde}.pose desconocida «${e.pose}» (${POSES_ESPECIAL.join(', ')})`);
     if (e.proyectil && !e.proyectil.tipo?.trim())
       errores.push(`${donde}.proyectil: necesita un tipo (por ejemplo botella)`);
   }
