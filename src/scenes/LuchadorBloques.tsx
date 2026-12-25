@@ -230,6 +230,10 @@ function crearMateriales(ficha: Ficha) {
     ribete: ropa(ficha.colores.primario, 0.17),
     pantalon: ropa(ficha.colores.secundario, 0.03),
     pelo: m(ficha.colores.pelo ?? '#1a120e'),
+    /** Barba rala: se le trasluce la piel. */
+    vello: new MeshLambertMaterial({
+      color: new Color(ficha.colores.pelo ?? '#1a120e').lerp(new Color(ficha.colores.piel), 0.3),
+    }),
     iris: m('#2b1a10'),
     suela: m(cuerpo.tunica ? '#5a3a22' : '#d9d6cf'),
     acento: m(ficha.colores.acento ?? '#ffffff'),
@@ -503,7 +507,7 @@ export function LuchadorBloques({
           return g && cual ? { desde: g, largo: cual.endsWith('E') ? 0.33 : 0.5 } : null;
         }}
       />
-      <group ref={raiz}>
+      <group ref={raiz} scale={c.alto ?? 1}>
         <mesh ref={sombra} rotation-x={-Math.PI / 2} renderOrder={1}>
           <planeGeometry args={[c.w * 2.3, 1]} />
           <meshBasicMaterial map={mancha()} transparent depthWrite={false} toneMapped={false} />
@@ -660,7 +664,12 @@ export function LuchadorBloques({
                       </group>
                     )}
                     {c.barba && (
-                      <Barba mat={mats.pelo} hw={hw} hd={hd} larga={c.barba === 'larga'} />
+                      <Barba
+                        mat={c.barba === 'chivito' ? mats.vello : mats.pelo}
+                        hw={hw}
+                        hd={hd}
+                        tipo={c.barba}
+                      />
                     )}
                     {c.aureola && (
                       <group position={[0, hh + 0.16, -0.02]}>
@@ -705,6 +714,16 @@ export function LuchadorBloques({
                           castShadow
                         />
                         {c.tatuajes && <mesh material={mats.tatuado} geometry={tatuado(c.brazo)} />}
+                        {c.reloj && s > 0 && (
+                          <>
+                            <mesh material={mats.oscuro} geometry={correa(c.brazo)} />
+                            <mesh
+                              material={mats.suela}
+                              geometry={bloque(0.006, 0.03, 0.028, 0.002)}
+                              position={[c.brazo * 1.04, -0.205, 0]}
+                            />
+                          </>
+                        )}
                         {c.tunica && (
                           <mesh material={mats.ropa} geometry={mangaAncha(c.brazo)} castShadow />
                         )}
@@ -938,6 +957,13 @@ const tatuado = (r: number) =>
     new CylinderGeometry(r * 1.035, r * 0.88, 0.22, 20, 1, true).translate(0, -0.125, 0),
   );
 
+/** Correa y caja del reloj, en la muñeca. */
+const correa = (r: number) =>
+  unir(`correa${r}`, () => [
+    { g: new CylinderGeometry(r * 0.94, r * 0.92, 0.026, 18), pos: [0, -0.205, 0] },
+    { g: bloque(0.016, 0.044, 0.04, 0.006), pos: [r * 0.92, -0.205, 0] },
+  ]);
+
 /** Manga de la remera over: cae ancha hasta el codo. */
 const mangaOver = (r: number) =>
   unir(`mangaOver${r}`, () => [
@@ -1119,7 +1145,36 @@ function Buzo({ c, ropa, ribete, cordon }: { c: Cuerpo; ropa: Mat; ribete: Mat; 
   );
 }
 
-function Barba({ mat, hw, hd, larga }: { mat: Mat; hw: number; hd: number; larga: boolean }) {
+function Barba({
+  mat,
+  hw,
+  hd,
+  tipo,
+}: {
+  mat: Mat;
+  hw: number;
+  hd: number;
+  tipo: NonNullable<Cuerpo['barba']>;
+}) {
+  if (tipo === 'chivito')
+    return (
+      <mesh
+        material={mat}
+        geometry={unir('chivito', () => [
+          // El bigotito, partido al medio y caído en las puntas.
+          ...[1, -1].map((s) => ({
+            g: bloque(0.046, 0.011, 0.012, 0.004),
+            pos: [s * 0.0265, 0.0865, hd / 2 + 0.005] as const,
+            rot: [0, 0, -s * 0.16] as const,
+          })),
+          // Unos pelos abajo del labio y en la pera.
+          { g: bloque(0.02, 0.016, 0.008, 0.003), pos: [0, 0.043, hd / 2 + 0.002] },
+          { g: bloque(0.07, 0.022, 0.018, 0.007), pos: [0, 0.013, hd / 2 - 0.002] },
+          { g: bloque(0.044, 0.022, 0.024, 0.008), pos: [0, 0, hd / 2 - 0.002] },
+        ])}
+      />
+    );
+  const larga = tipo === 'larga';
   const geo = unir(`barba${hw}|${hd}|${larga}`, () => [
     { g: bloque(hw + 0.02, 0.075, hd * 0.72, 0.02), pos: [0, 0.018, hd * 0.18] },
     ...[1, -1].map((s) => ({
@@ -1229,6 +1284,38 @@ function piezasDePelo(c: Cuerpo['peinado'], hw: number, hh: number, hd: number):
         pos: [x, 0.08, -hd / 2 - 0.04],
         rot: [0.04, 0, (r() - 0.5) * 0.12],
       })),
+    ];
+  }
+  if (c === 'rulos') {
+    // Rulos cortos y apretados, con más volumen adelante; los costados y la nuca, bien cortitos.
+    const r = azar(41);
+    const rulo = (x: number, y: number, z: number, tam: number): Pieza => ({
+      g: new IcosahedronGeometry(tam * (0.9 + r() * 0.24), 1),
+      pos: [x + (r() - 0.5) * 0.016, y + (r() - 0.5) * 0.016, z + (r() - 0.5) * 0.016],
+      rot: [r() * 3, r() * 3, r() * 3],
+    });
+    const cinco = [-0.112, -0.057, 0, 0.057, 0.112];
+    return [
+      { g: bloque(hw + 0.024, 0.09, hd + 0.024, 0.036), pos: [0, hh + 0.004, -0.004] },
+      { g: bloque(hw + 0.01, 0.17, 0.04, 0.014), pos: [0, 0.205, -hd / 2 + 0.016] },
+      ...[1, -1].map((s) => ({
+        g: bloque(0.012, 0.1, hd * 0.72, 0.005),
+        pos: [s * (hw / 2 + 0.002), 0.232, -0.026] as const,
+      })),
+      // El volumen de arriba, que crece hacia la frente.
+      ...[-0.115, -0.062, -0.008, 0.046, 0.1].flatMap((z, j) =>
+        cinco.map((x) => rulo(x, hh + 0.044 + j * 0.007 - Math.abs(x) * 0.2, z, 0.037)),
+      ),
+      ...[-0.05, 0.004, 0.056].flatMap((z) =>
+        [-0.045, 0.045].map((x) => rulo(x, hh + 0.079 + z * 0.12, z, 0.034)),
+      ),
+      ...[1, -1].flatMap((s) =>
+        [-0.1, -0.045, 0.01, 0.065].map((z) => rulo(s * (hw / 2 + 0.006), hh + 0.008, z, 0.031)),
+      ),
+      // Los que se le caen en la frente.
+      ...[-0.1, -0.062, -0.022, 0.02, 0.06, 0.1].map((x, i) =>
+        rulo(x, hh - 0.012 - (i % 2) * 0.014 + (i === 1 ? -0.012 : 0), hd / 2 + 0.012, 0.028),
+      ),
     ];
   }
   if (c === 'ondas') {
