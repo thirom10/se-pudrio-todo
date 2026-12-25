@@ -29,7 +29,7 @@ const patas = () =>
 const CODIGO: readonly Plano[] = [{ dibujo: 'codigo', pos: [0, 0, 0], tam: [0.44, 0.27] }];
 const ERROR: readonly Plano[] = [{ dibujo: 'error', pos: [0, 0, 0], tam: [0.44, 0.27] }];
 
-/** Mismo lugar para sentarse que el escritorio de la oficina: la intro no cambia. */
+/** Mismo lugar para sentarse que el escritorio de la oficina: el menú no cambia. */
 export function Pupitre({ pos, giro, error }: { pos: V3; giro: V3; error: boolean }) {
   return (
     <group position={pos} rotation={giro}>

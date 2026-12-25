@@ -27,8 +27,10 @@ Las escenas dibujan `<Fondo>` y `<Frente>` de `Decorado.tsx`, que buscan los del
 - **Fondo completo**: en los X-ray la cámara gira 360°.
 - **`Fondo.tsx` no puede tapar la cámara de la pelea**, que se aleja hasta z = 13,4: lo que estorbe va en
   `Frente.tsx`.
-- **Intro**: con `escritoriosEnPie` tiene que haber dos asientos en x = ±2,33 (asiento a 0,5 m) y algo adelante
-  de cada uno; sin eso, ya volaron.
+- **Entradas**: `spawnP1` y `spawnP2` van en x = ±2, que es donde terminan. Algunas llegan por el mismo
+  camino de los finales, desde z = 11, así que tiene que estar libre (la moto de Workill).
+- **Menú**: con `escritoriosEnPie` tiene que haber dos asientos en x = ±2,33 (asiento a 0,5 m) y algo adelante
+  de cada uno; en las entradas y en la pelea ya volaron.
 - **Temblor**: lo suelto reacciona leyendo `scenes/sismo.ts`.
 - **Luces**: una de ambiente con el nombre `AMBIENTE` (`scenes/Luces.tsx`) y una sola con sombra.
 - **Rendimiento**: materiales mate, lo fijo adentro de `<Fundido>` y los carteles en un atlas

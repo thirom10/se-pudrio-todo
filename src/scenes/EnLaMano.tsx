@@ -1,7 +1,8 @@
 /**
- * Lo que cada personaje tiene en la mano en el selector: Thiago un vaso grande de cerveza, Juan el paf
- * y Mateo un helado. Se cuelgan de la mano derecha (`colgando` de `Luchador`), así quedan derechos en cualquier
- * pose; el origen es el centro del puño. Para otro personaje, sumar una entrada a `OBJETOS`.
+ * Lo que cada personaje tiene en la mano en el selector: Thiago un vaso grande de cerveza, Juan el paf,
+ * Mateo un helado y Workill una lata (y el cigarro en la boca). Se cuelgan de la mano derecha
+ * (`colgando` de `Luchador`), así quedan derechos en cualquier pose; el origen es el centro del puño.
+ * Para otro personaje, sumar una entrada a `OBJETOS`.
  */
 import { useRef } from 'react';
 import type { JSX } from 'react';
@@ -9,6 +10,7 @@ import { useFrame } from '@react-three/fiber';
 import { CylinderGeometry, SphereGeometry } from 'three';
 import type { Group, Mesh, MeshBasicMaterial } from 'three';
 import { bloque, unir } from './geometria';
+import { Cigarrillo, Lata } from './guion/Pucho';
 import { gestoDe } from './posesSeleccion';
 
 interface PropsObjeto {
@@ -159,11 +161,26 @@ function Helado({ tiempo }: PropsObjeto) {
   );
 }
 
+/** El latón, apenas más grande que en las cinemáticas para que se lea de lejos. */
+function Laton() {
+  return (
+    <group position={[0, -0.02, 0.085]} scale={1.2}>
+      <Lata roto={false} />
+    </group>
+  );
+}
+
 const OBJETOS: Readonly<Record<string, (p: PropsObjeto) => JSX.Element>> = {
   thiago: Vaso,
   juan: Paf,
   mateo: Helado,
+  workill: Laton,
 };
+
+/** Lo que tiene en la boca, si tiene algo. */
+export function EnLaBoca({ id }: { id: string }) {
+  return id === 'workill' ? <Cigarrillo /> : null;
+}
 
 export function EnLaMano({ id, tiempo }: PropsObjeto & { id: string }) {
   const Objeto = OBJETOS[id];

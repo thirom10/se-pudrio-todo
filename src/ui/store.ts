@@ -19,8 +19,8 @@ export interface EventoVisto {
 interface GameStore {
   flujo: EstadoFlujo;
   pausado: boolean;
-  /** `performance.now()` del arranque de la intro; la usan el subtítulo y la cámara. */
-  introDesde: number;
+  /** Ticks (60/s) desde que empezaron las entradas; lo avanza el reloj de la pantalla. */
+  tickIntro: number;
   /** Ticks (60/s) desde que empezó la fase `victoria`; lo avanza el reloj de la pantalla. */
   tickVictoria: number;
   partida: Partida | null;
@@ -32,6 +32,7 @@ interface GameStore {
   verMovimientos: boolean;
   despachar: (accion: Accion) => void;
   fijarTickVictoria: (tick: number) => void;
+  fijarTickIntro: (tick: number) => void;
   alternarMuneco: () => void;
   alternarMovimientos: () => void;
   alternarPausa: () => void;
@@ -45,7 +46,7 @@ let correlativo = 0;
 export const useGameStore = create<GameStore>((set) => ({
   flujo: ESTADO_INICIAL,
   pausado: false,
-  introDesde: 0,
+  tickIntro: 0,
   tickVictoria: 0,
   partida: null,
   eventos: [],
@@ -65,13 +66,14 @@ export const useGameStore = create<GameStore>((set) => ({
         flujo,
         pausado: false,
         ...(limpiar ? { partida: null, eventos: [] } : {}),
-        ...(flujo.pantalla === 'intro' ? { introDesde: performance.now() } : {}),
+        ...(flujo.pantalla === 'intro' ? { tickIntro: 0 } : {}),
         ...(flujo.pantalla === 'victoria' && s.flujo.pantalla !== 'victoria'
           ? { tickVictoria: 0 }
           : {}),
       };
     }),
   fijarTickVictoria: (tick) => set({ tickVictoria: tick }),
+  fijarTickIntro: (tick) => set({ tickIntro: tick }),
   alternarPausa: () => set((s) => ({ pausado: !s.pausado })),
   alternarMuneco: () => set((s) => ({ muneco: siguienteMuneco(s.muneco) })),
   alternarMovimientos: () => set((s) => ({ verMovimientos: !s.verMovimientos })),

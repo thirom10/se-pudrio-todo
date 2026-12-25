@@ -31,7 +31,7 @@ import { mostrado } from '../ui/seleccion';
 import { useSeleccion } from '../ui/useSeleccion';
 import { ADELANTE, armadoPara } from './armadoSeleccion';
 import { Camara } from './Camara';
-import { EnLaMano } from './EnLaMano';
+import { EnLaBoca, EnLaMano } from './EnLaMano';
 import { bloque, unir } from './geometria';
 import { Luchador } from './Luchador';
 import { poseDeSeleccion } from './posesSeleccion';
@@ -421,6 +421,7 @@ function Parado({
       ficha={ficha}
       clave={clave}
       colgando={<EnLaMano id={ficha.id} tiempo={() => (festeja ? 0 : vivo.current)} />}
+      enBoca={<EnLaBoca id={ficha.id} />}
       leer={(t) => {
         nacio.current ??= t;
         vivo.current = t - nacio.current;

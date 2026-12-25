@@ -7,6 +7,7 @@
  */
 import type {
   ActorGuion,
+  AgarreGuion,
   CamaraGuion,
   EfectoGuion,
   Guion,
@@ -35,6 +36,10 @@ export interface EstadoActor {
   visible: boolean;
   /** Giro extra sobre sí mismo, en radianes. */
   giro: number;
+  /** Volcado entero hacia adelante (+) o atrás (-), en radianes. */
+  vuelco: number;
+  /** Chamuscado, de 0 a 1. */
+  tizne: number;
 }
 
 export interface EstadoUtileria {
@@ -46,10 +51,14 @@ export interface EstadoUtileria {
   z: number;
   /** Actor en cuya mano está; la escena la cuelga de la mano y `x/y/z` es aproximado. */
   mano: ActorGuion | null;
-  agarre: 'derecha' | 'ambas';
+  agarre: AgarreGuion;
   cuelga: boolean;
   /** Giro hacia adelante, en radianes. */
   giro: number;
+  /** Para dónde apunta si está suelto, en radianes: 0 adelante. */
+  rumbo: number;
+  /** Tick en que apareció. */
+  desde: number;
   roto: boolean;
   /** Ticks desde que se rompió (0 si no está rota). */
   rotoTicks: number;
@@ -187,6 +196,15 @@ function enPista(p: Pista, t: number): V3 {
 }
 const RAD = Math.PI / 180;
 
+/** Un número que va de donde está hasta `valor` en lo que dura el paso. */
+const hasta = (previa: Pista, valor: number, p: PasoGuion): Pista => ({
+  de: enPista(previa, p.desde),
+  a: [valor, 0, 0],
+  t0: p.desde,
+  t1: p.desde + (p.duracion ?? 0),
+  ritmo: p.ritmo,
+});
+
 interface Actor {
   pista: Pista;
   mira: number;
@@ -195,8 +213,10 @@ interface Actor {
   visible: boolean;
   caminaDesde: number;
   caminaHasta: number;
-  /** Giro sobre sí mismo (grados) en la primera coordenada. */
+  /** Giro sobre sí mismo (grados) en la primera coordenada; el volcado y el tizne, igual. */
   giro: Pista;
+  vuelco: Pista;
+  tizne: Pista;
 }
 
 interface Objeto {
@@ -204,9 +224,11 @@ interface Objeto {
   visible: boolean;
   pista: Pista;
   mano: ActorGuion | null;
-  agarre: 'derecha' | 'ambas';
+  agarre: AgarreGuion;
   cuelga: boolean;
   giro: Pista;
+  rumbo: Pista;
+  desde: number;
   rotoDesde: number | null;
 }
 
@@ -254,6 +276,8 @@ export function evaluarGuion(
       caminaDesde: -1,
       caminaHasta: -1,
       giro: fija([0, 0, 0]),
+      vuelco: fija([0, 0, 0]),
+      tizne: fija([0, 0, 0]),
     });
   }
   const objetos = new Map<string, Objeto>();
@@ -293,15 +317,9 @@ export function evaluarGuion(
         a.caminaDesde = p.mover.caminando ? s : -1;
         a.caminaHasta = p.mover.caminando ? s + (p.duracion ?? 0) : -1;
       }
-      if (p.girar !== undefined) {
-        a.giro = {
-          de: enPista(a.giro, s),
-          a: [p.girar, 0, 0],
-          t0: s,
-          t1: s + (p.duracion ?? 0),
-          ritmo: p.ritmo,
-        };
-      }
+      if (p.girar !== undefined) a.giro = hasta(a.giro, p.girar, p);
+      if (p.volcar !== undefined) a.vuelco = hasta(a.vuelco, p.volcar, p);
+      if (p.tizne !== undefined) a.tizne = hasta(a.tizne, p.tizne, p);
       if (p.mirar) {
         if (p.mirar === 'adelante') a.mira = 1;
         else if (p.mirar === 'atras') a.mira = -1;
@@ -312,15 +330,7 @@ export function evaluarGuion(
         }
       }
     }
-    if (p.puerta !== undefined) {
-      puerta = {
-        de: enPista(puerta, s),
-        a: [p.puerta, 0, 0],
-        t0: s,
-        t1: s + (p.duracion ?? 0),
-        ritmo: p.ritmo,
-      };
-    }
+    if (p.puerta !== undefined) puerta = hasta(puerta, p.puerta, p);
     if (p.linea) {
       // La última frase empezada reemplaza a la anterior; se ve hasta que termina su duración.
       subtitulo = {
@@ -372,6 +382,8 @@ export function evaluarGuion(
       caminando,
       visible: a.visible,
       giro: enPista(a.giro, t)[0] * RAD,
+      vuelco: enPista(a.vuelco, t)[0] * RAD,
+      tizne: enPista(a.tizne, t)[0],
     };
   }
 
@@ -390,6 +402,8 @@ export function evaluarGuion(
       agarre: o.agarre,
       cuelga: o.cuelga,
       giro: enPista(o.giro, t)[0] * RAD,
+      rumbo: enPista(o.rumbo, t)[0] * RAD,
+      desde: o.desde,
       roto: o.rotoDesde !== null,
       rotoTicks: o.rotoDesde !== null ? t - o.rotoDesde : 0,
     });
@@ -427,13 +441,10 @@ function aplicarUtileria(
 ): void {
   const u = p.utileria!;
   const previo = objetos.get(u.id);
-  const giroHasta = (o: Objeto): Pista => ({
-    de: enPista(o.giro, s),
-    a: [u.giro!, 0, 0],
-    t0: s,
-    t1: s + (p.duracion ?? 0),
-    ritmo: p.ritmo,
-  });
+  const girar = (o: Objeto) => {
+    if (u.giro !== undefined) o.giro = hasta(o.giro, u.giro, p);
+    if (u.rumbo !== undefined) o.rumbo = hasta(o.rumbo, u.rumbo, p);
+  };
   const dondeEsta = (o: Objeto): V3 => {
     if (!o.mano) return enPista(o.pista, s);
     const m = posDe(o.mano, s);
@@ -450,6 +461,8 @@ function aplicarUtileria(
         agarre: u.agarre ?? 'derecha',
         cuelga: u.cuelga ?? false,
         giro: fija([u.giro ?? 0, 0, 0]),
+        rumbo: fija([u.rumbo ?? 0, 0, 0]),
+        desde: s,
         rotoDesde: null,
       });
       return;
@@ -465,7 +478,7 @@ function aplicarUtileria(
         arco: u.arco,
       };
       previo.mano = null;
-      if (u.giro !== undefined) previo.giro = giroHasta(previo);
+      girar(previo);
       return;
     case 'mano':
       if (!previo) return;
@@ -475,7 +488,7 @@ function aplicarUtileria(
       return;
     case 'ajustar':
       if (!previo) return;
-      if (u.giro !== undefined) previo.giro = giroHasta(previo);
+      girar(previo);
       return;
     case 'romper':
       if (!previo) return;

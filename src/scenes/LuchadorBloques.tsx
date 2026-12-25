@@ -26,6 +26,7 @@ import type { Cuerpo } from './cuerpo';
 import { Estela } from './Estela';
 import { Aureola } from './guion/Biblia';
 import { azar } from './guion/pedazos';
+import { tatuaje } from './tatuajes';
 import { bloque, torso, tramo, unaVez, unir } from './geometria';
 import type { Pieza } from './geometria';
 import { apoyo, CADERA_Y, INCLINACION_ACOSTADO } from './pies';
@@ -41,6 +42,10 @@ export interface Lectura {
   facing: number;
   /** Giro extra sobre sí mismo (radianes). */
   giro?: number;
+  /** Volcado entero alrededor de la cintura, hacia adelante (+) o atrás (-), en radianes. */
+  vuelco?: number;
+  /** Chamuscado, de 0 a 1. */
+  tizne?: number;
   pose: Pose;
   /** Velocidad de interpolación de la pose (más alta en ataques). */
   rapidez?: number;
@@ -69,9 +74,16 @@ interface Props {
   entreManos?: ReactNode;
   /** Lo que le cuelga, siempre derecho, de la mano derecha (una bolsa). */
   colgando?: ReactNode;
+  /** Lo que tiene en la boca. */
+  enBoca?: ReactNode;
+  /** Lo que tiene arriba de la cabeza (el origen es la coronilla). */
+  enCabeza?: ReactNode;
+  /** Lo que lleva pegado al cuerpo, medido desde los pies. */
+  montura?: ReactNode;
 }
 
 const RAYOS = new Color('#7fe3ff');
+const HOLLIN = new Color('#231e1b');
 const HUESO = new MeshLambertMaterial({ color: '#eef3ff', emissive: '#6f7a8c' });
 const HUESO_ROJO = new MeshLambertMaterial({ color: '#ff3b30', emissive: '#a5120c' });
 const HUECO = new MeshBasicMaterial({ color: '#0b1a26' });
@@ -209,6 +221,10 @@ function crearMateriales(ficha: Ficha) {
   const cuerpo = cuerpoDe(ficha);
   return {
     piel: m(ficha.colores.piel),
+    tatuado: new MeshLambertMaterial({
+      color: ficha.colores.piel,
+      map: cuerpo.tatuajes ? tatuaje() : null,
+    }),
     ropa: ropa(ficha.colores.primario, 0.07),
     /** Puños, cuello y bolsillos: la misma ropa un poco más clara. */
     ribete: ropa(ficha.colores.primario, 0.17),
@@ -273,16 +289,34 @@ function aplicarRayos(materiales: Materiales, rayos: boolean): void {
   }
 }
 
+/** Oscurece todo el cuerpo menos el blanco de los ojos, que resalta. */
+function tiznar(materiales: Materiales, cuanto: number): void {
+  const { blanco } = materiales.lista;
+  for (const [mat, color] of materiales.originales)
+    if (mat !== blanco) mat.color.copy(color).lerp(HOLLIN, cuanto * 0.9);
+}
+
 /** Centro del puño, medido desde el codo. */
 const PUNO = -0.33;
 
-export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, colgando }: Props) {
+export function LuchadorBloques({
+  ficha,
+  leer,
+  clave = 'x',
+  enMano,
+  entreManos,
+  colgando,
+  enBoca,
+  enCabeza,
+  montura,
+}: Props) {
   const c = cuerpoDe(ficha);
   const materiales = materialesDe(ficha, clave);
   const mats = materiales.lista;
   const hueso = HUESO;
 
   const raiz = useRef<Group>(null);
+  const eje = useRef<Group>(null);
   const centro = useRef<Group>(null);
   const gancho = useRef<Group>(null);
   const punos = useRef([new Vector3(), new Vector3()] as const);
@@ -300,6 +334,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
   const pelvis = useRef<Mesh>(null);
   const j = useRef<Partial<Record<Articulacion, Group | undefined>>>({});
   const rayosAntes = useRef(false);
+  const tizneAntes = useRef(0);
   const huesoAntes = useRef<HuesoGuion | null>(null);
   const primerFrame = useRef(true);
   const pegando = useRef<Lectura['estela']>(null);
@@ -324,7 +359,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
   // Los materiales se comparten por `clave`: si se desmonta en rayos X, que no quede translúcido.
   useEffect(
     () => () => {
-      if (rayosAntes.current) aplicarRayos(materiales, false);
+      if (rayosAntes.current || tizneAntes.current) aplicarRayos(materiales, false);
     },
     [materiales],
   );
@@ -340,6 +375,7 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
     }
     raiz.current.visible = l.visible !== false;
     raiz.current.position.set(l.x, l.y, l.z ?? 0);
+    if (eje.current) eje.current.rotation.x = l.vuelco ?? 0;
     pegando.current = l.visible === false ? null : l.estela;
     // S2: al cambiar de lado gira rápido (pasando de frente a cámara), sin vuelta larga.
     const giro = (l.facing * Math.PI) / 2 + (l.giro ?? 0);
@@ -427,13 +463,19 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
     }
 
     const rayos = !!l.rayos;
-    if (rayos !== rayosAntes.current) {
+    const tizne = l.tizne ?? 0;
+    const cambio = rayos !== rayosAntes.current;
+    if (cambio) {
       rayosAntes.current = rayos;
       aplicarRayos(materiales, rayos);
       if (huesos.current) huesos.current.visible = rayos;
       if (pelvis.current) pelvis.current.visible = rayos;
       if (calavera.current) calavera.current.visible = rayos;
       for (const g of limbs.current) g.visible = rayos;
+    }
+    if (!rayos && (tizne !== tizneAntes.current || (cambio && tizne))) {
+      tizneAntes.current = tizne;
+      tiznar(materiales, tizne);
     }
     const rojo = rayos ? (l.hueso ?? null) : null;
     if (rojo !== huesoAntes.current) {
@@ -466,258 +508,301 @@ export function LuchadorBloques({ ficha, leer, clave = 'x', enMano, entreManos, 
           <planeGeometry args={[c.w * 2.3, 1]} />
           <meshBasicMaterial map={mancha()} transparent depthWrite={false} toneMapped={false} />
         </mesh>
-        <group ref={cuerpo}>
-          <group ref={cadera} position-y={CADERA_Y}>
-            <mesh
-              material={mats.pantalon}
-              geometry={bloque(c.w * 0.9, 0.2, c.d, 0.04)}
-              castShadow
-            />
-            <mesh
-              material={c.tunica ? mats.oro : mats.oscuro}
-              geometry={
-                c.tunica
-                  ? bloque(c.w * 1.01, 0.032, c.d * 1.19, 0.014)
-                  : bloque(c.w * 0.92, 0.045, c.d * 1.03, 0.01)
-              }
-              position-y={0.075}
-            />
-            {c.tunica ? (
-              <>
-                <mesh material={mats.ropa} geometry={falda(c.w, c.d)} castShadow receiveShadow />
-                <mesh material={mats.oro} geometry={soga(frente)} />
-              </>
-            ) : (
-              <mesh
-                material={mats.oro}
-                geometry={bloque(0.05, 0.036, 0.012, 0.004)}
-                position={[0, 0.075, frente * 1.04]}
-              />
-            )}
-            <group name="torso" position-y={0.08}>
-              <mesh
-                material={mats.ropa}
-                geometry={torso(c.w * 1.03, 0.5, c.d, c.panza ? 0.9 : 0.82)}
-                position-y={0.28}
-                castShadow
-                receiveShadow
-              />
-              <mesh
-                material={mats.ribete}
-                geometry={bloque(c.w * (c.panza ? 0.95 : 0.87), 0.045, c.d * 0.97, 0.015)}
-                position-y={0.05}
-              />
-              {c.panza && (
+        <group ref={eje} position-y={CADERA_Y}>
+          <group position-y={-CADERA_Y}>
+            {montura}
+            <group ref={cuerpo}>
+              <group ref={cadera} position-y={CADERA_Y}>
                 <mesh
-                  material={mats.ropa}
-                  position={[0, 0.17, c.d * 0.12]}
-                  scale={[1.16, 1.02, 0.86]}
-                  castShadow
-                >
-                  <sphereGeometry args={[0.21, 24, 18]} />
-                </mesh>
-              )}
-              {c.estampa && (
-                <mesh material={mats.estampa} position={[0, 0.41, frente + 0.004]}>
-                  <planeGeometry args={[c.w * 0.56, c.w * 0.28]} />
-                </mesh>
-              )}
-              {c.tunica && <mesh material={mats.manto} geometry={manto(c.w, c.d)} castShadow />}
-              {c.capucha && (
-                <Buzo c={c} ropa={mats.ropa} ribete={mats.ribete} cordon={mats.suela} />
-              )}
-              <mesh material={mats.piel} position-y={0.56} castShadow>
-                <cylinderGeometry args={[0.055 * c.cuello, 0.068 * c.cuello, 0.12, 16]} />
-              </mesh>
-              <mesh material={mats.ribete} position-y={0.528} rotation-x={Math.PI / 2}>
-                <torusGeometry args={[0.072 * c.cuello, 0.016, 8, 22]} />
-              </mesh>
-              <group ref={huesos} visible={false}>
-                <mesh material={hueso} geometry={columna()} />
-                <mesh ref={costillas} material={hueso} geometry={cajaToracica(c.w, c.d)} />
-              </group>
-              <group name="head" position-y={0.6}>
-                <mesh
-                  material={mats.piel}
-                  geometry={bloque(hw, hh, hd, 0.035)}
-                  position-y={hh / 2}
+                  material={mats.pantalon}
+                  geometry={bloque(c.w * 0.9, 0.2, c.d, 0.04)}
                   castShadow
                 />
-                {lados.map((s, i) => (
-                  <group key={s}>
+                <mesh
+                  material={c.tunica ? mats.oro : mats.oscuro}
+                  geometry={
+                    c.tunica
+                      ? bloque(c.w * 1.01, 0.032, c.d * 1.19, 0.014)
+                      : bloque(c.w * 0.92, 0.045, c.d * 1.03, 0.01)
+                  }
+                  position-y={0.075}
+                />
+                {c.tunica ? (
+                  <>
+                    <mesh
+                      material={mats.ropa}
+                      geometry={falda(c.w, c.d)}
+                      castShadow
+                      receiveShadow
+                    />
+                    <mesh material={mats.oro} geometry={soga(frente)} />
+                  </>
+                ) : (
+                  <mesh
+                    material={mats.oro}
+                    geometry={bloque(0.05, 0.036, 0.012, 0.004)}
+                    position={[0, 0.075, frente * 1.04]}
+                  />
+                )}
+                <group name="torso" position-y={0.08}>
+                  <mesh
+                    material={mats.ropa}
+                    geometry={
+                      c.over
+                        ? remeraOver(c.w, c.d)
+                        : torso(c.w * 1.03, 0.5, c.d, c.panza ? 0.9 : 0.82)
+                    }
+                    position-y={c.over ? 0 : 0.28}
+                    castShadow
+                    receiveShadow
+                  />
+                  {!c.over && (
+                    <mesh
+                      material={mats.ribete}
+                      geometry={bloque(c.w * (c.panza ? 0.95 : 0.87), 0.045, c.d * 0.97, 0.015)}
+                      position-y={0.05}
+                    />
+                  )}
+                  {c.panza && !c.over && (
+                    <mesh
+                      material={mats.ropa}
+                      position={[0, 0.17, c.d * 0.12]}
+                      scale={[1.16, 1.02, 0.86]}
+                      castShadow
+                    >
+                      <sphereGeometry args={[0.21, 24, 18]} />
+                    </mesh>
+                  )}
+                  {c.estampa && (
+                    <mesh material={mats.estampa} position={[0, 0.41, frente + 0.004]}>
+                      <planeGeometry args={[c.w * 0.56, c.w * 0.28]} />
+                    </mesh>
+                  )}
+                  {c.tunica && <mesh material={mats.manto} geometry={manto(c.w, c.d)} castShadow />}
+                  {c.capucha && (
+                    <Buzo c={c} ropa={mats.ropa} ribete={mats.ribete} cordon={mats.suela} />
+                  )}
+                  <mesh material={mats.piel} position-y={0.56} castShadow>
+                    <cylinderGeometry args={[0.055 * c.cuello, 0.068 * c.cuello, 0.12, 16]} />
+                  </mesh>
+                  <mesh material={mats.ribete} position-y={0.528} rotation-x={Math.PI / 2}>
+                    <torusGeometry args={[0.072 * c.cuello, 0.016, 8, 22]} />
+                  </mesh>
+                  <group ref={huesos} visible={false}>
+                    <mesh material={hueso} geometry={columna()} />
+                    <mesh ref={costillas} material={hueso} geometry={cajaToracica(c.w, c.d)} />
+                  </group>
+                  <group name="head" position-y={0.6}>
                     <mesh
                       material={mats.piel}
-                      geometry={bloque(0.03, 0.07, 0.05, 0.012)}
-                      position={[s * (hw / 2 + 0.01), 0.15, -0.01]}
-                    />
-                    <group
-                      position={[s * 0.06, 0.165, ez]}
-                      ref={(g) => {
-                        ojos.current[i] = g;
-                      }}
-                    >
-                      <mesh material={mats.blanco} geometry={bloque(0.06, 0.036, 0.012, 0.005)} />
-                      <mesh
-                        material={mats.iris}
-                        geometry={bloque(0.027, 0.034, 0.012, 0.005)}
-                        position={[-s * 0.004, 0, 0.003]}
-                      />
-                    </group>
-                    <mesh
-                      ref={(g) => {
-                        cejas.current[i] = g;
-                      }}
-                      material={mats.pelo}
-                      geometry={bloque(0.082, 0.022, 0.022, 0.006)}
-                      position={[s * 0.06, 0.203, ez + 0.005]}
-                    />
-                    {c.aros && (
-                      <mesh
-                        material={mats.oro}
-                        position={[s * (hw / 2 + 0.03), 0.07, 0.01]}
-                        rotation-y={Math.PI / 2}
-                      >
-                        <torusGeometry args={[0.035, 0.006, 6, 18]} />
-                      </mesh>
-                    )}
-                  </group>
-                ))}
-                <mesh
-                  material={mats.piel}
-                  geometry={bloque(0.046, 0.08, 0.05, 0.014)}
-                  position={[0, 0.125, ez + 0.016]}
-                />
-                <mesh ref={boca} material={mats.boca} position={[0, 0.066, ez + 0.006]}>
-                  <boxGeometry args={[0.085, 0.014, 0.012]} />
-                </mesh>
-                <group ref={rubor} visible={false}>
-                  <Beso hw={hw} ez={ez} />
-                </group>
-                {c.anteojos && <Anteojos mat={mats.armazon} hw={hw} ez={ez} />}
-                {c.barba && <Barba mat={mats.pelo} hw={hw} hd={hd} larga={c.barba === 'larga'} />}
-                {c.aureola && (
-                  <group position={[0, hh + 0.16, -0.02]}>
-                    <Aureola />
-                  </group>
-                )}
-                <Pelo c={c.peinado} mat={mats.pelo} hw={hw} hh={hh} hd={hd} />
-                <group ref={calavera} visible={false}>
-                  <mesh ref={craneo} material={hueso} geometry={craneoOseo(hw, hh, hd)} />
-                  <mesh material={HUECO} geometry={huecosDelCraneo(hw, hh, hd)} />
-                </group>
-              </group>
-              {lados.map((s) => (
-                <group
-                  key={s}
-                  name={s > 0 ? 'lS' : 'rS'}
-                  position={[s * (c.w / 2 + c.brazo * 0.9), 0.47, 0]}
-                >
-                  <mesh material={mats.ropa} castShadow>
-                    <sphereGeometry args={[c.brazo * 1.38, 18, 14]} />
-                  </mesh>
-                  <mesh
-                    material={c.mangaCorta ? mats.piel : mats.ropa}
-                    geometry={tramo(c.brazo * 1.22, c.brazo, 0.24)}
-                    position-y={-0.15}
-                    castShadow
-                  />
-                  {c.mangaCorta && (
-                    <mesh material={mats.ropa} geometry={manga(c.brazo)} castShadow />
-                  )}
-                  {largo(-0.15, 0.28)}
-                  <group name={s > 0 ? 'lE' : 'rE'} position-y={-0.3}>
-                    {largo(-0.13, 0.24)}
-                    <mesh
-                      material={c.mangaCorta ? mats.piel : mats.ropa}
-                      geometry={tramo(c.brazo * 1.04, c.brazo * 0.8, c.mangaCorta ? 0.2 : 0.17)}
-                      position-y={-0.1}
+                      geometry={bloque(hw, hh, hd, 0.035)}
+                      position-y={hh / 2}
                       castShadow
                     />
-                    {c.tunica && (
-                      <mesh material={mats.ropa} geometry={mangaAncha(c.brazo)} castShadow />
-                    )}
-                    {!c.mangaCorta && !c.tunica && (
-                      <mesh material={mats.ribete} position-y={-0.215}>
-                        <cylinderGeometry args={[c.brazo * 0.92, c.brazo * 0.92, 0.04, 16]} />
-                      </mesh>
-                    )}
-                    <Puno
-                      r={c.brazo * 1.05}
-                      mat={mats.piel}
-                      lado={s}
-                      malla={s < 0 ? punoDerecho : punoIzquierdo}
+                    {lados.map((s, i) => (
+                      <group key={s}>
+                        <mesh
+                          material={mats.piel}
+                          geometry={bloque(0.03, 0.07, 0.05, 0.012)}
+                          position={[s * (hw / 2 + 0.01), 0.15, -0.01]}
+                        />
+                        <group
+                          position={[s * 0.06, 0.165, ez]}
+                          ref={(g) => {
+                            ojos.current[i] = g;
+                          }}
+                        >
+                          <mesh
+                            material={mats.blanco}
+                            geometry={bloque(0.06, 0.036, 0.012, 0.005)}
+                          />
+                          <mesh
+                            material={mats.iris}
+                            geometry={bloque(0.027, 0.034, 0.012, 0.005)}
+                            position={[-s * 0.004, 0, 0.003]}
+                          />
+                        </group>
+                        <mesh
+                          ref={(g) => {
+                            cejas.current[i] = g;
+                          }}
+                          material={mats.pelo}
+                          geometry={bloque(0.082, 0.022, 0.022, 0.006)}
+                          position={[s * 0.06, 0.203, ez + 0.005]}
+                        />
+                        {c.aros && (
+                          <mesh
+                            material={mats.oro}
+                            position={[s * (hw / 2 + 0.03), 0.07, 0.01]}
+                            rotation-y={Math.PI / 2}
+                          >
+                            <torusGeometry args={[0.035, 0.006, 6, 18]} />
+                          </mesh>
+                        )}
+                      </group>
+                    ))}
+                    <mesh
+                      material={mats.piel}
+                      geometry={bloque(0.046, 0.08, 0.05, 0.014)}
+                      position={[0, 0.125, ez + 0.016]}
                     />
-                    {c.palmas && (
+                    <mesh ref={boca} material={mats.boca} position={[0, 0.066, ez + 0.006]}>
+                      <boxGeometry args={[0.085, 0.014, 0.012]} />
+                    </mesh>
+                    <group ref={rubor} visible={false}>
+                      <Beso hw={hw} ez={ez} />
+                    </group>
+                    {c.anteojos && <Anteojos mat={mats.armazon} hw={hw} ez={ez} />}
+                    {enCabeza && <group position-y={hh + 0.03}>{enCabeza}</group>}
+                    {enBoca && (
+                      <group position={[-0.024, 0.066, ez + 0.012]} rotation-y={-0.5}>
+                        {enBoca}
+                      </group>
+                    )}
+                    {c.barba && (
+                      <Barba mat={mats.pelo} hw={hw} hd={hd} larga={c.barba === 'larga'} />
+                    )}
+                    {c.aureola && (
+                      <group position={[0, hh + 0.16, -0.02]}>
+                        <Aureola />
+                      </group>
+                    )}
+                    <Pelo c={c.peinado} mat={mats.pelo} hw={hw} hh={hh} hd={hd} />
+                    <group ref={calavera} visible={false}>
+                      <mesh ref={craneo} material={hueso} geometry={craneoOseo(hw, hh, hd)} />
+                      <mesh material={HUECO} geometry={huecosDelCraneo(hw, hh, hd)} />
+                    </group>
+                  </group>
+                  {lados.map((s) => (
+                    <group
+                      key={s}
+                      name={s > 0 ? 'lS' : 'rS'}
+                      position={[s * (c.w / 2 + c.brazo * 0.9), 0.47, 0]}
+                    >
+                      <mesh material={mats.ropa} castShadow>
+                        <sphereGeometry args={[c.brazo * 1.38, 18, 14]} />
+                      </mesh>
                       <mesh
-                        ref={(m) => {
-                          palmas.current[s > 0 ? 0 : 1] = m;
-                        }}
-                        material={mats.piel}
-                        geometry={manoAbierta(c.brazo * 1.05, s)}
-                        position-y={-0.29}
-                        visible={false}
+                        material={c.mangaCorta ? mats.piel : mats.ropa}
+                        geometry={tramo(c.brazo * 1.22, c.brazo, 0.24)}
+                        position-y={-0.15}
+                        castShadow
+                      />
+                      {c.mangaCorta && (
+                        <mesh
+                          material={mats.ropa}
+                          geometry={c.over ? mangaOver(c.brazo) : manga(c.brazo)}
+                          castShadow
+                        />
+                      )}
+                      {largo(-0.15, 0.28)}
+                      <group name={s > 0 ? 'lE' : 'rE'} position-y={-0.3}>
+                        {largo(-0.13, 0.24)}
+                        <mesh
+                          material={c.mangaCorta ? mats.piel : mats.ropa}
+                          geometry={tramo(c.brazo * 1.04, c.brazo * 0.8, c.mangaCorta ? 0.2 : 0.17)}
+                          position-y={-0.1}
+                          castShadow
+                        />
+                        {c.tatuajes && <mesh material={mats.tatuado} geometry={tatuado(c.brazo)} />}
+                        {c.tunica && (
+                          <mesh material={mats.ropa} geometry={mangaAncha(c.brazo)} castShadow />
+                        )}
+                        {!c.mangaCorta && !c.tunica && (
+                          <mesh material={mats.ribete} position-y={-0.215}>
+                            <cylinderGeometry args={[c.brazo * 0.92, c.brazo * 0.92, 0.04, 16]} />
+                          </mesh>
+                        )}
+                        <Puno
+                          r={c.brazo * 1.05}
+                          mat={mats.piel}
+                          lado={s}
+                          malla={s < 0 ? punoDerecho : punoIzquierdo}
+                        />
+                        {c.palmas && (
+                          <mesh
+                            ref={(m) => {
+                              palmas.current[s > 0 ? 0 : 1] = m;
+                            }}
+                            material={mats.piel}
+                            geometry={manoAbierta(c.brazo * 1.05, s)}
+                            position-y={-0.29}
+                            visible={false}
+                            castShadow
+                          />
+                        )}
+                        {s < 0 && enMano && <group position-y={PUNO}>{enMano}</group>}
+                      </group>
+                    </group>
+                  ))}
+                </group>
+                {lados.map((s) => (
+                  <group key={s} name={s > 0 ? 'lH' : 'rH'} position={[s * c.w * 0.24, -0.04, 0]}>
+                    {largo(-0.22, 0.42)}
+                    {(c.bermudas || c.baggy) && (
+                      <mesh
+                        material={mats.pantalon}
+                        geometry={c.baggy ? musloAncho(c.pierna) : bermuda(c.pierna)}
                         castShadow
                       />
                     )}
-                    {s < 0 && enMano && <group position-y={PUNO}>{enMano}</group>}
-                  </group>
-                </group>
-              ))}
-            </group>
-            {lados.map((s) => (
-              <group key={s} name={s > 0 ? 'lH' : 'rH'} position={[s * c.w * 0.24, -0.04, 0]}>
-                {largo(-0.22, 0.42)}
-                {c.bermudas && (
-                  <mesh material={mats.pantalon} geometry={bermuda(c.pierna)} castShadow />
-                )}
-                <mesh
-                  material={c.bermudas ? mats.piel : mats.pantalon}
-                  geometry={tramo(c.pierna * 1.12, c.pierna * 0.88, 0.38)}
-                  position-y={-0.21}
-                  castShadow
-                />
-                <group name={s > 0 ? 'lK' : 'rK'} position-y={-0.45}>
-                  {largo(-0.22, 0.42)}
-                  <mesh
-                    material={c.bermudas ? mats.piel : mats.pantalon}
-                    geometry={tramo(c.pierna * 0.92, c.pierna * (c.bermudas ? 0.62 : 0.78), 0.36)}
-                    position-y={-0.2}
-                    castShadow
-                  />
-                  {c.bermudas && (
-                    <mesh material={mats.media} position-y={-0.355}>
-                      <cylinderGeometry args={[c.pierna * 0.74, c.pierna * 0.72, 0.075, 16]} />
-                    </mesh>
-                  )}
-                  <mesh
-                    material={mats.zapato}
-                    geometry={bloque(0.115, 0.07, 0.25, 0.025)}
-                    position={[0, -0.443, 0.05]}
-                    castShadow
-                  />
-                  <mesh
-                    material={mats.zapato}
-                    geometry={bloque(0.1, 0.07, 0.12, 0.025)}
-                    position={[0, -0.41, 0]}
-                  />
-                  <mesh
-                    material={mats.suela}
-                    geometry={bloque(0.122, 0.024, 0.262, 0.008)}
-                    position={[0, -0.4805, 0.05]}
-                  />
-                  {c.tunica ? (
-                    <mesh material={mats.suela} geometry={tiras()} />
-                  ) : (
                     <mesh
-                      material={mats.acento}
-                      geometry={bloque(0.119, 0.014, 0.08, 0.004)}
-                      position={[0, -0.435, 0.03]}
+                      material={c.bermudas ? mats.piel : mats.pantalon}
+                      geometry={tramo(c.pierna * 1.12, c.pierna * 0.88, 0.38)}
+                      position-y={-0.21}
+                      castShadow
                     />
-                  )}
-                </group>
+                    <group name={s > 0 ? 'lK' : 'rK'} position-y={-0.45}>
+                      {largo(-0.22, 0.42)}
+                      <mesh
+                        material={c.bermudas ? mats.piel : mats.pantalon}
+                        geometry={tramo(
+                          c.pierna * 0.92,
+                          c.pierna * (c.bermudas ? 0.62 : 0.78),
+                          0.36,
+                        )}
+                        position-y={-0.2}
+                        castShadow
+                      />
+                      {c.baggy && (
+                        <mesh material={mats.pantalon} geometry={botaAncha(c.pierna)} castShadow />
+                      )}
+                      {c.bermudas && (
+                        <mesh material={mats.media} position-y={-0.355}>
+                          <cylinderGeometry args={[c.pierna * 0.74, c.pierna * 0.72, 0.075, 16]} />
+                        </mesh>
+                      )}
+                      <mesh
+                        material={mats.zapato}
+                        geometry={bloque(0.115, 0.07, 0.25, 0.025)}
+                        position={[0, -0.443, 0.05]}
+                        castShadow
+                      />
+                      <mesh
+                        material={mats.zapato}
+                        geometry={bloque(0.1, 0.07, 0.12, 0.025)}
+                        position={[0, -0.41, 0]}
+                      />
+                      <mesh
+                        material={mats.suela}
+                        geometry={bloque(0.122, 0.024, 0.262, 0.008)}
+                        position={[0, -0.4805, 0.05]}
+                      />
+                      {c.tunica ? (
+                        <mesh material={mats.suela} geometry={tiras()} />
+                      ) : (
+                        <mesh
+                          material={mats.acento}
+                          geometry={bloque(0.119, 0.014, 0.08, 0.004)}
+                          position={[0, -0.435, 0.03]}
+                        />
+                      )}
+                    </group>
+                  </group>
+                ))}
+                <mesh ref={pelvis} material={hueso} geometry={caderaOsea(c.w)} visible={false} />
               </group>
-            ))}
-            <mesh ref={pelvis} material={hueso} geometry={caderaOsea(c.w)} visible={false} />
+            </group>
           </group>
         </group>
         {entreManos && <group ref={centro}>{entreManos}</group>}
@@ -795,6 +880,87 @@ const manga = (r: number) =>
   unir(`manga${r}`, () => [
     { g: new CylinderGeometry(r * 1.3, r * 1.52, 0.16, 18), pos: [0, -0.07, 0] },
     { g: new CylinderGeometry(r * 1.56, r * 1.58, 0.022, 18), pos: [0, -0.148, 0] },
+  ]);
+
+/** Medio ancho, frente y espalda de la remera over a cada altura, en proporción al cuerpo. */
+const CAIDA = [
+  [0.53, 0.43, 0.3, 0.32],
+  [0.51, 0.49, 0.42, 0.43],
+  [0.45, 0.515, 0.5, 0.49],
+  [0.34, 0.525, 0.61, 0.5],
+  [0.23, 0.54, 0.79, 0.5],
+  [0.13, 0.55, 0.86, 0.51],
+  [0.03, 0.555, 0.82, 0.53],
+  [-0.06, 0.56, 0.74, 0.55],
+  [-0.15, 0.57, 0.7, 0.57],
+] as const;
+/** Remera over de una pieza: los hombros, la panza y la tela que cae de ahí y tapa el cinto. */
+const remeraOver = (w: number, d: number) =>
+  unaVez(`remeraOver${w}|${d}`, () => {
+    const [arriba, abajo] = [CAIDA[0][0], CAIDA.at(-1)![0]];
+    const g = new CylinderGeometry(1, 1, arriba - abajo, 64, 34);
+    const p = g.attributes.position!;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i) + (arriba + abajo) / 2;
+      const [px, pz] = [p.getX(i), p.getZ(i)];
+      const r = Math.hypot(px, pz);
+      const n = Math.min(
+        CAIDA.length - 2,
+        Math.max(0, CAIDA.findIndex((f) => f[0] <= y + 1e-6) - 1),
+      );
+      const [a, b] = [CAIDA[n]!, CAIDA[n + 1]!];
+      const q = Math.min(1, Math.max(0, (a[0] - y) / (a[0] - b[0])));
+      // Curva suave entre las alturas (Catmull-Rom): con tramos rectos se marcaban los pliegues.
+      const [z, c] = [CAIDA[Math.max(0, n - 1)]!, CAIDA[Math.min(CAIDA.length - 1, n + 2)]!];
+      const medida = (k: 1 | 2 | 3) =>
+        0.5 *
+        (2 * a[k] +
+          (b[k] - z[k]) * q +
+          (2 * z[k] - 5 * a[k] + 4 * b[k] - c[k]) * q * q +
+          (3 * a[k] - z[k] - 3 * b[k] + c[k]) * q ** 3);
+      // Un cuadrado de cantos muy redondos, no un óvalo: sigue siendo de bloques.
+      const [sx, sz] = r > 1e-6 ? [px / r, pz / r] : [0, 0];
+      const canto = r > 1e-6 ? (Math.abs(sx) ** 3.6 + Math.abs(sz) ** 3.6) ** (-1 / 3.6) : 0;
+      p.setXYZ(
+        i,
+        sx * canto * r * medida(1) * w,
+        y,
+        sz * canto * r * (sz > 0 ? medida(2) : medida(3)) * d,
+      );
+    }
+    g.computeVertexNormals();
+    return g;
+  });
+
+/** Vaina finita con el dibujo, apenas por encima del antebrazo. */
+const tatuado = (r: number) =>
+  unaVez(`tatuado${r}`, () =>
+    new CylinderGeometry(r * 1.035, r * 0.88, 0.22, 20, 1, true).translate(0, -0.125, 0),
+  );
+
+/** Manga de la remera over: cae ancha hasta el codo. */
+const mangaOver = (r: number) =>
+  unir(`mangaOver${r}`, () => [
+    // Mismos lados en la bola y el tubo: si no, la unión queda en zigzag.
+    { g: new SphereGeometry(r * 1.5, 24, 14), pos: [0, -0.01, 0] },
+    { g: new CylinderGeometry(r * 1.5, r * 1.78, 0.23, 24), pos: [0, -0.125, 0] },
+    { g: new CylinderGeometry(r * 1.81, r * 1.83, 0.022, 24), pos: [0, -0.238, 0] },
+  ]);
+
+/** Jean baggy: muslo ancho... */
+const musloAncho = (r: number) =>
+  unir(`musloAncho${r}`, () => [
+    { g: new SphereGeometry(r * 1.24, 18, 12), pos: [0, -0.01, 0] },
+    { g: new CylinderGeometry(r * 1.24, r * 1.38, 0.44, 20), pos: [0, -0.23, 0] },
+    { g: new SphereGeometry(r * 1.37, 18, 12), pos: [0, -0.45, 0] },
+  ]);
+/** ...y botamanga que se arruga arriba de la zapatilla. */
+const botaAncha = (r: number) =>
+  unir(`botaAncha${r}`, () => [
+    { g: new CylinderGeometry(r * 1.36, r * 1.44, 0.34, 20), pos: [0, -0.17, 0] },
+    { g: new TorusGeometry(r * 1.32, r * 0.2, 8, 22), pos: [0, -0.335, 0.004], rot: [1.45, 0, 0] },
+    { g: new TorusGeometry(r * 1.36, r * 0.2, 8, 22), pos: [0, -0.372, 0.01], rot: [1.66, 0, 0] },
+    { g: new CylinderGeometry(r * 1.42, r * 1.5, 0.06, 20), pos: [0, -0.392, 0.012] },
   ]);
 
 /** Pierna de la bermuda: ancha, hasta arriba de la rodilla. */
@@ -997,6 +1163,41 @@ function piezasDePelo(c: Cuerpo['peinado'], hw: number, hh: number, hd: number):
         pos: [s * (hw / 2 + 0.014), 0.13, -0.05] as const,
       })),
     ];
+  if (c === 'flequillo') {
+    // Pelo lacio y pesado arriba, con el flequillo cayendo para un costado; abajo, bien cortito.
+    const r = azar(23);
+    const mecha = (
+      x: number,
+      y: number,
+      z: number,
+      largo: number,
+      caida: number,
+      lado: number,
+    ): Pieza => ({
+      g: bloque(0.052 + r() * 0.012, 0.034, largo, 0.012),
+      pos: [x + (r() - 0.5) * 0.012, y + (r() - 0.5) * 0.012, z],
+      rot: [caida + (r() - 0.5) * 0.16, lado + (r() - 0.5) * 0.24, (r() - 0.5) * 0.3],
+    });
+    return [
+      { g: bloque(hw + 0.036, 0.1, hd + 0.034, 0.036), pos: [0, hh + 0.012, -0.004] },
+      // La parte rapada: apenas asoma de la cabeza.
+      { g: bloque(hw + 0.008, 0.16, 0.04, 0.012), pos: [0, 0.2, -hd / 2 + 0.018] },
+      ...[1, -1].flatMap((s): Pieza[] => [
+        { g: bloque(0.012, 0.09, hd * 0.66, 0.005), pos: [s * (hw / 2 + 0.001), 0.225, -0.03] },
+        { g: bloque(0.03, 0.06, hd * 0.9, 0.012), pos: [s * (hw / 2 + 0.008), hh - 0.012, -0.012] },
+      ]),
+      ...[-0.112, -0.066, -0.02, 0.026, 0.072, 0.114].flatMap((x, i): Pieza[] => [
+        mecha(x, hh + 0.064 - Math.abs(x) * 0.12, 0.03, 0.2, 0.12, 0.35),
+        mecha(x, hh + 0.052 - Math.abs(x) * 0.14, -0.08, 0.15, -0.25, 0.3),
+        // El flequillo: más largo de un lado, cae sobre la frente y deja ver las cejas.
+        {
+          g: bloque(0.05, 0.07 + i * 0.011, 0.026, 0.01),
+          pos: [x * 1.02, hh - 0.006 - i * 0.0055, hd / 2 + 0.014 + (i % 2) * 0.006],
+          rot: [0.06, 0, 0.42 + (r() - 0.5) * 0.24],
+        },
+      ]),
+    ];
+  }
   if (c === 'melena') {
     // Raya al medio y mechones largos y ondulados hasta los hombros; la cara queda despejada.
     const r = azar(7);

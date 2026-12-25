@@ -79,7 +79,7 @@ const pantalla = (dibujo: 'codigo' | 'error'): readonly Plano[] => [
 ];
 const PANTALLAS = { codigo: pantalla('codigo'), error: pantalla('error') };
 
-/** Mesa de ajedrez de hormigón con la notebook arriba. Se sientan donde pide la intro. */
+/** Mesa de ajedrez de hormigón con la notebook arriba. Van donde pide el menú. */
 export function MesaDeAjedrez({ pos, giro, error }: { pos: V3; giro: V3; error: boolean }) {
   const dibujo = error ? 'error' : 'codigo';
   return (

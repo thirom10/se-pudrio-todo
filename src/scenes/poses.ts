@@ -7,7 +7,7 @@ import type { Ficha } from '../characters/ficha';
 import { BACKDASH_TICKS } from '../engine/constants';
 import type { FighterSnapshot } from '../engine/types';
 import type { Zona } from '../ui/impacto';
-import { POSES_MATEO } from './posesMateo';
+import { POSES_PROPIAS } from './posesPropias';
 
 export const ARTICULACIONES = [
   'lS',
@@ -260,12 +260,12 @@ const RAPIDEZ: Readonly<Record<string, number>> = {
 
 /** Rapidez de interpolación de una pose de guion. */
 export function rapidezDeGuion(nombre: string): number {
-  return POSES_MATEO[nombre]?.rapidez ?? RAPIDEZ[nombre] ?? 10;
+  return POSES_PROPIAS[nombre]?.rapidez ?? RAPIDEZ[nombre] ?? 10;
 }
 
 /** Qué tan rápido se acuesta (o se para) en esa pose. */
 export function caidaDeGuion(nombre: string): number {
-  const propia = POSES_MATEO[nombre]?.caida;
+  const propia = POSES_PROPIAS[nombre]?.caida;
   if (propia) return propia;
   return nombre === 'ko_seco' ? 11 : nombre === 'ko_sacudido' ? 20 : 6;
 }
@@ -491,6 +491,41 @@ function posePalma(wind: boolean, act: boolean, P: Pose): Pose {
 }
 
 /**
+ * Panzazo (`especial.pose: 'panzazo'`): en startup toma envión con el cuerpo para adelante y los
+ * brazos atrás; en la fase activa mete la panza adelante de todo, a la carrera.
+ */
+function posePanzazo(wind: boolean, act: boolean, P: Pose): Pose {
+  if (wind)
+    return {
+      ...P,
+      ...{ lS: [0.75, 0, 0.55], lE: [-0.9], rS: [0.75, 0, -0.55], rE: [-0.9] },
+      lH: [-0.9, 0, 0.16],
+      lK: [1.15],
+      rH: [0.1, 0, -0.16],
+      rK: [0.95],
+      torso: [0.5],
+      head: [-0.4],
+      hy: -0.2,
+      av: -0.16,
+    };
+  if (act)
+    return {
+      ...P,
+      ...{ lS: [0.35, 0, 1.15], lE: [-1.1], rS: [0.35, 0, -1.15], rE: [-1.1] },
+      lH: [-0.5, 0, 0.2],
+      lK: [0.75],
+      rH: [0.75, 0, -0.2],
+      rK: [0.25],
+      torso: [-0.42],
+      head: [0.3],
+      hy: -0.1,
+      av: 0.26,
+      open: true,
+    };
+  return P;
+}
+
+/**
  * Tiro de la botella (`specialId: 'botella'`, S4): en startup lleva el brazo derecho atrás y
  * arriba con el torso echado hacia atrás; en la fase activa la suelta por arriba (brazo
  * estirado adelante, torso que acompaña); en recovery sigue el movimiento hacia abajo.
@@ -667,6 +702,7 @@ function articularAtaque(
       if (ficha?.especial.pose === 'embestida') return poseEmbestida(wind, act, P);
       if (ficha?.especial.pose === 'barrida') return poseBarrida(act);
       if (ficha?.especial.pose === 'palma') return posePalma(wind, act, P);
+      if (ficha?.especial.pose === 'panzazo') return posePanzazo(wind, act, P);
       // Sin pose (o `patada`): la patada alta de siempre.
       return wind
         ? { ...P, rH: [-1.1], rK: [1.6], torso: [-0.15] }
@@ -1837,7 +1873,7 @@ function articularEscena(p: PoseEscena, t: number): Pose {
  */
 export function poseDeGuion(nombre: string, t: number): Pose {
   if (nombre === 'caminar') return poseEscena('stroll', t);
-  const propia = POSES_MATEO[nombre];
+  const propia = POSES_PROPIAS[nombre];
   if (propia) return propia.pose(t);
   return poseEscena(POSES_ESCENA.includes(nombre) ? (nombre as PoseEscena) : 'stand', t);
 }

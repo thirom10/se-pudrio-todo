@@ -66,8 +66,8 @@ export interface FichaEspecial {
   entrada?: SpecialInput;
   /**
    * Cómo se ve en pelea (solo la escena, el motor no lo usa): `embestida` (carga con el hombro),
-   * `barrida` (barrida baja al ras del piso), `palma` (empujón de sumo con la mano abierta) o
-   * `patada` (patada alta). Si falta, `patada`.
+   * `barrida` (barrida baja al ras del piso), `palma` (empujón de sumo con la mano abierta),
+   * `panzazo` (se tira con la panza) o `patada` (patada alta). Si falta, `patada`.
    */
   pose?: PoseEspecial;
 }
@@ -101,12 +101,19 @@ export const POSES_ESPECIAL_EXTRA: readonly PoseEspecialExtra[] = [
   'barrida',
   'patada',
   'palma',
+  'panzazo',
   'lanzar',
 ];
 
 /** Animaciones disponibles para el especial (`FichaEspecial.pose`). */
-export type PoseEspecial = 'embestida' | 'barrida' | 'patada' | 'palma';
-export const POSES_ESPECIAL: readonly PoseEspecial[] = ['embestida', 'barrida', 'patada', 'palma'];
+export type PoseEspecial = 'embestida' | 'barrida' | 'patada' | 'palma' | 'panzazo';
+export const POSES_ESPECIAL: readonly PoseEspecial[] = [
+  'embestida',
+  'barrida',
+  'patada',
+  'palma',
+  'panzazo',
+];
 
 /** La cinemática que se dispara con la barra llena. */
 export interface FichaXray {
@@ -260,6 +267,8 @@ export interface DichoGuion {
  */
 export type AccionUtileria = 'aparecer' | 'mover' | 'mano' | 'ajustar' | 'romper' | 'desaparecer';
 
+export type AgarreGuion = 'derecha' | 'ambas' | 'boca' | 'cabeza' | 'montura';
+
 export interface UtileriaGuion {
   /** Identifica el objeto a lo largo del guion (por ejemplo `'lata'`). */
   id: string;
@@ -269,12 +278,18 @@ export interface UtileriaGuion {
   en?: PuntoGuion;
   /** Actor en cuya mano aparece o queda. */
   de?: ActorGuion;
-  /** Con qué lo agarra: la mano derecha (default) o entre las dos. */
-  agarre?: 'derecha' | 'ambas';
+  /**
+   * Dónde lo lleva: en la mano derecha (default), entre las dos, en la `boca`, arriba de la `cabeza`, o
+   * como `montura`: va
+   * pegado a su cuerpo desde los pies y se mueve, gira y se vuelca con él (una moto, las llamas).
+   */
+  agarre?: AgarreGuion;
   /** En la mano, cuelga derecho (como una bolsa) en vez de girar con el brazo. */
   cuelga?: boolean;
   /** Giro en grados hacia adelante (como una rueda que avanza), al final del movimiento. */
   giro?: number;
+  /** Suelto en el piso, para dónde apunta: 0 adelante, y crece para el mismo lado que `girar`. */
+  rumbo?: number;
   /** `mover`: de dónde sale; default, de donde está. */
   salida?: PuntoGuion;
   /** `mover`: altura extra a mitad de camino (tiro en arco), en metros. */
@@ -352,6 +367,10 @@ export interface PasoGuion {
   mirar?: MirarGuion;
   /** Gira el cuerpo sobre sí mismo estos grados (respecto de para dónde mira) en `duracion` ticks. */
   girar?: number;
+  /** Lo vuelca entero hacia adelante (+) o atrás (-) estos grados, en `duracion` ticks: -360, una voltereta. */
+  volcar?: number;
+  /** Qué tan chamuscado queda, de 0 a 1, en `duracion` ticks. */
+  tizne?: number;
   camara?: CamaraGuion;
   linea?: DichoGuion;
   utileria?: UtileriaGuion;
@@ -373,6 +392,9 @@ export interface Guion {
   callaMusicaDesde?: number;
   pasos: readonly PasoGuion[];
 }
+
+/** Dónde termina la entrada de `yo` y dónde está el otro (x, en metros desde el medio). */
+export const ENTRADA_X = -2;
 
 /** Colores del modelo de bloques provisorio, hasta que estén los modelos de Pollo. */
 export interface FichaColores {
@@ -402,6 +424,12 @@ export interface Ficha {
   xray: FichaXray;
   frases: FichaFrases;
   final: FichaFinal;
+  /**
+   * Cinemática de entrada, antes de la pelea. El origen es el medio del escenario y el personaje
+   * termina en `ENTRADA_X`, mirando adelante; para el jugador 2 se espeja sola. Sin esto entra
+   * caminando y dice su primera frase de `intro`.
+   */
+  entrada?: Guion;
   colores: FichaColores;
   /**
    * Cadenas de combo propias (issue #5): a qué ranuras cancela cada ataque al conectar.
@@ -606,6 +634,7 @@ export function validarFicha(ficha: Ficha, opciones: OpcionesValidacion = {}): s
   if (!ficha.final?.texto?.trim()) errores.push('falta el texto del final');
   if (ficha.final?.guion) validarGuion('final.guion', ficha.final.guion, errores);
   if (ficha.xray?.guion) validarGuion('xray.guion', ficha.xray.guion, errores);
+  if (ficha.entrada) validarGuion('entrada', ficha.entrada, errores);
   if (ficha.final?.personajes?.some((p) => !ID.test(p))) {
     errores.push('los personajes del final usan ids que no son nombre de carpeta');
   }

@@ -12,7 +12,7 @@ export interface Cuerpo {
   brazo: number;
   pierna: number;
   cuello: number;
-  peinado: 'rodete' | 'largo' | 'corto' | 'ondas' | 'melena';
+  peinado: 'rodete' | 'largo' | 'corto' | 'ondas' | 'melena' | 'flequillo';
   barba?: boolean | 'larga';
   panza?: boolean;
   aros?: boolean;
@@ -22,6 +22,12 @@ export interface Cuerpo {
   /** Remera de manga corta y bermudas: se ven los brazos y las canillas. */
   mangaCorta?: boolean;
   bermudas?: boolean;
+  /** Remera un par de talles más grande: manga ancha hasta el codo y tapa el cinto. */
+  over?: boolean;
+  /** Jean ancho que cae arriba de la zapatilla. */
+  baggy?: boolean;
+  /** Antebrazos tatuados. */
+  tatuajes?: boolean;
   /** Color de las zapatillas; sin esto, negras. */
   zapatos?: string;
   /** Túnica larga con mangas anchas, soga en la cintura y sandalias; el valor es el color del manto. */
@@ -69,6 +75,22 @@ const PROTOTIPO: Record<string, Cuerpo> = {
     mangaCorta: true,
     bermudas: true,
     zapatos: '#8b9097',
+    palmas: true,
+  },
+  // El más grandote: remera negra over, jean negro baggy, zapatillas blancas y los brazos tatuados.
+  workill: {
+    w: 0.56,
+    d: 0.36,
+    brazo: 0.08,
+    pierna: 0.1,
+    cuello: 1.45,
+    peinado: 'flequillo',
+    panza: true,
+    mangaCorta: true,
+    over: true,
+    baggy: true,
+    tatuajes: true,
+    zapatos: '#e9e8e4',
     palmas: true,
   },
   // Toca la trompeta en el final de Mateo.
