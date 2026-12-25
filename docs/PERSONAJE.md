@@ -82,16 +82,17 @@ especial: {
 - `especial.pose` (opcional, solo visual) elige la animación del especial en pelea:
   `'embestida'` (inclinado, hombro de adelante al frente y bajo, brazos recogidos, piernas
   empujando; se endereza en el recovery), `'barrida'` (al ras del piso con la pierna estirada),
-  `'palma'` (empujón de sumo con la mano abierta), `'panzazo'` (se tira con la panza) o `'patada'` (patada alta, la que se usa si falta). La validación rechaza otros valores.
+  `'palma'` (empujón de sumo con la mano abierta), `'panzazo'` (se tira con la panza), `'lanzar'` (tira algo por arriba del hombro), `'revolear'` (lo larga desde abajo, en arco) o `'patada'` (patada alta, la que se usa si falta). La validación rechaza otros valores.
 - Un ataque con `knockdown` tira al rival y la caída se frena con la fricción del piso: viaja
   ~1x su `pushback`, no hasta la pared.
 
 Thiago: embestida con el hombro (↓ → + puño, `pose: 'embestida'`, avanza, tira, castigable en
 bloqueo). Juan: barrida rápida (↓ → + patada, `pose: 'barrida'`, baja, rápida, tira). Mateo: palmazo
 de sumo (↓ → + puño, `pose: 'palma'`, lo manda lejos sin tirarlo). Workill: panzazo (↓ → + puño,
-`pose: 'panzazo'`, avanza, tira, castigable en bloqueo).
+`pose: 'panzazo'`, avanza, tira, castigable en bloqueo). Mariano: llave fija (↓ → + puño,
+`pose: 'lanzar'`, con `proyectil`).
 
-## Especiales extra (con proyectil)
+## Especiales extra y proyectiles
 
 Además del `especial`, una ficha puede declarar `especiales`: una lista de especiales con su
 propia secuencia. `fichaAFighter` los pasa al motor como `extraSpecials`; en pelea corren en la
@@ -104,7 +105,7 @@ especiales: [
     nombre: 'Botellazo',
     descripcion: 'Saca una botella de cerveza y se la revolea.',
     entrada: { motion: ['down', 'back'], button: 'punch' }, // ↓ ← + puño (relativo al facing)
-    pose: 'lanzar', // solo visual: 'embestida' | 'barrida' | 'patada' | 'lanzar'
+        pose: 'lanzar', // solo visual, como en `especial.pose`
     datos: ataque({ startup: 14, active: 2, recovery: 20, damage: 8, pushback: 0, hitstun: 0, blockstun: 0 }),
     proyectil: { tipo: 'botella', mancha: 'cerveza' },
   },
@@ -113,14 +114,21 @@ especiales: [
 
 - `entrada` y `datos` son obligatorios. La entrada no puede repetir la de otro especial (ni la de
   `especial.entrada`). Si dos secuencias coinciden a la vez gana la más larga.
-- Con `proyectil`, en el primer tick activo sale un objeto de la mano (`kind` = `tipo`) que vuela y
-  pega exactamente como los objetos del escenario (8 de daño, 2 bloqueado). Por eso `datos` puede
-  no tener hitbox. Con `mancha: 'cerveza'`, si toca el piso sin pegarle a nadie deja una mancha de
+- Con `proyectil` (acá o en `especial`), en el primer tick activo sale un objeto de la mano (`kind` =
+  `tipo`) que vuela y pega como los objetos del escenario, con el `damage` de `datos` (la cuarta parte si
+  lo bloquean). Por eso el ataque puede no tener hitbox. `velocidad` y `arco` cambian cómo vuela: más
+  arco es más lento de llegar, pero cae de arriba. El dibujo va por `tipo` en `src/scenes/objetos.ts` y
+  `ObjetosTirables.tsx`, y se ve en la mano mientras lleva el brazo para atrás.
+- Si no le pega a nadie queda en el piso y lo puede levantar cualquiera de los dos con H; al tirar otro,
+  el que había quedado desaparece. Con `mancha: 'cerveza'`, si toca el piso sin pegarle a nadie deja una mancha de
   3 s: el que la pisa (cualquiera, también el que la tiró) se resbala y queda en el piso, donde
   el rival le puede pegar una vez con un golpe bajo.
 - Sin `proyectil`, `datos` necesita hitbox como cualquier ataque.
 
-Thiago: `botella` (↓ ← + puño).
+- Si el `especial` es de tirar algo, la CPU pelea de lejos con ese personaje (`zoner` en
+  `src/engine/ai.ts`).
+
+Thiago: `botella` (↓ ← + puño). Mariano: `casco` (↓ ← + puño), además de la llave, que es su `especial`.
 
 ## Frame data de un ataque
 
@@ -232,13 +240,13 @@ calla la radio, si el guion trae su música) y `pasos`. Cada paso:
 | `camara` | `{ encuadre?, de?, con?, pos?, mira?, rapidez? }`. Encuadres: `general` (todos), `plano` (plano medio de `de`), `primer_plano` (la cara), `seguir` (lo acompaña al caminar), `dos` (`de` y `con`). `pos`/`mira` son `[x, y, z]` relativos a `de` (o al origen) y pisan el encuadre. Vale hasta el próximo paso con cámara. |
 | `camara` (en movimiento) | `hasta: { pos?, mira?, fov? }` viaja hasta ahí en `duracion`; `orbita: { desde, hasta, radio, altura, radioHasta?, alturaHasta?, mira? }` da vueltas (en grados) alrededor del medio entre `de` y `con`; `objeto: 'id'` sigue a la utilería (`pos` y `mira` relativas a ella); `miraDe` mira a otro actor; `lateral: true` hace que la tercera coordenada sea `lat`; `fov` es el zoom, `inclina` ladea la cámara y `corte` entra sin barrido. |
 | `linea` | `{ texto, quien?, voz? }`: subtítulo abajo con el nombre de quien habla. `voz` es el nombre del audio en `voces/` (sin extensión); si no está grabado, sólo se ve el texto. |
-| `utileria` | `{ id, tipo?, accion, en?, de? }`. `accion`: `aparecer` (en `en`, o en la mano de `de`), `mover` (hasta `en` en `duracion`), `mano`, `romper`, `desaparecer`. `tipo`: `cerveza`, `botella` (en la mano va con `giro: 90`; al `romper` deja vidrios y charco), `tapita`, `corazon`, `biblia` (entre las dos manos), `resplandor`, `aureola`, `cama`, `manta`, `zetas`, `trompeta` (entre las dos manos), `notas`, `luz_cielo`; de las entradas `cielo`, `nubes`, `avion`, `tiburon`, `aleta`, `moto`, `humo_goma`; de Workill `lata` (con `giro: 90`), `chorro_lata`, `espuma`, `cigarrillo`, `cigarrillo_apagado`, `encendedor`, `bocanada`, `tufo`, `fuego`, `humareda`; `caja`... (los modelos están en `src/scenes/guion/utileria.tsx`; uno desconocido sale como caja). |
+| `utileria` | `{ id, tipo?, accion, en?, de? }`. `accion`: `aparecer` (en `en`, o en la mano de `de`), `mover` (hasta `en` en `duracion`), `mano`, `romper`, `desaparecer`. `tipo`: `cerveza`, `botella` (en la mano va con `giro: 90`; al `romper` deja vidrios y charco), `tapita`, `corazon`, `biblia` (entre las dos manos), `resplandor`, `aureola`, `cama`, `manta`, `zetas`, `trompeta` (entre las dos manos), `notas`, `luz_cielo`; de las entradas `cielo`, `nubes`, `avion`, `tiburon`, `aleta`, `moto`, `humo_goma`; de Workill `lata` (con `giro: 90`), `chorro_lata`, `espuma`, `cigarrillo`, `cigarrillo_apagado`, `encendedor`, `bocanada`, `tufo`, `fuego`, `humareda`; de Mariano `moto_mariano`, `llave_fija`, `casco_puesto` y `huella` (los dos con `agarre: 'cabeza'`) y `mate` (con `cuelga: true`); `caja`... (los modelos están en `src/scenes/guion/utileria.tsx`; uno desconocido sale como caja). |
 | `utileria` (en la mano) | `agarre: 'ambas'` la sostiene entre las dos manos; `'boca'` y `'cabeza'` la ponen ahí; `'montura'` la pega al cuerpo desde los pies, así se mueve, gira y se vuelca con él (la moto, el tiburón, las llamas); `cuelga: true` la hace colgar derecha del puño. `giro` (grados, hacia adelante) se anima con `mover` o con `accion: 'ajustar'`. Al `mover` también valen `salida` (de dónde sale) y `arco` (altura extra a mitad de camino). Suelta en el piso, `rumbo` es para dónde apunta: 0 adelante, y crece para el mismo lado que `girar`. |
 | `impacto` | `{ en, tipo?, fuerza?, onda? }`: `chispas` (default), `polvo` o `tierra` en ese punto. `onda` (1 = un gancho de los buenos) suma la onda expansiva: deforma la imagen, barre el piso, levanta polvo y papeles, baja las luces y hace temblar toda la oficina. |
 | `golpe` | Sólo X-ray: `{ peso, hueso: 'craneo' \| 'costillas' \| 'pelvis' \| 'ninguno', a?, rayos? }`. Con `ninguno` se ve el esqueleto sano. `rayos` son los ticks que se ve el esqueleto. El motor reparte el daño total según los pesos. |
 | `efectos` | `['flash', 'camara_lenta', 'temblor', 'fundido']`. `flash` dura como mucho 12 ticks; `fundido` va a negro (y la pelea vuelve aclarándose). En la victoria la cámara lenta hace avanzar el guion al 40%; en el X-ray es sólo visual (ver abajo). |
 | `puerta` | De 0 (cerrada) a 1 (abierta): la puerta del frente de la oficina, la que está detrás de la cámara. Se abre o se cierra en `duracion` ticks y entra la luz del pasillo. El hueco está en `x` de -0.9 a 0.9 y `z` 5.35; las hojas barren hasta `z` 4.3. |
-| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio` (y los del X-ray: `agarre`, `pinita`, `hueso`, `madera`, `crunch`, `silbido`, `gancho`, `caida`, `bolsazo`, `papas`, `barrilazo`, `eructo`, `pinita_rapida`, `estruendo`; y los de los finales: `puerta`, `portazo`, `beso`, `enamorado`, `chapita`, `botellazo`, `chasquido`, `bostezo`, `resorte`, `ronquido`, `jazz_1` y `jazz_2`; y del X-ray de Mateo: `huevos`, `coro`, `campanada`; de las entradas: `pasos`, `moto_llega`, `moto_regula`, `derrape`, `eructo_fuerte`, `avion`, `viento`, `tarascon`, `zambullida`; y de Workill: `lata`, `lata_cae`, `chorro`, `encendedor`, `pitada`, `exhalar`, `fuego`, `grito`, `toser`, `risa`). |
+| `sonido` | Efecto sintetizado: `puf`, `glu`, `campanita`, `golpe`, `anuncio` (y los del X-ray: `agarre`, `pinita`, `hueso`, `madera`, `crunch`, `silbido`, `gancho`, `caida`, `bolsazo`, `papas`, `barrilazo`, `eructo`, `pinita_rapida`, `estruendo`; y los de los finales: `puerta`, `portazo`, `beso`, `enamorado`, `chapita`, `botellazo`, `chasquido`, `bostezo`, `resorte`, `ronquido`, `jazz_1` y `jazz_2`; y del X-ray de Mateo: `huevos`, `coro`, `campanada`; de las entradas: `pasos`, `moto_llega`, `moto_regula`, `derrape`, `eructo_fuerte`, `avion`, `viento`, `tarascon`, `zambullida`; y de Workill: `lata`, `lata_cae`, `chorro`, `encendedor`, `pitada`, `exhalar`, `fuego`, `grito`, `toser`, `risa`; y de Mariano: `gong`, `moto_arranca`, `aplastada`, `sacudirse`, `cumbia`, `sorbo`). |
 
 En la victoria la escena se arma siempre igual, en el medio de la oficina: el ganador en `x` 0, el
 que perdió tirado en `x` 1.15, `z` -0.4, y la puerta del frente hacia +z. Así cada toma se compone
@@ -264,8 +272,8 @@ export const FINAL: Guion = {
 Poses de los finales (modelo de bloques): `senalar`, `botella_mostrar`, `botella_destapar`,
 `botella_beber`, `botella_brindis`, `botella_carga`, `botella_tiro`, `anonadado`, `beso`, `besado`,
 `enamorado`, `mano_der`, `mano_izq` (de la mano), `paseo`, `paseo_der`, `paseo_izq` y `camina_ella`.
-Las de Mateo y Jesús están en `src/scenes/posesMateo.ts` y las de Workill en `posesWorkill.ts`, con su
-rapidez al lado: para otro personaje conviene copiar ese archivo y sumarlo a `posesPropias.ts`.
+Las de Mateo y Jesús están en `src/scenes/posesMateo.ts`, las de Workill en `posesWorkill.ts` y las de
+Mariano en `posesMariano.ts`, con su rapidez al lado: para otro personaje conviene copiar ese archivo y sumarlo a `posesPropias.ts`.
 
 ### La entrada
 
@@ -281,7 +289,8 @@ su lugar) y cierra el cartel "¡A PELEAR!"; el orden está en `src/ui/intro.ts`.
 - Lo que no pasa en el escenario se arma bien arriba, como el cielo de Mateo (`y: 60`, con `cielo`).
 - Que dure menos de diez segundos. `src/scenes/guion/entradas.test.ts` revisa todo esto.
 
-La de Mateo (el avión y el tiburón) y la de Workill (la moto) están en su `entrada.ts`; las de Juan y
+La de Mateo (el avión y el tiburón), la de Workill (la moto) y la de Mariano (la kata) están en su
+`entrada.ts`; las de Juan y
 Thiago son simples por ahora.
 
 ### El guion del X-ray

@@ -37,7 +37,7 @@ en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, 
 | J / K | puño normal / puño fuerte |
 | U / I | patada normal / patada fuerte |
 | H | con un objeto cerca: agarrarlo; H otra vez: tirarlo |
-| ↓ → + botón | movimiento especial (Thiago: ↓ → + puño, embestida con el hombro; Juan: ↓ → + patada, barrida rápida; Mateo: ↓ → + puño, palmazo de sumo; Workill: ↓ → + puño, panzazo) |
+| ↓ → + botón | movimiento especial (Thiago: ↓ → + puño, embestida con el hombro; Juan: ↓ → + patada, barrida rápida; Mateo: ↓ → + puño, palmazo de sumo; Workill: ↓ → + puño, panzazo; Mariano: ↓ → + puño, llave fija, y ↓ ← + puño, el casco) |
 | K + I juntos | X-ray (con la barra llena) |
 | Esc | pausa |
 | Tab | lista de movimientos (modo práctica) |
@@ -96,16 +96,17 @@ botón no cae donde tiene que caer, en **Controles → Joystick** se prueban y s
 - **X-ray**: la barra se llena más o menos una vez por round, más rápido cuando te pegan. Con la barra
   llena, K + I juntos arranca la cinemática de X-ray del personaje (Thiago: gancho de derecha,
   gancho de izquierda y un barril de cerveza en la cabeza; Juan: más de 70 piñas que no hacen nada y una bolsa de papas; Mateo: piernas, patada y Biblia; Workill:
-  lo baña en birra y lo prende con el cigarro). No se
+    lo baña en birra y lo prende con el cigarro; Mariano: piruetas, patada en la cara y le pasa la moto por
+  arriba de la cabeza). No se
   bloquea y saca el 30% de la vida, repartido en los golpes, con efecto de rayos X en cada impacto.
   Si el rival salta, lo esquiva («¡ESQUIVÓ!») y se gasta la barra. Si está lejos (más de 2,5 m) o en
   el piso, no sale («¡ACERCATE!») y la barra se conserva.
 - **Entradas**: antes de la pelea entra cada uno a su manera, en el escenario elegido (se saltean con Enter
   o Espacio). Mateo se tira de un avión montado en un tiburón y Workill llega en moto, se toma una birra y
-  eructa; las de Thiago y Juan son simples por ahora.
+  eructa; Mariano hace una kata y convida un mate; las de Thiago y Juan son simples por ahora.
 - **Victoria**: el ganador actúa su escena (se puede saltar con Enter o Espacio). Thiago se toma una
   botella de cerveza, la revienta contra el piso y se va; a Juan lo viene a buscar Esmeralda; Mateo se duerme la
-  siesta y Workill se prende un pucho y se ríe. Al terminar:
+    siesta, Workill se prende un pucho y se ríe y Mariano festeja con las manos y se toma un mate. Al terminar:
   **Revancha** (misma pelea, sin la intro) o **Elegir personaje**.
 
 ## Gráficos, impacto y sonido
