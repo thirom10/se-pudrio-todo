@@ -13,6 +13,7 @@ import {
   IcosahedronGeometry,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  PlaneGeometry,
   RepeatWrapping,
   SphereGeometry,
   SRGBColorSpace,
@@ -29,6 +30,15 @@ import { azar } from './guion/pedazos';
 import { tatuaje } from './tatuajes';
 import { bloque, torso, tramo, unaVez, unir } from './geometria';
 import type { Pieza } from './geometria';
+import {
+  antebrazoFuerte,
+  brazoFuerte,
+  canillaFuerte,
+  estampaFuerte,
+  musloFuerte,
+  ruedoFuerte,
+  torsoFuerte,
+} from './musculos';
 import { apoyo, CADERA_Y, INCLINACION_ACOSTADO } from './pies';
 import type { Esqueleto } from './pies';
 import { ARTICULACIONES } from './poses';
@@ -496,6 +506,8 @@ export function LuchadorBloques({
   const ez = hd / 2 + 0.002;
   const lados = [1, -1] as const;
   const frente = c.d / 2;
+  const afuera = c.w / 2 + c.brazo * 0.9;
+  const hombro = c.hombro ?? afuera;
 
   return (
     <>
@@ -554,17 +566,23 @@ export function LuchadorBloques({
                     geometry={
                       c.over
                         ? remeraOver(c.w, c.d)
-                        : torso(c.w * 1.03, 0.5, c.d, c.panza ? 0.9 : 0.82)
+                        : c.musculoso
+                          ? torsoFuerte(c.w, c.d)
+                          : torso(c.w * 1.03, 0.5, c.d, c.panza ? 0.9 : 0.82)
                     }
-                    position-y={c.over ? 0 : 0.28}
+                    position-y={c.over || c.musculoso ? 0 : 0.28}
                     castShadow
                     receiveShadow
                   />
                   {!c.over && (
                     <mesh
                       material={mats.ribete}
-                      geometry={bloque(c.w * (c.panza ? 0.95 : 0.87), 0.045, c.d * 0.97, 0.015)}
-                      position-y={0.05}
+                      geometry={
+                        c.musculoso
+                          ? ruedoFuerte(c.w, c.d)
+                          : bloque(c.w * (c.panza ? 0.95 : 0.87), 0.045, c.d * 0.97, 0.015)
+                      }
+                      position-y={c.musculoso ? 0 : 0.05}
                     />
                   )}
                   {c.panza && !c.over && (
@@ -578,9 +596,14 @@ export function LuchadorBloques({
                     </mesh>
                   )}
                   {c.estampa && (
-                    <mesh material={mats.estampa} position={[0, 0.41, frente + 0.004]}>
-                      <planeGeometry args={[c.w * 0.56, c.w * 0.28]} />
-                    </mesh>
+                    <mesh
+                      material={mats.estampa}
+                      geometry={
+                        c.musculoso
+                          ? estampaFuerte(c.w, c.d, c.w * 0.56, 0.41)
+                          : estampaLisa(c.w * 0.56, 0.41, frente + 0.004)
+                      }
+                    />
                   )}
                   {c.tunica && <mesh material={mats.manto} geometry={manto(c.w, c.d)} castShadow />}
                   {c.capucha && (
@@ -683,20 +706,26 @@ export function LuchadorBloques({
                     </group>
                   </group>
                   {lados.map((s) => (
-                    <group
-                      key={s}
-                      name={s > 0 ? 'lS' : 'rS'}
-                      position={[s * (c.w / 2 + c.brazo * 0.9), 0.47, 0]}
-                    >
-                      <mesh material={mats.ropa} castShadow>
-                        <sphereGeometry args={[c.brazo * 1.38, 18, 14]} />
-                      </mesh>
-                      <mesh
-                        material={c.mangaCorta ? mats.piel : mats.ropa}
-                        geometry={tramo(c.brazo * 1.22, c.brazo, 0.24)}
-                        position-y={-0.15}
-                        castShadow
-                      />
+                    <group key={s} name={s > 0 ? 'lS' : 'rS'} position={[s * hombro, 0.47, 0]}>
+                      {c.musculoso ? (
+                        <mesh
+                          material={mats.ropa}
+                          geometry={brazoFuerte(c.brazo, s, afuera - hombro)}
+                          castShadow
+                        />
+                      ) : (
+                        <>
+                          <mesh material={mats.ropa} castShadow>
+                            <sphereGeometry args={[c.brazo * 1.38, 18, 14]} />
+                          </mesh>
+                          <mesh
+                            material={c.mangaCorta ? mats.piel : mats.ropa}
+                            geometry={tramo(c.brazo * 1.22, c.brazo, 0.24)}
+                            position-y={-0.15}
+                            castShadow
+                          />
+                        </>
+                      )}
                       {c.mangaCorta && (
                         <mesh
                           material={mats.ropa}
@@ -709,8 +738,12 @@ export function LuchadorBloques({
                         {largo(-0.13, 0.24)}
                         <mesh
                           material={c.mangaCorta ? mats.piel : mats.ropa}
-                          geometry={tramo(c.brazo * 1.04, c.brazo * 0.8, c.mangaCorta ? 0.2 : 0.17)}
-                          position-y={-0.1}
+                          geometry={
+                            c.musculoso
+                              ? antebrazoFuerte(c.brazo)
+                              : tramo(c.brazo * 1.04, c.brazo * 0.8, c.mangaCorta ? 0.2 : 0.17)
+                          }
+                          position-y={c.musculoso ? 0 : -0.1}
                           castShadow
                         />
                         {c.tatuajes && <mesh material={mats.tatuado} geometry={tatuado(c.brazo)} />}
@@ -767,20 +800,24 @@ export function LuchadorBloques({
                     )}
                     <mesh
                       material={c.bermudas ? mats.piel : mats.pantalon}
-                      geometry={tramo(c.pierna * 1.12, c.pierna * 0.88, 0.38)}
-                      position-y={-0.21}
+                      geometry={
+                        c.musculoso
+                          ? musloFuerte(c.pierna)
+                          : tramo(c.pierna * 1.12, c.pierna * 0.88, 0.38)
+                      }
+                      position-y={c.musculoso ? 0 : -0.21}
                       castShadow
                     />
                     <group name={s > 0 ? 'lK' : 'rK'} position-y={-0.45}>
                       {largo(-0.22, 0.42)}
                       <mesh
                         material={c.bermudas ? mats.piel : mats.pantalon}
-                        geometry={tramo(
-                          c.pierna * 0.92,
-                          c.pierna * (c.bermudas ? 0.62 : 0.78),
-                          0.36,
-                        )}
-                        position-y={-0.2}
+                        geometry={
+                          c.musculoso
+                            ? canillaFuerte(c.pierna)
+                            : tramo(c.pierna * 0.92, c.pierna * (c.bermudas ? 0.62 : 0.78), 0.36)
+                        }
+                        position-y={c.musculoso ? 0 : -0.2}
                         castShadow
                       />
                       {c.baggy && (
@@ -893,6 +930,10 @@ const manoAbierta = (r: number, lado: 1 | -1) =>
       rot: [0, -lado * 0.6, 0],
     },
   ]);
+
+/** Dibujo del pecho en una remera lisa. */
+const estampaLisa = (ancho: number, y: number, z: number) =>
+  unaVez(`estampa${ancho}|${y}|${z}`, () => new PlaneGeometry(ancho, ancho / 2).translate(0, y, z));
 
 /** Manga corta: cae suelta sobre el brazo, con el dobladillo más gordo. */
 const manga = (r: number) =>

@@ -1,5 +1,5 @@
 /**
- * Proporciones del modelo de bloques del prototipo. Thiago es grandote, Juan flaco, Esmeralda
+ * Proporciones del modelo de bloques del prototipo. Thiago es musculoso, Juan flaco, Esmeralda
  * más chica con pelo largo. Un personaje nuevo sin entrada acá se arma a partir de su fuerza.
  */
 import type { Ficha } from '../characters/ficha';
@@ -14,10 +14,14 @@ export interface Cuerpo {
   brazo: number;
   pierna: number;
   cuello: number;
+  /** Del medio a la articulación del hombro; si falta, sale de `w` y `brazo`. */
+  hombro?: number;
   peinado: 'rodete' | 'largo' | 'corto' | 'ondas' | 'melena' | 'flequillo' | 'rulos';
   /** `true` tupida y corta; `chivito`, bigote finito y unos pelos en la pera. */
   barba?: boolean | 'larga' | 'chivito';
   panza?: boolean;
+  /** Espalda ancha, pectorales, brazos gruesos y un poco de panza (`musculos.ts`), con ropa ajustada. */
+  musculoso?: boolean;
   aros?: boolean;
   capucha?: boolean;
   /** Color del armazón de los anteojos. */
@@ -48,15 +52,19 @@ export interface Cuerpo {
 }
 
 const PROTOTIPO: Record<string, Cuerpo> = {
+  // Espalda ancha, brazos de gimnasio y un poco de panza de birra; la ropa le queda justa.
   thiago: {
-    w: 0.52,
-    d: 0.32,
-    brazo: 0.075,
-    pierna: 0.095,
-    cuello: 1.25,
+    alto: 1.02,
+    w: 0.58,
+    d: 0.39,
+    brazo: 0.086,
+    pierna: 0.114,
+    cuello: 1.55,
+    // Donde estaba antes de ensancharlo: así la botella y el barril siguen cayendo en la boca.
+    hombro: 0.3275,
     peinado: 'rodete',
     barba: true,
-    panza: true,
+    musculoso: true,
     estampa: '</>',
   },
   juan: {
