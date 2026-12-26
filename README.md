@@ -16,7 +16,7 @@ npm test
 
 ## Controles
 
-En el menú están **Jugar** (contra la CPU), **2 jugadores**, **Práctica**, **Música**, **Opciones**
+En el menú están **Jugar** (contra la CPU), **2 jugadores**, **Online**, **Práctica**, **Música**, **Opciones**
 (dificultad de la CPU, volumen y pantalla completa) y **Controles**. Se recorre con W/S, las flechas, el
 mouse o el joystick; Esc vuelve.
 
@@ -63,6 +63,14 @@ Según lo que haya enchufado:
 | Bloquear | Espacio | L (o 0) | RB |
 | Objeto | H | O (o 3) | LB |
 | X-ray | G + T | K + I (o 2 + 5) | RT |
+
+### Online
+
+En el menú, **Online**: uno crea la sala y le pasa el link o el código al otro. Cada uno juega en su compu
+con los controles de siempre, teclado o joystick. El mapa lo elige el que creó la sala y no hay pausa.
+
+**Probar solo cómo se siente el lag** juega contra la CPU con la demora de una conexión real, sin
+necesitar a nadie. Cómo funciona y cómo se mantiene: [docs/ONLINE.md](docs/ONLINE.md).
 
 ### Joystick
 
@@ -131,4 +139,5 @@ Cada uno es una carpeta en `src/stages/` ([cómo agregar uno](src/stages/README.
 ## Más
 
 - [Cómo agregar un personaje](docs/PERSONAJE.md)
+- [Cómo funciona el online](docs/ONLINE.md) y [cómo instalar el servidor de salas](servidor/README.md)
 - En construcción: ver los [issues](https://github.com/thirom10/se-pudrio-todo/issues).

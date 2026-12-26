@@ -6,8 +6,10 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: '/se-pudrio-todo/',
   plugins: [react()],
+  // Online, los dos tienen que estar jugando la misma versión.
+  define: { __VERSION__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'local') },
   test: {
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'servidor/**/*.test.ts'],
     environment: 'node',
   },
 });

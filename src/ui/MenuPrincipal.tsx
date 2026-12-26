@@ -7,22 +7,29 @@ import { Ayuda, AyudaDeADos } from './Ayuda';
 import { NOMBRE_DIFICULTAD } from './flujo';
 import type { Accion, Dificultad } from './flujo';
 import { Joystick } from './Joystick';
+import { useOnline } from '../online/useOnline';
+import { salaDeUrl } from '../online/sala';
+import { Online } from './PantallaOnline';
 import { Radio } from './Radio';
 import { useMandos } from './useMandos';
 import { useGameStore } from './store';
 import { moverFoco } from './useMandoMenu';
 import { Volumen } from './Volumen';
 
-type Vista = 'inicio' | 'musica' | 'opciones' | 'controles';
+type Vista = 'inicio' | 'online' | 'musica' | 'opciones' | 'controles';
 
 const TITULO: Readonly<Record<Exclude<Vista, 'inicio'>, string>> = {
+  online: 'Online',
   musica: 'Música',
   opciones: 'Opciones',
   controles: 'Controles',
 };
 
 export function Menu() {
-  const [vista, setVista] = useState<Vista>('inicio');
+  // Con un link de invitación, o si se cortó una sala, se abre directo en Online.
+  const [vista, setVista] = useState<Vista>(() =>
+    useOnline.getState().aviso || salaDeUrl(window.location.search) ? 'online' : 'inicio',
+  );
   /** De dónde se vino, para dejar el foco en la misma opción al volver. */
   const [ultima, setUltima] = useState<Vista>('inicio');
   const ir = (v: Vista) => {
@@ -33,6 +40,9 @@ export function Menu() {
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
+      // Escribiendo el código, W y S son letras.
+      const escribe = e.target instanceof HTMLInputElement && e.target.type === 'text';
+      if (escribe && e.code.startsWith('Key')) return;
       const paso = ['ArrowDown', 'KeyS'].includes(e.code)
         ? 1
         : ['ArrowUp', 'KeyW'].includes(e.code)
@@ -60,11 +70,12 @@ export function Menu() {
       ) : (
         <section className="menu-hoja" aria-label={TITULO[vista]}>
           <h2>{TITULO[vista]}</h2>
+          {vista === 'online' && <Online />}
           {vista === 'musica' && <Radio />}
           {vista === 'opciones' && <Opciones />}
           {vista === 'controles' && <Controles />}
           <button
-            autoFocus
+            autoFocus={vista !== 'online'}
             className="secundario"
             onClick={() => {
               setUltima(vista);
@@ -105,6 +116,13 @@ function Inicio({ ir, foco }: { ir: (v: Vista) => void; foco: Vista }) {
       </Opcion>
       <Opcion detalle={DE_A_DOS[Math.min(2, mandos)]!} onClick={jugar({ tipo: 'dosJugadores' })}>
         2 jugadores
+      </Opcion>
+      <Opcion
+        detalle="Con un amigo, cada uno en su compu"
+        foco={foco === 'online'}
+        onClick={() => ir('online')}
+      >
+        Online
       </Opcion>
       <Opcion detalle="Contra un muñeco, sin reloj" onClick={jugar({ tipo: 'practicar' })}>
         Práctica

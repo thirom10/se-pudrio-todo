@@ -4,8 +4,11 @@
  * Una acción que no corresponde a la pantalla actual devuelve el mismo estado.
  */
 export type Pantalla = 'menu' | 'seleccion' | 'mapa' | 'intro' | 'pelea' | 'victoria';
-/** `versus` contra la CPU; `dos` jugadores; `practica` contra un muñeco, sin intro ni reloj. */
-export type Modo = 'versus' | 'dos' | 'practica';
+/**
+ * `versus` contra la CPU; `dos` jugadores en la misma compu; `online`, cada uno en la suya; `practica`
+ * contra un muñeco, sin intro ni reloj.
+ */
+export type Modo = 'versus' | 'dos' | 'online' | 'practica';
 export type Dificultad = 'facil' | 'normal' | 'dificil';
 
 export const NOMBRE_DIFICULTAD: Readonly<Record<Dificultad, string>> = {
@@ -25,6 +28,8 @@ export interface EstadoFlujo {
   /** En `victoria`: la escena terminó (o se saltó) y se ven los botones. El empate no tiene escena. */
   escenaTerminada: boolean;
   modo: Modo;
+  /** Online: qué jugador soy en esta compu. */
+  yo: 1 | 2;
   /** Dificultad de la CPU; se elige en el menú y se conserva al volver. */
   dificultad: Dificultad;
   /** Id del escenario (`stages/registro.ts`); se conserva al volver, como la dificultad. */
@@ -35,6 +40,8 @@ export type Accion =
   | { tipo: 'jugar' }
   | { tipo: 'dosJugadores' }
   | { tipo: 'practicar' }
+  /** Los dos ya están conectados. */
+  | { tipo: 'online'; yo: 1 | 2 }
   | { tipo: 'dificultad'; valor: Dificultad }
   | { tipo: 'escenario'; id: string }
   /** Los personajes ya están: falta el mapa. */
@@ -55,6 +62,7 @@ export const ESTADO_INICIAL: EstadoFlujo = Object.freeze({
   ganador: null,
   escenaTerminada: false,
   modo: 'versus',
+  yo: 1,
   dificultad: 'normal',
   escenario: 'oficina',
 }) as EstadoFlujo;
@@ -72,6 +80,10 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
     case 'practicar':
       return estado.pantalla === 'menu'
         ? { ...estado, pantalla: 'seleccion', modo: 'practica' }
+        : estado;
+    case 'online':
+      return estado.pantalla === 'menu'
+        ? { ...estado, pantalla: 'seleccion', modo: 'online', yo: accion.yo }
         : estado;
     case 'dificultad':
       return estado.pantalla === 'menu' && estado.dificultad !== accion.valor
@@ -122,6 +134,7 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
             ...ESTADO_INICIAL,
             pantalla: 'seleccion',
             modo: estado.modo,
+            yo: estado.yo,
             dificultad: estado.dificultad,
             escenario: estado.escenario,
           }

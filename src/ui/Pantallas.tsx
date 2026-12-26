@@ -93,15 +93,18 @@ export function Pausa({ ficha }: { ficha: Ficha }) {
   const muneco = useGameStore((s) => s.muneco);
   const alternarMuneco = useGameStore((s) => s.alternarMuneco);
   const practica = flujo.modo === 'practica';
+  const online = flujo.modo === 'online';
   return (
     <div className="panel pausa">
-      <h2>Pausa</h2>
+      <h2>{online ? 'La pelea sigue' : 'Pausa'}</h2>
       <p className="bajada">
         {practica
           ? 'Práctica'
           : flujo.modo === 'dos'
             ? '2 jugadores'
-            : `CPU: ${NOMBRE_DIFICULTAD[flujo.dificultad]}`}
+            : online
+              ? 'Online no hay pausa: apurate'
+              : `CPU: ${NOMBRE_DIFICULTAD[flujo.dificultad]}`}
       </p>
       <button autoFocus onClick={alternar}>
         Seguir (Esc)
@@ -112,7 +115,7 @@ export function Pausa({ ficha }: { ficha: Ficha }) {
         </button>
       )}
       <button className="secundario" onClick={() => despachar({ tipo: 'volver' })}>
-        Volver al menú
+        {online ? 'Abandonar y salir de la sala' : 'Volver al menú'}
       </button>
       <Radio />
       {flujo.modo === 'dos' ? (

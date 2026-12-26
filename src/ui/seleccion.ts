@@ -193,6 +193,28 @@ export function deshacer(s: Seleccion): Seleccion | null {
   return null;
 }
 
+/** Deshace lo que eligió uno solo (online); `null` si no había elegido. */
+export const deshacerLado = (s: Seleccion, lado: 0 | 1): Seleccion | null =>
+  s.elegido[lado]
+    ? {
+        ...s,
+        elegido: cambiar(s.elegido, lado, null),
+        girando: cambiar(s.girando, lado, false),
+      }
+    : null;
+
+/** Pone un lado tal como lo tiene el rival en su compu. */
+export const fijarLado = (
+  s: Seleccion,
+  lado: 0 | 1,
+  { lugar, elegido, girando }: { lugar: Lugar; elegido: string | null; girando: boolean },
+): Seleccion => ({
+  ...s,
+  cursor: cambiar(s.cursor, lado, lugar),
+  elegido: cambiar(s.elegido, lado, elegido),
+  girando: cambiar(s.girando, lado, girando),
+});
+
 /** Los dos luchadores cuando ya está todo decidido, o `null`. */
 export function pelea(s: Seleccion): { p1: string; p2: string } | null {
   const p1 = s.elegido[0];

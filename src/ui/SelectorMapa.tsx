@@ -26,14 +26,16 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const despachar = useGameStore((s) => s.despachar);
   const modo = useGameStore((s) => s.flujo.modo);
   const visto = useGameStore((s) => s.flujo.escenario);
+  /** Online el mapa lo elige J1, y J2 lo va viendo. */
+  const mira = useGameStore((s) => s.flujo.modo === 'online' && s.flujo.yo === 2);
   const fotos = useFotos((s) => s.fotos);
   const mando = useMandos((s) => s.lista[0]);
-  const [i, setI] = useState(() =>
-    Math.max(
-      0,
-      MAPAS.findIndex((m) => m?.id === visto),
-    ),
+  const enLista = Math.max(
+    0,
+    MAPAS.findIndex((m) => m?.id === visto),
   );
+  const [mio, setI] = useState(enLista);
+  const i = mira ? enLista : mio;
   const [listo, setListo] = useState(false);
   const [rechazos, setRechazos] = useState(0);
   const mapa = MAPAS[i] ?? null;
@@ -70,20 +72,20 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
     useCallback(
       (_: 0 | 1, orden: Orden) => {
         if (orden === 'volver') volver();
-        else if (listo || orden === 'lados') return;
+        else if (listo || mira || orden === 'lados') return;
         else if (orden === 'elegir') elegir(i);
         else ir(moverMapa(MAPAS.length, i, orden === 'abajo' || orden === 'derecha' ? 1 : -1));
       },
-      [i, listo, elegir, ir, volver],
+      [i, listo, mira, elegir, ir, volver],
     ),
   );
 
   const id = mapa?.id;
   useEffect(() => {
-    if (!id) return;
+    if (!id || mira) return;
     const espera = setTimeout(() => despachar({ tipo: 'escenario', id }), PARADO);
     return () => clearTimeout(espera);
-  }, [id, despachar]);
+  }, [id, mira, despachar]);
 
   useEffect(() => {
     if (!listo) return;
@@ -106,7 +108,9 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
             <Candado />
           </div>
         )}
-        <h2 className="selector-titulo">{listo ? '¡A pelear!' : 'Elegí el mapa'}</h2>
+        <h2 className="selector-titulo">
+          {listo ? '¡A pelear!' : mira ? 'Tu rival elige el mapa' : 'Elegí el mapa'}
+        </h2>
         <div className="mapa-nombre" aria-live="polite" key={id ?? 'cerrado'}>
           <strong>{mapa?.nombre ?? '???'}</strong>
           <p>{mapa ? mapa.descripcion : 'Próximamente'}</p>
@@ -139,9 +143,9 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
               }
               aria-current={n === i}
               aria-label={m?.nombre ?? 'Bloqueado, próximamente'}
-              onMouseEnter={() => !listo && ir(n)}
+              onMouseEnter={() => !listo && !mira && ir(n)}
               onClick={() => {
-                if (listo) return;
+                if (listo || mira) return;
                 ir(n);
                 elegir(n);
               }}
@@ -153,7 +157,7 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
       </div>
       <footer className="selector-pie">
         <button className="secundario" onClick={volver}>
-          Volver <kbd>Esc</kbd>
+          {mira ? 'Salir de la sala' : 'Volver'} <kbd>Esc</kbd>
         </button>
         <p>
           <kbd>W S</kbd> o <kbd>↑ ↓</kbd> para moverte · <kbd>Enter</kbd> o <kbd>Espacio</kbd> para

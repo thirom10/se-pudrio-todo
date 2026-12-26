@@ -37,7 +37,9 @@ function Destello({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
 function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
   const partida = useGameStore((s) => s.partida);
   const flujo = useGameStore((s) => s.flujo);
-  const etiqueta = etiquetaDe(flujo.modo, jugador, NOMBRE_DIFICULTAD[flujo.dificultad]);
+  const etiqueta = etiquetaDe(flujo.modo, jugador, NOMBRE_DIFICULTAD[flujo.dificultad], flujo.yo);
+  /** Online, las teclas del rival no se saben. */
+  const ajeno = flujo.modo === 'online' && jugador !== flujo.yo;
   const aparato = useAparato(flujo.modo, jugador);
   const boton = nombresDe(useMandoDe(flujo.modo, jugador)).xray;
   const mandos = useMandos((s) => s.lista.length);
@@ -68,9 +70,11 @@ function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
       <div className={`xray ${barra >= 100 ? 'llena' : ''}`}>
         <div className="xray-relleno" style={{ width: `${barra}%` }} />
         <span>
-          {barra >= 100
-            ? `X-RAY LISTO (${teclasXray(flujo.modo, jugador, aparato, boton, mandos)})`
-            : 'X-RAY'}
+          {barra >= 100 && ajeno
+            ? 'X-RAY LISTO'
+            : barra >= 100
+              ? `X-RAY LISTO (${teclasXray(flujo.modo, jugador, aparato, boton, mandos)})`
+              : 'X-RAY'}
         </span>
       </div>
       {combo > 1 && (
