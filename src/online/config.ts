@@ -4,7 +4,7 @@
  * Dirección del servidor de salas (`servidor/`), con https y sin barra al final. Vacía, la pantalla
  * Online avisa que todavía no está prendido.
  */
-const EN_EL_VPS = '';
+const EN_EL_VPS = 'https://sepudriotodo.duckdns.org';
 
 export const SERVIDOR: string =
   import.meta.env.VITE_SERVIDOR_ONLINE ??
