@@ -291,7 +291,7 @@ function alJefe(de: number, m: MensajeDeGrupo): void {
   if (!jugadores.some((j) => j.numero === de)) return;
   switch (m.t) {
     case 'chau':
-      // Su lugar lo libera él en el servidor, y ahí se le cuelga.
+      grupo?.soltar(de);
       return seFue(de);
     case 'equipo':
       return ponerEnEquipo(de, m.equipo);
