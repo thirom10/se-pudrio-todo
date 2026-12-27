@@ -1,38 +1,7 @@
-/* Carreras: garage, tablero y resultados. Usa las letras y los colores de `ui/menu.css`. */
+/* Carreras: garage y tablero. Los renglones, la sala y la tabla del final están en `ui/juegos.css`. */
 
 /* ---------- Garage ---------- */
 
-.logo.mediano {
-  font-size: clamp(1.8rem, min(9.5vh, 11vw), 4.6rem);
-}
-.garage .opcion {
-  font-size: clamp(1.15rem, 4.2vh, 2rem);
-}
-.opcion.fila {
-  flex-direction: row;
-  align-items: center;
-  gap: 0.9rem;
-}
-.opcion.fila small {
-  opacity: 0.75;
-  width: 4.6rem;
-}
-.opcion.fila:focus small {
-  opacity: 1;
-}
-.fila-valor {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-.fila-valor i {
-  font-size: 0.6em;
-  font-style: normal;
-  opacity: 0.45;
-}
-.opcion.fila:focus i {
-  opacity: 1;
-}
 .garage-pista {
   display: flex;
   align-items: center;
@@ -105,46 +74,8 @@
   flex: none;
   width: 1.9rem;
 }
-.garage .menu-hoja {
-  width: min(36rem, 100%);
-}
-
 /* ---------- Sala online ---------- */
 
-.sala-codigo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem 1.2rem;
-}
-.sala-codigo .online-codigo {
-  font-size: clamp(2rem, 8vh, 3.4rem);
-}
-.sala-gente {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  max-width: 34rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.sala-gente li {
-  display: flex;
-  flex-direction: column;
-  min-width: 6.5rem;
-  padding: 0.3rem 0.7rem;
-  border-left: 5px solid var(--acento);
-  background: #0b0d14b3;
-}
-.sala-gente li.yo {
-  background: color-mix(in srgb, var(--acento) 42%, #14121a);
-}
-.sala-gente small,
-.resultados th small {
-  font-weight: 400;
-  opacity: 0.75;
-}
 .carrera-ping {
   left: auto;
   right: 0.8vw;
@@ -383,49 +314,10 @@
 
 /* ---------- Resultados ---------- */
 
-.resultados {
-  min-width: min(25rem, 88vw);
-}
-.resultados h2 {
-  margin: 0;
-  font: 400 clamp(2rem, 8vh, 3.4rem) / 1 var(--letra);
-  text-transform: uppercase;
-  color: var(--dorado);
-  transform: skewX(-7deg);
-}
-.resultados table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0 0.25rem;
-  font-variant-numeric: tabular-nums;
-}
-.resultados td,
-.resultados th {
-  padding: 0.3rem 0.7rem;
-  background: #ffffff12;
-  text-align: left;
-}
-.resultados td:first-child {
-  border-left: 5px solid var(--acento);
-  font: 400 1.15rem/1 var(--letra);
-}
-.resultados td:last-child {
-  text-align: right;
-}
-.resultados tr.yo td,
-.resultados tr.yo th {
-  background: color-mix(in srgb, var(--acento) 42%, #14121a);
-}
 .resultados-record {
   margin: 0;
   font-weight: 700;
   color: var(--dorado);
-}
-.resultados-botones {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.6rem;
 }
 
 @media (max-width: 820px) {

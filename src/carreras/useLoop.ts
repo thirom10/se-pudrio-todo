@@ -10,7 +10,7 @@ import { anotarMarca } from './marcas';
 import { TICKS, TICKS_LARGADA } from './motor/constantes';
 import { avanzarCarrera } from './motor/carrera';
 import type { Carrera, Suceso } from './motor/tipos';
-import { crearLatido } from './online/latido';
+import { crearLatido } from '../online/enVivo/latido';
 import { anotarHuellas, yaCargue } from './online/useSala';
 import { SUELTO, aBits } from './online/volantes';
 import { crearMotor, sonarSucesos } from './sonido';

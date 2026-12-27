@@ -2,24 +2,44 @@
  * Los juegos que se eligen al entrar. Para sumar uno: una entrada acá y su pantalla en `PANTALLAS`
  * (`src/ui/App.tsx`). Ver `src/juegos/README.md`.
  */
-export type IdJuego = 'peleas' | 'carreras';
+export type IdJuego = 'peleas' | 'bardo' | 'carreras';
 
 export interface FichaJuego {
   id: IdJuego;
   nombre: string;
   detalle: string;
+  /** De qué es el código de una de sus salas, para avisarle al que lo puso en otro juego. */
+  codigo: string;
 }
 
 export const JUEGOS: readonly FichaJuego[] = [
-  { id: 'peleas', nombre: 'Peleas', detalle: 'Uno contra uno, solo, de a dos u online' },
+  {
+    id: 'peleas',
+    nombre: 'Peleas',
+    detalle: 'Uno contra uno, solo, de a dos u online',
+    codigo: 'una pelea',
+  },
+  {
+    id: 'bardo',
+    nombre: 'Todos contra todos',
+    detalle: 'Hasta ocho a la vez, online o contra la CPU',
+    codigo: 'un todos contra todos',
+  },
   {
     id: 'carreras',
     nombre: 'Carreras',
     detalle: 'Karts y poderes, contra la CPU u online',
+    codigo: 'una carrera',
   },
 ];
 
 export const esJuego = (id: string | null): id is IdJuego => JUEGOS.some((j) => j.id === id);
+
+/** Lo que se dice cuando el código es de una sala de otro juego. Las de uno contra uno no traen cuál es. */
+export function avisoDeOtroJuego(juego: string | undefined): string {
+  const { codigo, nombre } = JUEGOS.find((j) => j.id === (juego || 'peleas')) ?? JUEGOS[0]!;
+  return `Ese código es de ${codigo}: entrá desde ${nombre}.`;
+}
 
 /** Con qué juego se arranca según la dirección: `?juego=carreras`, o un link que ya es de peleas. */
 export function juegoDeUrl(busqueda: string): IdJuego | null {

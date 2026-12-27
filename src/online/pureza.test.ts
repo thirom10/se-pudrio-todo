@@ -15,6 +15,8 @@ const archivos: Record<string, string> = {
       './cuadro.ts',
       './sesion.ts',
       './equipos.ts',
+      '../bardo/bits.ts',
+      '../bardo/motor/*.ts',
     ],
     { query: '?raw', import: 'default', eager: true },
   ),

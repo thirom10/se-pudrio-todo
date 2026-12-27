@@ -1,0 +1,65 @@
+# Todos contra todos
+
+De dos a ocho en el mismo lugar, todos contra todos, y gana el que queda en pie. Se juega
+[online](#online), cada uno en su compu, o contra la CPU para practicar. Entra por **¿A qué jugamos?** o con
+`?juego=bardo`.
+
+| Carpeta | Qué tiene |
+|---|---|
+| `motor/` | La pelea. TypeScript puro, a 60 ticks por segundo y con azar por semilla: los mismos botones dan la misma pelea |
+| `escena/` | El dibujo 3D: los peleadores, la cámara, la gente que mira y los efectos |
+| `ui/` | La entrada, la sala, el tablero y la tabla del final |
+| `online/` | La sala, y qué hay que saber de una pelea para jugarla entre varias compus |
+
+`estado.ts` es lo que comparten, `useLoop.ts` el reloj y `controles.ts` las teclas y los botones.
+
+## Por qué es un juego aparte
+
+El motor de las peleas (`src/engine`) resuelve siempre de a dos: uno enfrente del otro, sobre una línea. Acá hay
+varios, y cada uno camina para donde quiere. En vez de tocarlo, `motor/pelea.ts` lo **usa**: cada peleador es un
+`Fighter` de siempre, con los golpes y los números de su ficha, y por cada par que se cruza se le pregunta a ese
+motor qué pasó. Así un personaje nuevo pelea acá solo, y las peleas clásicas, 3D y por equipos no se enteran.
+
+| Archivo de `motor/` | Qué resuelve |
+|---|---|
+| `mover.ts` | de los botones a lo que entiende el motor de siempre |
+| `sentidos.ts` | para dónde mira y a quién le apunta |
+| `agarres.ts` | agarrar, arrastrar, el rodillazo, tirar y zafar |
+| `cosas.ts` | lo que se levanta, las manchas y los muebles que se rompen |
+| `cpu.ts` | cómo pelea la CPU |
+| `copiar.ts` | copiar una pelea, mandarla por texto y sacarle la huella |
+
+Los números para ajustar cómo se siente están en `motor/constantes.ts`.
+
+## Reglas
+
+- **Apuntar**: cada uno le apunta solo al que tiene cerca y para donde aprieta. Con Q se elige a mano y queda
+  fijo hasta que se aleje, caiga o se vuelva a apretar.
+- **Nadie queda encerrado**: a los 6 golpes seguidos, sean de quien sean, cae al piso; y al levantarse no le
+  pueden pegar por un ratito, salvo que ataque.
+- **Agarres**: se zafa apretando agarrar enseguida o apretando de todo. Contra una pared o un mueble, el
+  lanzamiento saca el triple; si hay alguien en el camino, se lo lleva puesto.
+- **La gente**: en la escuela y la plaza el borde es la ronda de gente, que te devuelve de un empujón, grogui.
+- **¡Se pudrió!**: con la barra llena, 8 segundos pegando más y aguantando más, y el grito empuja a los de al
+  lado. Reemplaza al X-ray, que frenaría la pelea de todos.
+- **Tiempo**: a los 3 minutos gana el que quedó más entero.
+
+## Online
+
+Funciona como las carreras: nadie espera a nadie, lo propio responde al instante y el que armó la sala confirma
+cada tick con los botones de todos. Está explicado en
+[`carreras/online/README.md`](../carreras/online/README.md) y lo que comparten, en `src/online/enVivo`. Acá se
+suma una cosa: cada paquete lleva también lo que el jefe ya sabe de los demás aunque todavía no esté confirmado,
+así los golpes se ven antes y se corrige menos.
+
+A quien se le corta o se va lo maneja la CPU, y si vuelve sigue donde está. Si se va el jefe, cada uno la
+termina contra la CPU. El que llega tarde espera la próxima.
+
+## Sumar cosas
+
+- **Un personaje o un escenario** no necesitan nada: salen de sus fichas. En un escenario al aire libre, para
+  que haya gente mirando, decí de qué lados en `LADOS` (`escena/ronda.ts`).
+- **Un cartel** de la gente: una entrada en `escena/carteles.ts` y su nombre en `PARA_LLEVAR`.
+- **Algo que cambie en la pelea**: si es una lista o un objeto nuevo en el estado, hay que copiarlo en
+  `motor/copiar.ts`; la prueba avisa. Y nada de `Math.random`, relojes ni `Math.sin` en `motor/`: lo cuida
+  `online/pureza.test.ts`.

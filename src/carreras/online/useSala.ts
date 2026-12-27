@@ -12,6 +12,7 @@ import { ErrorDeSala, codigoDe, crearGrupo, entrarASala, salaDeUrl } from '../..
 import type { Entrada } from '../../online/sala';
 import { VUELTAS, mezclar, useCarreras } from '../estado';
 import { crearCarrera } from '../motor/carrera';
+import { avisoDeOtroJuego } from '../../juegos/registro';
 import { obtenerPista, trazadoDe } from '../pistas/registro';
 import { crearInvitado, crearJefe } from './corrida';
 import type { Huella, Invitado, Jefe } from './corrida';
@@ -96,7 +97,7 @@ export const useSala = create<Sala>((set, get) => ({
       if (!('lugares' in nueva)) nueva.salir(true);
       else if (nueva.juego === JUEGO) return nueva;
       else dejar(nueva);
-      throw new ErrorDeSala('Ese código es de una pelea: entrá desde Peleas.');
+      throw new ErrorDeSala(avisoDeOtroJuego('juego' in nueva ? nueva.juego : undefined));
     });
   },
   salir: (aviso) => {

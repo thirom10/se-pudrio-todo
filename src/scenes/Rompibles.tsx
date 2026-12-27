@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Color, Matrix4, Mesh, MeshLambertMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import type { BufferGeometry, Group, InstancedMesh } from 'three';
-import type { MatchState } from '../engine/types';
+import type { DepthArena, FloorVector } from '../engine/types';
 import type { FichaEscenario, Obstaculo3d } from '../stages/fichaEscenario';
 import { useGameStore } from '../ui/store';
 import { azar, vuelo } from './guion/pedazos';
@@ -209,17 +209,42 @@ interface Estado {
   pedazos: Pedazo[];
 }
 
+/** Lo que hace falta de una pelea: qué sigue en pie y dónde está cada uno. */
+export interface PisoDePelea {
+  readonly arena: DepthArena;
+  readonly gente: readonly FloorVector[];
+}
+
+/** La de siempre. Los otros juegos de pelea pasan la suya. */
+const laDeSiempre = (): PisoDePelea | null => {
+  const m = useGameStore.getState().partida?.match;
+  return m?.depth
+    ? {
+        arena: m.depth.arena,
+        gente: [m.p1, m.p2].map((f) => ({ x: f.x, z: f.depth?.z ?? 0 })),
+      }
+    : null;
+};
+
 /** De qué lado le pegaron: del que tenía más cerca. */
-function empujeDe(m: MatchState, o: Obstaculo3d): { x: number; z: number } {
-  const cerca = [m.p1, m.p2]
-    .map((f) => ({ x: o.x - f.x, z: o.z - (f.depth?.z ?? 0) }))
+function empujeDe({ gente }: PisoDePelea, o: Obstaculo3d): { x: number; z: number } {
+  const cerca = gente
+    .map((f) => ({ x: o.x - f.x, z: o.z - f.z }))
     .map((d) => ({ ...d, l: Math.hypot(d.x, d.z) || 1 }))
     .sort((a, b) => a.l - b.l)[0]!;
   return { x: cerca.x / cerca.l, z: cerca.z / cerca.l };
 }
 
 /** Va alrededor del decorado de la pelea 3D: maneja lo que se rompe y dibuja los pedazos. */
-export function Rompibles({ ficha, children }: { ficha: FichaEscenario; children: ReactNode }) {
+export function Rompibles({
+  ficha,
+  leer = laDeSiempre,
+  children,
+}: {
+  ficha: FichaEscenario;
+  leer?: () => PisoDePelea | null;
+  children: ReactNode;
+}) {
   const registro = useMemo((): Registro => new Map(), []);
   const cosas = useMemo(
     () => (ficha.pelea3d?.obstaculos ?? []).filter((o) => o.aguante !== undefined),
@@ -240,9 +265,9 @@ export function Rompibles({ ficha, children }: { ficha: FichaEscenario; children
 
   useFrame((_, dt) => {
     const m = malla.current;
-    const match = useGameStore.getState().partida?.match;
+    const pelea = leer();
     if (!m) return;
-    const enPie = match?.depth && new Map(match.depth.arena.obstacles.map((o) => [o.id, o]));
+    const enPie = pelea && new Map(pelea.arena.obstacles.map((o) => [o.id, o]));
     cosas.forEach((o, i) => {
       const grupos = registro.get(o.id) ?? [];
       const ahora = enPie?.get(o.id);
@@ -255,14 +280,14 @@ export function Rompibles({ ficha, children }: { ficha: FichaEscenario; children
       }
       if (roto !== e.roto) {
         for (const g of grupos) g.visible = !roto;
-        e.pedazos = roto ? romper(ficha, o, grupos, i + 1, empujeDe(match!, o)) : [];
+        e.pedazos = roto ? romper(ficha, o, grupos, i + 1, empujeDe(pelea!, o)) : [];
         e.pedazos.forEach((p, k) => m.setColorAt(i * PEDAZOS + k, p.color));
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
         ponerPedazos(m, i * PEDAZOS, e.pedazos, 0);
         e.roto = roto;
         e.t = 0;
       } else if (gasto !== e.gasto && !roto) {
-        if (gasto > e.gasto) e.empuje = empujeDe(match!, o);
+        if (gasto > e.gasto) e.empuje = empujeDe(pelea!, o);
         e.t = 0;
       } else if (e.t >= DURA) return;
       e.gasto = gasto;

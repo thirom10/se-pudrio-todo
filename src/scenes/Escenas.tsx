@@ -34,7 +34,7 @@ import { Luchador } from './Luchador';
 import { Objetos, PorTirar } from './ObjetosTirables';
 import type { Lectura } from './LuchadorBloques';
 import { LuzDeCine } from './Luces';
-import { poseDe, poseEscena, tiroDe } from './poses';
+import { extremidad, poseDe, poseEscena, tiroDe } from './poses';
 import { ALTO_AFUERA, ALTO_CONTRA_EL_BORDE, ALTO_RECORTE, Recorte } from './Recorte';
 import { Rompibles } from './Rompibles';
 import type { Corte } from './Recorte';
@@ -190,20 +190,6 @@ function porTirar(jugador: 1 | 2, ficha: Ficha, lugar = 0): ReactNode {
     return tiro && s.attackTick < tiro.datos.frames.startup ? tiro.tipo : null;
   };
   return <PorTirar tipos={tipos} cual={cual} />;
-}
-
-/** Con qué pega cada ranura, para la estela; `null` fuera de la fase activa. */
-function extremidad(s: FighterSnapshot, ficha: Ficha): Lectura['estela'] {
-  const slot = s.state === 'attack' ? s.attackSlot : null;
-  if (!slot || slot === 'grab' || tiroDe(s, ficha)) return null;
-  const { startup, active } = ficha.ataques[slot].frames;
-  if (s.attackTick < startup - 2 || s.attackTick > startup + active + 2) return null;
-  if (slot === 'punch_heavy') return 'lE';
-  if (slot === 'punch_light' || slot === 'crouch_punch') return 'rE';
-  if (slot === 'special' && ficha.especial.pose === 'embestida') return null;
-  if (slot === 'special' && ficha.especial.pose === 'panzazo') return null;
-  if (slot === 'special' && ficha.especial.pose === 'palma') return 'rE';
-  return 'rK';
 }
 
 export function EscenaPelea({

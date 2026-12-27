@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { useJuego } from './estado';
-import { JUEGOS, esJuego, juegoDeUrl } from './registro';
+import { JUEGOS, avisoDeOtroJuego, esJuego, juegoDeUrl } from './registro';
 
 describe('a qué se juega', () => {
   afterEach(() => useJuego.setState({ actual: null, ultimo: null, enCurso: null }));
 
-  it('están las peleas y las carreras', () => {
-    expect(JUEGOS.map((j) => j.id)).toEqual(['peleas', 'carreras']);
+  it('están las peleas, el todos contra todos y las carreras', () => {
+    expect(JUEGOS.map((j) => j.id)).toEqual(['peleas', 'bardo', 'carreras']);
     expect(esJuego('carreras')).toBe(true);
     expect(esJuego('bolitas')).toBe(false);
     expect(esJuego(null)).toBe(false);
@@ -16,11 +16,20 @@ describe('a qué se juega', () => {
     ['', null],
     ['?juego=carreras', 'carreras'],
     ['?juego=peleas', 'peleas'],
+    ['?juego=bardo&sala=BCDFG', 'bardo'],
     ['?juego=bolitas', null],
     ['?sala=ABCD', 'peleas'],
     ['?escenario=escuela', 'peleas'],
   ])('con «%s» en la dirección arranca en %s', (busqueda, juego) => {
     expect(juegoDeUrl(busqueda)).toBe(juego);
+  });
+
+  it('dice de qué juego es un código que no es de este', () => {
+    expect(avisoDeOtroJuego('carreras')).toBe(
+      'Ese código es de una carrera: entrá desde Carreras.',
+    );
+    expect(avisoDeOtroJuego('bardo')).toContain('entrá desde Todos contra todos');
+    expect(avisoDeOtroJuego(undefined)).toBe('Ese código es de una pelea: entrá desde Peleas.');
   });
 
   it('al salir vuelve a preguntar, y se acuerda del último', () => {

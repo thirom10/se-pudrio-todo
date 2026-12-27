@@ -4,7 +4,7 @@
  */
 import { vueltaCorta } from '../motor/azar';
 import type { Kart } from '../motor/tipos';
-import type { Corrimiento } from '../online/linea';
+import type { Corrimiento } from '../../online/enVivo/linea';
 
 export function entre(k: Kart, alfa: number, c?: Corrimiento) {
   const { previo: p } = k;

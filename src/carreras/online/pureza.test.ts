@@ -10,7 +10,7 @@ import type { Carrera } from '../motor/tipos';
 import { armarGrilla } from '../estado';
 import { pistas, trazadoDe } from '../pistas/registro';
 import { CPU, SUELTO, aBits, deBits, limpiar } from './volantes';
-import { MAX_CUADROS, escribirPaquete, leerPaquete } from './paquetes';
+import { MAX_CUADROS, escribirPaquete, leerPaquete } from '../../online/enVivo/paquetes';
 
 const PROHIBIDAS = [
   ...['random', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'pow', 'exp', 'log', 'log2'],
@@ -117,7 +117,7 @@ describe('lo que viaja', () => {
   });
   it('el paquete también, y entra sin partirse', () => {
     const p = {
-      carrera: 3,
+      numero: 3,
       tick: 70_000,
       ventaja: -300,
       recibidos: 69_000,
@@ -127,11 +127,11 @@ describe('lo que viaja', () => {
         [7, 8, 9],
       ],
     };
-    expect(leerPaquete(escribirPaquete(p), 3)).toEqual(p);
-    expect(leerPaquete(escribirPaquete(p), 2)).toBeNull();
+    expect(leerPaquete(escribirPaquete(p), 3, limpiar)).toEqual(p);
+    expect(leerPaquete(escribirPaquete(p), 2, limpiar)).toBeNull();
     const seis = Array.from({ length: 200 }, () => [1, 2, 3, 4, 5, 6]);
     const lleno = escribirPaquete({ ...p, cuadros: seis });
     expect(lleno.byteLength).toBeLessThan(1150);
-    expect(leerPaquete(lleno, 6)!.cuadros).toHaveLength(MAX_CUADROS);
+    expect(leerPaquete(lleno, 6, limpiar)!.cuadros).toHaveLength(MAX_CUADROS);
   });
 });

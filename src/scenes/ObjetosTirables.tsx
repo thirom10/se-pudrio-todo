@@ -219,7 +219,7 @@ function Termo({ forma: f }: { forma: Forma }) {
 }
 
 /** Un objeto con su forma, centrado en el origen. */
-function Dibujo({ forma }: { forma: Forma }) {
+export function Dibujo({ forma }: { forma: Forma }) {
   switch (forma.tipo) {
     case 'botella':
       return <Botella forma={forma} />;

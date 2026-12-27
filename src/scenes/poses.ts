@@ -568,6 +568,20 @@ export function tiroDe(
   return { pose: e.pose, datos, tipo: e.proyectil?.tipo ?? null };
 }
 
+/** Con qué pega cada ranura, para la estela; `null` fuera de la fase activa. */
+export function extremidad(s: FighterSnapshot, ficha: Ficha): 'lE' | 'rE' | 'rK' | null {
+  const slot = s.state === 'attack' ? s.attackSlot : null;
+  if (!slot || slot === 'grab' || tiroDe(s, ficha)) return null;
+  const { startup, active } = ficha.ataques[slot].frames;
+  if (s.attackTick < startup - 2 || s.attackTick > startup + active + 2) return null;
+  if (slot === 'punch_heavy') return 'lE';
+  if (slot === 'punch_light' || slot === 'crouch_punch') return 'rE';
+  if (slot === 'special' && ficha.especial.pose === 'embestida') return null;
+  if (slot === 'special' && ficha.especial.pose === 'panzazo') return null;
+  if (slot === 'special' && ficha.especial.pose === 'palma') return 'rE';
+  return 'rK';
+}
+
 /**
  * Tiro por arriba del hombro (`pose: 'lanzar'`, S4): en startup lleva el brazo derecho atrás y
  * arriba con el torso echado hacia atrás; en la fase activa la suelta por arriba (brazo

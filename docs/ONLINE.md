@@ -64,6 +64,12 @@ De dos a seis en una sala, con uno peleando por lado y los demás esperando el r
 - **El servidor de salas** tiene que saber de grupos. Con uno viejo, la sala por equipos avisa que hay que
   actualizarlo y la pelea de a dos anda igual.
 
+## Carreras y todos contra todos
+
+No usan este rollback: con seis u ocho, esperar al más lento frenaría a todos. Cada uno juega sin esperar y el
+que armó la sala confirma. Está en `src/online/enVivo` y lo explica
+[`src/carreras/online/README.md`](../src/carreras/online/README.md).
+
 ## Qué hay en cada archivo
 
 | Archivo (`src/online/`) | Qué hace |
@@ -80,6 +86,8 @@ De dos a seis en una sala, con uno peleando por lado y los demás esperando el r
 | `equipos.ts` | quién maneja a quién por equipos, y repetir una de esas peleas |
 | `dueloDeGrupo.ts`, `paqueteDeGrupo.ts` | `duelo.ts` y `paquete.ts`, para más de dos |
 | `mensajesDeGrupo.ts`, `useEquipos.ts` | `mensajes.ts` y `useOnline.ts`, para la sala por equipos |
+| `enVivo/` | partidas de muchos sin espera, para las carreras y el todos contra todos |
+| `testing/red.ts` | varias compus enteras con internet malo contra el servidor de verdad |
 | `testing/navegadores.ts` | navegadores de mentira, para probar contra el servidor de salas de verdad |
 | `config.ts` | dirección del servidor y versión |
 

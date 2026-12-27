@@ -16,7 +16,7 @@ import type { Cpu } from '../online/mensajes';
 import { useSala } from '../online/useSala';
 import { obtenerPista, pistas } from '../pistas/registro';
 import { AyudaDeManejo } from './AyudaDeManejo';
-import { Fila } from './Fila';
+import { Fila } from '../../ui/Fila';
 import { PlacaDeCorredor, PlacaDePista } from './Placas';
 
 const nada = () => {};

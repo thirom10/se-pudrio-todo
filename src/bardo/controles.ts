@@ -1,0 +1,90 @@
+/** Teclado y joystick del todos contra todos. La lectura es pura; `engancharControles` la conecta. */
+import { KEYBOARD_MAP } from '../engine/input';
+import type { InputFrame } from '../engine/types';
+import { aBits } from '../online/entradas';
+import { apretado, leerMando, mandosConectados, nombresDe } from '../ui/mandos';
+import type { EstadoMando } from '../ui/mandos';
+import { crearTeclado, escucharTeclado } from '../ui/teclado';
+import type { Mapa } from '../ui/teclado';
+import { deBits } from '../online/entradas';
+
+/** Los golpes van donde siempre. Espacio salta y Shift corre; las flechas también caminan. */
+export const TECLAS: Mapa = {
+  ...Object.fromEntries(
+    Object.entries(KEYBOARD_MAP).filter(([, que]) => que !== 'sideIn' && que !== 'sideOut'),
+  ),
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  Space: 'sideIn',
+  ShiftLeft: 'sideOut',
+  ShiftRight: 'sideOut',
+};
+
+const L3 = 10;
+const R3 = 11;
+
+/**
+ * El joystick, con los botones de las peleas. Saltar es el stick derecho para arriba, o apretarlo; correr,
+ * apretar el izquierdo o dos toques.
+ */
+export function bitsDeMando(m: EstadoMando, antes: number): number {
+  const previo = deBits(antes);
+  const estaba = new Set((Object.keys(previo) as (keyof InputFrame)[]).filter((k) => previo[k]));
+  const pide = leerMando(m, estaba);
+  // En las peleas 3D el stick derecho para abajo es otra cosa.
+  pide.delete('sideOut');
+  if (apretado(m, L3)) pide.add('sideOut');
+  if (apretado(m, R3)) pide.add('sideIn');
+  return aBits(Object.fromEntries([...pide].map((k) => [k, true])) as unknown as InputFrame);
+}
+
+/** Qué hace cada tecla y cada botón, para la ayuda. */
+export function ayudaDePelea(m: EstadoMando | undefined): [string, string, string][] {
+  const n = nombresDe(m);
+  return [
+    ['Moverse', 'W A S D', 'Stick o cruceta'],
+    ['Correr', 'Dos toques o Shift', 'Dos toques o L3'],
+    ['Saltar', 'Espacio', 'Stick derecho'],
+    ['Puño y puño fuerte', 'J y K', `${n.punchLight} y ${n.punchHeavy}`],
+    ['Patada y patada fuerte', 'U e I', `${n.kickLight} y ${n.kickHeavy}`],
+    ['Cubrirse (de frente)', 'L', n.block],
+    ['Gancho y barrida', 'L + J y L + U', `${n.block} + ${n.punchLight} y ${n.kickLight}`],
+    ['Especiales', 'L + K y L + I', `${n.block} + ${n.punchHeavy} y ${n.kickHeavy}`],
+    ['Agarrar, o levantar y tirar', 'H', n.grab],
+    ['Cambiar de rival', 'Q', n.tag],
+    ['¡Se pudrió! (barra llena)', 'K + I', n.xray],
+  ];
+}
+/** Lo que se puede hacer con uno agarrado. */
+export function ayudaDeAgarre(m: EstadoMando | undefined): [string, string, string][] {
+  const n = nombresDe(m);
+  return [
+    ['Arrastrarlo', 'W A S D', 'Stick o cruceta'],
+    ['Rodillazo', 'J o U', `${n.punchLight} o ${n.kickLight}`],
+    ['Estamparlo contra el piso', 'K', n.punchHeavy],
+    ['Tirarlo para donde apretás', 'H o I', `${n.grab} o ${n.kickHeavy}`],
+    ['Zafar si te agarran', 'H a tiempo, o de todo', `${n.grab} a tiempo, o de todo`],
+  ];
+}
+
+export interface Controles {
+  /** Los botones de este tick. Un toque muy corto sale igual, una vez. */
+  leer: () => number;
+  soltar: () => void;
+}
+
+export function engancharControles(jugando: () => boolean, ventana: Window = window): Controles {
+  const teclado = crearTeclado(TECLAS);
+  const soltar = escucharTeclado([teclado], jugando, ventana);
+  let deMandos: number[] = [];
+  return {
+    leer: () => {
+      const teclas = aBits(teclado.input());
+      deMandos = mandosConectados().map((m, i) => bitsDeMando(m, deMandos[i] ?? 0));
+      return deMandos.reduce((a, b) => a | b, teclas);
+    },
+    soltar,
+  };
+}

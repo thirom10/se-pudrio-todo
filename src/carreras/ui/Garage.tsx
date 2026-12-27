@@ -12,7 +12,7 @@ import { useSala, vaDirectoAOnline } from '../online/useSala';
 import type { Dificultad } from '../motor/tipos';
 import { pistas } from '../pistas/registro';
 import { AyudaDeManejo } from './AyudaDeManejo';
-import { Fila } from './Fila';
+import { Fila } from '../../ui/Fila';
 import { PuertaOnline } from './Online';
 import { PlacaDeCorredor, PlacaDePista } from './Placas';
 

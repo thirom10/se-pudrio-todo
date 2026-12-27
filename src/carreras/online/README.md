@@ -31,17 +31,25 @@ Así una conexión mala perjudica solo al que la tiene, y las carreras no se fre
 | se va uno | sigue la CPU; su lugar en la sala queda libre |
 | entra alguien en plena carrera | espera en la sala y corre la próxima |
 | se va el jefe | cada uno termina su carrera contra la CPU y la sala se cierra |
-| el jefe mira otra pestaña | la carrera sigue ([`latido.ts`](latido.ts)) |
+| el jefe mira otra pestaña | la carrera sigue ([`latido.ts`](../../online/enVivo/latido.ts)) |
 | dos compus calculan distinto | se nota por la huella, cada dos segundos, y el jefe manda su carrera entera |
 
 ## Qué hay en cada archivo
 
 | Archivo | Qué hace |
 |---|---|
-| `volantes.ts`, `paquetes.ts` | el volante en bits y los paquetes que viajan |
-| `linea.ts` | la carrera confirmada y la que se ve, y cómo se corrige |
-| `corrida.ts` | los dos lados: el que confirma (jefe) y los demás |
+| `volantes.ts` | el volante en bits |
+| `corrida.ts` | qué hay que saber de una carrera para jugarla en vivo |
 | `mensajes.ts`, `useSala.ts` | lo que se dicen y el estado de la sala |
+
+Lo que no sabe de carreras está en `src/online/enVivo`, y lo usa también el
+[todos contra todos](../../bardo/README.md):
+
+| Archivo | Qué hace |
+|---|---|
+| `corrida.ts` | los dos lados: el que confirma (jefe) y los demás |
+| `linea.ts` | la partida confirmada y la que se ve, y cómo se corrige |
+| `paquetes.ts` | los paquetes que viajan |
 | `latido.ts` | un reloj que anda con la pestaña tapada |
 
 ## Mantenerlo
