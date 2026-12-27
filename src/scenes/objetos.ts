@@ -59,6 +59,9 @@ export interface Ubicacion {
   x: number;
   /** Centro del objeto. */
   y: number;
+  /** Solo en la pelea 3D, con el giro en Y para que mire como vuela. */
+  z?: number;
+  rumbo?: number;
   /** Giro en radianes (vuela dando vueltas). */
   giro: number;
   /** Tirado en el piso, de plano. */
@@ -71,14 +74,32 @@ export function ubicarObjeto(p: PropSnapshot, m: MatchState, t = 0): Ubicacion {
   if (p.state === 'gone') return { visible: false, x: p.x, y: p.y, giro: 0 };
   if (p.state === 'held' && p.holder) {
     const h = p.holder === 1 ? m.p1 : m.p2;
-    return { visible: true, x: h.x + h.facing * 0.15, y: h.y + 1.95 + f.h / 2, giro: 0 };
+    const y = h.y + 1.95 + f.h / 2;
+    if (h.depth) {
+      const { z, look } = h.depth;
+      const rumbo = Math.atan2(-look.z, look.x);
+      return { visible: true, x: h.x + look.x * 0.15, y, z: z + look.z * 0.15, giro: 0, rumbo };
+    }
+    return { visible: true, x: h.x + h.facing * 0.15, y, giro: 0 };
   }
+  // En la 3D, `z` va con lo demás; en la clásica está todo sobre la misma línea.
+  const enPiso = p.z === undefined ? {} : { z: p.z };
   if (p.state === 'flying') {
+    if (p.z !== undefined)
+      return {
+        visible: true,
+        x: p.x,
+        y: p.y + f.h / 2,
+        z: p.z,
+        giro: -t * 12,
+        rumbo: Math.atan2(-(p.vz ?? 0), p.vx),
+      };
     const sentido = p.vx < 0 ? 1 : -1;
     return { visible: true, x: p.x, y: p.y + f.h / 2, giro: sentido * t * 12 };
   }
-  if (f.plano) return { visible: true, x: p.x, y: p.y + f.d / 2, giro: 0.7, acostado: true };
-  return { visible: true, x: p.x, y: p.y + f.h / 2, giro: 0 };
+  if (f.plano)
+    return { visible: true, x: p.x, y: p.y + f.d / 2, giro: 0.7, acostado: true, ...enPiso };
+  return { visible: true, x: p.x, y: p.y + f.h / 2, giro: 0, ...enPiso };
 }
 
 /** Opacidad de la mancha de cerveza (S6): se desvanece en sus últimos `FUNDIDO_MANCHA` ticks. */
@@ -92,6 +113,7 @@ export function opacidadMancha(h: Pick<HazardSnapshot, 'ticksLeft'>): number {
 export interface EfectoVidrio {
   x: number;
   y: number;
+  z?: number;
   salpica: boolean;
 }
 
@@ -104,15 +126,19 @@ export function efectoDeBotella(ev: EngineEvent, m: MatchState): EfectoVidrio | 
     const h = m.hazards?.find((z) => z.id === ev.prop);
     const p = m.props?.find((o) => o.id === ev.prop);
     const x = h?.x ?? p?.x;
-    return x === undefined ? null : { x, y: 0.05, salpica: true };
+    const z = h?.z ?? p?.z;
+    return x === undefined
+      ? null
+      : { x, y: 0.05, salpica: true, ...(z === undefined ? {} : { z }) };
   }
   if (ev.type === 'prop_hit') {
     const p = m.props?.find((o) => o.id === ev.prop);
     if (!p || formaDeObjeto(p).tipo !== 'botella') return null;
     const blanco = ev.target === 1 ? m.p1 : ev.target === 2 ? m.p2 : null;
-    return blanco
-      ? { x: blanco.x, y: blanco.y + 1.3, salpica: false }
-      : { x: p.x, y: p.y, salpica: false };
+    if (!blanco)
+      return { x: p.x, y: p.y, salpica: false, ...(p.z === undefined ? {} : { z: p.z }) };
+    const donde = { x: blanco.x, y: blanco.y + 1.3, salpica: false };
+    return blanco.depth ? { ...donde, z: blanco.depth.z } : donde;
   }
   return null;
 }

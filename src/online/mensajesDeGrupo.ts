@@ -5,6 +5,8 @@
  */
 import { obtenerPersonaje } from '../characters/registro';
 import { obtenerEscenario } from '../stages/registro';
+import { esEstilo } from '../ui/flujo';
+import type { Estilo } from '../ui/flujo';
 import { MAX_POR_EQUIPO } from './equipos';
 import type { Equipos } from './equipos';
 
@@ -50,11 +52,11 @@ export type MensajeDeGrupo =
   | { t: 'sala'; jugadores: readonly Jugador[] }
   /** Los equipos ya están: a elegir personaje. */
   | { t: 'puestos'; puestos: Equipos<Puesto> }
-  | { t: 'mapas'; personajes: Equipos<string>; escenario: string }
-  | { t: 'mapa'; escenario: string }
+  | { t: 'mapas'; personajes: Equipos<string>; escenario: string; estilo: Estilo }
+  | { t: 'mapa'; escenario: string; estilo: Estilo }
   /** Del mapa, otra vez a los personajes. */
   | { t: 'personajes' }
-  | { t: 'pelea'; n: number; personajes: Equipos<string>; escenario: string }
+  | { t: 'pelea'; n: number; personajes: Equipos<string>; escenario: string; estilo: Estilo }
   /** Lo que se votó. Con `sala`, se vuelve a los equipos desde donde se esté; `aviso` dice por qué. */
   | { t: 'sigue'; que: VotoDeGrupo; aviso: string }
   /** Alguna compu calculó distinto en ese tick. */
@@ -164,18 +166,20 @@ export function leerMensajeDeGrupo(crudo: unknown): MensajeDeGrupo | null {
     }
     case 'mapas': {
       const personajes = equipos(m.personajes, unPersonaje);
-      return personajes && mapa(m.escenario)
-        ? { t: 'mapas', personajes, escenario: m.escenario }
+      return personajes && mapa(m.escenario) && esEstilo(m.estilo)
+        ? { t: 'mapas', personajes, escenario: m.escenario, estilo: m.estilo }
         : null;
     }
     case 'mapa':
-      return mapa(m.escenario) ? { t: 'mapa', escenario: m.escenario } : null;
+      return mapa(m.escenario) && esEstilo(m.estilo)
+        ? { t: 'mapa', escenario: m.escenario, estilo: m.estilo }
+        : null;
     case 'personajes':
       return { t: 'personajes' };
     case 'pelea': {
       const personajes = equipos(m.personajes, unPersonaje);
-      return personajes && entero(m.n) && mapa(m.escenario)
-        ? { t: 'pelea', n: m.n, personajes, escenario: m.escenario }
+      return personajes && entero(m.n) && mapa(m.escenario) && esEstilo(m.estilo)
+        ? { t: 'pelea', n: m.n, personajes, escenario: m.escenario, estilo: m.estilo }
         : null;
     }
     case 'sigue':

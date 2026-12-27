@@ -4,7 +4,7 @@ import { sonarEfecto } from '../audio/blips';
 import { useRadio, APAGADA, dialDe } from '../audio/radio';
 import { useJuego } from '../juegos/estado';
 import { Ayuda, AyudaDeADos } from './Ayuda';
-import { NOMBRE_DIFICULTAD } from './flujo';
+import { DETALLE_ESTILO, NOMBRE_DIFICULTAD, NOMBRE_ESTILO, otroEstilo } from './flujo';
 import type { Accion, Dificultad } from './flujo';
 import { Joystick } from './Joystick';
 import { useEquipos } from '../online/useEquipos';
@@ -83,6 +83,7 @@ const DE_A_DOS = ['En el mismo teclado', 'Joystick y teclado', 'Un joystick cada
 function Inicio({ ir, foco }: { ir: (v: Vista) => void; foco: Vista }) {
   const despachar = useGameStore((s) => s.despachar);
   const dificultad = useGameStore((s) => s.flujo.dificultad);
+  const estilo = useGameStore((s) => s.flujo.estilo);
   const mandos = useMandos((s) => s.lista.length);
   const id = useRadio((s) => s.id);
   const propias = useRadio((s) => s.propias);
@@ -113,6 +114,12 @@ function Inicio({ ir, foco }: { ir: (v: Vista) => void; foco: Vista }) {
       </Opcion>
       <Opcion detalle="Contra un muñeco, sin reloj" onClick={jugar({ tipo: 'practicar' })}>
         Práctica
+      </Opcion>
+      <Opcion
+        detalle={DETALLE_ESTILO[estilo]}
+        onClick={jugar({ tipo: 'estilo', valor: otroEstilo(estilo) })}
+      >
+        Pelea: {NOMBRE_ESTILO[estilo]}
       </Opcion>
       <Opcion detalle={tema} foco={foco === 'musica'} onClick={() => ir('musica')}>
         Música

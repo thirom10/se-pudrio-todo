@@ -54,7 +54,8 @@ Esc para deshacer. El signo de pregunta elige al azar y los casilleros con canda
 faltan.
 
 Y al final el **selector de mapa**: abajo la lista (W/S o flechas, Enter para elegir) y arriba una vuelta
-en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, con su foto.
+en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, con su foto. Ahí mismo se
+elige la **modalidad** con A/D o ←/→: clásica o 3D (también está en el menú, en **Pelea**).
 
 | Tecla | Acción |
 |---|---|
@@ -71,6 +72,25 @@ en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, 
 | Q | pasarle la pelea a un compañero (online, por equipos) |
 | Esc | pausa |
 | Tab | lista de movimientos (modo práctica) |
+
+### Pelea 3D
+
+La misma pelea, pero por todo el piso: se camina también para los costados, la cámara gira con los dos y se
+choca contra lo que hay en cada lugar. Anda contra la CPU, de a dos, en práctica y online, también por equipos.
+
+| | Teclado entero | J1 a medias | J2 a medias | Joystick |
+|---|---|---|---|---|
+| Paso al fondo / al frente | W / S cortito, o E / C | W / S cortito, o E / C | ↑ / ↓ cortito, o Y / N, o 9 / 6 | arriba / abajo cortito, o stick derecho |
+| Caminar de costado | tocar y volver a apretar, manteniendo | igual | igual | igual, o mantener el stick derecho |
+
+- Para **saltar** en el lugar hay que mantener W un instante; en diagonal salta enseguida. Agacharse sale en el
+  momento.
+- Los **puños** y lo que se tira van derecho: se esquivan con un paso al costado. Las **patadas** barren y
+  agarran al que camina de costado. Mientras se camina de costado no se bloquea.
+- Los **objetos** y los bordes frenan. Si un golpe fuerte te manda contra uno, saca 4 de vida y te deja
+  aturdido un rato más, así que conviene arrinconar. Ese choque nunca deja K.O.
+- Lo que se tira pasa por arriba de lo bajo y se cae contra lo alto.
+- De lo que queda entre la cámara y la pelea se ve solo la parte de abajo.
 
 ### 2 jugadores
 
@@ -98,13 +118,14 @@ Según lo que haya enchufado:
 ### Online
 
 En el menú, **Online**: uno crea la sala y le pasa el link o el código al otro. Cada uno juega en su compu
-con los controles de siempre, teclado o joystick. El mapa lo elige el que creó la sala y no hay pausa.
+con los controles de siempre, teclado o joystick. El mapa y la modalidad (clásica o 3D) los elige el que creó
+la sala, y el otro los ve antes de pelear. No hay pausa.
 
 #### Por equipos
 
 En **Online → Por equipos** entran hasta seis, cada uno en su compu, con su personaje y su barra de vida. Se
 arman equipos de uno a tres, parejos o no: 2 contra 2, 2 contra 1, 3 contra 2… El que creó la sala empieza la
-pelea y elige el mapa.
+pelea y elige el mapa y la modalidad.
 
 - Pelea uno por lado. Con **Q** (o **LT**) el que está peleando le pasa la pelea al compañero que sigue, que
   cae desde arriba. Hay que esperar 2 segundos entre un relevo y otro, y no sale en medio de un golpe.

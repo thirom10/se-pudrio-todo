@@ -14,6 +14,8 @@ const CONTROLES: readonly [string, string][] = [
   ['H', 'agarrar un objeto cercano · H otra vez: tirarlo'],
   ['J J J J / U U', 'combo fácil: repetí el botón si entra'],
   ['Liviano → fuerte', 'combo a mano, pega más: J o U y K o I'],
+  ['W / S cortito', 'pelea 3D: paso al costado · otra vez y mantener: caminar de costado'],
+  ['E / C', 'pelea 3D: lo mismo, al fondo / al frente, sin tocar el salto'],
   ['K + I juntos', 'X-ray (con la barra llena)'],
   ['Q', 'online por equipos: pasarle la pelea a un compañero'],
   ['Esc', 'pausa'],
@@ -24,7 +26,7 @@ export function Ayuda() {
   const n = nombresDe(useMandos((s) => s.lista[0]));
   const mando =
     `${n.punchLight} ${n.punchHeavy} puños · ${n.kickLight} ${n.kickHeavy} patadas · ` +
-    `${n.block} bloquear · ${n.grab} objeto · ${n.xray} X-ray · ${n.tag} relevo · ${n.pausa} pausa`;
+    `${n.block} bloquear · ${n.grab} objeto · ${n.xray} X-ray · ${n.tag} relevo · ${n.pausa} pausa · stick derecho: costados (3D)`;
   return (
     <table className="ayuda">
       <tbody>

@@ -9,6 +9,7 @@ import { Fondo, Frente } from '../stages/Decorado';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import { useGameStore } from '../ui/store';
 import { faseVictoria } from '../ui/faseVictoria';
+import { flatten } from '../engine/depth';
 import { evaluarGuion } from './guion/evaluar';
 import { Precarga } from './guion/Precarga';
 import { ReproductorGuion } from './guion/ReproductorGuion';
@@ -48,9 +49,12 @@ export function EscenaVictoria({
   // medio de la oficina y con el perdedor a la derecha: así cada toma está compuesta de antemano.
   const { origen, inicio } = useMemo((): { origen: OrigenGuion; inicio: InicioGuion } => {
     if (ganador !== 0) return { origen: { x: 0, lado: 1 }, inicio: ARMADO };
-    const m = useGameStore.getState().partida?.match;
-    const xa = m?.p1.x ?? -0.8;
-    const xb = m?.p2.x ?? 0.8;
+    const partida = useGameStore.getState().partida?.match;
+    const m = partida && flatten(partida);
+    // De la 3D se trae la distancia, no el lugar: la escena mira siempre de frente.
+    const medio = m?.depth ? (m.p1.x + m.p2.x) / 2 : 0;
+    const xa = (m?.p1.x ?? -0.8) - medio;
+    const xb = (m?.p2.x ?? 0.8) - medio;
     const lado: 1 | -1 = xb === xa ? ((m?.p1.facing ?? 1) >= 0 ? 1 : -1) : xb > xa ? 1 : -1;
     const distancia = Math.min(3, Math.max(1.1, Math.abs(xb - xa)));
     return {

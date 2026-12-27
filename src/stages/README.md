@@ -36,6 +36,24 @@ Las escenas dibujan `<Fondo>` y `<Frente>` de `Decorado.tsx`, que buscan los del
 - **Rendimiento**: materiales mate, lo fijo adentro de `<Fundido>` y los carteles en un atlas
   (`comun/crearAtlas.ts`).
 
+## Pelea 3D
+
+En la modalidad 3D se camina por todo el piso y la cámara da la vuelta, así que se dibujan `Fondo` y `Frente` a
+la vez. De lo que queda entre la cámara y la pelea se corta la parte de arriba (`scenes/Recorte.tsx`). Los datos
+van en `pelea3d`, en la ficha:
+
+- `limites`: el rectángulo hasta donde llega el cuerpo, y `borde`, con qué choca ahí («la pared»).
+- `obstaculos`: redondos (`radio`) o rectangulares derechos (`ancho` en x, `fondo` en z), con su `alto` para lo
+  que se tira. El `nombre` va con artículo, porque sale en el cartel: «¡CONTRA EL METEGOL!». Sin nombre, frena
+  pero no lastima (el perro).
+- `mueble`: algo que el decorado no trae y se dibuja solo en la 3D (`comun/Extras3d.tsx`). Conviene poner un par
+  a unos 4 m del medio, para que haya contra qué chocar sin tapar el lugar donde arrancan.
+- `pisos`: zonas más altas, como escalones y veredas. Es solo dibujo: el motor no se entera.
+- `cinta`: tramos de cinta de peligro donde el límite no se ve solo.
+
+Entre dos cosas a menos de 0,7 m no se pasa. `pelea3d.test.ts` revisa que en todos los escenarios haya lugar, que
+nadie quede encerrado y que nada se atraviese.
+
 ## Los que hay
 
 - `oficina`: la oficina de noche. El decorado está en `scenes/Oficina.tsx` y `scenes/Frente.tsx`.

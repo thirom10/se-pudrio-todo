@@ -445,6 +445,41 @@
   margin: 0.2rem 0 0;
   text-shadow: 0 1px 3px #000;
 }
+/* Clásica o 3D, arriba de los nombres. */
+.mapa-estilo {
+  position: absolute;
+  right: 3vw;
+  bottom: calc(1.8vh + 2.2rem);
+  text-align: right;
+}
+.mapa-estilo > div {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: rgb(12 10 18 / 72%);
+  transform: skewX(-7deg);
+}
+.mapa-estilo button {
+  padding: 0.1em 0.8em;
+  border-radius: 0;
+  background: none;
+  color: #cfcad6;
+  font: 400 clamp(1.1rem, 3.4vh, 1.7rem) / 1.25 var(--letra);
+  text-transform: uppercase;
+}
+.mapa-estilo button[aria-checked='true'] {
+  background: var(--naranja);
+  color: #14121a;
+}
+.mapa-estilo button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.mapa-estilo p {
+  margin: 0.2rem 0 0;
+  font-size: 0.95rem;
+  text-shadow: 0 1px 3px #000;
+}
 .mapa-versus {
   position: absolute;
   right: 3vw;
@@ -615,6 +650,10 @@
   }
   .mapa-versus {
     display: none;
+  }
+  .mapa-estilo {
+    top: 4.2rem;
+    bottom: auto;
   }
   .opcion {
     flex-direction: column;

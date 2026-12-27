@@ -40,7 +40,7 @@ del ataque contados desde 0 (el primer tick del ataque), con `to` **inclusive**.
 
 ## Entradas (S10)
 
-`InputFrame` es la única entrada: 10 campos booleanos, más `tag` opcional, (`left`, `right`, `up`, `down`, `block`,
+`InputFrame` es la única entrada: 10 campos booleanos, más `tag`, `sideIn` y `sideOut` opcionales, (`left`, `right`, `up`, `down`, `block`,
 `punchLight`, `punchHeavy`, `kickLight`, `kickHeavy`, `grab`). Las direcciones son **absolutas de
 pantalla**; el motor decide adelante/atrás según el `facing`.
 
@@ -280,6 +280,27 @@ son siempre los que están peleando, así que lo demás del motor no se entera (
 
 Sin `bench` no hay `teams` y la pelea da exactamente lo mismo que antes.
 
+## Pelea 3D
+
+Con `MatchOptions.depth` (`DepthArena`: límites y obstáculos) se pelea por todo el piso. La idea, en `depth.ts`:
+cada uno sigue peleando sobre una línea, la que lo une con el rival, y ahí `vx`, `facing`, las cajas y las
+secuencias valen lo mismo que siempre. Lo nuevo es que esa línea (`Fighter.line`) apunta para cualquier lado.
+
+- **`x` y `z` son del mundo.** `state.depth.axis` es la derecha de la pantalla: sigue a los dos sin darse vuelta,
+  y queda quieta cuando están encimados, así el que salta por arriba cambia de lado.
+- **La línea no gira** al pegar, aturdido o en el aire. Por eso un paso al costado deja pegando al aire. Cuánto
+  barre cada golpe para los costados es `SIDE_REACH`. El que conecta los deja a los dos mirándose.
+- **Pasos**: `sideIn` (al fondo) y `sideOut` (al frente), o un toque de hasta `SIDE_TAP_TICKS` de arriba o abajo.
+  Volver a apretar para el mismo lado y mantener camina de costado. Caminando de costado no se bloquea.
+- **Objetos** (`slide`, `settle`): se avanza de a `SLIDE_STEP`, resbalando. Un lugar que era válido sigue siendo
+  válido, así que nadie queda metido en nada. No se saltan. Lo que se tira pasa por arriba si va más alto.
+- **Choque**: si una reacción lo lleva contra algo con nombre a más de `CRASH_SPEED`, evento `crash`:
+  `CRASH_DAMAGE` (nunca deja K.O.) y `CRASH_HITSTUN` ticks más de aturdido, una vez por reacción.
+- **CPU**: `withDepth` (`aiDepth.ts`) le muestra a la de siempre la pelea de costado (`flatten`) y le suma
+  esquivar, rodear y salir de contra un mueble.
+
+Sin `depth`, `line` es `null` y todo da exactamente lo mismo que antes.
+
 ## Eventos
 
 `state.events` son los eventos **del último tick** (el array se reemplaza en cada `step`), con
@@ -305,6 +326,7 @@ Sin `bench` no hay `teams` y la pelea da exactamente lo mismo que antes.
 | `prop_pickup`  | `player`, `prop`                                            |
 | `prop_throw`   | `player`, `prop`                                            |
 | `prop_hit`     | `player` (el que tiró), `target`, `damage`, `health`, `quality` (`hit`/`blocked`), `prop` |
+| `crash`        | `player` (el que lo mandó), `target` (el que chocó), `damage`, `health`, `quality` (contra qué) |
 | `getup`        | `player`, `getup` y `quality` (`normal`/`roll`/`attack`)    |
 
 La barra carga con `hit`, `block`, `throw` y `prop_hit`.
@@ -322,6 +344,8 @@ Para el acumulador de eventos de un test o un replay, `runMatchWithEvents` en `t
 - `match.ts`: `createMatch`/`step`, rounds, timer, separación de cajas, carga de barra y cinemática.
 - `meter.ts`: barra de X-ray (funciones puras y constantes de carga).
 - `motion.ts`: lector de secuencias del especial (historial relativo al facing, tolerancias).
+- `depth.ts`: la pelea 3D: distancias, giro de la pantalla y choques contra objetos.
+- `aiDepth.ts`: la CPU en la pelea 3D.
 - `teams.ts`: equipos, relevo y vida de los que esperan.
 - `testing/fixtures.ts`: `FighterDefinition` de prueba (8 slots), helpers `runMatch`, `runTrace`, `withAttack`.
 

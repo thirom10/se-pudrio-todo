@@ -4,7 +4,7 @@
  * Puro: no toca Three, solo devuelve números.
  */
 import type { Ficha } from '../characters/ficha';
-import { BACKDASH_TICKS } from '../engine/constants';
+import { BACKDASH_TICKS, SIDESTEP_TICKS } from '../engine/constants';
 import type { AttackData, FighterSnapshot } from '../engine/types';
 import type { Zona } from '../ui/impacto';
 import { POSES_PROPIAS } from './posesPropias';
@@ -364,6 +364,36 @@ function caminar(fase: number, guardia: boolean): Pose {
     hy: -0.04,
     torso: [guardia ? 0.12 : 0.03, w * 0.07],
   };
+}
+
+/** Pasitos de costado: abre una pierna, junta la otra, sin cruzarlas y sin bajar la guardia. */
+function deCostado(fase: number, lado: number): Pose {
+  const abre = Math.max(0, Math.sin(fase));
+  const junta = Math.max(0, -Math.sin(fase));
+  const [izq, der] = lado > 0 ? [abre, junta] : [junta, abre];
+  return {
+    ...caminar(0, true),
+    ladeo: -0.09 * lado,
+    hy: -0.07,
+    lH: [-0.22 - izq * 0.16, 0, 0.12 + (lado > 0 ? abre * 0.42 : -junta * 0.05)],
+    lK: [0.4 + izq * 0.34],
+    rH: [0.02 - der * 0.16, 0, -0.12 - (lado > 0 ? -junta * 0.05 : abre * 0.42)],
+    rK: [0.4 + der * 0.34],
+  };
+}
+
+/** Pelea 3D: el avance no se puede leer de `x`, así que el paso sale del reloj y de la velocidad. */
+function caminarEn3d(s: FighterSnapshot, t: number): Pose {
+  if (s.dash === 'back')
+    return mezclar(ESQUIVE, ESQUIVE_CAIDA, ((s.dashTicks ?? 0) / BACKDASH_TICKS - 0.35) / 0.4);
+  if (s.dash === 'run') return correr(t * 60 * Math.abs(s.vx) * 2.5);
+  // Al fondo es la izquierda del que mira a la derecha, y la derecha del otro.
+  const costado = (s.depth?.side ?? 0) * s.facing;
+  const lado = Math.sign(costado);
+  if (s.dash === 'side')
+    return deCostado((Math.PI * (s.dashTicks ?? 0)) / (SIDESTEP_TICKS / 2), lado);
+  if (Math.abs(costado) > Math.abs(s.vx)) return deCostado(t * 13, lado);
+  return caminar(t * 60 * s.vx * 3.1 * s.facing, true);
 }
 
 /** Corrida: zancada más larga que `caminar`, el cuerpo echado adelante y los brazos bombeando. */
@@ -982,6 +1012,7 @@ function poseBase(s: FighterSnapshot, ficha: Ficha | undefined, t: number, zona:
     case 'attack':
       return s.airAttack ? poseAerea(s) : poseAtaque(s, ficha);
     case 'walk':
+      if (s.depth) return caminarEn3d(s, t);
       if (s.dash === 'run') return correr(s.x * 2.5 * s.facing);
       if (s.dash === 'back')
         return mezclar(ESQUIVE, ESQUIVE_CAIDA, ((s.dashTicks ?? 0) / BACKDASH_TICKS - 0.35) / 0.4);

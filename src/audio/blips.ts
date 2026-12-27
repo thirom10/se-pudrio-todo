@@ -107,6 +107,10 @@ export function sonarEvento(ev: EngineEvent): void {
       // La llave de Mariano además suena a fierro.
       sonar([...PESADO, ...CRUJIDO, ...(ev.prop?.startsWith('llave') ? FIERRO : [])]);
       break;
+    // Pelea 3D: se la dio contra un mueble.
+    case 'crash':
+      sonar([...PESADO, ...CAIDA]);
+      break;
     case 'throw_tech':
       sonar([T({ tipo: 'triangle', de: 600, a: 1200, dura: 0.12, vol: 0.2 })]);
       break;

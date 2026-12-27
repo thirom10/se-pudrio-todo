@@ -12,6 +12,7 @@ import {
   BACKDASH_SAFE_TICKS,
   BACKDASH_TICKS,
   BACKWARD_SPEED,
+  CRASH_SPEED,
   CHAIN_BUFFER_TICKS,
   INPUT_BUFFER_TICKS,
   CHAIN_CANCEL_RECOVERY_TICKS,
@@ -43,9 +44,17 @@ import {
   PUSHBOX_HALF_WIDTH,
   RUN_FACTOR,
   RUN_MIN_TICKS,
+  SIDESTEP_COMMIT_TICKS,
+  SIDESTEP_DISTANCE,
+  SIDESTEP_TICKS,
+  SIDE_HOLD_TICKS,
+  SIDE_TAP_TICKS,
+  SIDE_WALK_FACTOR,
   STAGE_HALF_WIDTH,
   WALK_SPEED,
 } from './constants';
+import { faceTo, slide, FRONT_LINE } from './depth';
+import type { Bump } from './depth';
 import { isMeterFull } from './meter';
 import {
   buttonPressed,
@@ -59,9 +68,12 @@ import type {
   AttackLevel,
   AttackSlot,
   Box,
+  DepthArena,
+  DepthPlace,
   FighterDefinition,
   FighterSnapshot,
   FighterState,
+  FloorVector,
   GetupKind,
   GuardMeter,
   InputFrame,
@@ -184,7 +196,7 @@ export interface Fighter {
   /** Doble toque hecho, esperando a quedar libre. */
   dashQueued: { dir: number; ticks: number } | null;
   /** Corriendo o esquivando para atrás; vale solo con `state: 'walk'`. */
-  dash: { kind: 'run' | 'back'; dir: number; ticks: number } | null;
+  dash: { kind: 'run' | 'back' | 'side'; dir: number; ticks: number } | null;
   /** Ticks desde que despegó. */
   jumpTicks: number;
   /** Mantuvo arriba desde que despegó: si suelta antes de `HOP_TICKS`, el salto sale corto. */
@@ -199,6 +211,28 @@ export interface Fighter {
   easy: { from: AttackSlot; step: number } | null;
   /** Ticks sin que le puedan pegar: recién entró por un relevo. */
   safeTicks: number;
+  /**
+   * Pelea 3D (ver `depth.ts`): la línea sobre la que pelea, de largo 1. Ahí `x` y `z` son del mundo, y
+   * `vx` va sobre la línea. `null` en la clásica, donde nada de lo que sigue se usa.
+   */
+  line: FloorVector | null;
+  z: number;
+  /** Velocidad de costado: + hacia el fondo, - hacia la cámara. */
+  side: number;
+  /** Toque corto de arriba (1, al fondo) o abajo (-1) que todavía puede ser un paso al costado. */
+  sideTap: { dir: number; ticks: number } | null;
+  /** Paso al costado pedido, esperando a quedar libre. */
+  sideQueued: { dir: number; ticks: number } | null;
+  /** El último paso al costado: si vuelve a apretar para el mismo lado y mantiene, sigue caminando. */
+  sideLast: { dir: number; ticks: number } | null;
+  /** Caminando de costado con arriba (1) o abajo (-1) apretado. */
+  sideHeld: number;
+  /** Hacia qué costado rueda al levantarse. */
+  rollSide: number;
+  /** Ya chocó contra algo en esta reacción: no le duele dos veces. */
+  crashed: boolean;
+  /** Señal de este tick para que `step` cobre el choque. */
+  crashSignal: string | null;
 }
 
 /** Qué hace H este tick; lo decide `step` mirando al rival y los objetos. */
@@ -207,6 +241,8 @@ export type GrabAction = 'pickup' | 'throw_prop' | 'none';
 export interface ArenaBounds {
   readonly halfWidth: number;
   readonly gravity: number;
+  /** Solo en la pelea 3D: reemplaza a `halfWidth`. */
+  readonly depth?: DepthArena | undefined;
 }
 
 export const defaultArena: ArenaBounds = { halfWidth: STAGE_HALF_WIDTH, gravity: GRAVITY };
@@ -303,6 +339,16 @@ export const createFighter = (
     easyQueued: false,
     easy: null,
     safeTicks: 0,
+    line: arena.depth ? FRONT_LINE : null,
+    z: 0,
+    side: 0,
+    sideTap: null,
+    sideQueued: null,
+    sideLast: null,
+    sideHeld: 0,
+    rollSide: 0,
+    crashed: false,
+    crashSignal: null,
   };
 };
 export const cloneFighter = (f: Fighter): Fighter => ({
@@ -319,6 +365,9 @@ export const cloneFighter = (f: Fighter): Fighter => ({
   tap: f.tap && { ...f.tap },
   dashQueued: f.dashQueued && { ...f.dashQueued },
   dash: f.dash && { ...f.dash },
+  sideTap: f.sideTap && { ...f.sideTap },
+  sideQueued: f.sideQueued && { ...f.sideQueued },
+  sideLast: f.sideLast && { ...f.sideLast },
 });
 
 /** Copia pública del luchador (la que ve el consumidor de `step`). */
@@ -360,6 +409,14 @@ export const fighterSnapshot = (f: Fighter, def: FighterDefinition): FighterSnap
   dashTicks: activeDash(f) === null ? 0 : f.dash!.ticks,
   attackLevel: attackLevelOf(f, currentAttack(f, def)),
   specialId: f.state === 'attack' && f.attackSlot === 'special' ? f.specialId : null,
+  ...(f.line ? { depth: depthPlace(f, f.line) } : {}),
+});
+
+/** Dónde está y para dónde mira en la pelea 3D. */
+export const depthPlace = (f: Fighter, line: FloorVector): DepthPlace => ({
+  z: f.z,
+  look: { x: line.x * f.facing, z: line.z * f.facing },
+  side: f.side,
 });
 
 const enterState = (f: Fighter, state: FighterState): void => {
@@ -402,7 +459,7 @@ export function attackLevelOf(f: Fighter, attack: AttackData | null): AttackLeve
 }
 
 /** Doble toque en curso (`null` si le pegaron, atacó o saltó). */
-const activeDash = (f: Fighter): 'run' | 'back' | null =>
+const activeDash = (f: Fighter): 'run' | 'back' | 'side' | null =>
   f.state === 'walk' && f.dash !== null ? f.dash.kind : null;
 
 /** Tramo de hitbox activo en este tick, o -1. */
@@ -462,20 +519,23 @@ export const canBlock = (f: Fighter): boolean =>
 export const blockIsLow = (f: Fighter): boolean =>
   f.state === 'crouch' || (f.state === 'block' && f.guard.crouching === true);
 
-/** Hurtbox del luchador en coordenadas de mundo, espejada por `facing`. */
-export const hurtboxesWorld = (f: Fighter, def: FighterDefinition): Rect[] => {
+/**
+ * Hurtbox del luchador en coordenadas de mundo, espejada por `facing`. En la pelea 3D, `x` es dónde
+ * queda sobre la línea del que pega.
+ */
+export const hurtboxesWorld = (f: Fighter, def: FighterDefinition, x = f.x): Rect[] => {
   const custom = def.hurtboxes?.[f.state];
   const source = custom && custom.length > 0 ? custom : undefined;
-  if (source) return boxesInWorld(source, f.x, f.y, f.facing);
+  if (source) return boxesInWorld(source, x, f.y, f.facing);
   const fallback = DEFAULT_HURTBOXES_FOR[f.state];
-  return boxesInWorld(fallback, f.x, f.y, f.facing);
+  return boxesInWorld(fallback, x, f.y, f.facing);
 };
 
-/** Hitboxes activas del ataque en curso, en coordenadas de mundo. */
-export const activeHitboxesWorld = (f: Fighter, def: FighterDefinition): Rect[] => {
+/** Hitboxes activas del ataque en curso, en coordenadas de mundo (`x`: como en `hurtboxesWorld`). */
+export const activeHitboxesWorld = (f: Fighter, def: FighterDefinition, x = f.x): Rect[] => {
   const attack = currentAttack(f, def);
   if (attack === null) return [];
-  return boxesInWorldFor(attack.hitboxes, f.attackTick, f.x, f.y, f.facing);
+  return boxesInWorldFor(attack.hitboxes, f.attackTick, x, f.y, f.facing);
 };
 
 const DEFAULT_HURTBOXES_FOR: Record<FighterState, readonly Box[]> = {
@@ -493,11 +553,21 @@ const DEFAULT_HURTBOXES_FOR: Record<FighterState, readonly Box[]> = {
   ko: [{ x: -0.65, y: 0, w: 1.3, h: 0.35 }],
 };
 
+/** ¿Está suelto como para darse vuelta? No se gira en el aire ni a mitad de ataque. */
+const canTurn = (f: Fighter): boolean =>
+  !(f.y > 0 || f.attackSlot !== null || f.xrayTick !== null || f.hitstun > 0);
+
 /** Auto-giro hacia el rival; no se gira en el aire ni a mitad de ataque. */
 export const updateFacing = (f: Fighter, opponentX: number): void => {
-  if (f.y > 0 || f.attackSlot !== null || f.xrayTick !== null || f.hitstun > 0) return;
+  if (!canTurn(f)) return;
   const next: -1 | 1 = opponentX >= f.x ? 1 : -1;
   if (next !== f.facing) f.facing = next;
+};
+
+/** Lo mismo para cualquiera de las dos peleas: en la 3D, además, su línea apunta al rival. */
+export const turnToRival = (f: Fighter, rival: Fighter, axis: FloorVector): void => {
+  if (f.line === null) updateFacing(f, rival.x);
+  else if (canTurn(f)) faceTo(f, rival, axis);
 };
 
 const edge = (now: boolean, before: boolean): boolean => now && !before;
@@ -709,6 +779,7 @@ export const advanceFighter = (
   grabAction: GrabAction = 'none',
 ): void => {
   f.stateTicks += 1;
+  if (f.line) input = readSide(f, input, prev);
   f.xrayRequest = false;
   f.specialSignal = false;
   f.getupSignal = false;
@@ -766,9 +837,10 @@ export const advanceFighter = (
       const d = dir(input);
       if (input.punchLight || input.punchHeavy || input.kickLight || input.kickHeavy)
         f.getupChoice = 'attack';
-      else if (d !== 0) {
+      else if (d !== 0 || (f.line && sideDir(input) !== 0)) {
         f.getupChoice = 'roll';
         f.rollDir = d;
+        f.rollSide = d === 0 ? sideDir(input) : 0;
       }
     }
     if (f.stateTicks >= KNOCKDOWN_TICKS) startGetup(f);
@@ -1030,6 +1102,7 @@ const endGetup = (f: Fighter): void => {
 const advanceGetup = (f: Fighter, arena: ArenaBounds): void => {
   if (f.getupKind === 'roll') {
     f.vx = (f.rollDir * ROLL_DISTANCE) / ROLL_TICKS;
+    f.side = (f.rollSide * ROLL_DISTANCE) / ROLL_TICKS;
     applyGravity(f, arena);
     if (f.stateTicks >= ROLL_TICKS) endGetup(f);
     return;
@@ -1086,7 +1159,8 @@ const applyFriction = (f: Fighter): void => {
 /** Gravedad, piso y límites del escenario (X ∈ [-5, 5] menos la caja de empuje). */
 const applyGravity = (f: Fighter, arena: ArenaBounds): void => {
   const gravity = f.gravity ?? arena.gravity;
-  f.x += f.vx;
+  if (f.line && arena.depth) moveOnFloor(f, f.line, arena.depth);
+  else f.x += f.vx;
   if (f.y > 0 || f.vy > 0) {
     f.vy -= gravity;
     f.y += f.vy;
@@ -1102,9 +1176,123 @@ const applyGravity = (f: Fighter, arena: ArenaBounds): void => {
     f.vy = 0;
     f.airborne = false;
   }
+  if (arena.depth) return; // `moveOnFloor` ya lo dejó adentro
   const limit = arena.halfWidth - f.pushBox.halfWidth;
   if (f.x < -limit) f.x = -limit;
   if (f.x > limit) f.x = limit;
+};
+
+/* ---------- Pelea 3D ---------- */
+
+/** Mueve sobre el piso y frena contra lo que haya. Si lo mandó un golpe fuerte, avisa del choque. */
+const moveOnFloor = (f: Fighter, line: FloorVector, arena: DepthArena): void => {
+  const dx = f.vx * line.x + f.side * line.z;
+  const dz = f.vx * line.z - f.side * line.x;
+  if (dx === 0 && dz === 0) return;
+  const bump = slide(arena, f, dx, dz);
+  if (bump) crash(f, bump, dx, dz);
+};
+
+const crash = (f: Fighter, bump: Bump, dx: number, dz: number): void => {
+  const reeling = f.state === 'hit' || f.state === 'knockdown';
+  const speed = -(dx * bump.normal.x + dz * bump.normal.z);
+  if (!reeling || f.crashed || bump.name === undefined || speed < CRASH_SPEED) return;
+  f.crashed = true;
+  f.crashSignal = bump.name;
+  f.vx = 0;
+};
+
+/** Costado pedido con los botones propios o, sin ellos, con arriba (al fondo) y abajo. */
+const sideDir = (input: InputFrame): number =>
+  (input.sideIn ? 1 : 0) - (input.sideOut ? 1 : 0) || (input.up ? 1 : 0) - (input.down ? 1 : 0);
+
+const SIDE_CANCEL = [
+  'block',
+  'punchLight',
+  'punchHeavy',
+  'kickLight',
+  'kickHeavy',
+  'grab',
+] as const;
+
+/**
+ * Pasos al costado: con los botones propios, o con un toque corto de arriba o abajo. Si después de un
+ * paso vuelve a apretar para el mismo lado y mantiene, camina de costado; mientras tanto arriba y abajo
+ * no saltan ni agachan, así que devuelve los controles sin ellos.
+ */
+const readSide = (f: Fighter, input: InputFrame, prev: InputFrame): InputFrame => {
+  if (f.state !== 'hit' && f.state !== 'knockdown') f.crashed = false;
+  // El envión de costado se frena solo al pegar; caminando lo pone `applyMovement` en cada tick.
+  f.side = f.y === 0 && (f.state === 'attack' || f.state === 'walk') ? f.side * GROUND_FRICTION : 0;
+  if (f.sideQueued !== null && --f.sideQueued.ticks <= 0) f.sideQueued = null;
+  if (f.sideLast !== null && ++f.sideLast.ticks > SIDE_HOLD_TICKS) f.sideLast = null;
+
+  const button = (input.sideIn ? 1 : 0) - (input.sideOut ? 1 : 0);
+  const buttonBefore = (prev.sideIn ? 1 : 0) - (prev.sideOut ? 1 : 0);
+  if (button !== 0 && button !== buttonBefore)
+    f.sideQueued = { dir: button, ticks: INPUT_BUFFER_TICKS };
+
+  const tap = (input.up ? 1 : 0) - (input.down ? 1 : 0);
+  const tapBefore = (prev.up ? 1 : 0) - (prev.down ? 1 : 0);
+  const still = { ...input, up: false, down: false };
+  if (f.sideHeld !== 0) {
+    if (tap === f.sideHeld) return still;
+    f.sideHeld = 0;
+  }
+  const busy = dir(input) !== 0 || SIDE_CANCEL.some((k) => input[k]);
+  if (tap !== 0 && tap !== tapBefore) {
+    if (f.sideLast?.dir === tap && !busy) {
+      f.sideHeld = tap;
+      f.sideTap = null;
+      return still;
+    }
+    f.sideTap = busy ? null : { dir: tap, ticks: 0 };
+  } else if (f.sideTap !== null) {
+    f.sideTap.ticks += 1;
+    if (tap === 0 && !busy && f.sideTap.ticks <= SIDE_TAP_TICKS)
+      f.sideQueued = { dir: f.sideTap.dir, ticks: INPUT_BUFFER_TICKS };
+    if (tap === 0 || busy || f.sideTap.ticks > SIDE_TAP_TICKS) f.sideTap = null;
+  }
+  return input;
+};
+
+/** Paso al costado y caminata de costado. `true` si se encargó del movimiento de este tick. */
+const moveSideways = (f: Fighter, input: InputFrame, d: number): boolean => {
+  if (f.sideQueued !== null) {
+    f.dash = { kind: 'side', dir: f.sideQueued.dir, ticks: 0 };
+    f.sideLast = { dir: f.sideQueued.dir, ticks: 0 };
+    f.sideQueued = null;
+    f.dashQueued = null;
+    f.vx = 0;
+    f.side = (f.dash.dir * SIDESTEP_DISTANCE) / SIDESTEP_TICKS;
+    enterState(f, 'walk');
+    return true;
+  }
+  if (activeDash(f) === 'side') {
+    const dash = f.dash!;
+    dash.ticks += 1;
+    const covers = input.block && dash.ticks >= SIDESTEP_COMMIT_TICKS;
+    if (dash.ticks < SIDESTEP_TICKS && !covers) {
+      f.vx = 0;
+      f.side = (dash.dir * SIDESTEP_DISTANCE) / SIDESTEP_TICKS;
+      return true;
+    }
+    f.dash = null;
+  }
+  // Un toque corto de arriba es un paso al costado: para saltar en el lugar hay que mantener un poco.
+  if (input.up && d === 0 && f.sideTap !== null) {
+    f.vx = 0;
+    enterState(f, 'idle');
+    return true;
+  }
+  const held = (input.sideIn ? 1 : 0) - (input.sideOut ? 1 : 0) || f.sideHeld;
+  if (held === 0 || input.up || input.down || input.block || f.dashQueued !== null) return false;
+  // En diagonal reparte el paso entre los dos sentidos.
+  f.dash = null;
+  f.side = held * f.walkSpeed * SIDE_WALK_FACTOR;
+  f.vx = d * f.walkSpeed * SIDE_WALK_FACTOR;
+  enterState(f, 'walk');
+  return true;
 };
 
 /** Caminar, correr, esquivar, agacharse, saltar y bloquear (S7). Direcciones absolutas de pantalla. */
@@ -1112,6 +1300,8 @@ const applyMovement = (f: Fighter, input: InputFrame): void => {
   if (f.y > 0) return; // sin control aéreo direccional: el impulso del salto se conserva
   if (f.hitstun > 0) return;
   const d = dir(input);
+  f.side = 0;
+  if (f.line && moveSideways(f, input, d)) return;
   if (f.dashQueued !== null) {
     const to = f.dashQueued.dir;
     const kind = to === f.facing ? 'run' : 'back';

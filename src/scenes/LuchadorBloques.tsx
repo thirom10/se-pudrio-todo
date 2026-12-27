@@ -39,6 +39,7 @@ import {
   ruedoFuerte,
   torsoFuerte,
 } from './musculos';
+import { vueltaCorta } from './marco';
 import { apoyo, CADERA_Y, INCLINACION_ACOSTADO } from './pies';
 import type { Esqueleto } from './pies';
 import { ARTICULACIONES } from './poses';
@@ -50,6 +51,8 @@ export interface Lectura {
   z?: number;
   /** 1 mira a +X, -1 a -X, 0 mira a cámara. */
   facing: number;
+  /** Pelea 3D: hacia dónde mira, como giro en Y; reemplaza a `facing`. */
+  rumbo?: number | undefined;
   /** Giro extra sobre sí mismo (radianes). */
   giro?: number;
   /** Volcado entero alrededor de la cintura, hacia adelante (+) o atrás (-), en radianes. */
@@ -392,9 +395,13 @@ export function LuchadorBloques({
     if (eje.current) eje.current.rotation.x = l.vuelco ?? 0;
     pegando.current = l.visible === false ? null : l.estela;
     // S2: al cambiar de lado gira rápido (pasando de frente a cámara), sin vuelta larga.
-    const giro = (l.facing * Math.PI) / 2 + (l.giro ?? 0);
+    const giro = (l.rumbo ?? (l.facing * Math.PI) / 2) + (l.giro ?? 0);
     const kg = primerFrame.current ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 22);
-    raiz.current.rotation.y += (giro - raiz.current.rotation.y) * kg;
+    const falta =
+      l.rumbo === undefined
+        ? giro - raiz.current.rotation.y
+        : vueltaCorta(raiz.current.rotation.y, giro);
+    raiz.current.rotation.y += falta * kg;
     const k = 1 - Math.exp(-Math.min(dt, 0.1) * (l.rapidez ?? 14));
     for (const nombre of ARTICULACIONES) {
       const g = j.current[nombre];

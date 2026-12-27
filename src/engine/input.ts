@@ -93,6 +93,9 @@ export const KEYBOARD_MAP: Readonly<Record<string, keyof InputFrame>> = Object.f
   KeyI: 'kickHeavy',
   KeyH: 'grab',
   KeyQ: 'tag',
+  // Pelea 3D: al fondo y al frente.
+  KeyE: 'sideIn',
+  KeyC: 'sideOut',
 });
 
 /** Conjunto inmutable de campos que produce la tabla (para keysSet de la UI). */

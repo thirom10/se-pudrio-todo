@@ -18,7 +18,7 @@ import {
   useOnline,
 } from '../online/useOnline';
 import { engancharControles, sonarCuadro } from './controlesDePelea';
-import type { Dificultad } from './flujo';
+import type { Dificultad, Estilo } from './flujo';
 import { crearRival } from './rival';
 import { useGameStore } from './store';
 
@@ -50,13 +50,14 @@ export function usePeleaOnline(
   p2: Ficha,
   escenario: string,
   dificultad: Dificultad,
+  estilo: Estilo,
 ): void {
   useEffect(() => {
     const store = useGameStore.getState;
     const online = useOnline.getState;
     const { lag, pelea } = online();
     const yo = lag === null ? store().flujo.yo : 1;
-    const nueva = () => partidaDe(p1.id, p2.id, escenario);
+    const nueva = () => partidaDe(p1.id, p2.id, escenario, estilo);
     const prueba = lag === null ? null : rivalDePrueba(lag, p2, dificultad, nueva);
     const duelo = crearDuelo({
       yo,
@@ -120,5 +121,5 @@ export function usePeleaOnline(
       dejarDeEscuchar();
       avisarFreno(false);
     };
-  }, [p1, p2, escenario, dificultad]);
+  }, [p1, p2, escenario, dificultad, estilo]);
 }

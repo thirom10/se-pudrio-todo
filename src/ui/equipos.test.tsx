@@ -155,10 +155,10 @@ describe('los mensajes de la sala por equipos', () => {
     { t: 'chau', aviso: '' },
     { t: 'sala', jugadores: GENTE },
     { t: 'puestos', puestos: [[{ numero: 1, nombre: 'A' }], [{ numero: 2, nombre: 'B' }]] },
-    { t: 'mapas', personajes: [[id], [id, id]], escenario: 'oficina' },
-    { t: 'mapa', escenario: 'oficina' },
+    { t: 'mapas', personajes: [[id], [id, id]], escenario: 'oficina', estilo: '3d' },
+    { t: 'mapa', escenario: 'oficina', estilo: '3d' },
     { t: 'personajes' },
-    { t: 'pelea', n: 2, personajes: [[id], [id]], escenario: 'oficina' },
+    { t: 'pelea', n: 2, personajes: [[id], [id]], escenario: 'oficina', estilo: '3d' },
     { t: 'sigue', que: 'revancha', aviso: '' },
     { t: 'desfase', tick: 3 },
   ])('$t va y vuelve igual', (m) => {

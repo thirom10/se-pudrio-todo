@@ -3,6 +3,8 @@
  *
  * De a dos en un teclado, J1 usa la izquierda (WASD + R T F G) y J2 la derecha (flechas + los
  * mismos U I J K de siempre, o el teclado numérico). Ninguna tecla se repite entre los dos.
+ * Los pasos al costado de la pelea 3D salen con un toque de arriba o abajo, o con teclas propias al
+ * lado de las de moverse.
  */
 import { KEYBOARD_MAP } from '../engine/input';
 import type { InputFrame } from '../engine/types';
@@ -26,6 +28,8 @@ const MANDO: Mapa = Object.fromEntries(
       'kickHeavy',
       'grab',
       'tag',
+      'sideIn',
+      'sideOut',
     ] as const
   ).map((campo) => [codigoDeMando(campo), campo]),
 );
@@ -41,6 +45,8 @@ const J1_DE_A_DOS: Mapa = {
   KeyR: 'kickLight',
   KeyT: 'kickHeavy',
   KeyH: 'grab',
+  KeyE: 'sideIn',
+  KeyC: 'sideOut',
 };
 
 const J2_DE_A_DOS: Mapa = {
@@ -60,6 +66,10 @@ const J2_DE_A_DOS: Mapa = {
   Numpad4: 'kickLight',
   Numpad5: 'kickHeavy',
   Numpad3: 'grab',
+  KeyY: 'sideIn',
+  KeyN: 'sideOut',
+  Numpad9: 'sideIn',
+  Numpad6: 'sideOut',
 };
 
 /** Con qué juega alguien. `ambos`: contra la CPU sirven los dos a la vez. */
@@ -135,6 +145,12 @@ const AYUDA: readonly (readonly [string, string, string, string])[] = [
   ['Patada / fuerte', 'R / T', 'U / I · 4 / 5', 'U / I'],
   ['Bloquear', 'Espacio o atrás', 'L · 0 o atrás', 'L o atrás'],
   ['Objeto', 'H', 'O · 3', 'H'],
+  [
+    'Al costado (3D)',
+    'W / S cortito · E / C',
+    '↑ / ↓ cortito · Y / N · 9 / 6',
+    'W / S cortito · E / C',
+  ],
   ['X-ray', 'G + T', 'K + I · 2 + 5', 'K + I'],
   ['Pausa', 'Esc', 'Esc', 'Esc'],
 ];
@@ -147,6 +163,7 @@ const ayudaDeMando = (n: NombresDeMando): readonly string[] => [
   `${n.kickLight} / ${n.kickHeavy}`,
   `${n.block} o atrás`,
   n.grab,
+  'Arriba / abajo cortito · stick derecho',
   n.xray,
   n.pausa,
 ];

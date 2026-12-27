@@ -17,6 +17,20 @@ export const NOMBRE_DIFICULTAD: Readonly<Record<Dificultad, string>> = {
   dificil: 'Difícil',
 };
 
+/** `clasica`, de costado y en una línea; `3d`, por todo el piso y chocando contra los objetos. */
+export type Estilo = 'clasica' | '3d';
+
+export const NOMBRE_ESTILO: Readonly<Record<Estilo, string>> = {
+  clasica: 'Clásica',
+  '3d': '3D',
+};
+export const DETALLE_ESTILO: Readonly<Record<Estilo, string>> = {
+  clasica: 'De costado, como siempre',
+  '3d': 'Te movés para los costados y chocás con los objetos',
+};
+export const esEstilo = (x: unknown): x is Estilo => x === 'clasica' || x === '3d';
+export const otroEstilo = (e: Estilo): Estilo => (e === '3d' ? 'clasica' : '3d');
+
 export interface EstadoFlujo {
   pantalla: Pantalla;
   /** Id del personaje del jugador 1. */
@@ -38,6 +52,8 @@ export interface EstadoFlujo {
   dificultad: Dificultad;
   /** Id del escenario (`stages/registro.ts`); se conserva al volver, como la dificultad. */
   escenario: string;
+  /** Clásica o 3D; se conserva igual. Online la elige el que manda en la sala. */
+  estilo: Estilo;
 }
 
 export type Accion =
@@ -50,6 +66,7 @@ export type Accion =
   | { tipo: 'equipos'; yo: 1 | 2 }
   | { tipo: 'dificultad'; valor: Dificultad }
   | { tipo: 'escenario'; id: string }
+  | { tipo: 'estilo'; valor: Estilo }
   /** Los personajes ya están: falta el mapa. */
   | { tipo: 'verMapas'; p1: string; p2: string; equipos?: EstadoFlujo['equipos'] }
   /** Arranca la pelea, en `escenario`. */
@@ -73,6 +90,7 @@ export const ESTADO_INICIAL: EstadoFlujo = Object.freeze({
   yo: 1,
   dificultad: 'normal',
   escenario: 'oficina',
+  estilo: 'clasica',
 }) as EstadoFlujo;
 
 /** Por equipos, `p1` y `p2` son los que están adentro; si no, los de siempre. */
@@ -115,6 +133,11 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
       return ['menu', 'seleccion', 'mapa'].includes(estado.pantalla) &&
         estado.escenario !== accion.id
         ? { ...estado, escenario: accion.id }
+        : estado;
+    case 'estilo':
+      return ['menu', 'seleccion', 'mapa'].includes(estado.pantalla) &&
+        estado.estilo !== accion.valor
+        ? { ...estado, estilo: accion.valor }
         : estado;
     case 'verMapas':
       return estado.pantalla === 'seleccion'
@@ -172,6 +195,7 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
             yo: estado.yo,
             dificultad: estado.dificultad,
             escenario: estado.escenario,
+            estilo: estado.estilo,
           }
         : estado;
     case 'volver':
@@ -179,9 +203,15 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
       if (estado.pantalla === 'mapa')
         return { ...estado, pantalla: 'seleccion', p1: null, p2: null, equipos: null };
       return estado.dificultad === ESTADO_INICIAL.dificultad &&
-        estado.escenario === ESTADO_INICIAL.escenario
+        estado.escenario === ESTADO_INICIAL.escenario &&
+        estado.estilo === ESTADO_INICIAL.estilo
         ? ESTADO_INICIAL
-        : { ...ESTADO_INICIAL, dificultad: estado.dificultad, escenario: estado.escenario };
+        : {
+            ...ESTADO_INICIAL,
+            dificultad: estado.dificultad,
+            escenario: estado.escenario,
+            estilo: estado.estilo,
+          };
   }
 }
 

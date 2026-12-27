@@ -5,6 +5,7 @@ import { createMatch, retireMember } from '../engine/match';
 import { obtenerEscenario } from '../stages/registro';
 import { crearPartida } from '../ui/partida';
 import type { Partida } from '../ui/partida';
+import type { Estilo } from '../ui/flujo';
 import { opcionesDePartida } from '../ui/practica';
 import { crearCuadro, tickCuadro } from './cuadro';
 import type { Cuadro } from './cuadro';
@@ -42,7 +43,11 @@ export function reglasDeEquipos(puestos: Equipos<number>): Reglas {
 }
 
 /** La pelea tal como empieza en todas las compus. */
-export function partidaDeEquipos(personajes: Equipos<string>, escenario: string): Partida {
+export function partidaDeEquipos(
+  personajes: Equipos<string>,
+  escenario: string,
+  estilo: Estilo = 'clasica',
+): Partida {
   const e = obtenerEscenario(escenario);
   const [uno, dos] = personajes.map((ids) =>
     ids.map((id) => {
@@ -55,7 +60,7 @@ export function partidaDeEquipos(personajes: Equipos<string>, escenario: string)
   return crearPartida(
     createMatch(
       { p1: uno[0], p2: dos[0] },
-      { ...opcionesDePartida(e, false), bench: { p1: uno.slice(1), p2: dos.slice(1) } },
+      { ...opcionesDePartida(e, false, estilo), bench: { p1: uno.slice(1), p2: dos.slice(1) } },
     ),
   );
 }
@@ -66,6 +71,7 @@ export interface RegistroDeEquipos {
   readonly personajes: Equipos<string>;
   readonly puestos: Equipos<number>;
   readonly escenario: string;
+  readonly estilo: Estilo;
   /** Qué jugador lo guardó. */
   readonly yo: number;
   /** Botones por tick de cada jugador. */
@@ -78,11 +84,14 @@ export interface RegistroDeEquipos {
 
 /** Juega de nuevo un registro hasta donde alcancen los botones, o hasta el tick `hasta`. */
 export function reproducirEquipos(
-  r: Pick<RegistroDeEquipos, 'personajes' | 'puestos' | 'escenario' | 'botones' | 'bajas'>,
+  r: Pick<
+    RegistroDeEquipos,
+    'personajes' | 'puestos' | 'escenario' | 'estilo' | 'botones' | 'bajas'
+  >,
   hasta = Infinity,
 ): { cuadro: Cuadro; tick: number } {
   const reglas = reglasDeEquipos(r.puestos);
-  let cuadro = crearCuadro(partidaDeEquipos(r.personajes, r.escenario));
+  let cuadro = crearCuadro(partidaDeEquipos(r.personajes, r.escenario, r.estilo));
   let tick = 0;
   const bitsDe = (j: number) =>
     r.bajas.some(([quien, desde]) => quien === j && tick >= desde) ? 0 : r.botones[j]![tick];

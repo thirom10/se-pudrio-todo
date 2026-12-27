@@ -12,9 +12,10 @@ import {
   TAG_SAFE_TICKS,
   clamp,
 } from './constants';
-import { createFighter, type ArenaBounds, type Fighter } from './fighter';
+import { FRONT_LINE, distance, isFree, settle } from './depth';
+import { createFighter, depthPlace, type ArenaBounds, type Fighter } from './fighter';
 import { NEUTRAL_INPUT } from './types';
-import type { FighterDefinition, InputFrame, TeamSnapshot } from './types';
+import type { FighterDefinition, FloorVector, InputFrame, TeamSnapshot } from './types';
 
 export interface TeamMember {
   readonly def: FighterDefinition;
@@ -110,18 +111,32 @@ export const advanceTeam = (team: Team, input: InputFrame, prev: InputFrame): Te
 export const wantsTag = (team: Team, f: Fighter): number | null =>
   team.request > 0 && team.cooldown === 0 && canLeave(f) ? nextMember(team) : null;
 
-/** Entra `member` cayendo desde arriba en `x`, con la vida y la barra que tenía. */
+/** Dónde entra uno; `z` y `line` solo cuentan en la pelea 3D. */
+export interface EntryPlace {
+  readonly x: number;
+  readonly z?: number;
+  readonly line?: FloorVector | null;
+}
+
+/** Entra `member` cayendo desde arriba en `at`, con la vida y la barra que tenía. */
 export const swapIn = (
   team: Team,
   out: Fighter,
   member: number,
-  x: number,
+  at: EntryPlace,
   facing: -1 | 1,
   arena: ArenaBounds,
 ): { team: Team; fighter: Fighter } => {
   const { def, fighter: saved } = team.members[member]!;
   const limit = arena.halfWidth - saved.pushBox.halfWidth;
-  const fighter = createFighter(def, clamp(x, -limit, limit), facing, arena, saved.meter);
+  const x = arena.depth ? at.x : clamp(at.x, -limit, limit);
+  const fighter = createFighter(def, x, facing, arena, saved.meter);
+  if (arena.depth) {
+    fighter.z = at.z ?? 0;
+    fighter.line = at.line ?? FRONT_LINE;
+    // El que sale estaba bien parado: si el lugar nuevo no sirve, entra donde estaba él.
+    settle(arena.depth, fighter, out);
+  }
   fighter.health = saved.health;
   fighter.y = TAG_ENTRY_HEIGHT;
   fighter.airborne = true;
@@ -139,7 +154,15 @@ export const swapIn = (
       request: 0,
       // El que cayó no se va caminando: ya se lo vio en el piso.
       leaving:
-        out.health > 0 ? { member: team.active, ticks: 0, x: out.x, facing: out.facing } : null,
+        out.health > 0
+          ? {
+              member: team.active,
+              ticks: 0,
+              x: out.x,
+              facing: out.facing,
+              ...(out.line ? { depth: depthPlace(out, out.line) } : {}),
+            }
+          : null,
     },
   };
 };
@@ -152,6 +175,28 @@ export const entryAfterKo = (fallen: Fighter, rival: Fighter, arena: ArenaBounds
   return Math.abs(x) > arena.halfWidth - fallen.pushBox.halfWidth
     ? rival.x - side * TAG_KO_DISTANCE
     : x;
+};
+
+/** Lo mismo en la pelea 3D: del lado del caído y, si ahí no entra, del otro o a los costados del rival. */
+export const entryOnFloor = (fallen: Fighter, rival: Fighter, arena: ArenaBounds): EntryPlace => {
+  const line = rival.line ?? FRONT_LINE;
+  const d = distance(rival, fallen);
+  const away =
+    d > 1e-6
+      ? { x: (fallen.x - rival.x) / d, z: (fallen.z - rival.z) / d }
+      : { x: -rival.facing * line.x, z: -rival.facing * line.z };
+  const ways = [
+    away,
+    { x: -away.x, z: -away.z },
+    { x: away.z, z: -away.x },
+    { x: -away.z, z: away.x },
+  ];
+  const places = ways.map((w) => ({
+    x: rival.x + w.x * TAG_KO_DISTANCE,
+    z: rival.z + w.z * TAG_KO_DISTANCE,
+  }));
+  const place = places.find((p) => arena.depth !== undefined && isFree(arena.depth, p));
+  return { ...(place ?? { x: fallen.x, z: fallen.z }), line };
 };
 
 /** Vida que le queda al equipo y la que tenía al empezar; el que se fue no suma. */

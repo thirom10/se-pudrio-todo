@@ -22,6 +22,7 @@ import {
   PROP_HITSTUN,
   PUNISH_BLOCK_DISADVANTAGE,
   PUSHBACK_IMPULSE,
+  SIDE_REACH,
   THROW_DAMAGE,
   THROW_PUSHBACK,
   THROW_TECH_PUSHBACK,
@@ -31,6 +32,7 @@ import {
   XRAY_MAX_RANGE,
   clamp,
 } from './constants';
+import { FRONT_LINE, along, aside, distance, faceTo } from './depth';
 import {
   activeHitboxesWorld,
   attackLevelOf,
@@ -54,6 +56,7 @@ import type {
   AttackSlot,
   EngineEvent,
   FighterDefinition,
+  FloorVector,
   InputFrame,
 } from './types';
 
@@ -69,6 +72,8 @@ export interface CombatCtx {
   readonly guardPressure: number;
   /** Input del defensor en el tick anterior: el escape de la llave pide flanco de subida. */
   readonly defenderPrev?: InputFrame;
+  /** Pelea 3D: la derecha de la pantalla. */
+  readonly axis?: FloorVector | undefined;
 }
 
 /**
@@ -120,6 +125,8 @@ export const holdingBack = (f: Fighter, input: InputFrame): boolean => {
     f.guardBreakTicks <= 0 &&
     !f.guard.broken &&
     f.dash === null &&
+    // Caminando de costado no se cubre: o esquiva o bloquea.
+    f.side === 0 &&
     (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch')
   );
 };
@@ -147,15 +154,29 @@ const slotOf = (f: Fighter): AttackSlot | undefined => f.attackSlot ?? undefined
 const ticksHastaCaer = (f: Fighter): number =>
   Math.max(1, (f.vy + Math.sqrt(f.vy * f.vy + 2 * f.gravity * f.y)) / f.gravity);
 
+/** De qué lado de `attacker` quedó el otro: 1 a la derecha, -1 a la izquierda. */
+const sideAway = (attacker: Fighter, defender: Fighter): 1 | -1 =>
+  along(attacker, defender) >= 0 ? 1 : -1;
+
+/**
+ * En la pelea 3D un golpe los deja mirándose: el empuje sale derecho para atrás y lo que sigue del combo
+ * va para el mismo lado, aunque haya entrado de costado.
+ */
+const squareUp = (a: Fighter, b: Fighter, axis: FloorVector = FRONT_LINE): void => {
+  if (a.line === null) return;
+  faceTo(a, b, axis);
+  faceTo(b, a, axis);
+};
+
 const pushback = (attacker: Fighter, defender: Fighter, amount: number): void => {
   if (amount <= 0) return;
-  const away = defender.x >= attacker.x ? 1 : -1;
+  const away = sideAway(attacker, defender);
   defender.vx += away * amount * PUSHBACK_IMPULSE;
   // El que pega en salto no le pasa por encima al rival: si estaban encimados, se va separando lo
   // justo para caer pegado a él y poder seguir el combo.
   if (attacker.y > 0) {
     const encimados = attacker.pushBox.halfWidth + defender.pushBox.halfWidth;
-    const falta = encimados - Math.abs(defender.x - attacker.x) - amount;
+    const falta = encimados - distance(attacker, defender) - amount;
     attacker.vx = (-away * Math.max(0, falta)) / ticksHastaCaer(attacker);
   } else attacker.vx -= away * amount * PUSHBACK_IMPULSE * 0.4;
 };
@@ -199,9 +220,7 @@ export const resolveAttack = (
   const otg = isOtg(defender, attacker, attack);
   if (!canBeHit(defender) && !otg) return;
 
-  const hitboxes = activeHitboxesWorld(attacker, attackerDef);
-  if (hitboxes.length === 0) return;
-  if (!anyOverlap(hitboxes, hurtboxesWorld(defender, defenderDef))) return;
+  if (!reaches(attacker, attackerDef, defender, defenderDef)) return;
 
   markSegmentConsumed(attacker, seg);
 
@@ -233,6 +252,29 @@ export const resolveAttack = (
   applyHit(attacker, attackerNum, attackerDef, defender, defenderDef, attack, ctx, events);
 };
 
+/** ¿Alguna caja del golpe toca al otro? En la 3D, sobre la línea del que pega y si no se corrió. */
+const reaches = (
+  attacker: Fighter,
+  attackerDef: FighterDefinition,
+  defender: Fighter,
+  defenderDef: FighterDefinition,
+): boolean => {
+  if (attacker.line === null)
+    return anyOverlap(
+      activeHitboxesWorld(attacker, attackerDef),
+      hurtboxesWorld(defender, defenderDef),
+    );
+  // El golpe al levantarse no tiene ranura: barre como la patada común.
+  const width = SIDE_REACH[attacker.attackSlot ?? 'kick_light'];
+  return (
+    Math.abs(aside(attacker, defender)) <= width &&
+    anyOverlap(
+      activeHitboxesWorld(attacker, attackerDef, 0),
+      hurtboxesWorld(defender, defenderDef, along(attacker, defender)),
+    )
+  );
+};
+
 const applyBlock = (
   attacker: Fighter,
   attackerNum: 1 | 2,
@@ -256,6 +298,7 @@ const applyBlock = (
   if (blockIsLow(defender)) defender.guard.crouching = true;
   raiseGuard(defender);
   attacker.chainConfirmed = true;
+  squareUp(attacker, defender, ctx.axis);
   pushback(attacker, defender, attack.pushback * 0.5);
   // Ventaja del atacante al bloquear: un fuerte deja más recovery propio que un ligero.
   attacker.recovery = recoveryOf(attacker, attack);
@@ -353,6 +396,7 @@ const applyHit = (
     defender.blockstun = 0;
     if (defender.y > 0) defender.vy = Math.max(defender.vy, 0.05);
   }
+  squareUp(attacker, defender, ctx.axis);
   pushback(attacker, defender, attack.pushback);
   attacker.recovery = recoveryOf(attacker, attack);
 
@@ -409,7 +453,7 @@ const grabbable = (f: Fighter): boolean =>
 
 /** Hueco entre las cajas de empuje de los dos, en metros. */
 export const pushboxGap = (a: Fighter, b: Fighter): number =>
-  Math.abs(b.x - a.x) - a.pushBox.halfWidth - b.pushBox.halfWidth;
+  distance(a, b) - a.pushBox.halfWidth - b.pushBox.halfWidth;
 
 /**
  * Llave (issue #8, S3): no se bloquea. Si en la fase activa el rival está a `GRAB_RANGE` y se
@@ -425,7 +469,7 @@ const resolveGrab = (
   if (!grabbable(defender)) return;
   const inRange =
     pushboxGap(attacker, defender) <= GRAB_RANGE ||
-    anyOverlap(activeHitboxesWorld(attacker, attackerDef), hurtboxesWorld(defender, defenderDef));
+    reaches(attacker, attackerDef, defender, defenderDef);
   if (!inRange) return;
   const seg = hitSegmentIndex(attacker, attackerDef);
   if (seg >= 0) markSegmentConsumed(attacker, seg);
@@ -465,7 +509,7 @@ export const resolveThrowHold = (
   }
   attacker.holding += 1;
   const prev = ctx.defenderPrev;
-  const away = defender.x >= attacker.x ? 1 : -1;
+  const away = sideAway(attacker, defender);
   if (ctx.defenderInput.grab && prev !== undefined && !prev.grab) {
     attacker.holding = null;
     defender.grabbed = false;
@@ -555,7 +599,8 @@ const pushKo = (
 
 /**
  * Un objeto tirado toca al rival (issue #8, S4): `rawDamage` y hitstun, o chip y blockstun si
- * lo bloquea mirando al objeto. Emite `prop_hit` con `quality` `hit` o `blocked`.
+ * lo bloquea mirando al objeto. Emite `prop_hit` con `quality` `hit` o `blocked`. De `propVx` solo
+ * cuenta el signo: hacia qué lado va sobre la línea del que lo recibe.
  */
 export const applyPropHit = (
   throwerNum: 1 | 2,
@@ -629,7 +674,7 @@ export const resolveXrayRequest = (
     defender.state === 'getup' ||
     defender.state === 'ko' ||
     defender.safeTicks > 0;
-  if (down || Math.abs(defender.x - attacker.x) > XRAY_MAX_RANGE) {
+  if (down || distance(attacker, defender) > XRAY_MAX_RANGE) {
     push('xray_denied');
     return 'denied';
   }

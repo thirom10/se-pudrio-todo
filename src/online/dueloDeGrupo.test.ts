@@ -18,6 +18,8 @@ const BUENA: CalidadDeRed = { ida: 18, variacion: 4, perdida: 0.01 };
 const PIBES = personajesJugables.map((f) => f.id);
 
 interface Opciones {
+  /** Pelea 3D en ese escenario; si no, clásica en la oficina. */
+  en3d?: string;
   calidad?: CalidadDeRed;
   semilla?: number;
   hz?: readonly number[];
@@ -34,7 +36,7 @@ interface Opciones {
  * de a uno por equipo, como entrarían a la sala.
  */
 function pelear(n1: number, n2: number, o: Opciones = {}) {
-  const { calidad = MALA, semilla = 1, hz = [], tapada, seVa = [], relevo = 300 } = o;
+  const { calidad = MALA, semilla = 1, hz = [], tapada, seVa = [], relevo = 300, en3d } = o;
   const pide =
     typeof relevo === 'function' ? relevo : (j: number, t: number) => (t + j * 40) % relevo < 3;
   const azar = mulberry32(semilla);
@@ -59,7 +61,7 @@ function pelear(n1: number, n2: number, o: Opciones = {}) {
       yo,
       jefe: 0,
       pelea: 1,
-      partida: partidaDeEquipos(ids, 'oficina'),
+      partida: partidaDeEquipos(ids, en3d ?? 'oficina', en3d ? '3d' : 'clasica'),
       reglas: reglasDeEquipos(puestos),
       enviar: (para, datos) => {
         expect(yo === 0 || para === 0).toBe(true);
@@ -153,6 +155,16 @@ describe('equipos entre varias compus', () => {
     const r = pelear(n1, n2, { semilla: n1 * 10 + n2 });
     const m = vieronLoMismo(r);
     expect(m.teams!.map((t) => t.members.length)).toEqual([n1, n2]);
+    expect(r.eventos[0]!.some((e) => e === 'tag:tag')).toBe(true);
+  });
+
+  it.each([
+    [2, 2, 'plaza-monte-grande'],
+    [3, 2, 'escuela'],
+  ])('%i contra %i en 3D (%s) con wifi malo: relevos y todo, ven lo mismo', (n1, n2, en3d) => {
+    const r = pelear(n1, n2, { semilla: n1 * 10 + n2, en3d });
+    const m = vieronLoMismo(r);
+    expect(m.depth).toBeDefined();
     expect(r.eventos[0]!.some((e) => e === 'tag:tag')).toBe(true);
   });
 
