@@ -15,8 +15,11 @@ import { claveDeMapa, useFotos } from './fotos';
 import { armarMapas, moverMapa } from './mapas';
 import { DETALLE_ESTILO, NOMBRE_ESTILO, otroEstilo } from './flujo';
 import type { Estilo } from './flujo';
+import { cambiarOpcion, FILAS, resumen } from './opciones';
+import type { FilaDeOpciones } from './opciones';
+import { OpcionesDelMapa } from './OpcionesDelMapa';
 import { useGameStore } from './store';
-import { nombreElegir } from './mandos';
+import { nombreElegir, nombreSelect } from './mandos';
 import { useMandos } from './useMandos';
 import { useOrdenes } from './useSeleccion';
 import type { Orden } from './useSeleccion';
@@ -47,6 +50,10 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
     s.flujo.modo === 'equipos' ? soyInvitado : s.flujo.modo === 'online' && s.flujo.yo === 2,
   );
   const equipos = fichasDeEquipos(useGameStore((s) => s.flujo.equipos)) ?? [[p1], [p2]];
+  const peleadores = equipos[0].length + equipos[1].length;
+  const opciones = useGameStore((s) => s.flujo.opciones);
+  /** En la hoja de rounds y tiempo, el renglón donde está parado; `null`, cerrada. */
+  const [fila, setFila] = useState<FilaDeOpciones | null>(null);
   const fotos = useFotos((s) => s.fotos);
   const mando = useMandos((s) => s.lista[0]);
   const enLista = Math.max(
@@ -88,10 +95,26 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
     },
     [despachar],
   );
+  /** Práctica no tiene rounds ni reloj, y online los pone el que armó la sala. */
+  const puedeAjustar = modo !== 'practica' && !mira && !listo;
+  const abrir = useCallback(() => {
+    if (!puedeAjustar) return;
+    sonarEfecto('menu_elegir');
+    setFila((f) => (f ? null : FILAS[0]!));
+  }, [puedeAjustar]);
+  const ajustar = useCallback(
+    (cual: FilaDeOpciones, paso: 1 | -1) => {
+      sonarEfecto('menu_mover');
+      const valor = cambiarOpcion(useGameStore.getState().flujo.opciones, cual, paso);
+      despachar({ tipo: 'opciones', valor });
+    },
+    [despachar],
+  );
   const volver = useCallback(() => {
-    if (listo) setListo(false);
+    if (fila) setFila(null);
+    else if (listo) setListo(false);
     else despachar({ tipo: 'volver' });
-  }, [listo, despachar]);
+  }, [fila, listo, despachar]);
 
   // De a dos, cualquiera de los dos puede elegir.
   useOrdenes(
@@ -99,15 +122,31 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
     useCallback(
       (_: 0 | 1, orden: Orden) => {
         if (orden === 'volver') volver();
-        else if (listo || mira || orden === 'lados') return;
-        else if (orden === 'elegir') elegir(i);
+        else if (orden === 'lados') abrir();
+        else if (listo || mira) return;
+        else if (fila) {
+          if (orden === 'elegir') setFila(null);
+          else if (orden === 'izquierda' || orden === 'derecha')
+            ajustar(fila, orden === 'derecha' ? 1 : -1);
+          else {
+            sonarEfecto('menu_mover');
+            setFila(FILAS[(FILAS.indexOf(fila) + 1) % FILAS.length]!);
+          }
+        } else if (orden === 'elegir') elegir(i);
         else if (orden === 'izquierda' || orden === 'derecha')
           ponerEstilo(otroEstilo(useGameStore.getState().flujo.estilo));
         else ir(moverMapa(MAPAS.length, i, orden === 'abajo' ? 1 : -1));
       },
-      [i, listo, mira, elegir, ir, volver, ponerEstilo],
+      [i, listo, mira, fila, abrir, ajustar, elegir, ir, volver, ponerEstilo],
     ),
   );
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.code === 'KeyO' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) abrir();
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [abrir]);
 
   const id = mapa?.id;
   useEffect(() => {
@@ -144,6 +183,28 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
               ? `${modo === 'equipos' ? jefe : 'Tu rival'} elige el mapa y la modalidad`
               : 'Elegí el mapa y la modalidad'}
         </h2>
+        {modo !== 'practica' && (
+          <button
+            type="button"
+            tabIndex={-1}
+            className="mapa-reglas"
+            disabled={!puedeAjustar}
+            aria-expanded={fila !== null}
+            onClick={(e) => {
+              // Sin foco: si no, el espacio que cierra la hoja la volvería a abrir.
+              e.currentTarget.blur();
+              abrir();
+            }}
+          >
+            {resumen(opciones, peleadores)}
+            {!mira && (
+              <small>
+                Opciones <kbd>O</kbd>
+                {mando && <kbd>{nombreSelect(mando)}</kbd>}
+              </small>
+            )}
+          </button>
+        )}
         <div className="mapa-nombre" aria-live="polite" key={id ?? 'cerrado'}>
           <strong>{mapa?.nombre ?? '???'}</strong>
           <p>{mapa ? mapa.descripcion : 'Próximamente'}</p>
@@ -205,13 +266,27 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
           );
         })}
       </div>
+      {fila && (
+        <OpcionesDelMapa
+          fila={fila}
+          opciones={opciones}
+          peleadores={peleadores}
+          alPararse={setFila}
+          alElegir={(valor) => {
+            sonarEfecto('menu_mover');
+            despachar({ tipo: 'opciones', valor });
+          }}
+          cerrar={() => setFila(null)}
+        />
+      )}
       <footer className="selector-pie">
         <button className="secundario" onClick={volver}>
           {mira ? 'Salir de la sala' : 'Volver'} <kbd>Esc</kbd>
         </button>
         <p>
-          <kbd>W S</kbd> o <kbd>↑ ↓</kbd> para el mapa · <kbd>A D</kbd> o <kbd>← →</kbd> para la
-          modalidad · <kbd>Enter</kbd> o <kbd>Espacio</kbd> para elegir
+          <kbd>W S</kbd> o <kbd>↑ ↓</kbd> {fila ? 'para el renglón' : 'para el mapa'} ·{' '}
+          <kbd>A D</kbd> o <kbd>← →</kbd> {fila ? 'para cambiar' : 'para la modalidad'} ·{' '}
+          <kbd>Enter</kbd> o <kbd>Espacio</kbd> {fila ? 'cuando esté' : 'para elegir'}
           {mando && (
             <>
               {' '}

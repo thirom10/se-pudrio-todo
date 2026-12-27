@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { obtenerPersonaje, personajesJugables } from '../characters/registro';
 import { mulberry32 } from '../engine/ai';
+import { OPCIONES_DE_SIEMPRE } from '../ui/opciones';
+import type { OpcionesDePelea } from '../ui/opciones';
 import { crearRival } from '../ui/rival';
 import { huella } from './cuadro';
 import { crearDueloDeGrupo } from './dueloDeGrupo';
@@ -28,6 +30,8 @@ interface Opciones {
   /** Quién se va y cuándo (ms). El jefe se entera al rato. */
   seVa?: readonly { quien: number; cuando: number }[];
   /** Cada cuántos ticks piden el relevo, o si `quien` lo pide en ese tick. */
+  /** Rounds y tiempo; si no, con compañeros a un solo round, para no tardar. */
+  opciones?: OpcionesDePelea;
   relevo?: number | ((quien: number, tick: number) => boolean);
 }
 
@@ -41,6 +45,8 @@ function pelear(n1: number, n2: number, o: Opciones = {}) {
     typeof relevo === 'function' ? relevo : (j: number, t: number) => (t + j * 40) % relevo < 3;
   const azar = mulberry32(semilla);
   const total = n1 + n2;
+  const unRound = { ...OPCIONES_DE_SIEMPRE, rounds: 'uno' } as const;
+  const opciones = o.opciones ?? (total > 2 ? unRound : OPCIONES_DE_SIEMPRE);
   const puestos: Equipos<number> = [[], []].map((_, lado) =>
     Array.from({ length: total }, (_, j) => j).filter((j) =>
       j < 2 * Math.min(n1, n2) ? j % 2 === lado : (n1 > n2 ? 0 : 1) === lado,
@@ -61,7 +67,7 @@ function pelear(n1: number, n2: number, o: Opciones = {}) {
       yo,
       jefe: 0,
       pelea: 1,
-      partida: partidaDeEquipos(ids, en3d ?? 'oficina', en3d ? '3d' : 'clasica'),
+      partida: partidaDeEquipos(ids, en3d ?? 'oficina', en3d ? '3d' : 'clasica', opciones),
       reglas: reglasDeEquipos(puestos),
       enviar: (para, datos) => {
         expect(yo === 0 || para === 0).toBe(true);
@@ -173,6 +179,14 @@ describe('equipos entre varias compus', () => {
     expect(Math.max(...m.roundWins)).toBe(2);
   });
 
+  it('2 contra 2 al mejor de cinco y sin reloj: el round nuevo arranca igual para todos', () => {
+    const opciones = { rounds: 'cinco', tiempo: 'libre' } as const;
+    const m = vieronLoMismo(pelear(2, 2, { semilla: 11, opciones }));
+    expect(m).toMatchObject({ method: 'ko', roundsToWin: 3 });
+    expect(Math.max(...m.roundWins)).toBe(3);
+    expect(m.round).toBeGreaterThanOrEqual(3);
+  }, 30_000);
+
   it('con buena conexión nadie espera a nadie, y los que miran no se atrasan', () => {
     const r = pelear(2, 2, { calidad: BUENA, semilla: 4 });
     vieronLoMismo(r);
@@ -242,6 +256,19 @@ describe('cuando alguien se va en plena pelea', () => {
     }
     expect(r.esperaMax[0]).toBeLessThan(2.5);
   });
+
+  it('el que se fue en el primer round no vuelve en el segundo, y todos ven lo mismo', () => {
+    const r = pelear(2, 2, {
+      semilla: 7,
+      opciones: { rounds: 'cinco', tiempo: 'normal' },
+      seVa: [{ quien: 1, cuando: 3000 }],
+    });
+    const m = vieronLoMismo(r);
+    expect(m.round).toBeGreaterThanOrEqual(3);
+    // Cae una sola vez: en los rounds que siguen arranca su compañero.
+    expect(r.eventos[0]!.filter((e) => e === 'ko:retired').length).toBeLessThanOrEqual(2);
+    expect(m.teams![1].members[0]).toMatchObject({ retired: true, health: 0, maxHealth: 0 });
+  }, 30_000);
 
   it('el único de un equipo: ganan los otros', () => {
     const r = pelear(2, 1, { semilla: 2, seVa: [{ quien: 1, cuando: 3000 }] });

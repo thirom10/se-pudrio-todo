@@ -31,7 +31,9 @@ los dos van parejos.
 
 ## Quién decide qué
 
-J1 es el que creó la sala. Cada uno mueve su lado del selector; **el mapa y la modalidad (clásica o 3D) los elige J1** y J2 los va viendo.
+J1 es el que creó la sala. Cada uno mueve su lado del selector; **el mapa, la modalidad (clásica o 3D), los rounds y el tiempo los elige J1** y J2 los va viendo.
+Todo eso viaja también con la orden de empezar (`pelea`), así que las dos compus arman la misma aunque se haya
+perdido un cambio. El servidor de salas no se entera.
 La entrada se saltea para los dos cuando la saltea uno. Al final votan: revancha si los dos quieren; si
 alguno prefiere cambiar de personaje, vuelven los dos al selector. No hay pausa: Esc abre un menú, pero la
 pelea sigue.
@@ -56,6 +58,8 @@ De dos a seis en una sala, con uno peleando por lado y los demás esperando el r
 - **El rollback es el mismo**, con una diferencia: solo importan los botones de los dos que están peleando. A
   los que esperan no los espera nadie, y si se atrasan se ponen al día solos.
 - **El relevo es un botón más** (`tag`), así que cae en el mismo tick en todas las compus.
+- **Los rounds** los corta el motor en el mismo tick para todos. Al empezar uno, el que maneja cada lado vuelve a
+  ser el primero del equipo que siga en la pelea.
 - **Si alguien se va**, el jefe decide para dentro de unos ticks desde cuándo no juega más y se lo manda a
   todos. En ese tick su personaje queda afuera en todas las pantallas y entra un compañero. Si a uno se le
   corta, se lo espera, y el jefe puede seguir sin él.

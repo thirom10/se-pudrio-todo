@@ -6,6 +6,8 @@ import { obtenerPersonaje } from '../characters/registro';
 import { obtenerEscenario } from '../stages/registro';
 import { esEstilo } from '../ui/flujo';
 import type { Estilo } from '../ui/flujo';
+import { leerOpciones } from '../ui/opciones';
+import type { OpcionesDePelea } from '../ui/opciones';
 import { TODOS } from './entradas';
 import { MAX_BITS } from './paquete';
 
@@ -16,13 +18,20 @@ export type Mensaje =
   /** Cómo quedó mi lado del selector. */
   | { t: 'lado'; lugar: readonly [number, number]; elegido: string | null; girando: boolean }
   /** De J1: los personajes ya están, a elegir el mapa. */
-  | { t: 'mapas'; p1: string; p2: string; escenario: string; estilo: Estilo }
+  | {
+      t: 'mapas';
+      p1: string;
+      p2: string;
+      escenario: string;
+      estilo: Estilo;
+      opciones: OpcionesDePelea;
+    }
   /** De J1: el mapa y la modalidad que está mirando. */
-  | { t: 'mapa'; escenario: string; estilo: Estilo }
+  | { t: 'mapa'; escenario: string; estilo: Estilo; opciones: OpcionesDePelea }
   /** De J1: volver a elegir personajes. */
   | { t: 'personajes' }
   /** De J1: arranca la pelea número `n`. */
-  | { t: 'pelea'; n: number; escenario: string; estilo: Estilo }
+  | { t: 'pelea'; n: number; escenario: string; estilo: Estilo; opciones: OpcionesDePelea }
   /** Terminé la entrada (o la salteé): puedo empezar la pelea `n`. */
   | { t: 'listo'; n: number }
   /** Mis últimos botones de la pelea `n`, por si se perdió el paquete que los traía. */
@@ -57,12 +66,14 @@ export function leerMensaje(texto: unknown): Mensaje | null {
     p2,
     escenario,
     estilo,
+    opciones: crudas,
     desde,
     bits,
     tick,
     valor,
     voto,
   } = m;
+  const opciones = leerOpciones(crudas);
   switch (t) {
     case 'hola':
       return typeof version === 'string' ? { t, version } : null;
@@ -75,13 +86,17 @@ export function leerMensaje(texto: unknown): Mensaje | null {
         ? { t, lugar: [lugar[0] as number, lugar[1] as number], elegido, girando }
         : null;
     case 'mapas':
-      return personaje(p1) && personaje(p2) && mapa(escenario) && esEstilo(estilo)
-        ? { t, p1, p2, escenario, estilo }
+      return personaje(p1) && personaje(p2) && mapa(escenario) && esEstilo(estilo) && opciones
+        ? { t, p1, p2, escenario, estilo, opciones }
         : null;
     case 'mapa':
-      return mapa(escenario) && esEstilo(estilo) ? { t, escenario, estilo } : null;
+      return mapa(escenario) && esEstilo(estilo) && opciones
+        ? { t, escenario, estilo, opciones }
+        : null;
     case 'pelea':
-      return entero(n) && mapa(escenario) && esEstilo(estilo) ? { t, n, escenario, estilo } : null;
+      return entero(n) && mapa(escenario) && esEstilo(estilo) && opciones
+        ? { t, n, escenario, estilo, opciones }
+        : null;
     case 'listo':
       return entero(n) ? { t, n } : null;
     case 'fin':

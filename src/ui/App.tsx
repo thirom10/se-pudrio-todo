@@ -42,7 +42,8 @@ function PeleaAca({ p1, p2 }: Luchadores) {
   const modo = useGameStore((s) => s.flujo.modo);
   const dificultad = useGameStore((s) => s.flujo.dificultad);
   const estilo = useGameStore((s) => s.flujo.estilo);
-  usePelea(p1, p2, escenario, modo, dificultad, estilo);
+  const opciones = useGameStore((s) => s.flujo.opciones);
+  usePelea(p1, p2, escenario, modo, dificultad, estilo, opciones);
   return <Pelea p1={p1} p2={p2} />;
 }
 
@@ -51,7 +52,8 @@ function PeleaOnline({ p1, p2 }: Luchadores) {
   const escenario = useGameStore((s) => s.flujo.escenario);
   const dificultad = useGameStore((s) => s.flujo.dificultad);
   const estilo = useGameStore((s) => s.flujo.estilo);
-  usePeleaOnline(p1, p2, escenario, dificultad, estilo);
+  const opciones = useGameStore((s) => s.flujo.opciones);
+  usePeleaOnline(p1, p2, escenario, dificultad, estilo, opciones);
   return <Pelea p1={p1} p2={p2} />;
 }
 

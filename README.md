@@ -85,6 +85,17 @@ Y al final el **selector de mapa**: abajo la lista (W/S o flechas, Enter para el
 en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, con su foto. Ahí mismo se
 elige la **modalidad** con A/D o ←/→: clásica o 3D (también está en el menú, en **Pelea**).
 
+Con **O** (o Select en el joystick) se abren las **opciones de la pelea**, que también están en el menú, en
+**Opciones**. Valen para la clásica, la 3D y las de equipos; la práctica no tiene rounds ni reloj.
+
+| Opción | Se puede elegir |
+|---|---|
+| Rounds | uno solo, al mejor de 3 (como viene) o al mejor de 5 |
+| Tiempo por round | corto (60 s), normal (99 s, como viene), largo (180 s) o sin límite |
+
+Por equipos el tiempo crece con la gente: por cada peleador después del primero son 40, 60 o 120 segundos.
+Un round empatado no suma para nadie y se juega otro, salvo que la pelea sea a uno solo.
+
 | Tecla | Acción |
 |---|---|
 | A / D | moverse; dos toques hacia el rival: correr; dos toques para atrás: esquivar |
@@ -152,22 +163,24 @@ Según lo que haya enchufado:
 ### Online
 
 En el menú, **Online**: uno crea la sala y le pasa el link o el código al otro. Cada uno juega en su compu
-con los controles de siempre, teclado o joystick. El mapa y la modalidad (clásica o 3D) los elige el que creó
-la sala, y el otro los ve antes de pelear. No hay pausa.
+con los controles de siempre, teclado o joystick. El mapa, la modalidad (clásica o 3D), los
+rounds y el tiempo los elige el que creó la sala, y el otro los ve antes de pelear. No hay pausa.
 
 #### Por equipos
 
 En **Online → Por equipos** entran hasta seis, cada uno en su compu, con su personaje y su barra de vida. Se
 arman equipos de uno a tres, parejos o no: 2 contra 2, 2 contra 1, 3 contra 2… El que creó la sala empieza la
-pelea y elige el mapa y la modalidad.
+pelea y elige el mapa, la modalidad, los rounds y el tiempo.
 
 - Pelea uno por lado. Con **Q** (o **LT**) el que está peleando le pasa la pelea al compañero que sigue, que
   cae desde arriba. Hay que esperar 2 segundos entre un relevo y otro, y no sale en medio de un golpe.
 - El que sale guarda su vida y su barra de X-ray como estaban. Si cae uno, entra el siguiente.
-- Es a un solo round: pierde el equipo que se queda sin nadie. Si se acaba el tiempo, gana el que conserva
-  mayor parte de su vida.
-- Los que esperan ven la pelea en vivo. Si alguien se desconecta, su personaje queda afuera y sigue un
-  compañero.
+- Pierde el round el equipo que se queda sin nadie. Si se acaba el tiempo, lo gana el que conserva mayor
+  parte de su vida.
+- En el round siguiente vuelven todos con la vida llena, arranca el primero de cada equipo y cada uno
+  conserva su barra de X-ray. Los objetos rotos de la 3D siguen rotos.
+- Los que esperan ven la pelea en vivo. Si alguien se desconecta, su personaje queda afuera hasta el
+  final y sigue un compañero; si se va un equipo entero, gana el otro.
 
 **Probar solo cómo se siente el lag** juega contra la CPU con la demora de una conexión real, sin
 necesitar a nadie. Cómo funciona y cómo se mantiene: [docs/ONLINE.md](docs/ONLINE.md).

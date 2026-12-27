@@ -237,6 +237,83 @@ describe('por tiempo', () => {
   });
 });
 
+describe('a varios rounds', () => {
+  /** `a` tira de un golpe a los que entren, hasta que termina el round o la pelea. */
+  const ganarRound = (s: MatchState): MatchState => {
+    let previo = NEUTRAL_INPUT;
+    const { round } = s;
+    for (let i = 0; i < 3000 && s.round === round && s.phase !== 'match_over'; i++) {
+      const lejos = Math.abs(s.p2.x - s.p1.x) > 1;
+      const input = lejos
+        ? mkInput(s.p2.x > s.p1.x ? { right: true } : { left: true })
+        : previo.punchLight
+          ? NEUTRAL_INPUT
+          : PUNO;
+      previo = input;
+      s = step(s, input, NEUTRAL_INPUT);
+    }
+    return s;
+  };
+
+  it('en el round siguiente vuelven todos, con la vida llena, y arranca el primero', () => {
+    const s = armar([bestia('a'), def('b')], [def('x'), def('y')], { roundsToWin: 2 });
+    // Con un compañero herido en el banco y otro peleando en su lugar.
+    let r = correr(s, 60, undefined, una(PUNO)).s;
+    const fin = ganarRound(r);
+    expect(fin).toMatchObject({ round: 2, roundTicks: 0, roundWins: [1, 0], phase: 'fighting' });
+    expect(fin.teams!.map((t) => t.active)).toEqual([0, 0]);
+    for (const t of fin.teams!)
+      for (const m of t.members) expect(m).toMatchObject({ health: m.maxHealth, retired: false });
+    expect([fin.p1.x, fin.p2.x]).toEqual([s.p1.x, s.p2.x]);
+    expect(fin.p2.health).toBe(fin.p2.maxHealth);
+    // La barra de cada uno se conserva, como en la de uno contra uno.
+    expect(fin.teams![1].members.some((m) => m.meter > 0)).toBe(true);
+    r = ganarRound(fin);
+    expect(r).toMatchObject({ round: 2, phase: 'match_over', winner: 1, roundWins: [2, 0] });
+  });
+
+  it('el que se fue no vuelve en el round siguiente, ni cuenta para el que gana por tiempo', () => {
+    let s = armar([bestia('a')], [def('x'), def('y'), def('z')], {
+      roundsToWin: 2,
+      roundSeconds: 60,
+    });
+    s = ganarRound(retireMember(s, 2, 0));
+    expect(s.round).toBe(2);
+    expect(activo(s, 1)).toBe('y');
+    expect(s.teams![1].members.map((m) => [m.retired, m.health > 0])).toEqual([
+      [true, false],
+      [false, true],
+      [false, true],
+    ]);
+    // Nadie se toca: los dos equipos tienen todo lo suyo.
+    ({ s } = correr(s, 60 * TICKS_PER_SECOND));
+    expect(s).toMatchObject({ phase: 'round_over', winner: 0, roundWins: [1, 0] });
+  });
+
+  it('un empate no suma: se juega otro round', () => {
+    let s = armar([def('a'), def('b')], [def('x')], { roundsToWin: 2, roundSeconds: 1 });
+    ({ s } = correr(s, 61));
+    expect(s).toMatchObject({ phase: 'round_over', winner: 0, roundWins: [0, 0] });
+    expect(correr(s, 60).s).toMatchObject({ round: 2, phase: 'fighting' });
+  });
+
+  it('si se va un equipo entero, no hay más rounds: gana el otro', () => {
+    const s = armar([def('a'), def('b')], [def('x'), def('y')], { roundsToWin: 3 });
+    const peleando = correr(retireMember(retireMember(s, 1, 0), 1, 1), 1).s;
+    expect(peleando).toMatchObject({ phase: 'match_over', winner: 2, round: 1 });
+    // Lo mismo si se van entre un round y otro.
+    const entre = correr(
+      armar([def('a'), def('b')], [def('x'), def('y')], { roundsToWin: 3, roundSeconds: 1 }),
+      61,
+    ).s;
+    expect(entre.phase).toBe('round_over');
+    expect(correr(retireMember(retireMember(entre, 1, 0), 1, 1), 60).s).toMatchObject({
+      phase: 'match_over',
+      winner: 2,
+    });
+  });
+});
+
 describe('el que se va', () => {
   it('esperando: ya no puede entrar', () => {
     let s = retireMember(armar([def('a'), def('b'), def('c')], [def('x')]), 1, 1);

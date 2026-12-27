@@ -386,10 +386,10 @@ export interface DepthArena {
 
 /** Opciones de `createMatch`. */
 export interface MatchOptions {
-  /** Rounds para ganar; por defecto 2 (mejor de 3). */
+  /** Rounds para ganar; por defecto 2 (mejor de 3), y 1 por equipos. */
   readonly roundsToWin?: number;
-  /** Duración del round en segundos; por defecto 99. */
-  readonly roundSeconds?: number;
+  /** Duración del round en segundos, o `null` sin reloj; por defecto 99, y más por equipos. */
+  readonly roundSeconds?: number | null;
   readonly stageHalfWidth?: number;
   readonly pushboxHalfWidth?: number;
   /** Distancia inicial entre centros; negativa pone a p1 a la derecha. Por defecto 2. */

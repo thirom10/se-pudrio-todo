@@ -452,14 +452,16 @@
   bottom: calc(1.8vh + 2.2rem);
   text-align: right;
 }
-.mapa-estilo > div {
+.mapa-estilo > div,
+.mapa-botonera {
   display: inline-flex;
   gap: 0.25rem;
   padding: 0.25rem;
   background: rgb(12 10 18 / 72%);
   transform: skewX(-7deg);
 }
-.mapa-estilo button {
+.mapa-estilo button,
+.mapa-botonera button {
   padding: 0.1em 0.8em;
   border-radius: 0;
   background: none;
@@ -467,7 +469,8 @@
   font: 400 clamp(1.1rem, 3.4vh, 1.7rem) / 1.25 var(--letra);
   text-transform: uppercase;
 }
-.mapa-estilo button[aria-checked='true'] {
+.mapa-estilo button[aria-checked='true'],
+.mapa-botonera button[aria-checked='true'] {
   background: var(--naranja);
   color: #14121a;
 }
@@ -485,6 +488,77 @@
   right: 3vw;
   bottom: 1.8vh;
   font-weight: 700;
+}
+
+/* Rounds y tiempo: el resumen arriba a la derecha, y la hoja encima de la lista de mapas. */
+.mapa-reglas {
+  position: absolute;
+  top: 3.5vh;
+  right: 3vw;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 0;
+  background: rgb(12 10 18 / 72%);
+  color: #fff;
+  font: 400 clamp(1rem, 3vh, 1.5rem) / 1.2 var(--letra);
+}
+.mapa-reglas:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.mapa-reglas small {
+  font:
+    600 0.9rem/1.2 system-ui,
+    sans-serif;
+}
+.mapa-opciones {
+  position: absolute;
+  top: 50%;
+  bottom: max(7vh, 2.6rem);
+  left: 0;
+  right: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 1.6vh 3vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 1.4vh;
+  overflow-y: auto;
+  background: #0b0d15;
+}
+.mapa-opciones section {
+  width: min(46rem, 100%);
+  box-sizing: border-box;
+  padding: 0.9vh 1rem;
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: center;
+  gap: 0.2rem 1rem;
+  border-left: 4px solid #4a5168;
+}
+.mapa-opciones section.elegido {
+  border-color: var(--naranja);
+  background: #ffffff14;
+}
+.mapa-opciones h3 {
+  margin: 0;
+  font: 400 clamp(1.1rem, 3.4vh, 1.7rem) / 1.2 var(--letra);
+  text-transform: uppercase;
+}
+.mapa-opciones p {
+  grid-column: 2;
+  margin: 0;
+  font-size: 0.95rem;
+  color: #c4c8d6;
+}
+.mapa-botonera {
+  justify-self: start;
+  flex-wrap: wrap;
 }
 
 .mapa-lista {
@@ -654,6 +728,15 @@
   .mapa-estilo {
     top: 4.2rem;
     bottom: auto;
+  }
+  .mapa-reglas {
+    top: 9.2rem;
+  }
+  .mapa-opciones section {
+    grid-template-columns: 1fr;
+  }
+  .mapa-opciones p {
+    grid-column: 1;
   }
   .opcion {
     flex-direction: column;
