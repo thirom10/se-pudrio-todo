@@ -12,7 +12,11 @@ export interface FichaJuego {
 
 export const JUEGOS: readonly FichaJuego[] = [
   { id: 'peleas', nombre: 'Peleas', detalle: 'Uno contra uno, solo, de a dos u online' },
-  { id: 'carreras', nombre: 'Carreras', detalle: 'Karts, derrapes y poderes contra la CPU' },
+  {
+    id: 'carreras',
+    nombre: 'Carreras',
+    detalle: 'Karts y poderes contra la CPU, con teclado o joystick',
+  },
 ];
 
 export const esJuego = (id: string | null): id is IdJuego => JUEGOS.some((j) => j.id === id);

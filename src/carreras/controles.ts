@@ -40,6 +40,11 @@ export function volanteDeTeclas(teclas: Iterable<string>): Volante {
 const MUERTA = 0.16;
 const LT = 6;
 
+/** El gatillo izquierdo también frena, si no se lo configuró para otra cosa. */
+const frenaConLT = (m: EstadoMando): boolean =>
+  (m.mapping === undefined || m.mapping === 'standard') &&
+  !Object.values(botonesDe(m)).includes(LT);
+
 /**
  * El joystick usa los botones de las peleas, así lo configurado en Controles vale también acá:
  * patada acelera, patada fuerte frena, bloquear derrapa, agarrar es el turbo y puño, el poder.
@@ -50,10 +55,9 @@ export function volanteDeMando(m: EstadoMando): Volante {
   const x = m.axes[0] ?? 0;
   const stick = Math.abs(x) < MUERTA ? 0 : (x - Math.sign(x) * MUERTA) / (1 - MUERTA);
   const lados = (cruz.has('left') ? 1 : 0) - (cruz.has('right') ? 1 : 0);
-  const estandar = m.mapping === undefined || m.mapping === 'standard';
   return {
     acelera: apretado(m, b.kickLight) || apretado(m, b.xray),
-    frena: apretado(m, b.kickHeavy) || (estandar && b.xray !== LT && apretado(m, LT)),
+    frena: apretado(m, b.kickHeavy) || (frenaConLT(m) && apretado(m, LT)),
     // El stick dobla de a poco; la cruceta, del todo.
     giro: stick ? acotar(-stick * 1.05, -1, 1) : lados,
     derrapa: apretado(m, b.block),
@@ -65,11 +69,8 @@ export function volanteDeMando(m: EstadoMando): Volante {
 export const juntarVolantes = (todos: readonly Volante[]): Volante => ({
   acelera: todos.some((v) => v.acelera),
   frena: todos.some((v) => v.frena),
-  giro: acotar(
-    todos.reduce((t, v) => t + v.giro, 0),
-    -1,
-    1,
-  ),
+  // El que más dobla: hay joysticks que el navegador ve dos veces, y sumados doblarían de más.
+  giro: todos.reduce((g, v) => (Math.abs(v.giro) > Math.abs(g) ? v.giro : g), 0),
   derrapa: todos.some((v) => v.derrapa),
   turbo: todos.some((v) => v.turbo),
   poder: todos.some((v) => v.poder),

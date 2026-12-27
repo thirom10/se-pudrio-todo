@@ -24,6 +24,12 @@ export function moverFoco(paso: 1 | -1): void {
       `${MENUS} :is(button:not([disabled]), select, input:is([type='range'], [type='text']))`,
     ),
   ];
+  // Con un solo botón no hay a dónde ir: se mueve la hoja, para poder leerla entera.
+  if (lista.length === 1 && lista[0] === document.activeElement) {
+    const hoja = lista[0]!.closest(MENUS);
+    hoja?.scrollBy({ top: paso * hoja.clientHeight * 0.4, behavior: 'smooth' });
+    return;
+  }
   const i = siguienteFoco(lista.indexOf(document.activeElement as HTMLElement), lista.length, paso);
   lista[i]?.focus();
 }

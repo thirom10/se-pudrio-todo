@@ -1,5 +1,5 @@
 /** Antes de correr: quién, en qué pista y contra qué rivales. */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { sonarEfecto } from '../../audio/blips';
 import { obtenerPersonaje, personajesJugables } from '../../characters/registro';
@@ -48,12 +48,21 @@ export function Garage() {
         <section className="menu-hoja" aria-label={vista === 'ayuda' ? 'Cómo se maneja' : 'Música'}>
           <h2>{vista === 'ayuda' ? 'Cómo se maneja' : 'Música'}</h2>
           {vista === 'ayuda' ? <AyudaDeManejo /> : <Radio />}
-          <button autoFocus className="secundario" onClick={volver}>
-            Volver <kbd>Esc</kbd>
-          </button>
+          <Volver onClick={volver} />
         </section>
       )}
     </div>
+  );
+}
+
+/** Toma el foco sin arrastrar la hoja: se abre desde el título. */
+function Volver({ onClick }: { onClick: () => void }) {
+  const boton = useRef<HTMLButtonElement>(null);
+  useEffect(() => boton.current?.focus({ preventScroll: true }), []);
+  return (
+    <button ref={boton} className="secundario" onClick={onClick}>
+      Volver <kbd>Esc</kbd>
+    </button>
   );
 }
 
