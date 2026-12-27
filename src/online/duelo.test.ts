@@ -68,7 +68,7 @@ function pelear(
 }
 
 describe('entradas', () => {
-  it('los 10 botones van y vuelven', () => {
+  it('los 11 botones van y vuelven', () => {
     expect(aBits(NEUTRAL_INPUT)).toBe(0);
     for (let b = 0; b <= TODOS; b++) expect(aBits(deBits(b))).toBe(b);
   });
@@ -82,7 +82,7 @@ describe('paquete', () => {
     expect(leerPaquete(new Uint8Array(15))).toBeNull();
     expect(leerPaquete(new Uint8Array(14 + (MAX_BITS + 1) * 2))).toBeNull();
   });
-  it('de los botones solo quedan los 10 bits que existen', () => {
+  it('de los botones solo quedan los 11 bits que existen', () => {
     const roto = escribirPaquete({ ...p, bits: [0xffff] });
     expect(leerPaquete(roto)!.bits).toEqual([TODOS]);
   });

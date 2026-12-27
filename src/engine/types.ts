@@ -363,7 +363,7 @@ export interface MatchOptions {
   /**
    * Pelea por equipos: los compañeros que esperan afuera, en el orden en que entran. `defs.p1` y
    * `defs.p2` son los que empiezan. Con alguno, la pelea es a un solo round y termina cuando un equipo
-   * se queda sin nadie.
+   * se queda sin nadie; con las dos listas vacías es uno contra uno, pero `retireMember` anda igual.
    */
   readonly bench?: {
     readonly p1: readonly FighterDefinition[];

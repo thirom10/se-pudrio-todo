@@ -191,15 +191,14 @@ export const createMatch = (
   const practice = options.practice === true;
   const { p1: bench1 = [], p2: bench2 = [] } = options.bench ?? {};
   const fighters = bench1.length + bench2.length + 2;
-  const teams: Teams | undefined =
-    fighters > 2
-      ? [
-          createTeam([defs.p1, ...bench1], f1, arena, meter),
-          createTeam([defs.p2, ...bench2], f2, arena, meter),
-        ]
-      : undefined;
+  const teams: Teams | undefined = options.bench
+    ? [
+        createTeam([defs.p1, ...bench1], f1, arena, meter),
+        createTeam([defs.p2, ...bench2], f2, arena, meter),
+      ]
+    : undefined;
   const seconds =
-    options.roundSeconds ?? (teams ? (fighters - 1) * TEAM_SECONDS_PER_FIGHTER : undefined);
+    options.roundSeconds ?? (fighters > 2 ? (fighters - 1) * TEAM_SECONDS_PER_FIGHTER : undefined);
   return withInternals(
     {
       tick: 0,
@@ -211,7 +210,7 @@ export const createMatch = (
           ? ROUND_TICKS
           : secondsToTicks(seconds),
       roundWins: [0, 0],
-      roundsToWin: teams ? 1 : (options.roundsToWin ?? 2),
+      roundsToWin: fighters > 2 ? 1 : (options.roundsToWin ?? 2),
       phase: 'fighting',
       winner: null,
       method: null,
@@ -771,8 +770,9 @@ const finishTick = (
       reason: outcome,
       rounds: roundWins,
     });
-    // Por equipos hay un solo round: un empate también termina la pelea.
-    if (teams || roundWins[0] >= s.roundsToWin || roundWins[1] >= s.roundsToWin) {
+    // Con compañeros hay un solo round: un empate también termina la pelea.
+    const unico = teams?.some((t) => t.members.length > 1);
+    if (unico || roundWins[0] >= s.roundsToWin || roundWins[1] >= s.roundsToWin) {
       phase = 'match_over';
       method = winner === 0 ? 'draw' : outcome === 'ko' ? 'ko' : 'time';
       events.push({
@@ -853,6 +853,7 @@ const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
       events: emptyEvents,
       props: propSnapshots(props),
       hazards: [],
+      ...teamsPart(s.internals.teams, f1, f2),
     },
     {
       ...s.internals,

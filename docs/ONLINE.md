@@ -16,7 +16,7 @@ Uno crea una sala, le pasa el link al otro y pelean cada uno en su compu.
 ## Por qué no se siente el lag
 
 El motor es determinístico: con los mismos botones da siempre lo mismo. Entonces no se mandan posiciones ni
-vidas, solo botones (10 bits por tick), y cada compu calcula la pelea entera.
+vidas, solo botones (11 bits por tick), y cada compu calcula la pelea entera.
 
 Esperar los botones del rival en cada tick haría el juego pesado, así que se usa **rollback**
 ([`sesion.ts`](../src/online/sesion.ts)):
