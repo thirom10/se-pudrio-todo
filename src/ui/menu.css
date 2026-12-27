@@ -146,6 +146,25 @@
   gap: 0.4rem;
 }
 
+.menu-pregunta {
+  margin: 0 0 0.3rem 0.35rem;
+  font: 400 clamp(1rem, 3.2vh, 1.5rem) / 1.2 var(--letra);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  transform: skewX(-7deg);
+  color: var(--dorado);
+}
+.cargando {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font: 400 2rem/1 var(--letra);
+  text-transform: uppercase;
+  color: var(--dorado);
+}
+
 /* ---------- Selector ---------- */
 
 .selector {

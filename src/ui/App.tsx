@@ -1,4 +1,7 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
+import type { ComponentType } from 'react';
+import { useJuego } from '../juegos/estado';
+import type { IdJuego } from '../juegos/registro';
 import { obtenerPersonaje } from '../characters/registro';
 import type { Ficha } from '../characters/ficha';
 import { escenarioDeUrl, obtenerEscenario } from '../stages/registro';
@@ -6,6 +9,7 @@ import { Arena } from '../scenes/Arena';
 import { Hud } from './HudPelea';
 import { PanelMovimientos } from './PanelMovimientos';
 import { Menu } from './MenuPrincipal';
+import { MenuDeJuegos } from './MenuDeJuegos';
 import { AvisosOnline } from './PantallaOnline';
 import { Intro, Pausa } from './Pantallas';
 import { Selector } from './Selector';
@@ -84,24 +88,18 @@ function AvisoDeMando() {
   ) : null;
 }
 
-export function App() {
-  useMusica();
-  useMandoMenu();
-  const despachar = useGameStore((s) => s.despachar);
-  // Para probar un escenario sin pasar por el selector: `?escenario=escuela`.
-  useEffect(() => {
-    const id = escenarioDeUrl(window.location.search);
-    if (id) despachar({ tipo: 'escenario', id });
-  }, [despachar]);
+/** Las peleas. Sin elegir juego todavía, su escena del menú queda de fondo de la pregunta. */
+function JuegoDePeleas() {
   const flujo = useGameStore((s) => s.flujo);
+  const eligiendo = useJuego((s) => s.actual === null);
   const conLag = useOnline((s) => s.lag !== null);
   const QuePelea = flujo.modo === 'online' || conLag ? PeleaOnline : PeleaAca;
   const p1 = flujo.p1 ? obtenerPersonaje(flujo.p1) : undefined;
   const p2 = flujo.p2 ? obtenerPersonaje(flujo.p2) : undefined;
   return (
-    <main className="app" data-screen={flujo.pantalla}>
+    <>
       <Arena />
-      {flujo.pantalla === 'menu' && <Menu />}
+      {flujo.pantalla === 'menu' && (eligiendo ? <MenuDeJuegos /> : <Menu />)}
       {flujo.pantalla === 'seleccion' && <Selector />}
       {flujo.pantalla === 'mapa' && p1 && p2 && <SelectorMapa p1={p1} p2={p2} />}
       {flujo.pantalla === 'intro' && p1 && p2 && (
@@ -112,6 +110,36 @@ export function App() {
         <Victoria p1={p1} p2={p2} hayPuerta={!!obtenerEscenario(flujo.escenario)?.puerta} />
       )}
       <AvisosOnline />
+    </>
+  );
+}
+
+/** La pantalla de cada juego que no son las peleas. Se bajan recién cuando se eligen. */
+const PANTALLAS: Readonly<Record<Exclude<IdJuego, 'peleas'>, ComponentType>> = {
+  carreras: lazy(() => import('../carreras/ui/JuegoDeCarreras')),
+};
+
+export function App() {
+  useMusica();
+  useMandoMenu();
+  const despachar = useGameStore((s) => s.despachar);
+  // Para probar un escenario sin pasar por el selector: `?escenario=escuela`.
+  useEffect(() => {
+    const id = escenarioDeUrl(window.location.search);
+    if (id) despachar({ tipo: 'escenario', id });
+  }, [despachar]);
+  const pantalla = useGameStore((s) => s.flujo.pantalla);
+  const actual = useJuego((s) => s.actual);
+  const Otro = actual && actual !== 'peleas' ? PANTALLAS[actual] : null;
+  return (
+    <main className="app" data-screen={Otro ? actual! : pantalla}>
+      {Otro ? (
+        <Suspense fallback={<p className="cargando">Cargando…</p>}>
+          <Otro />
+        </Suspense>
+      ) : (
+        <JuegoDePeleas />
+      )}
       <AvisoDeMando />
     </main>
   );
