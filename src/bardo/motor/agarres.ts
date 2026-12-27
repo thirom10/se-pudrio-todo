@@ -26,7 +26,7 @@ import {
   VUELO,
   VUELO_CON_FURIA,
 } from './constantes';
-import { anotarDanio, avisar, lastimar, matar, voltear } from './golpes';
+import { anotarDanio, avisar, lastimar, voltear } from './golpes';
 import { direccionDe, distancia, mirada, mirarA, mirarHacia, vive } from './sentidos';
 import type { Pelea } from './tipos';
 
@@ -116,7 +116,7 @@ function estampar(s: Pelea, yo: number): void {
   const v = s.peleadores[quien]!;
   const conFuria = p.furia > 0;
   soltar(s, yo);
-  const danio = lastimar(s, yo, quien, conFuria ? ESTAMPADA_CON_FURIA : ESTAMPADA);
+  const danio = lastimar(s, yo, quien, conFuria ? ESTAMPADA_CON_FURIA : ESTAMPADA, true);
   if (vive(v)) voltear(v.f, 0.13);
   else v.f.vy = 0.13;
   v.f.comboCount = 0;
@@ -226,11 +226,10 @@ export function volar(s: Pelea): void {
       if (vive(otro)) voltear(otro.f, 0.1);
       otro.f.vx = -otro.f.facing * 0.12;
       avisar(s, { tipo: 'atropello', de: vuelo.de, a: j, danio });
-      const propio = Math.min(GOLPE_DEL_QUE_ATROPELLA, v.f.health);
+      const propio = Math.min(GOLPE_DEL_QUE_ATROPELLA, v.f.health - 1);
       if (propio > 0) {
         v.f.health -= propio;
         anotarDanio(s, vuelo.de, i, propio);
-        if (v.f.health <= 0) matar(v.f);
       }
       vuelo.vx *= 0.6;
     });

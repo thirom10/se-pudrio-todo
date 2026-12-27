@@ -8,6 +8,8 @@ import { pisoEn } from '../../scenes/marco';
 import { formaDe, opacidadMancha } from '../../scenes/objetos';
 import type { FichaEscenario } from '../../stages/fichaEscenario';
 import { useBardo } from '../estado';
+import { pegaArmado } from '../motor/golpes';
+import type { Peleador } from '../motor/tipos';
 import type { Visto } from './visto';
 
 const lista = (textos: readonly string[]) => textos.join('|');
@@ -58,12 +60,14 @@ function Una({
     g.visible = !!c && c.state !== 'gone';
     if (!c) return;
     if (c.state === 'held' && c.holder !== null) {
-      // Arriba de la cabeza, listo para revolear.
+      // Arriba de la cabeza, listo para revolear; si pega con eso, baja de un hachazo.
       const v = vistos[c.holder];
       if (!v) return;
       const [dx, dz] = [Math.sin(v.rumbo), Math.cos(v.rumbo)];
-      g.position.set(v.x + dx * 0.15, v.y + v.piso + 1.95 + forma.h / 2, v.z + dz * 0.15);
-      g.rotation.set(0, v.rumbo - Math.PI / 2, 0);
+      const a = hachazo(useBardo.getState().pelea?.peleadores[c.holder]);
+      const [sale, sube] = [0.15 + Math.sin(a) * 0.85, 1.25 + Math.cos(a) * (0.7 + forma.h / 2)];
+      g.position.set(v.x + dx * sale, v.y + v.piso + sube, v.z + dz * sale);
+      g.rotation.set(0, v.rumbo - Math.PI / 2, -a);
       return;
     }
     const y = pisoEn(escenario, c.x, c.z);
@@ -80,6 +84,15 @@ function Una({
       <Dibujo forma={forma} />
     </group>
   );
+}
+
+/** Cuánto lo bajó, en radianes: 0 es arriba de la cabeza. */
+function hachazo(p: Peleador | undefined): number {
+  if (!p || !pegaArmado(p) || p.f.attackSlot === null) return 0;
+  const { startup, active, recovery } = p.armado.attacks[p.f.attackSlot].frames;
+  const t = p.f.attackTick;
+  if (t <= startup) return -0.5 + 2.4 * Math.min(1, t / Math.max(1, startup)) ** 2;
+  return 1.9 * Math.max(0, 1 - Math.max(0, t - startup - active) / Math.max(1, recovery));
 }
 
 function Mancha({ id, escenario }: { id: string; escenario: FichaEscenario }) {

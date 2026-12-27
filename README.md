@@ -21,8 +21,8 @@ Al entrar pregunta **¿A qué jugamos?**: Peleas, Todos contra todos o Carreras.
 ## Todos contra todos
 
 Hasta ocho a la vez, cada uno en su compu, y gana el que queda en pie. En **Online** uno crea la sala y pasa el
-link; cada uno elige su personaje, y el que la creó, el lugar y con cuántos se completa con la CPU. También se
-puede practicar contra la CPU.
+link; cada uno elige su personaje, y el que la creó, el lugar, el tiempo (o sin límite) y con cuántos se completa
+con la CPU. También se puede practicar contra la CPU.
 
 | Acción | Teclado | Joystick |
 |---|---|---|
@@ -31,7 +31,7 @@ puede practicar contra la CPU.
 | Saltar | Espacio | stick derecho |
 | Puño / fuerte | J / K | X / Y |
 | Patada / fuerte | U / I | A / B |
-| Cubrirse (de frente) | L | RB |
+| Cubrirse (de frente); justo a tiempo, devolver el golpe | L | RB |
 | Gancho / barrida | L + J / L + U | RB + X / RB + A |
 | Especiales | L + K / L + I | RB + Y / RB + B |
 | Agarrar a uno, o levantar y tirar algo | H | LB |
@@ -41,7 +41,12 @@ puede practicar contra la CPU.
 - **Con uno agarrado**: caminando lo arrastrás; J o U, rodillazo; K, al piso; H o I, lo tirás para donde
   apretás. Contra una pared o un mueble duele el triple, y al que está en el camino se lo lleva puesto.
 - **Para zafar**: agarrar enseguida, o apretar de todo.
-- En la escuela y la plaza no hay paredes: hay gente mirando, que te devuelve de un empujón.
+- **En rojo** (un cuarto de la vida) solo te baja un golpe fuerte, un especial, un objeto o una pared. Si zafás un
+  rato, recuperás algo.
+- **Con algo en la mano**, J y K pegan con eso hasta que se rompe; H lo tira.
+- En la escuela y la plaza no hay paredes: hay gente mirando, que te agarra un segundo y te devuelve de un empujón.
+  Contra el borde, con H, te alcanza algo para pegar.
+- **A mitad de la pelea el lugar cambia** y empiezan a caer cosas: hay que salir de los círculos.
 - El que cae mira a los demás; con Q (o LT) cambia a quién. Al que se le corta lo maneja la CPU hasta que vuelva.
 
 Cómo está hecho: [src/bardo/README.md](src/bardo/README.md).

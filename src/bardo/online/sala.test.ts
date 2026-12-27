@@ -110,14 +110,15 @@ describe('una sala de todos contra todos contra el servidor de verdad', () => {
     b.sala().elegir({ personaje: 'thiago' });
     c.sala().elegir({ personaje: 'thiago' });
     // Solo el jefe decide el escenario, la CPU y cuándo se empieza.
-    d.sala().elegir({ escenario: 'oficina', hasta: 0 });
+    d.sala().elegir({ escenario: 'oficina', hasta: 0, tiempo: 60 });
     d.sala().empezar();
-    jefe.sala().elegir({ escenario: 'plaza-monte-grande', hasta: 6 });
+    jefe.sala().elegir({ escenario: 'plaza-monte-grande', hasta: 6, tiempo: 0 });
     await hasta(() =>
       compus.every(
         (x) =>
           x.sala().escenario === 'plaza-monte-grande' &&
           x.sala().hasta === 6 &&
+          x.sala().tiempo === 0 &&
           x.sala().gente.filter((p) => p.personaje === 'thiago').length === 2,
       ),
     );
@@ -128,6 +129,7 @@ describe('una sala de todos contra todos contra el servidor de verdad', () => {
     for (const x of compus) {
       const { pelea, yo, puestos } = x.bardo();
       expect(pelea!.peleadores).toHaveLength(6);
+      expect(pelea!.limite).toBe(0);
       expect(pelea!.peleadores[yo]!.humano).toBe(true);
       expect(puestos[yo]!.nombre).toBe(x.sala().gente.find((p) => p.lugar === x.sala().yo)!.nombre);
     }

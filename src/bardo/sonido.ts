@@ -65,6 +65,20 @@ function sonar(s: Suceso): void {
       return evento('object_hit', s);
     case 'rompe':
       return evento('object_break', s);
+    case 'contra':
+      evento('throw_tech', s);
+      return sonarEfecto('golpe');
+    case 'gastada':
+      return sonarEfecto('madera');
+    case 'aparece':
+      return sonarEfecto('silbido');
+    case 'regalo':
+      return sonarEfecto('grito');
+    case 'cambia':
+      sonarEfecto('grito');
+      return sonarEfecto('estruendo');
+    case 'cae':
+      return sonarEfecto('caida');
     case 'eliminado':
       return evento('ko', s);
     case 'arranca':

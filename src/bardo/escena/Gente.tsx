@@ -71,6 +71,9 @@ const ANIMA: Readonly<Partial<Record<Suceso['tipo'], number>>> = {
   furia: 1,
   rompe: 0.6,
   eliminado: 1,
+  contra: 0.5,
+  regalo: 0.6,
+  cambia: 1.2,
   arranca: 1,
   fin: 1,
 };

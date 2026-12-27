@@ -15,6 +15,7 @@ import { ErrorDeSala, codigoDe, crearGrupo, entrarASala, salaDeUrl } from '../..
 import type { Entrada } from '../../online/sala';
 import { obtenerEscenario } from '../../stages/registro';
 import { armarPelea, armarPuestos, useBardo } from '../estado';
+import { SEGUNDOS } from '../motor/constantes';
 import { PELEA } from './corrida';
 import type { Invitado, Jefe } from './corrida';
 import { MAX_PERSONAS, leerMensaje } from './mensajes';
@@ -31,6 +32,8 @@ interface Sala {
   escenario: string;
   /** Con cuántos se completa con la CPU; 0, sin CPU. */
   hasta: number;
+  /** Cuánto dura como mucho (s); 0, sin límite. */
+  tiempo: number;
   gente: readonly Persona[];
   /** Hay una pelea en curso (aunque yo haya llegado tarde y no esté). */
   peleando: boolean;
@@ -46,7 +49,12 @@ interface Sala {
   crear: () => Promise<void>;
   entrar: (codigo: string) => Promise<void>;
   salir: (aviso?: string) => void;
-  elegir: (que: { personaje?: string; escenario?: string; hasta?: number }) => void;
+  elegir: (que: {
+    personaje?: string;
+    escenario?: string;
+    hasta?: number;
+    tiempo?: number;
+  }) => void;
   /** Jefe: arranca una pelea, o la revancha. */
   empezar: (semilla?: number) => void;
   /** Jefe: todos de vuelta a la sala, para cambiar algo. */
@@ -77,6 +85,7 @@ const LIBRE = {
   codigo: '',
   yo: JEFE,
   hasta: 0,
+  tiempo: SEGUNDOS,
   gente: [],
   peleando: false,
   pings: {},
@@ -132,7 +141,7 @@ export const useSala = create<Sala>((set, get) => ({
     set({ ...LIBRE, aviso: aviso ?? null });
     if (useBardo.getState().pantalla !== 'entrada') useBardo.getState().volver();
   },
-  elegir: ({ personaje, escenario, hasta }) => {
+  elegir: ({ personaje, escenario, hasta, tiempo }) => {
     const { estado, yo, peleando } = get();
     if (estado !== 'adentro' || peleando) return;
     if (yo !== JEFE) {
@@ -141,15 +150,16 @@ export const useSala = create<Sala>((set, get) => ({
     }
     if (escenario && obtenerEscenario(escenario)) set({ escenario });
     if (hasta !== undefined) set({ hasta });
+    if (tiempo !== undefined) set({ tiempo });
     if (personaje) asignar(yo, personaje);
     contar();
   },
   empezar: (semilla = Math.floor(Math.random() * 2 ** 31)) => {
-    const { estado, yo, gente, escenario, hasta } = get();
+    const { estado, yo, gente, escenario, hasta, tiempo } = get();
     if (estado !== 'adentro' || yo !== JEFE) return;
     const puestos = armarPuestos(gente, hasta, semilla);
     if (puestos.length < 2) return;
-    const m = { t: 'arranca', n: ++numero, escenario, semilla, puestos } as const;
+    const m = { t: 'arranca', n: ++numero, escenario, tiempo, semilla, puestos } as const;
     set({ peleando: true });
     contar();
     aTodos(m);
@@ -178,8 +188,8 @@ async function abrir(antes: EstadoDeSala, pedir: () => Promise<Entrada>): Promis
     const entrada = await pedir();
     // Se arrepintió mientras tanto.
     if (ahora().estado !== antes) return dejar(entrada);
-    const { personaje, escenario } = useBardo.getState();
-    poner({ codigo: entrada.codigo, yo: entrada.yo, escenario });
+    const { personaje, escenario, tiempo } = useBardo.getState();
+    poner({ codigo: entrada.codigo, yo: entrada.yo, escenario, tiempo });
     if (entrada.yo === JEFE) {
       const nombre = limpiarNombre(ahora().nombre);
       poner({ estado: 'adentro', gente: [{ lugar: JEFE, nombre, personaje }] });
@@ -229,8 +239,8 @@ const aTodos = (m: Mensaje): void => {
 
 /** Jefe: les cuenta a todos cómo quedó la sala. */
 function contar(): void {
-  const { escenario, hasta, peleando, gente } = ahora();
-  aTodos({ t: 'sala', escenario, hasta, peleando, gente });
+  const { escenario, hasta, tiempo, peleando, gente } = ahora();
+  aTodos({ t: 'sala', escenario, hasta, tiempo, peleando, gente });
 }
 
 /** Jefe: anota qué personaje quiere cada uno. Se pueden repetir: cambian de ropa. */
@@ -282,9 +292,9 @@ function atenderInvitado(m: Mensaje): void {
     case 'sala': {
       const mio = m.gente.find((p) => p.lugar === ahora().yo);
       if (!mio) return;
-      const { escenario, hasta, peleando, gente } = m;
+      const { escenario, hasta, tiempo, peleando, gente } = m;
       const recien = ahora().estado !== 'adentro';
-      poner({ estado: 'adentro', escenario, hasta, peleando, gente });
+      poner({ estado: 'adentro', escenario, hasta, tiempo, peleando, gente });
       if (!peleando && (recien || bardo.pantalla !== 'sala')) {
         cortarPelea();
         bardo.irALaSala();
@@ -301,7 +311,13 @@ function atenderInvitado(m: Mensaje): void {
   }
 }
 
-function arrancar({ n, escenario, semilla, puestos }: Extract<Mensaje, { t: 'arranca' }>): void {
+function arrancar({
+  n,
+  escenario,
+  tiempo,
+  semilla,
+  puestos,
+}: Extract<Mensaje, { t: 'arranca' }>): void {
   cortarPelea();
   const lugares = puestos
     .map((p) => p.lugar)
@@ -310,7 +326,7 @@ function arrancar({ n, escenario, semilla, puestos }: Extract<Mensaje, { t: 'arr
   const persona = lugares.indexOf(ahora().yo);
   // Entró con la pelea por empezar: espera a la próxima.
   if (persona < 0) return;
-  const [vista, firme] = [0, 1].map(() => armarPelea(puestos, escenario, semilla)!) as [
+  const [vista, firme] = [0, 1].map(() => armarPelea(puestos, escenario, semilla, tiempo)!) as [
     NonNullable<ReturnType<typeof armarPelea>>,
     NonNullable<ReturnType<typeof armarPelea>>,
   ];

@@ -98,7 +98,7 @@ describe('las pantallas', () => {
 
 describe('lo que se dicen las compus', () => {
   const puestos = armarPuestos([{ lugar: 1, nombre: 'Tito', personaje: 'juan' }], 4, 1);
-  const arranca = { t: 'arranca', n: 2, escenario: 'oficina', semilla: 5, puestos };
+  const arranca = { t: 'arranca', n: 2, escenario: 'oficina', tiempo: 0, semilla: 5, puestos };
 
   it('lo que mandamos se entiende, y arma la misma pelea en la otra', () => {
     const m = leerMensaje(JSON.stringify(arranca));
@@ -128,6 +128,7 @@ describe('lo que se dicen las compus', () => {
       'sin el jefe',
       JSON.stringify({ ...arranca, puestos: puestos.map((p) => ({ ...p, lugar: null })) }),
     ],
+    ['un tiempo que no está en la lista', JSON.stringify({ ...arranca, tiempo: 7 })],
     ['una semilla rota', JSON.stringify({ ...arranca, semilla: 1.5 })],
     ['nada', 'null'],
   ])('%s no se cree', (_, texto) => {

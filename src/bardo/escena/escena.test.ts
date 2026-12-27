@@ -4,7 +4,7 @@ import { useBardo } from '../estado';
 import { CARTELES } from './carteles';
 import { tomaDe } from './encuadre';
 import { armarRonda, estorban } from './ronda';
-import { anotarSuceso, suavizar } from './visto';
+import { anotarSuceso, pesoDe, suavizar } from './visto';
 import type { Visto } from './visto';
 
 const pelea = (cuantos: number, escenario = 'escuela') => {
@@ -88,6 +88,22 @@ describe('cómo se ve cada uno', () => {
     s.peleadores[0]!.f.x -= 5;
     suavizar(vistos, s, escenario, null, 1 / 60);
     expect(vistos[0]!.x).toBeCloseTo(s.peleadores[0]!.f.x, 5);
+  });
+  it('los golpazos pesan: los dos quedan clavados un instante, y la pelea sigue', () => {
+    const s = pelea(2);
+    const vistos: Visto[] = [];
+    suavizar(vistos, s, escenario, null, 1 / 60);
+    expect(pesoDe({ tipo: 'golpe', de: 0, a: 1, danio: 4 })).toBe(0);
+    const { x } = s.peleadores[1]!.f;
+    anotarSuceso(vistos, { tipo: 'golpe', de: 0, a: 1, danio: 14 });
+    s.peleadores[1]!.f.x += 0.5;
+    suavizar(vistos, s, escenario, null, 1 / 60);
+    expect(vistos[1]!.x).toBeCloseTo(x, 5);
+    for (let i = 0; i < 15; i++) suavizar(vistos, s, escenario, null, 1 / 60);
+    expect(vistos[1]!.x).toBeCloseTo(x + 0.5, 2);
+    // Más que esto ya se siente como que se traba.
+    for (const tipo of ['golpe', 'contra', 'estampar', 'choque'] as const)
+      expect(pesoDe({ tipo, de: 0, a: 1, danio: 80 })).toBeLessThan(0.14);
   });
   it('un golpe lo hace temblar un rato, y el rodillazo se ve en el que lo da', () => {
     const s = pelea(2);

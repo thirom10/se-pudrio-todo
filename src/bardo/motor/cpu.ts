@@ -10,7 +10,10 @@ import { aBits } from '../../online/entradas';
 import { NEUTRAL_INPUT } from '../../engine/types';
 import type { InputFrame } from '../../engine/types';
 import { ALCANCE_DE_AGARRE } from './constantes';
+import { puedePedir } from './cosas';
+import { enRojo } from './golpes';
 import { libre } from './mover';
+import { huirDe } from './peligros';
 import { coseno, distancia, mirada, vive } from './sentidos';
 import type { Peleador, Pelea } from './tipos';
 
@@ -120,6 +123,7 @@ export function pilotear(s: Pelea, yo: number): number {
     const que = sortear(s);
     return que < 0.25 ? tocar(PUNIO) : que < 0.55 ? (que < 0.4 ? IZQ : DER) : 0;
   }
+  if (p.gente > 0) return quizas(0.12) ? tocar(PUNIO) : 0;
   if (p.preso !== null) return quizas(0.16) ? tocar(PUNIO) : 0;
   if (p.agarre) {
     if (p.agarre.espera > 0 || !quizas(0.12)) return contraAlgo(s, p);
@@ -138,23 +142,32 @@ export function pilotear(s: Pelea, yo: number): number {
 
   const otro = p.blanco === null ? undefined : s.peleadores[p.blanco];
   if (!otro || !vive(otro)) return 0;
+  const huida = huirDe(s, yo);
+  if (huida) return ir(s, p, huida) | CORRE;
   if (piloto.plan === 'cubrirse') return CUBRE;
   if (loApuran(s, yo) && quizas(0.12)) {
     piloto.plan = 'cubrirse';
     piloto.hasta = 14 + Math.floor(sortear(s) * 18);
+    // Reacciona siempre a tiempo: casi nunca le sale devolverlo, para que no sea injusto.
+    if (!quizas(0.12)) p.cubierto = 0;
     return CUBRE;
   }
   const lejos = distancia(f, otro.f);
   if (f.meter >= 1 && lejos < 2.5 && quizas(0.05)) return tocar(PUNIO_FUERTE | PATADA_FUERTE);
   if (f.heldProp !== null) {
-    if (lejos < 5 && quizas(0.08)) return tocar(AGARRA);
-    return lejos > 2.5 ? ir(s, p, hacia(f, otro.f)) : 0;
+    // De lejos a veces lo tira; de cerca, pega con eso.
+    if (lejos > 1.8 && lejos < 5 && quizas(0.02)) return tocar(AGARRA);
+    if (lejos > 1.5) return ir(s, p, hacia(f, otro.f));
+    if (piloto.calma > 0 || !quizas(0.18)) return 0;
+    piloto.calma = 20 + Math.floor(sortear(s) * 40);
+    return tocar(quizas(0.6) ? PUNIO : PUNIO_FUERTE);
   }
   if (piloto.plan === 'buscar') {
     const c = s.cosas.find((q) => q.state === 'ground' && distancia(q, f) < 4.5);
     if (c && lejos > 1.3) return distancia(c, f) < 0.8 ? tocar(AGARRA) : ir(s, p, hacia(f, c));
     piloto.plan = 'ir';
   }
+  if (lejos > 1.8 && puedePedir(s, f) && quizas(0.05)) return tocar(AGARRA);
   const d = hacia(f, otro.f);
   if (piloto.plan === 'rodear' && lejos < 3.5)
     return ir(s, p, girada(girada(d, piloto.lado), lejos < 2 ? piloto.lado : 0));
@@ -169,6 +182,8 @@ export function pilotear(s: Pelea, yo: number): number {
   if (piloto.calma > 0 || !quizas(0.18)) return 0;
   piloto.calma = 16 + Math.floor(sortear(s) * 40);
   const que = sortear(s);
+  // En rojo hay que rematarlo.
+  if (enRojo(otro) && que < 0.6) return tocar(que < 0.3 ? PUNIO_FUERTE : PATADA_FUERTE);
   if (que < 0.38) return tocar(PUNIO);
   if (que < 0.54) return tocar(PATADA);
   if (que < 0.64) return tocar(PUNIO_FUERTE);

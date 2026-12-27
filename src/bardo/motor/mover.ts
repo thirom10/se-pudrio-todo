@@ -13,10 +13,11 @@ import {
   ALCANCE_DE_AGARRE,
   ALCANCE_DE_APUNTAR,
   PASO_DESDE,
+  ENTRE_CONTRAS,
   PASO_MAXIMO,
   TICKS_DE_RESPIRO,
 } from './constantes';
-import { aMano } from './cosas';
+import { aMano, pedir, puedePedir } from './cosas';
 import { fichaDe } from './golpes';
 import {
   apuntar,
@@ -45,6 +46,9 @@ export const libre = (f: Fighter): boolean =>
   f.blockstun === 0 &&
   !f.grabbed &&
   f.holding === null;
+
+/** "Hace mucho", para los relojes que no hace falta seguir contando. */
+export const NUNCA = 9999;
 
 /** ¿Lo puede agarrar ya? */
 const agarrable = (p: Peleador, otro: Peleador): boolean =>
@@ -127,6 +131,13 @@ export function mover(s: Pelea, yo: number, bits: number, arena: ArenaBounds): v
   leerCorrida(p, d, !!ahora.sideOut);
   p.salto = toca('sideIn') ? INPUT_BUFFER_TICKS : Math.max(0, p.salto - 1);
   if (toca('tag')) cambiarDeBlanco(s, yo);
+  if (toca('block')) {
+    p.guardia = p.cubierto >= ENTRE_CONTRAS ? 0 : NUNCA;
+    p.cubierto = 0;
+  } else {
+    p.guardia = ahora.block ? Math.min(NUNCA, p.guardia + 1) : NUNCA;
+    p.cubierto = Math.min(NUNCA, p.cubierto + 1);
+  }
 
   const puede = libre(f);
   if (puede || p.blanco === null || !vive(s.peleadores[p.blanco]!)) p.blanco = apuntar(s, yo, d);
@@ -213,6 +224,10 @@ function agarrarAlgo(
   }
   if (cerca) mirarA(f, cerca.f);
   else if (d) mirarHacia(f, d);
+  if (!(cerca && agarrable(p, cerca)) && puedePedir(s, f)) {
+    pedir(s, s.peleadores.indexOf(p));
+    return 'none';
+  }
   beginAttack(f, 'grab');
   return 'none';
 }
