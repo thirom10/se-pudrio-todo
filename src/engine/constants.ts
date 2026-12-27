@@ -262,6 +262,21 @@ export const AXIS_MIN_DISTANCE = 0.6;
 export const CRASH_SPEED = 0.06;
 export const CRASH_DAMAGE = 4;
 export const CRASH_HITSTUN = 10;
+/** Qué tan de frente (0 a 1) hay que correr contra un objeto para llevárselo puesto. */
+export const RAM_ANGLE = 0.6;
+/** Lo que le saca a un objeto cada golpe, contra su `toughness`. Los especiales y las caídas lo rompen. */
+export const WEAR_LIGHT = 1;
+export const WEAR_HEAVY = 2;
+/** En la práctica, los objetos vuelven a su lugar tras estos ticks sin que nadie los toque. */
+export const PRACTICE_REBUILD_TICKS = 480;
+/** Un cuerpo que rompe algo sigue de largo con esta parte de la velocidad que traía. */
+export const BREAK_THROUGH = 0.6;
+/** Cuánto más ancho que contra una persona entra un golpe contra un objeto: no hay que apuntarle. */
+export const OBJECT_REACH = 0.15;
+/** Del retroceso que no puede hacer el acorralado, cuánto lo hace el que le pega. */
+export const CORNER_RECOIL = 0.4;
+/** Golpes seguidos que se come un acorralado antes de caer al piso: ahí se corta y puede salir. */
+export const CORNER_MAX_HITS = 7;
 /**
  * Cuánto puede estar corrido de costado el rival para que el golpe le entre igual (m, entre centros).
  * Los puños van derecho y se esquivan; las patadas barren y agarran al que camina de costado.

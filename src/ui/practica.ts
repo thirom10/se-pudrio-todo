@@ -55,6 +55,17 @@ export function opcionesDePartida(
   };
 }
 
+/** Hay cosas que no se rompen y ya. */
+const ROTURAS: Readonly<Record<string, string>> = {
+  producción: '¡SE CAYÓ PRODUCCIÓN!',
+  'las cajas de producción': '¡DECÍA NO TOCAR!',
+  'la parrilla': '¡LOS CHORIS NO!',
+  'el dispenser': '¡SE INUNDÓ LA OFICINA!',
+};
+
+const textoDeRotura = (que: string): string =>
+  ROTURAS[que] ?? `¡SE ${/^(los|las) /.test(que) ? 'ROMPIERON' : 'ROMPIÓ'} ${que.toUpperCase()}!`;
+
 /** Cartel corto para un evento del motor; `null` si no lleva. */
 export function textoDeEvento(ev: EngineEvent, p1: Ficha, p2: Ficha): string | null {
   switch (ev.type) {
@@ -79,6 +90,8 @@ export function textoDeEvento(ev: EngineEvent, p1: Ficha, p2: Ficha): string | n
       return `¡ENTRA ${(ev.player === 1 ? p1 : p2).nombre.toUpperCase()}!`;
     case 'crash':
       return `¡CONTRA ${(ev.quality ?? 'algo').toUpperCase()}!`;
+    case 'object_break':
+      return textoDeRotura(ev.quality ?? 'algo');
     case 'ko':
       return ev.quality === 'retired' ? '¡SE DESCONECTÓ!' : null;
     default:

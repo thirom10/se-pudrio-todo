@@ -1,5 +1,6 @@
 /** La plaza de Monte Grande como se ve en la pelea, con el tanque de agua atrás. */
 import { Fundido } from '../../scenes/Fundido';
+import { Rompible } from '../../scenes/Rompibles';
 import { Aire } from '../comun/Aire';
 import { LucesDeDia } from '../comun/LucesDeDia';
 import type { OpcionesCielo } from '../comun/cielo';
@@ -37,8 +38,12 @@ export default function PlazaMonteGrande({ ficha, escritoriosEnPie, produccionCa
           </>
         ) : (
           <>
-            <MesaDeAjedrez pos={[-7.4, 0.5, -1.7]} giro={[0, 0.5, 1.6]} error />
-            <MesaDeAjedrez pos={[7.6, 0.5, -1.5]} giro={[0, -0.4, -1.6]} error />
+            <Rompible id="volcada-izq">
+              <MesaDeAjedrez pos={[-7.4, 0.5, -1.7]} giro={[0, 0.5, 1.6]} error />
+            </Rompible>
+            <Rompible id="volcada-der">
+              <MesaDeAjedrez pos={[7.6, 0.5, -1.5]} giro={[0, -0.4, -1.6]} error />
+            </Rompible>
           </>
         )}
       </Fundido>

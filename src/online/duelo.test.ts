@@ -5,7 +5,11 @@ import { personajesJugables } from '../characters/registro';
 import { mulberry32 } from '../engine/ai';
 import { createMatch } from '../engine/match';
 import { NEUTRAL_INPUT } from '../engine/types';
+import type { Obstacle } from '../engine/types';
+import { arena3dDe } from '../stages/fichaEscenario';
+import { obtenerEscenario } from '../stages/registro';
 import { crearPartida } from '../ui/partida';
+import { opcionesDePartida } from '../ui/practica';
 import { crearRival } from '../ui/rival';
 import { crearCuadro, huella, tickCuadro } from './cuadro';
 import { crearDuelo } from './duelo';
@@ -184,6 +188,39 @@ describe('dos compus', () => {
       }
     expect(comparadas).toBeGreaterThan(5);
     expect(eventos[0]).toContain('hit');
+  });
+
+  it('lo que se rompe en 3D se rompe en las dos compus, aunque haya que rehacer ticks', () => {
+    const [a, b] = [personajesJugables[1]!, personajesJugables[3]!];
+    const oficina = obtenerEscenario('oficina')!;
+    // Cajas flojas alrededor de donde arrancan, para que vuelen seguro.
+    const caja = (x: number, z: number): Obstacle => ({
+      id: `caja${x},${z}`,
+      name: 'la caja',
+      x,
+      z,
+      radius: 0.3,
+      height: 1,
+      toughness: 2,
+    });
+    const obstacles = [-2.4, 2.4].flatMap((x) => [-0.8, 0, 0.8].map((z) => caja(x, z)));
+    const depth = { ...arena3dDe(oficina), obstacles };
+    const { duelos, huellas, eventos } = pelear(a, b, MALA, {
+      semilla: 31,
+      armar: () =>
+        crearPartida(
+          createMatch(
+            { p1: fichaAFighter(a), p2: fichaAFighter(b) },
+            { ...opcionesDePartida(oficina, false, '3d'), depth },
+          ),
+        ),
+    });
+    const [uno, dos] = duelos.map((d) => d.sesion.seguro);
+    expect(eventos[0]).toContain('object_break');
+    expect(uno!.partida.match.depth!.arena.obstacles.length).toBeLessThan(obstacles.length);
+    expect(uno!.partida.match.depth).toEqual(dos!.partida.match.depth);
+    for (const [tick, valor] of huellas[0]!)
+      if (huellas[1]!.has(tick)) expect(huellas[1]!.get(tick)).toBe(valor);
   });
 
   it('con buena conexión casi no hay que rehacer nada ni esperar', () => {

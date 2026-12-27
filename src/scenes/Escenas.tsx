@@ -36,6 +36,7 @@ import type { Lectura } from './LuchadorBloques';
 import { LuzDeCine } from './Luces';
 import { poseDe, poseEscena, tiroDe } from './poses';
 import { ALTO_AFUERA, ALTO_CONTRA_EL_BORDE, ALTO_RECORTE, Recorte } from './Recorte';
+import { Rompibles } from './Rompibles';
 import type { Corte } from './Recorte';
 import { Sacudido } from './Sacudido';
 import type { PoseEscena } from './poses';
@@ -348,7 +349,7 @@ export function EscenaPelea({
     <>
       <Sacudido>
         {en3d ? (
-          <>
+          <Rompibles ficha={escenario}>
             <Recorte cual={corte}>
               <Fondo ficha={escenario} escritoriosEnPie={false} produccionCaida />
               <Mostrar si={!guionXray}>
@@ -358,7 +359,7 @@ export function EscenaPelea({
             <Recorte cual={corteDeAfuera}>
               <Frente id={escenario.id} />
             </Recorte>
-          </>
+          </Rompibles>
         ) : (
           <>
             <Fondo ficha={escenario} escritoriosEnPie={false} produccionCaida />

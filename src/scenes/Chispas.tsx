@@ -14,7 +14,7 @@ import { dibujoDeGolpe } from './dibujos';
 import { alMundo, marcoDe, pisoEn, rumboAlMundo } from './marco';
 
 const CHISPAS = 90;
-const POLVO = 28;
+const POLVO = 40;
 const GOLPE = ['#ffffff', '#ffe08a', '#ff9a3c', '#ff5a2a'].map((c) => new Color(c));
 const BLOQUEO = ['#ffffff', '#9fe0ff', '#4cc9f0'].map((c) => new Color(c));
 
@@ -122,6 +122,26 @@ export function Chispas({ escenario }: { escenario: FichaEscenario }) {
           d.onda = { t: 0, tam: impacto.bloqueado ? 0.7 : 0.9 + fuerza * 1.6 };
           plantar(aro.current, x, y, 0.25);
           tenir(aro.current, impacto.bloqueado ? '#4cc9f0' : '#ffb35c', 1.3);
+        }
+      }
+      if (ev.type === 'object_hit' || ev.type === 'object_break') {
+        const o = escenario.pelea3d?.obstaculos.find((q) => q.id === ev.prop);
+        for (let k = ev.type === 'object_break' ? 22 : 6; o && k > 0; k--) {
+          const a = Math.random() * Math.PI * 2;
+          const lejos = Math.random() * (o.radio ?? Math.min(o.ancho ?? 0, o.fondo ?? 0) / 2);
+          const piso = pisoEn(escenario, o.x, o.z);
+          const total = 0.5 + Math.random() * 0.6;
+          Object.assign(d.polvo[d.j++ % POLVO]!, {
+            x: o.x + Math.cos(a) * lejos,
+            y: piso + 0.1 + Math.random() * Math.min(1.2, o.alto),
+            z: o.z + Math.sin(a) * lejos,
+            vx: Math.cos(a) * (0.5 + Math.random()),
+            vy: 0.1 + Math.random() * 0.5,
+            vz: Math.sin(a) * (0.5 + Math.random()),
+            piso,
+            total,
+            vida: total,
+          });
         }
       }
       if (ev.type === 'ko' || ev.type === 'slip' || ev.type === 'xray_end' || ev.type === 'crash') {

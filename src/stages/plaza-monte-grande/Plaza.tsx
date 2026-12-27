@@ -8,6 +8,7 @@ import { ExtrudeGeometry, PlaneGeometry, Shape } from 'three';
 import type { BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Fundido } from '../../scenes/Fundido';
+import { Rompible } from '../../scenes/Rompibles';
 import { bloque, unaVez } from '../../scenes/geometria';
 import { Caja } from '../comun/Caja';
 import { Arbusto, Cedro, Cipres, Platano, Tilo } from './Arboles';
@@ -107,14 +108,19 @@ function canteros(crece: number): BufferGeometry {
 }
 
 const CARTELES: readonly Plano[] = [
-  { dibujo: 'cartel', pos: [5, 1.52, -5.06], tam: [1.2, 2.56], giro: [0, -0.28, 0] },
   { dibujo: 'prohibido', pos: [2.13, 3.12, -4.55], tam: [0.8, 0.35] },
-  { dibujo: 'panchos', pos: [-7.2, 1.98, -4.86], tam: [1.9, 0.54] },
   { dibujo: 'placa', pos: [1.42, 1.05, -7.74], tam: [0.36, 0.24] },
   { dibujo: 'torre', pos: [-7.6, 3.3, -24.38], tam: [4.3, 6.6] },
   { dibujo: 'ladrillos', pos: [7, 3.1, -24.38], tam: [4.1, 6.2] },
   { dibujo: 'monobloque', pos: [14.6, 2.35, -23.88], tam: [6.4, 4.7] },
   { dibujo: 'monobloque', pos: [-17, 2.1, -23.88], tam: [5.8, 4.2] },
+];
+/** Estos van con lo que se puede romper. */
+const SE_BUSCA: readonly Plano[] = [
+  { dibujo: 'cartel', pos: [5, 1.52, -5.06], tam: [1.2, 2.56], giro: [0, -0.28, 0] },
+];
+const PANCHOS: readonly Plano[] = [
+  { dibujo: 'panchos', pos: [-7.2, 1.98, -4.86], tam: [1.9, 0.54] },
 ];
 const CALCOS: readonly Plano[] = [
   { dibujo: 'teamo', pos: [1.42, 0.52, -7.735], tam: [0.48, 0.2], giro: [0, 0, 0.1] },
@@ -329,27 +335,39 @@ export function Plaza() {
           <meshLambertMaterial color="#a19d92" />
         </mesh>
         <Caja pos={[2.13, 3.12, -4.565]} tam={[0.82, 0.37, 0.02]} color="#8a1a20" />
-        <group position={[5, 0, -5.1]} rotation-y={-0.28}>
-          <Caja pos={[0, 1.5, 0]} tam={[1.26, 2.64, 0.05]} color="#d9dcde" sombra />
-          {[-0.5, 0.5].map((x) => (
-            <Caja
-              key={x}
-              pos={[x, 0.75, -0.34]}
-              tam={[0.05, 1.5, 0.05]}
-              giro={[0.42, 0, 0]}
-              color="#8b8f94"
-            />
-          ))}
-        </group>
-        <mesh geometry={bloque(0.4, 0.7, 0.4, 0.05)} position={[-4.55, 0.5, -6.92]} castShadow>
-          <meshLambertMaterial color="#1f5b41" />
-        </mesh>
-        <Carrito />
+        <Rompible id="caballete">
+          <group position={[5, 0, -5.1]} rotation-y={-0.28}>
+            <Caja pos={[0, 1.5, 0]} tam={[1.26, 2.64, 0.05]} color="#d9dcde" sombra />
+            {[-0.5, 0.5].map((x) => (
+              <Caja
+                key={x}
+                pos={[x, 0.75, -0.34]}
+                tam={[0.05, 1.5, 0.05]}
+                giro={[0.42, 0, 0]}
+                color="#8b8f94"
+              />
+            ))}
+          </group>
+        </Rompible>
+        <Rompible id="tacho">
+          <mesh geometry={bloque(0.4, 0.7, 0.4, 0.05)} position={[-4.55, 0.5, -6.92]} castShadow>
+            <meshLambertMaterial color="#1f5b41" />
+          </mesh>
+        </Rompible>
+        <Rompible id="carrito">
+          <Carrito />
+        </Rompible>
         <TanqueLiso />
         <Juegos />
         <Ciudad />
       </Fundido>
       <Pintado planos={CARTELES} />
+      <Rompible id="caballete">
+        <Pintado planos={SE_BUSCA} />
+      </Rompible>
+      <Rompible id="carrito">
+        <Pintado planos={PANCHOS} />
+      </Rompible>
       <Pintado planos={CALCOS} tipo="calco" />
     </>
   );

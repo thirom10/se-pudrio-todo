@@ -7,6 +7,7 @@
 import { useMemo } from 'react';
 import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Shape } from 'three';
 import { Fundido } from '../../scenes/Fundido';
+import { Rompible } from '../../scenes/Rompibles';
 import { unaVez, unir } from '../../scenes/geometria';
 import type { Pieza } from '../../scenes/geometria';
 import { Caja } from '../comun/Caja';
@@ -339,10 +340,16 @@ export function Edificio() {
         <Bici pos={[-11.6, 0.0, -5.02]} giro={[0.1, 0.12, 0]} color="#d8d3d6" />
         <Bici pos={[-10.55, 0.0, -5.06]} giro={[0.12, -0.18, 0]} color="#2f6fa8" />
         <Bici pos={[-9.5, 0.0, -5.0]} giro={[0.1, 0.08, 0]} color="#3b9bb8" />
-        <Bici pos={[5.9, DESCANSO, -6.5]} giro={[-0.14, 0.1, 0]} color="#2b4c9b" />
-        <Bici pos={[6.7, DESCANSO, -6.4]} giro={[-0.12, -0.12, 0]} color="#a5282f" />
-        <Moto pos={[-7.5, DESCANSO, -5.75]} giro={[0.1, 1.87, 0]} color="#1f2226" />
-        <Moto pos={[-5.5, DESCANSO, -5.75]} giro={[0.1, 1.32, 0]} color="#9c2a22" />
+        <Rompible id="bicis">
+          <Bici pos={[5.9, DESCANSO, -6.5]} giro={[-0.14, 0.1, 0]} color="#2b4c9b" />
+          <Bici pos={[6.7, DESCANSO, -6.4]} giro={[-0.12, -0.12, 0]} color="#a5282f" />
+        </Rompible>
+        <Rompible id="moto-1">
+          <Moto pos={[-7.5, DESCANSO, -5.75]} giro={[0.1, 1.87, 0]} color="#1f2226" />
+        </Rompible>
+        <Rompible id="moto-2">
+          <Moto pos={[-5.5, DESCANSO, -5.75]} giro={[0.1, 1.32, 0]} color="#9c2a22" />
+        </Rompible>
 
         {/* Pared de fondo, columnas y banda del letrero */}
         <Caja pos={[0.6, 3.45, Z - 0.35]} tam={[19.8, 6.9, 0.5]} color={VIDRIO} />

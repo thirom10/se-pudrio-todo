@@ -4,6 +4,7 @@
  */
 import { CanvasTexture, CylinderGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
 import { Fundido } from '../../scenes/Fundido';
+import { Rompible } from '../../scenes/Rompibles';
 import type { V3 } from '../../scenes/encuadres';
 import { bloque, unaVez } from '../../scenes/geometria';
 import { altoDelPiso } from '../fichaEscenario';
@@ -398,9 +399,11 @@ export function Extras3d({ ficha }: { ficha: FichaEscenario }) {
         const Mueble = o.mueble && MUEBLES[o.mueble];
         return (
           Mueble && (
-            <group key={o.id} position={[o.x, piso(o.x, o.z), o.z]}>
-              <Mueble />
-            </group>
+            <Rompible key={o.id} id={o.id}>
+              <group position={[o.x, piso(o.x, o.z), o.z]}>
+                <Mueble />
+              </group>
+            </Rompible>
           )
         );
       })}

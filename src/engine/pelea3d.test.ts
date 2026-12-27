@@ -1,16 +1,20 @@
 /** Pelea 3D: pasos al costado, golpes que pasan de largo, choques contra objetos y la CPU. */
 import { describe, expect, it } from 'vitest';
-import { createAi } from './ai';
+import { fichaAFighter } from '../characters/ficha';
+import { obtenerPersonaje, personajesJugables } from '../characters/registro';
+import { createAi, mulberry32 } from './ai';
 import type { AiDifficulty } from './ai';
 import { withDepth } from './aiDepth';
 import {
   BODY_RADIUS,
+  CORNER_MAX_HITS,
   CRASH_DAMAGE,
+  PRACTICE_REBUILD_TICKS,
   SIDESTEP_DISTANCE,
   SIDESTEP_TICKS,
   SIDE_TAP_TICKS,
 } from './constants';
-import { flatten, isFree, nextAxis, slide } from './depth';
+import { flatten, isFree, nextAxis, slide, stagger } from './depth';
 import { createMatch, step } from './match';
 import { FIXTURE, mkInput, withAttack } from './testing/fixtures';
 import type {
@@ -254,6 +258,229 @@ describe('choques', () => {
     };
     expect(cae(0.3)).toBeGreaterThan(1);
     expect(cae(2.5)).toBeLessThan(1);
+  });
+});
+
+describe('objetos que se rompen', () => {
+  const silla = (extra: Partial<Obstacle> = {}): Obstacle => ({
+    id: 'silla',
+    name: 'la silla',
+    x: 1,
+    z: 0,
+    radius: 0.3,
+    height: 1,
+    toughness: 3,
+    ...extra,
+  });
+  /** Pegándole a la silla que tiene adelante, con el rival bien lejos. */
+  const solo = { arena: patio(silla()), opciones: { startDistance: 1 } };
+  const alLado = { ...solo, opciones: { startDistance: 6 } };
+  const cerca = (o: Obstacle) => ({ ...alLado, arena: patio({ ...o, x: -2.2 }) });
+  const de = (r: ReturnType<typeof jugar>, tipo: EngineEvent['type']) =>
+    r.eventos.filter((e) => e.type === tipo);
+  const quedan = (r: ReturnType<typeof jugar>) => r.fin.depth!.arena.obstacles.map((o) => o.id);
+
+  it('aguanta los golpes que dice la ficha y al último desaparece', () => {
+    const r = jugar((t) => ({ punchLight: t % 40 === 0 }), { ...cerca(silla()), ticks: 60 });
+    expect(de(r, 'object_hit')).toHaveLength(2);
+    expect(r.fin.depth!.arena.obstacles[0]!.wear).toBe(2);
+    const roto = jugar((t) => ({ punchLight: t % 40 === 0 }), { ...cerca(silla()), ticks: 120 });
+    expect(de(roto, 'object_break')).toEqual([
+      expect.objectContaining({ player: 1, prop: 'silla', quality: 'la silla' }),
+    ]);
+    expect(quedan(roto)).toEqual([]);
+  });
+
+  it('un golpe fuerte vale por dos y cada golpe cuenta una sola vez', () => {
+    const r = jugar((t) => ({ kickHeavy: t === 0 }), { ...cerca(silla()), ticks: 80 });
+    expect(de(r, 'object_hit')).toHaveLength(1);
+    expect(r.fin.depth!.arena.obstacles[0]!.wear).toBe(2);
+  });
+
+  it('la embestida lo rompe de una y sigue de largo', () => {
+    const thiago = fichaAFighter(obtenerPersonaje('thiago')!);
+    const r = jugar((t) => ({ down: t < 6, right: t >= 3 && t < 9, punchLight: t === 8 }), {
+      ...cerca(silla({ toughness: 5 })),
+      def1: thiago,
+      ticks: 60,
+    });
+    expect(de(r, 'special')).toHaveLength(1);
+    expect(de(r, 'object_hit')).toHaveLength(0);
+    expect(de(r, 'object_break')).toHaveLength(1);
+    expect(r.fin.p1.x).toBeGreaterThan(-2.4);
+  });
+
+  it('corriendo de frente se la lleva puesta, y caminando no le hace nada', () => {
+    const corre: Entrada = (t) => ({ right: t < 3 || t > 6 });
+    const r = jugar(corre, { ...cerca(silla({ toughness: 2 })), ticks: 25 });
+    expect(de(r, 'object_hit')).toHaveLength(1);
+    expect(r.fin.p1.dash).toBeNull();
+    const camina = jugar(() => ({ right: true }), { ...cerca(silla()), ticks: 120 });
+    expect(camina.eventos).toEqual([]);
+  });
+
+  it('al rival lo tiran contra ella: a los tumbos la sacude, volando la rompe y sigue', () => {
+    const patea: Entrada = (t) => ({ kickHeavy: t === 0 });
+    const mesa = silla({ x: 2.2, toughness: 5 });
+    const def = (extra: object) => withAttack(FIXTURE, 'kick_heavy', { pushback: 3, ...extra });
+    const o = { arena: patio(mesa), ticks: 60 };
+    const tumbos = jugar(patea, { ...o, def1: def({ knockdown: false }) });
+    expect(de(tumbos, 'crash')).toHaveLength(1);
+    expect(tumbos.fin.depth!.arena.obstacles[0]!.wear).toBe(2);
+    expect(tumbos.fin.p2.x).toBeLessThan(mesa.x);
+    const volando = jugar(patea, { ...o, def1: def({ knockdown: true }) });
+    expect(de(volando, 'object_break')).toHaveLength(1);
+    expect(de(volando, 'object_break')[0]!.player).toBe(1);
+    expect(volando.fin.p2.x).toBeGreaterThan(tumbos.fin.p2.x + 0.1);
+  });
+
+  it('el que está en el medio tapa lo que tiene atrás', () => {
+    const r = jugar((t) => ({ punchLight: t === 0 }), {
+      arena: patio(silla({ x: 1.25 })),
+      p2: () => ({ block: true }),
+      ticks: 30,
+    });
+    expect(de(r, 'block')).toHaveLength(1);
+    expect(de(r, 'object_hit')).toHaveLength(0);
+  });
+
+  it('lo que se tira también gasta', () => {
+    const r = jugar((t) => ({ grab: t === 0 || t === 20 }), {
+      arena: patio(silla({ x: 0, height: 2.5, toughness: 1 })),
+      opciones: { startDistance: 6, props: [{ id: 'mate', x: -3 }] },
+      ticks: 120,
+    });
+    expect(de(r, 'object_break')).toHaveLength(1);
+  });
+
+  it('las paredes, los postes y todo lo que no tiene aguante no se rompen', () => {
+    const poste = silla();
+    delete (poste as { toughness?: number }).toughness;
+    const r = jugar((t) => ({ kickHeavy: t % 60 === 0 }), { ...cerca(poste), ticks: 600 });
+    expect(quedan(r)).toEqual(['silla']);
+    expect(r.eventos.filter((e) => e.type.startsWith('object'))).toEqual([]);
+  });
+
+  it('sigue roto en el round que viene y vuelve en la pelea siguiente', () => {
+    const o = { ...cerca(silla({ toughness: 1 })), ticks: 400 };
+    const r = jugar((t) => ({ punchLight: t === 0 }), {
+      ...o,
+      opciones: { ...o.opciones, roundSeconds: 2 },
+    });
+    expect(r.fin.round).toBeGreaterThan(1);
+    expect(quedan(r)).toEqual([]);
+    const otra = jugar(() => ({}), { ...o, ticks: 1 });
+    expect(quedan(otra)).toEqual(['silla']);
+  });
+
+  it('en la práctica se arma sola al rato, si no hay nadie parado ahí', () => {
+    const o = { ...cerca(silla({ toughness: 1 })), ticks: PRACTICE_REBUILD_TICKS + 40 };
+    const practica = { ...o.opciones, practice: true };
+    const pega: Entrada = (t) => ({ punchLight: t === 0 });
+    expect(quedan(jugar(pega, { ...o, opciones: practica }))).toEqual(['silla']);
+    const encima: Entrada = (t) => ({ punchLight: t === 0, right: t > 40 && t < 56 });
+    expect(quedan(jugar(encima, { ...o, opciones: practica }))).toEqual([]);
+    expect(quedan(jugar(pega, o))).toEqual([]);
+  });
+});
+
+describe('contra la pared', () => {
+  /** p2 pegado a la pared de la derecha y p1 encima. */
+  const pared = (zMax = 5): DepthArena => ({ ...patio(), xMax: 0.55 + BODY_RADIUS, zMax });
+  const quieto = { arena: pared(), opciones: { practice: true } };
+
+  it('ni los golpes ni los empujones lo despegan ni lo corren', () => {
+    for (const cubre of [false, true]) {
+      // El otro le pega y se le tira encima desde todos los ángulos.
+      const r = jugar(
+        (t) => ({
+          right: t % 50 < 30,
+          sideIn: t % 180 === 40,
+          sideOut: t % 180 === 130,
+          kickLight: t % 50 === 35,
+          punchHeavy: t % 50 === 10,
+        }),
+        { ...quieto, p2: () => ({ block: cubre }), ticks: 600 },
+      );
+      expect(r.eventos.some((e) => e.type === (cubre ? 'block' : 'hit'))).toBe(true);
+      for (const s of r.estados.slice(1)) {
+        expect(s.p2.x).toBeCloseTo(0.55, 5);
+        expect(z(s.p2)).toBeCloseTo(0, 5);
+        expect(s.p2.depth!.cornered).toBe(true);
+      }
+    }
+  });
+
+  it('el que cae de costado contra la pared no resbala', () => {
+    const p = { x: 6, z: 0 };
+    const choque = stagger(patio(), p, 3, 1);
+    expect(choque).toMatchObject({ id: null, name: 'la pared' });
+    expect(p.x).toBeCloseTo(7 - BODY_RADIUS);
+    expect(p.z).toBeLessThan(0.3);
+  });
+
+  it('sale caminando de costado, saltando o empujando, aunque lo tapen', () => {
+    // En la esquina, con el otro caminándole encima todo el tiempo.
+    const rincon = { ...quieto, arena: pared(BODY_RADIUS) };
+    const encima: Entrada = (_, m) => ({ [m.p2.x > m.p1.x ? 'right' : 'left']: true });
+    const costado = jugar(encima, { ...rincon, p2: () => ({ sideIn: true }), ticks: 90 });
+    expect(Math.min(...costado.estados.map((s) => z(s.p2)))).toBeLessThan(-1);
+    const salto = jugar(encima, {
+      ...rincon,
+      p2: (t) => ({ left: true, up: t < 10 }),
+      ticks: 90,
+    });
+    expect(salto.estados.some((s) => !s.p2.depth!.cornered && s.p2.x < 0)).toBe(true);
+    const empuja = jugar(() => ({}), { ...rincon, p2: () => ({ left: true }), ticks: 90 });
+    expect(empuja.fin.p2.x).toBeLessThan(0.3);
+  });
+
+  it('ningún personaje lo deja ahí para siempre: los golpes seguidos se cortan', () => {
+    const botones: Partial<InputFrame>[] = [
+      { punchLight: true },
+      { punchHeavy: true },
+      { kickLight: true },
+      { kickHeavy: true },
+      { down: true, punchLight: true },
+      { down: true, kickLight: true },
+      {},
+    ];
+    const defensa = fichaAFighter(personajesJugables[0]!);
+    for (const ficha of personajesJugables)
+      for (let semilla = 1; semilla <= 4; semilla++) {
+        const azar = mulberry32(semilla);
+        let m = createMatch(
+          { p1: fichaAFighter(ficha), p2: defensa },
+          { ...quieto.opciones, startDistance: 1.1, depth: pared() },
+        );
+        let [seguidos, peor, boton] = [0, 0, {} as Partial<InputFrame>];
+        let corrido = 0;
+        for (let t = 0; t < 1200; t++) {
+          if (t % 5 === 0) boton = botones[Math.floor(azar() * botones.length)]!;
+          const p1 = mkInput({ right: !boton.down, ...(t % 5 < 3 ? boton : {}) });
+          m = step(m, p1, mkInput({ sideIn: t % 6 < 3 }));
+          if (['idle', 'walk', 'knockdown'].includes(m.p2.state)) seguidos = 0;
+          seguidos += m.events.filter((e) => e.type === 'hit' && e.target === 2).length;
+          peor = Math.max(peor, seguidos);
+          corrido = Math.max(corrido, Math.abs(z(m.p2)));
+        }
+        expect(peor, ficha.id).toBeLessThanOrEqual(CORNER_MAX_HITS);
+        expect(corrido, ficha.id).toBeGreaterThan(1);
+      }
+  });
+
+  it('pasados los golpes de siempre, cae y puede levantarse', () => {
+    const liviano = withAttack(FIXTURE, 'punch_light', { hitstun: 60, pushback: 0, damage: 1 });
+    const r = jugar((t) => ({ punchLight: t % 20 < 2 }), {
+      ...quieto,
+      def1: liviano,
+      ticks: 60 * 10,
+    });
+    const caidas = r.estados.filter(
+      (s, i) => s.p2.state === 'knockdown' && r.estados[i - 1]!.p2.state !== 'knockdown',
+    );
+    expect(caidas.length).toBeGreaterThan(1);
+    expect(Math.max(...r.estados.map((s) => s.p2.comboCount))).toBe(CORNER_MAX_HITS);
   });
 });
 

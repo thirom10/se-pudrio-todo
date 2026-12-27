@@ -46,8 +46,9 @@ const ficha: FichaEscenario = {
           ancho: 1.5,
           fondo: 0.8,
           alto: 0.77,
+          aguante: 3,
         },
-        { id: `silla-${i + 1}`, nombre: 'la silla', x, z: -3.47, radio: 0.27, alto: 1 },
+        { id: `silla-${i + 1}`, nombre: 'la silla', x, z: -3.47, radio: 0.27, alto: 1, aguante: 2 },
       ]),
       {
         id: 'fotocopiadora',
@@ -57,6 +58,7 @@ const ficha: FichaEscenario = {
         ancho: 0.9,
         fondo: 0.5,
         alto: 0.97,
+        aguante: 4,
       },
       {
         id: 'dispenser',
@@ -66,6 +68,7 @@ const ficha: FichaEscenario = {
         ancho: 0.38,
         fondo: 0.38,
         alto: 1.45,
+        aguante: 3,
       },
       {
         id: 'servidores',
@@ -75,6 +78,7 @@ const ficha: FichaEscenario = {
         ancho: 0.84,
         fondo: 0.6,
         alto: 2.1,
+        aguante: 5,
       },
       ...[-7.6, 7.6].flatMap((x) =>
         [-4.2, 2.2].map((z) => ({
@@ -84,10 +88,27 @@ const ficha: FichaEscenario = {
           z,
           radio: 0.25,
           alto: 1.1,
+          aguante: 2,
         })),
       ),
-      { id: 'volcado-izq', nombre: 'el escritorio', x: -6.81, z: -2.09, radio: 0.75, alto: 1.2 },
-      { id: 'volcado-der', nombre: 'el escritorio', x: 6.81, z: -2.09, radio: 0.75, alto: 1.2 },
+      {
+        id: 'volcado-izq',
+        nombre: 'el escritorio',
+        x: -6.81,
+        z: -2.09,
+        radio: 0.75,
+        alto: 1.2,
+        aguante: 3,
+      },
+      {
+        id: 'volcado-der',
+        nombre: 'el escritorio',
+        x: 6.81,
+        z: -2.09,
+        radio: 0.75,
+        alto: 1.2,
+        aguante: 3,
+      },
       {
         id: 'biblioteca',
         nombre: 'la biblioteca',
@@ -96,6 +117,7 @@ const ficha: FichaEscenario = {
         ancho: 1.7,
         fondo: 0.36,
         alto: 1.9,
+        aguante: 4,
       },
       {
         id: 'gaseosas',
@@ -105,8 +127,18 @@ const ficha: FichaEscenario = {
         ancho: 1.05,
         fondo: 0.72,
         alto: 1.95,
+        aguante: 5,
       },
-      { id: 'sillon', nombre: 'el sillón', x: 5.8, z: 4.8, ancho: 2.1, fondo: 0.85, alto: 0.8 },
+      {
+        id: 'sillon',
+        nombre: 'el sillón',
+        x: 5.8,
+        z: 4.8,
+        ancho: 2.1,
+        fondo: 0.85,
+        alto: 0.8,
+        aguante: 4,
+      },
       {
         id: 'metegol',
         nombre: 'el metegol',
@@ -115,6 +147,7 @@ const ficha: FichaEscenario = {
         ancho: 1.4,
         fondo: 0.8,
         alto: 0.95,
+        aguante: 4,
         mueble: 'metegol',
       },
       {
@@ -125,6 +158,7 @@ const ficha: FichaEscenario = {
         ancho: 1.1,
         fondo: 0.9,
         alto: 1.15,
+        aguante: 2,
         mueble: 'cajas',
       },
     ],
