@@ -40,10 +40,25 @@ export function volanteDeTeclas(teclas: Iterable<string>): Volante {
 const MUERTA = 0.16;
 const LT = 6;
 
-/** El gatillo izquierdo también frena, si no se lo configuró para otra cosa. */
-const frenaConLT = (m: EstadoMando): boolean =>
-  (m.mapping === undefined || m.mapping === 'standard') &&
-  !Object.values(botonesDe(m)).includes(LT);
+/** Los botones de las peleas que acá hacen algo. */
+const USADOS = [
+  'kickLight',
+  'kickHeavy',
+  'punchLight',
+  'punchHeavy',
+  'block',
+  'grab',
+  'xray',
+  'pausa',
+] as const;
+
+/** El gatillo izquierdo también frena, si no se lo configuró para otra cosa de las que se usan acá. */
+const frenaConLT = (m: EstadoMando): boolean => {
+  const b = botonesDe(m);
+  return (
+    (m.mapping === undefined || m.mapping === 'standard') && !USADOS.some((que) => b[que] === LT)
+  );
+};
 
 /**
  * El joystick usa los botones de las peleas, así lo configurado en Controles vale también acá:
