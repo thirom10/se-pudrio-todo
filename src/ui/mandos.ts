@@ -250,6 +250,10 @@ export function leerMando(
   ] as const)
     if (apretado(m, b[a])) out.add(a);
   if (apretado(m, b.xray)) out.add('punchHeavy').add('kickHeavy');
+  // Pelea 3D: el stick derecho para arriba va al fondo. En los que no son estándar no se sabe cuál es.
+  const alto = esEstandar(m) ? (m.axes[3] ?? 0) : 0;
+  if (-alto > (antes.has('sideIn') ? SUELTA : APRIETA)) out.add('sideIn');
+  if (alto > (antes.has('sideOut') ? SUELTA : APRIETA)) out.add('sideOut');
   return out;
 }
 

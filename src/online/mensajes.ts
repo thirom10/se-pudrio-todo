@@ -4,6 +4,8 @@
  */
 import { obtenerPersonaje } from '../characters/registro';
 import { obtenerEscenario } from '../stages/registro';
+import { esEstilo } from '../ui/flujo';
+import type { Estilo } from '../ui/flujo';
 import { TODOS } from './entradas';
 import { MAX_BITS } from './paquete';
 
@@ -14,13 +16,13 @@ export type Mensaje =
   /** Cómo quedó mi lado del selector. */
   | { t: 'lado'; lugar: readonly [number, number]; elegido: string | null; girando: boolean }
   /** De J1: los personajes ya están, a elegir el mapa. */
-  | { t: 'mapas'; p1: string; p2: string; escenario: string }
-  /** De J1: el mapa que está mirando. */
-  | { t: 'mapa'; escenario: string }
+  | { t: 'mapas'; p1: string; p2: string; escenario: string; estilo: Estilo }
+  /** De J1: el mapa y la modalidad que está mirando. */
+  | { t: 'mapa'; escenario: string; estilo: Estilo }
   /** De J1: volver a elegir personajes. */
   | { t: 'personajes' }
   /** De J1: arranca la pelea número `n`. */
-  | { t: 'pelea'; n: number; escenario: string }
+  | { t: 'pelea'; n: number; escenario: string; estilo: Estilo }
   /** Terminé la entrada (o la salteé): puedo empezar la pelea `n`. */
   | { t: 'listo'; n: number }
   /** Mis últimos botones de la pelea `n`, por si se perdió el paquete que los traía. */
@@ -54,6 +56,7 @@ export function leerMensaje(texto: unknown): Mensaje | null {
     p1,
     p2,
     escenario,
+    estilo,
     desde,
     bits,
     tick,
@@ -72,11 +75,13 @@ export function leerMensaje(texto: unknown): Mensaje | null {
         ? { t, lugar: [lugar[0] as number, lugar[1] as number], elegido, girando }
         : null;
     case 'mapas':
-      return personaje(p1) && personaje(p2) && mapa(escenario) ? { t, p1, p2, escenario } : null;
+      return personaje(p1) && personaje(p2) && mapa(escenario) && esEstilo(estilo)
+        ? { t, p1, p2, escenario, estilo }
+        : null;
     case 'mapa':
-      return mapa(escenario) ? { t, escenario } : null;
+      return mapa(escenario) && esEstilo(estilo) ? { t, escenario, estilo } : null;
     case 'pelea':
-      return entero(n) && mapa(escenario) ? { t, n, escenario } : null;
+      return entero(n) && mapa(escenario) && esEstilo(estilo) ? { t, n, escenario, estilo } : null;
     case 'listo':
       return entero(n) ? { t, n } : null;
     case 'fin':

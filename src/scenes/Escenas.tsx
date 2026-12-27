@@ -7,6 +7,8 @@ import type { ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Group } from 'three';
 import type { Ficha } from '../characters/ficha';
+import { flatten, slide } from '../engine/depth';
+import { Extras3d } from '../stages/comun/Extras3d';
 import { Fondo, Frente } from '../stages/Decorado';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import type { FighterSnapshot, MatchState } from '../engine/types';
@@ -16,6 +18,7 @@ import { vueloKO } from '../ui/impacto';
 import { entradaDe, faseIntro, inicioDe } from '../ui/intro';
 import { useGameStore } from '../ui/store';
 import { Camara } from './Camara';
+import type { Pivote } from './Camara';
 import { Chispas } from './Chispas';
 import { sonarEfecto } from '../audio/blips';
 import { evaluarGuion, pasosEntre } from './guion/evaluar';
@@ -24,13 +27,16 @@ import { Precarga } from './guion/Precarga';
 import { ReproductorGuion } from './guion/ReproductorGuion';
 import type { OrigenGuion } from './guion/ReproductorGuion';
 import { tickGuionXray } from './guion/xray';
-import { encuadrePelea } from './encuadres';
+import { encuadrePelea, encuadrePelea3d } from './encuadres';
 import type { Encuadre } from './encuadres';
+import { giroDe, pisoEn, rumboDe } from './marco';
 import { Luchador } from './Luchador';
 import { Objetos, PorTirar } from './ObjetosTirables';
 import type { Lectura } from './LuchadorBloques';
 import { LuzDeCine } from './Luces';
 import { poseDe, poseEscena, tiroDe } from './poses';
+import { ALTO_CONTRA_EL_BORDE, ALTO_RECORTE, Recorte } from './Recorte';
+import type { Corte } from './Recorte';
 import { Sacudido } from './Sacudido';
 import type { PoseEscena } from './poses';
 
@@ -88,6 +94,7 @@ export function EscenaIntro({
   p2: Ficha;
   escenario: FichaEscenario;
 }) {
+  const en3d = useGameStore((s) => s.flujo.estilo === '3d');
   const turno = useGameStore((s) => faseIntro(p1, p2, s.tickIntro).turno);
   const fase = () => faseIntro(p1, p2, useGameStore.getState().tickIntro);
   const { guion } = fase();
@@ -116,6 +123,11 @@ export function EscenaIntro({
             puerta={() => evaluarGuion(guion, tick(), inicio, origen.lado).puerta}
           />
         </Mostrar>
+        {en3d && (
+          <Mostrar si={turno === 0} calentar>
+            <Extras3d ficha={escenario} />
+          </Mostrar>
+        )}
       </Sacudido>
       <LuzDeCine />
       <Precarga guiones={[entradaDe(p1), entradaDe(p2)]} />
@@ -139,6 +151,9 @@ const peleando = (m: MatchState, jugador: 1 | 2, lugar: number): boolean =>
 /** Ticks que tarda en irse de cuadro el que salió por un relevo. */
 const TICKS_SALIDA = 34;
 
+/** El modelo mira hacia +Z. */
+const giroHacia = (v: { x: number; z: number }): number => Math.atan2(v.x, v.z);
+
 /** Por equipos, el que no está peleando no se ve, salvo mientras se va: de un salto para atrás. */
 function enElBanco(m: MatchState, jugador: 1 | 2, lugar: number, ficha: Ficha, t: number): Lectura {
   const sale = m.teams?.[jugador - 1]?.leaving;
@@ -146,9 +161,12 @@ function enElBanco(m: MatchState, jugador: 1 | 2, lugar: number, ficha: Ficha, t
     return { ...quieto(0, 1, 'stand', t), visible: false };
   const s = jugador === 1 ? m.p1 : m.p2;
   const salto: FighterSnapshot = { ...s, state: 'jump', attackSlot: null, dash: null };
+  const { depth } = sale;
+  const atras = sale.ticks * 0.05;
   return {
-    x: sale.x - sale.facing * sale.ticks * 0.05,
+    x: sale.x - (depth?.look.x ?? sale.facing) * atras,
     y: sale.ticks * 0.17,
+    ...(depth ? { z: depth.z - depth.look.z * atras, rumbo: giroHacia(depth.look) } : {}),
     facing: sale.facing,
     pose: poseDe(salto, ficha, t),
     rapidez: 20,
@@ -204,6 +222,10 @@ export function EscenaPelea({
   const guionXray = fichaAtacante?.xray.guion;
   /** Desde cuándo está K.O. cada uno (reloj de la escena). */
   const caida = useRef<[number | null, number | null]>([null, null]);
+  const en3d = useGameStore((s) => !!s.partida?.match.depth);
+  const escena = useThree((s) => s.get);
+  /** Alto del piso bajo cada uno: sube los escalones de a poco. */
+  const suelo = useRef<[number, number]>([0, 0]);
   const leer =
     (jugador: 1 | 2, ficha: Ficha, lugar = 0) =>
     (t: number): Lectura => {
@@ -224,14 +246,33 @@ export function EscenaPelea({
       const inicioCaida = caida.current[jugador - 1];
       // Si lo dejó K.O. un X-ray ya está tirado en el piso: no sale volando.
       const vuelo =
-        inicioCaida != null && !partida.koDeXray ? vueloKO(m, jugador, t - inicioCaida) : null;
+        inicioCaida != null && !partida.koDeXray
+          ? vueloKO(flatten(m), jugador, t - inicioCaida)
+          : null;
       // Mientras dura la pausa, el que recibe tiembla (menos si bloqueó).
       const temblor = recibe
         ? Math.sin(t * 110) * (partida.impacto?.bloqueado ? 0.012 : 0.035) * (0.4 + pausa / 12)
         : 0;
-      return {
+      let donde: Pick<Lectura, 'x' | 'y' | 'z' | 'rumbo'> = {
         x: s.x + temblor + (vuelo?.dx ?? 0),
         y: s.y + (vuelo?.dy ?? 0),
+      };
+      if (m.depth && s.depth) {
+        const { arena, axis } = m.depth;
+        // El que sale volando se frena contra lo que haya.
+        const p = { x: s.x, z: s.depth.z };
+        if (vuelo) slide(arena, p, vuelo.dx * axis.x, vuelo.dx * axis.z);
+        const i = jugador - 1;
+        suelo.current[i]! += (pisoEn(escenario, p.x, p.z) - suelo.current[i]!) * 0.22;
+        donde = {
+          x: p.x + temblor * axis.x,
+          y: donde.y + suelo.current[i]!,
+          z: p.z + temblor * axis.z,
+          rumbo: rumboDe(s),
+        };
+      }
+      return {
+        ...donde,
         facing: s.facing,
         pose:
           guionXray && cin && cin.attacker !== jugador
@@ -254,20 +295,66 @@ export function EscenaPelea({
         visible: !guionXray,
       };
     };
+  /** Qué tan encima está el límite del lado de la cámara, de 0 a 1. */
+  const borde = useRef(0);
+  const pivote = (): Pivote | null => {
+    const m = useGameStore.getState().partida?.match;
+    if (!m?.depth) return null;
+    const [z1, z2] = [m.p1.depth?.z ?? 0, m.p2.depth?.z ?? 0];
+    return {
+      x: (m.p1.x + m.p2.x) / 2,
+      y: (pisoEn(escenario, m.p1.x, z1) + pisoEn(escenario, m.p2.x, z2)) / 2,
+      z: (z1 + z2) / 2,
+      giro: giroDe(m.depth.axis),
+    };
+  };
+  const corte = (): Corte | null => {
+    const m = useGameStore.getState().partida?.match;
+    const p = pivote();
+    if (!m?.depth || !p || (m.cinematic && guionXray)) return null;
+    const { position } = escena().camera;
+    const [dx, dz] = [position.x - p.x, position.z - p.z];
+    const d = Math.hypot(dx, dz) || 1;
+    const [nx, nz] = [dx / d, dz / d];
+    const { xMin, xMax, zMin, zMax } = m.depth.arena;
+    const hasta = (v: number, n: number, a: number, b: number) =>
+      n > 1e-6 ? (b - v) / n : n < -1e-6 ? (a - v) / n : Infinity;
+    const falta = Math.min(hasta(p.x, nx, xMin, xMax), hasta(p.z, nz, zMin, zMax));
+    const cerca = Math.max(0, Math.min(1, (2.2 - falta) / 1.2));
+    borde.current += (cerca - borde.current) * 0.1;
+    const alto = ALTO_RECORTE + (ALTO_CONTRA_EL_BORDE - ALTO_RECORTE) * borde.current;
+    return { x: p.x, z: p.z, nx, nz, alto: p.y + alto };
+  };
   const encuadre = (): Encuadre => {
     const partida = useGameStore.getState().partida;
     const m = partida?.match;
     // Con el cartel del round la cámara ya está puesta en su lugar, sin barrido (issue #33).
+    if (m?.depth) {
+      const e = encuadrePelea3d(m, partida?.koDeXray, borde.current);
+      return partida && partida.espera > 0 ? { ...e, k: 40 } : e;
+    }
     if (partida && m && partida.espera > 0) return { ...encuadrePelea(m), k: 40 };
     return m ? encuadrePelea(m, partida?.koDeXray) : { pos: [0, 1.65, 6], mira: [0, 1.2, 0], k: 3 };
   };
   return (
     <>
       <Sacudido>
-        <Fondo ficha={escenario} escritoriosEnPie={false} produccionCaida />
-        <Mostrar si={!!guionXray} calentar>
-          <Frente id={escenario.id} />
-        </Mostrar>
+        {en3d ? (
+          <Recorte cual={corte}>
+            <Fondo ficha={escenario} escritoriosEnPie={false} produccionCaida />
+            <Frente id={escenario.id} />
+            <Mostrar si={!guionXray}>
+              <Extras3d ficha={escenario} />
+            </Mostrar>
+          </Recorte>
+        ) : (
+          <>
+            <Fondo ficha={escenario} escritoriosEnPie={false} produccionCaida />
+            <Mostrar si={!!guionXray} calentar>
+              <Frente id={escenario.id} />
+            </Mostrar>
+          </>
+        )}
       </Sacudido>
       {([1, 2] as const).map((jugador) =>
         equipos[jugador - 1]!.map((ficha, i) => (
@@ -282,9 +369,9 @@ export function EscenaPelea({
         )),
       )}
       <Mostrar si={!guionXray}>
-        <Objetos />
+        <Objetos escenario={escenario} />
       </Mostrar>
-      <Chispas />
+      <Chispas escenario={escenario} />
       <Precarga guiones={equipos.flat().map((f) => f.xray.guion)} />
       {guionXray && fichaAtacante ? (
         <XrayActuado
@@ -295,7 +382,7 @@ export function EscenaPelea({
           atacante={atacante as 1 | 2}
         />
       ) : (
-        <Camara encuadre={encuadre} />
+        <Camara encuadre={encuadre} pivote={pivote} />
       )}
     </>
   );
@@ -340,11 +427,14 @@ function XrayActuado({
 }) {
   // La pelea queda congelada durante la cinemática: el origen se lee una sola vez.
   const [{ origen, inicio }] = useState(() => {
-    const m = useGameStore.getState().partida?.match;
+    const partida = useGameStore.getState().partida?.match;
+    const m = partida && flatten(partida);
     const a = atacante === 1 ? m?.p1 : m?.p2;
     const b = atacante === 1 ? m?.p2 : m?.p1;
-    const xa = a?.x ?? 0;
-    const xb = b?.x ?? 1.2;
+    // Desde la 3D la cinemática se arma en el medio y mirando de frente, donde está compuesta.
+    const centro = m?.depth ? (m.p1.x + m.p2.x) / 2 : 0;
+    const xa = (a?.x ?? 0) - centro;
+    const xb = (b?.x ?? 1.2) - centro;
     const lado: 1 | -1 = xb === xa ? ((a?.facing ?? 1) >= 0 ? 1 : -1) : xb > xa ? 1 : -1;
     // La escena entra con un corte, así que se puede correr hacia el medio de la oficina.
     const medio = xa + lado * 0.8;

@@ -83,6 +83,18 @@ describe('opciones de partida', () => {
   it('práctica: practice y barra llena', () => {
     expect(opcionesDePartida(esc, true)).toMatchObject({ practice: true, initialMeter: 1 });
   });
+  it('la 3D suma el piso y la clásica queda como estaba', () => {
+    const [clasica, tres] = [opcionesDePartida(esc, false), opcionesDePartida(esc, false, '3d')];
+    expect(clasica.depth).toBeUndefined();
+    expect(clasica.props!.every((p) => p.z === undefined)).toBe(true);
+    expect(tres.depth!.obstacles.map((o) => o.name)).toContain('el escritorio');
+    expect(tres.props!.some((p) => p.z)).toBe(true);
+    expect({ ...tres, depth: undefined, props: undefined }).toEqual({
+      ...clasica,
+      depth: undefined,
+      props: undefined,
+    });
+  });
   it('pasa los objetos tirables del escenario al motor', () => {
     const ids = (opcionesDePartida(esc, false).props ?? []).map((p) => p.id);
     expect(ids).toEqual(['monitor', 'silla', 'taza']);

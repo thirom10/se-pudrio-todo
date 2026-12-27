@@ -5,7 +5,7 @@
  * pelea, en `dueloDeGrupo.ts`; acá se juntan con las pantallas.
  */
 import { create } from 'zustand';
-import type { Accion, EstadoFlujo } from '../ui/flujo';
+import type { Accion, EstadoFlujo, Estilo } from '../ui/flujo';
 import { ponerGuardia, useGameStore } from '../ui/store';
 import { ladoMio, useSeleccion } from '../ui/useSeleccion';
 import { SERVIDOR, VERSION } from './config';
@@ -326,16 +326,19 @@ function delJefe(m: MensajeDeGrupo): void {
     case 'mapas':
       if (!ahora().puestos) return;
       aplicar({ tipo: 'escenario', id: m.escenario });
+      aplicar({ tipo: 'estilo', valor: m.estilo });
       return aplicar(verMapas(m.personajes));
     case 'mapa':
-      return aplicar({ tipo: 'escenario', id: m.escenario });
+      aplicar({ tipo: 'escenario', id: m.escenario });
+      return aplicar({ tipo: 'estilo', valor: m.estilo });
     case 'personajes':
       if (useGameStore.getState().flujo.pantalla === 'mapa') aplicar({ tipo: 'volver' });
       return;
     case 'pelea':
       if (!ahora().puestos) return;
       aplicar({ tipo: 'escenario', id: m.escenario });
-      armarPelea(m.n, m.personajes, m.escenario);
+      aplicar({ tipo: 'estilo', valor: m.estilo });
+      armarPelea(m.n, m.personajes, m.escenario, m.estilo);
       return aplicar({ tipo: 'elegir', p1: m.personajes[0][0]!, p2: m.personajes[1][0]! });
     case 'listo':
       if (m.n === ahora().pelea) aplicar({ tipo: 'introTerminada' });
@@ -464,7 +467,12 @@ useSeleccion.subscribe(({ s }, { s: antes }) => {
 // ---------- La pelea ----------
 
 /** Desde acá ya se reciben botones, aunque la pantalla todavía esté mostrando las entradas. */
-function armarPelea(n: number, personajes: Equipos<string>, escenario: string): void {
+function armarPelea(
+  n: number,
+  personajes: Equipos<string>,
+  escenario: string,
+  estilo: Estilo,
+): void {
   const { puestos, yo } = ahora();
   const lista = puestos!.flat();
   const [uno] = puestos!;
@@ -475,7 +483,7 @@ function armarPelea(n: number, personajes: Equipos<string>, escenario: string): 
   duelo = crearDueloDeGrupo({
     yo: lista.findIndex((p) => p.numero === yo),
     jefe: lista.findIndex((p) => p.numero === JEFE),
-    partida: partidaDeEquipos(personajes, escenario),
+    partida: partidaDeEquipos(personajes, escenario, estilo),
     reglas: reglasDeEquipos([uno.map((_, i) => i), puestos![1].map((_, i) => i + uno.length)]),
     pelea: n,
     enviar: (para, datos) => este?.enviarRapido(lista[para]!.numero, datos),
@@ -514,7 +522,7 @@ function comparar(tick: number, valor: number): void {
 
 function anotarDesfase(tick: number): void {
   const { puestos, yo } = ahora();
-  const { equipos, escenario } = useGameStore.getState().flujo;
+  const { equipos, escenario, estilo } = useGameStore.getState().flujo;
   if (!duelo || !puestos || !equipos) return;
   const corrido = puestos[0].length;
   poner({
@@ -523,6 +531,7 @@ function anotarDesfase(tick: number): void {
       personajes: equipos,
       puestos: [puestos[0].map((_, i) => i), puestos[1].map((_, i) => i + corrido)],
       escenario,
+      estilo,
       yo: indiceDe(yo),
       botones: duelo.sesion.botones.map((b) => [...b]),
       bajas: [...duelo.sesion.bajas],
@@ -565,7 +574,7 @@ function seguir(que: VotoDeGrupo, aviso: string): void {
   // Por si todavía estaba mirando la escena del que ganó.
   aplicar({ tipo: 'victoriaTerminada' });
   if (que === 'revancha') {
-    armarPelea(ahora().pelea + 1, flujo.equipos, flujo.escenario);
+    armarPelea(ahora().pelea + 1, flujo.equipos, flujo.escenario, flujo.estilo);
     return aplicar({ tipo: 'revancha' });
   }
   duelo = null;
@@ -589,19 +598,24 @@ function guardia(accion: Accion, flujo: EstadoFlujo): boolean {
     case 'verMapas': {
       const personajes = personajesElegidos(ahora().puestos, ahora().jugadores);
       if (!jefe || flujo.pantalla !== 'seleccion' || !personajes) return false;
-      difundir({ t: 'mapas', personajes, escenario: flujo.escenario });
+      difundir({ t: 'mapas', personajes, escenario: flujo.escenario, estilo: flujo.estilo });
       useGameStore.getState().aplicar(verMapas(personajes));
       return false;
     }
     case 'escenario':
       if (jefe && flujo.pantalla === 'mapa' && accion.id !== flujo.escenario)
-        difundir({ t: 'mapa', escenario: accion.id });
+        difundir({ t: 'mapa', escenario: accion.id, estilo: flujo.estilo });
+      return jefe;
+    case 'estilo':
+      if (jefe && flujo.pantalla === 'mapa' && accion.valor !== flujo.estilo)
+        difundir({ t: 'mapa', escenario: flujo.escenario, estilo: accion.valor });
       return jefe;
     case 'elegir':
       if (jefe && flujo.pantalla === 'mapa' && flujo.equipos) {
         const n = ahora().pelea + 1;
-        difundir({ t: 'pelea', n, personajes: flujo.equipos, escenario: flujo.escenario });
-        armarPelea(n, flujo.equipos, flujo.escenario);
+        const { equipos: personajes, escenario, estilo } = flujo;
+        difundir({ t: 'pelea', n, personajes, escenario, estilo });
+        armarPelea(n, personajes, escenario, estilo);
       }
       return jefe;
     case 'volver':

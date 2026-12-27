@@ -107,6 +107,8 @@ describe('S10: mapeo de teclado (docs/PLAN.md)', () => {
       'kickLight',
       'kickHeavy',
       'grab',
+      'sideIn',
+      'sideOut',
       'tag',
     ];
     for (const code of Object.keys(KEYBOARD_MAP)) {

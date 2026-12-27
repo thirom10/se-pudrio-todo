@@ -65,8 +65,8 @@ async function pelear(yo: 1 | 2) {
     despachar({ tipo: 'verMapas', p1: 'juan', p2: 'mateo' });
     despachar({ tipo: 'elegir', p1: 'juan', p2: 'mateo' });
   } else {
-    llega({ t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'oficina' });
-    llega({ t: 'pelea', n: 1, escenario: 'escuela' });
+    llega({ t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'oficina', estilo: 'clasica' });
+    llega({ t: 'pelea', n: 1, escenario: 'escuela', estilo: 'clasica' });
   }
   despachar({ tipo: 'introTerminada' });
   sacar();
@@ -88,9 +88,9 @@ describe('sala online', () => {
     despachar({ tipo: 'escenario', id: 'escuela' });
     despachar({ tipo: 'elegir', p1: 'juan', p2: 'mateo' });
     expect(sacar()).toEqual([
-      { t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'oficina' },
-      { t: 'mapa', escenario: 'escuela' },
-      { t: 'pelea', n: 1, escenario: 'escuela' },
+      { t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'oficina', estilo: 'clasica' },
+      { t: 'mapa', escenario: 'escuela', estilo: 'clasica' },
+      { t: 'pelea', n: 1, escenario: 'escuela', estilo: 'clasica' },
     ]);
     expect(flujo().pantalla).toBe('intro');
   });
@@ -99,13 +99,38 @@ describe('sala online', () => {
     await conectar(2);
     despachar({ tipo: 'verMapas', p1: 'juan', p2: 'mateo' });
     expect(flujo().pantalla).toBe('seleccion');
-    llega({ t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'escuela' });
+    llega({ t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'escuela', estilo: 'clasica' });
     expect(flujo()).toMatchObject({ pantalla: 'mapa', p2: 'mateo', escenario: 'escuela' });
     despachar({ tipo: 'escenario', id: 'oficina' });
     despachar({ tipo: 'elegir', p1: 'juan', p2: 'mateo' });
     expect(flujo()).toMatchObject({ pantalla: 'mapa', escenario: 'escuela' });
     llega({ t: 'personajes' });
     expect(flujo()).toMatchObject({ pantalla: 'seleccion', yo: 2 });
+  });
+
+  it('la modalidad la elige J1 y J2 la ve antes de pelear', async () => {
+    await conectar(1);
+    despachar({ tipo: 'verMapas', p1: 'juan', p2: 'mateo' });
+    despachar({ tipo: 'estilo', valor: '3d' });
+    despachar({ tipo: 'elegir', p1: 'juan', p2: 'mateo' });
+    expect(sacar()).toMatchObject([
+      { t: 'mapas', estilo: 'clasica' },
+      { t: 'mapa', escenario: 'oficina', estilo: '3d' },
+      { t: 'pelea', n: 1, escenario: 'oficina', estilo: '3d' },
+    ]);
+    useOnline.getState().salir();
+    useGameStore.getState().reiniciar();
+    sacar();
+    await conectar(2);
+    llega({ t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'oficina', estilo: 'clasica' });
+    llega({ t: 'mapa', escenario: 'oficina', estilo: '3d' });
+    expect(flujo()).toMatchObject({ pantalla: 'mapa', estilo: '3d' });
+    // J2 no la puede cambiar, y un mensaje raro no cuenta.
+    despachar({ tipo: 'estilo', valor: 'clasica' });
+    llega({ t: 'mapa', escenario: 'escuela', estilo: '4d' } as unknown as Mensaje);
+    expect(flujo()).toMatchObject({ escenario: 'oficina', estilo: '3d' });
+    llega({ t: 'pelea', n: 1, escenario: 'oficina', estilo: '3d' });
+    expect(flujo()).toMatchObject({ pantalla: 'intro', estilo: '3d' });
   });
 
   it('cada uno mueve lo suyo en el selector y ve lo del otro', async () => {
@@ -128,8 +153,8 @@ describe('sala online', () => {
 
   it('si uno saltea la entrada, se saltea para los dos', async () => {
     await conectar(2);
-    llega({ t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'oficina' });
-    llega({ t: 'pelea', n: 1, escenario: 'oficina' });
+    llega({ t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'oficina', estilo: 'clasica' });
+    llega({ t: 'pelea', n: 1, escenario: 'oficina', estilo: 'clasica' });
     expect(flujo().pantalla).toBe('intro');
     llega({ t: 'listo', n: 1 });
     expect(flujo().pantalla).toBe('pelea');
@@ -204,6 +229,7 @@ describe('sala online', () => {
     anotarHuellas([{ tick: 120, valor: 9 }]);
     const r = useOnline.getState().desfase!;
     expect(r).toMatchObject({ p1: 'juan', p2: 'mateo', desfase: { tick: 120, mia: 9, suya: 8 } });
+    expect(r.estilo).toBe('clasica');
     const una = reproducir(r, [120, 180]);
     expect(una.huellas).toHaveLength(2);
     expect(reproducir(r, [120, 180]).huellas).toEqual(una.huellas);

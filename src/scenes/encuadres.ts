@@ -1,4 +1,5 @@
 /** Encuadres de cámara puros (posición y punto al que mira). */
+import { flatten } from '../engine/depth';
 import type { MatchState } from '../engine/types';
 import { vueloKO } from '../ui/impacto';
 
@@ -58,6 +59,26 @@ export function encuadrePelea(m: MatchState, koDeXray = false): Encuadre {
     mira: [medio, miraY, 0],
     k: m.phase !== 'fighting' ? 1.5 : enAire ? 7 : 4,
   };
+}
+
+/** Cuánto más arriba va la cámara en la 3D: se ve el piso y lo que hay adelante no tapa los pies. */
+const ALTURA_3D = 0.75;
+/** Con la pared encima sube todavía más. */
+const ALTURA_CONTRA_EL_BORDE = 0.7;
+
+/**
+ * Cámara de la pelea 3D: la misma de costado pero más alta y sin topes, relativa al punto medio entre
+ * los dos (`Camara` la ubica en el mundo). `borde` es de 0 a 1, qué tan pegada está la pared.
+ */
+export function encuadrePelea3d(m: MatchState, koDeXray = false, borde = 0): Encuadre {
+  const plano = flatten(m);
+  const medio = (plano.p1.x + plano.p2.x) / 2;
+  const correr = (f: MatchState['p1']) => ({ ...f, x: f.x - medio });
+  const e = encuadrePelea({ ...plano, p1: correr(plano.p1), p2: correr(plano.p2) }, koDeXray);
+  if (m.cinematic) return e;
+  const [x, y, z] = e.pos;
+  const sube = (ALTURA_3D + borde * ALTURA_CONTRA_EL_BORDE) * (m.phase === 'fighting' ? 1 : 0.7);
+  return { ...e, pos: [x, y + sube, z] };
 }
 
 /** ¿El punto (x, y) en el plano de la pelea entra verticalmente en el cuadro del encuadre? */

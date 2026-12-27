@@ -8,7 +8,10 @@ import { AdditiveBlending, Color, Object3D } from 'three';
 import type { InstancedMesh, Mesh, MeshBasicMaterial } from 'three';
 import { ALTURA_ZONA, leerImpacto } from '../ui/impacto';
 import { useGameStore } from '../ui/store';
+import { flatten } from '../engine/depth';
+import type { FichaEscenario } from '../stages/fichaEscenario';
 import { dibujoDeGolpe } from './dibujos';
+import { alMundo, marcoDe, pisoEn, rumboAlMundo } from './marco';
 
 const CHISPAS = 90;
 const POLVO = 28;
@@ -24,10 +27,22 @@ interface Chispa {
   vz: number;
   vida: number;
   total: number;
+  /** Alto del piso donde cayó. */
+  piso: number;
 }
-const apagada = (): Chispa => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, vida: 0, total: 1 });
+const apagada = (): Chispa => ({
+  x: 0,
+  y: 0,
+  z: 0,
+  vx: 0,
+  vy: 0,
+  vz: 0,
+  vida: 0,
+  total: 1,
+  piso: 0,
+});
 
-export function Chispas() {
+export function Chispas({ escenario }: { escenario: FichaEscenario }) {
   const texturas = useMemo(() => dibujoDeGolpe(), []);
   const mallaChispas = useRef<InstancedMesh>(null);
   const mallaPolvo = useRef<InstancedMesh>(null);
@@ -49,11 +64,26 @@ export function Chispas() {
     const d = datos.current;
     const dt = Math.min(dtReal, 0.05);
     const { eventos, partida } = useGameStore.getState();
+    const marco = marcoDe(partida?.match);
+    // Las cuentas son de costado; esto pone cada partícula en su lugar del mundo.
+    const poner = (p: Chispa, c: Omit<Chispa, 'vida' | 'piso'>): void => {
+      const lugar = alMundo(marco, c.x, c.z);
+      const v = rumboAlMundo(marco, c.vx, c.vz);
+      const piso = partida?.match.depth ? pisoEn(escenario, lugar.x, lugar.z) : 0;
+      Object.assign(p, c, lugar, { vx: v.x, vz: v.z, y: c.y + piso, piso, vida: c.total });
+    };
+    const plantar = (m: Mesh | null, x: number, y: number, z: number): void => {
+      if (!m) return;
+      const lugar = alMundo(marco, x, z);
+      const piso = partida?.match.depth ? pisoEn(escenario, lugar.x, lugar.z) : 0;
+      m.position.set(lugar.x, y + piso, lugar.z);
+      m.rotation.y = marco.giro;
+    };
     for (const { id, ev } of eventos) {
       if (id <= d.visto) continue;
       d.visto = id;
       if (!partida) continue;
-      const m = partida.match;
+      const m = flatten(partida.match);
       const { impacto } = leerImpacto([ev]);
       if (impacto) {
         const b = impacto.blanco === 1 ? m.p1 : m.p2;
@@ -68,7 +98,7 @@ export function Chispas() {
           const p = d.chispas[d.i % CHISPAS]!;
           const a = (Math.random() - 0.5) * 2.3;
           const v = (impacto.bloqueado ? 2.4 : 3) + Math.random() * (3 + fuerza * 7);
-          Object.assign(p, {
+          poner(p, {
             x,
             y,
             z: 0.12,
@@ -77,7 +107,6 @@ export function Chispas() {
             vz: (Math.random() - 0.3) * v * 0.5,
             total: 0.22 + Math.random() * 0.3,
           });
-          p.vida = p.total;
           const colores = impacto.bloqueado ? BLOQUEO : GOLPE;
           const color = colores[Math.floor(Math.random() * colores.length)]!;
           mallaChispas.current?.setColorAt(d.i % CHISPAS, color);
@@ -86,22 +115,22 @@ export function Chispas() {
         if (mallaChispas.current?.instanceColor)
           mallaChispas.current.instanceColor.needsUpdate = true;
         d.flash = { t: 0, dura: 0.09 + fuerza * 0.12, tam: 0.55 + fuerza * 1.25 };
-        destello.current?.position.set(x, y, 0.3);
+        plantar(destello.current, x, y, 0.3);
         if (destello.current) destello.current.rotation.z = Math.random() * Math.PI;
         tenir(destello.current, impacto.bloqueado ? '#6fd3ff' : '#ffc46b', 1.6);
         if (impacto.bloqueado || fuerza > 0.4) {
           d.onda = { t: 0, tam: impacto.bloqueado ? 0.7 : 0.9 + fuerza * 1.6 };
-          aro.current?.position.set(x, y, 0.25);
+          plantar(aro.current, x, y, 0.25);
           tenir(aro.current, impacto.bloqueado ? '#4cc9f0' : '#ffb35c', 1.3);
         }
       }
-      if (ev.type === 'ko' || ev.type === 'slip' || ev.type === 'xray_end') {
-        const quien = ev.type === 'xray_end' ? ev.target : ev.player;
+      if (ev.type === 'ko' || ev.type === 'slip' || ev.type === 'xray_end' || ev.type === 'crash') {
+        const quien = ev.type === 'xray_end' || ev.type === 'crash' ? ev.target : ev.player;
         const f = quien === 1 ? m.p1 : m.p2;
         for (let k = 0; k < 14; k++) {
           const p = d.polvo[d.j++ % POLVO]!;
           const a = Math.random() * Math.PI * 2;
-          Object.assign(p, {
+          poner(p, {
             x: f.x,
             y: 0.08,
             z: 0,
@@ -110,21 +139,21 @@ export function Chispas() {
             vz: Math.sin(a) * 0.7,
             total: 0.6 + Math.random() * 0.4,
           });
-          p.vida = p.total;
         }
       }
     }
 
     // Polvito que levanta al arrancar a correr o al esquivar para atrás.
-    if (partida)
-      [partida.match.p1, partida.match.p2].forEach((f, i) => {
-        const arranca = !!f.dash && !d.dash[i];
+    if (partida) {
+      const m = flatten(partida.match);
+      [m.p1, m.p2].forEach((f, i) => {
+        const arranca = !!f.dash && f.dash !== 'side' && !d.dash[i];
         d.dash[i] = !!f.dash;
         if (!arranca) return;
         const lado = f.dash === 'run' ? -f.facing : f.facing;
         for (let k = 0; k < 8; k++) {
           const p = d.polvo[d.j++ % POLVO]!;
-          Object.assign(p, {
+          poner(p, {
             x: f.x + lado * (0.05 + k * 0.07),
             y: 0.03 + Math.random() * 0.05,
             z: (Math.random() - 0.5) * 0.5,
@@ -133,9 +162,9 @@ export function Chispas() {
             vz: (Math.random() - 0.5) * 0.9,
             total: 0.22 + Math.random() * 0.2,
           });
-          p.vida = p.total;
         }
       });
+    }
 
     // Chispas: rayitas orientadas según su velocidad.
     d.chispas.forEach((p, i) => {
@@ -144,12 +173,13 @@ export function Chispas() {
       if (k > 0) {
         p.vy -= 11 * dt;
         p.x += p.vx * dt;
-        p.y = Math.max(0.02, p.y + p.vy * dt);
+        p.y = Math.max(0.02 + p.piso, p.y + p.vy * dt);
         p.z += p.vz * dt;
       }
       guia.position.set(p.x, p.y, p.z);
-      guia.rotation.set(0, 0, Math.atan2(p.vy, p.vx));
-      const v = Math.hypot(p.vx, p.vy);
+      const vx = p.vx * marco.eje.x + p.vz * marco.eje.z;
+      guia.rotation.set(0, marco.giro, Math.atan2(p.vy, vx));
+      const v = Math.hypot(vx, p.vy);
       guia.scale.set(k ? (0.05 + v * 0.028) * k : 0, k ? 0.024 * k : 0, k ? 0.024 * k : 0);
       guia.updateMatrix();
       mallaChispas.current?.setMatrixAt(i, guia.matrix);

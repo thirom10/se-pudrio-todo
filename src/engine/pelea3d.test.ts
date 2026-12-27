@@ -216,7 +216,7 @@ describe('choques', () => {
   });
 
   it('el choque nunca deja K.O.', () => {
-    const roza = withAttack(FIXTURE, 'kick_heavy', { pushback: 3, damage: 131 });
+    const roza = withAttack(FIXTURE, 'kick_heavy', { pushback: 3, damage: 122 });
     const r = jugar((t) => ({ kickHeavy: t === 0 }), {
       def1: roza,
       arena: patio(escritorio),

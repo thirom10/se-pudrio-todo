@@ -19,6 +19,8 @@ import { bloque, unir } from './geometria';
 import { efectoDeBotella, formaDe, formaDeObjeto, opacidadMancha, ubicarObjeto } from './objetos';
 import type { Forma } from './objetos';
 import { Casco, LlaveFija } from './guion/Taller';
+import { marcoDe, pisoEn } from './marco';
+import type { FichaEscenario } from '../stages/fichaEscenario';
 
 /** Botella de cerveza de bloques: cuerpo verde, cuello, tapita y etiqueta (S5). */
 function Botella({ forma }: { forma: Forma }) {
@@ -247,7 +249,7 @@ function Dibujo({ forma }: { forma: Forma }) {
   }
 }
 
-function Objeto({ id }: { id: string }) {
+function Objeto({ id, escenario }: { id: string; escenario: FichaEscenario }) {
   const grupo = useRef<Group>(null);
   const forma = useMemo(() => {
     const p = useGameStore.getState().partida?.match.props?.find((o) => o.id === id);
@@ -264,8 +266,8 @@ function Objeto({ id }: { id: string }) {
     }
     const u = ubicarObjeto(p, m, estado.clock.elapsedTime);
     g.visible = u.visible;
-    g.position.set(u.x, u.y, 0);
-    g.rotation.set(u.acostado ? -Math.PI / 2 : 0, 0, u.giro);
+    g.position.set(u.x, u.y + pisoEn(escenario, u.x, u.z), u.z ?? 0);
+    g.rotation.set(u.acostado ? -Math.PI / 2 : 0, u.rumbo ?? 0, u.giro);
   });
   return (
     <group ref={grupo} visible={false}>
@@ -308,7 +310,7 @@ export function PorTirar({ tipos, cual }: { tipos: readonly string[]; cual: () =
 }
 
 /** Mancha de cerveza en el piso (S6): ámbar translúcida, se desvanece al final. */
-function Mancha({ id }: { id: string }) {
+function Mancha({ id, escenario }: { id: string; escenario: FichaEscenario }) {
   const malla = useRef<Mesh>(null);
   useFrame(() => {
     const h = useGameStore.getState().partida?.match.hazards?.find((z) => z.id === id);
@@ -316,8 +318,9 @@ function Mancha({ id }: { id: string }) {
     if (!g) return;
     g.visible = !!h;
     if (!h) return;
-    g.position.set(h.x, 0.006, 0);
-    g.scale.set(h.halfWidth, h.halfWidth * 0.55, 1);
+    g.position.set(h.x, 0.006 + pisoEn(escenario, h.x, h.z), h.z ?? 0);
+    // En la 3D se pisa desde cualquier lado: es redonda.
+    g.scale.set(h.halfWidth, h.halfWidth * (h.z === undefined ? 0.55 : 1), 1);
     (g.material as MeshLambertMaterial).opacity = opacidadMancha(h);
   });
   return (
@@ -339,8 +342,10 @@ const CANTIDAD = 36;
 interface Pedazo {
   x: number;
   y: number;
+  z: number;
   vx: number;
   vy: number;
+  vz: number;
   vida: number;
 }
 
@@ -350,7 +355,7 @@ function Vidrios() {
   const cerveza = useMemo(() => new MeshBasicMaterial({ color: '#f2c14e' }), []);
   const mallas = useRef<(Mesh | null)[]>([]);
   const pedazos = useRef<Pedazo[]>(
-    Array.from({ length: CANTIDAD }, () => ({ x: 0, y: 0, vx: 0, vy: 0, vida: 0 })),
+    Array.from({ length: CANTIDAD }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, vida: 0 })),
   );
   const visto = useRef(0);
   const siguiente = useRef(0);
@@ -367,7 +372,13 @@ function Vidrios() {
         const p = pedazos.current[idx]!;
         p.x = e.x;
         p.y = e.y;
-        p.vx = (Math.random() - 0.5) * 3;
+        // Se abre a lo ancho de la pantalla, un poco por delante de todo.
+        const v = (Math.random() - 0.5) * 3;
+        const { eje } = marcoDe(partida.match);
+        p.x -= eje.z * 0.15;
+        p.z = (e.z ?? 0) + eje.x * 0.15;
+        p.vx = v * eje.x;
+        p.vz = v * eje.z;
         p.vy = 1 + Math.random() * 2.2;
         p.vida = 0.45;
         const m = mallas.current[idx];
@@ -384,9 +395,10 @@ function Vidrios() {
       p.vida -= dt;
       p.vy -= 9 * dt;
       p.x += p.vx * dt;
+      p.z += p.vz * dt;
       p.y = Math.max(0.02, p.y + p.vy * dt);
       m.visible = true;
-      m.position.set(p.x, p.y, 0.15);
+      m.position.set(p.x, p.y, p.z);
       m.scale.setScalar(Math.max(0.2, p.vida * 2.2));
     });
   });
@@ -408,7 +420,7 @@ function Vidrios() {
   );
 }
 
-export function Objetos() {
+export function Objetos({ escenario }: { escenario: FichaEscenario }) {
   // Strings estables: solo se vuelve a renderizar si cambia la lista de objetos o de manchas.
   const ids = useGameStore((s) => s.partida?.match.props?.map((p) => p.id).join('|') ?? '');
   const manchas = useGameStore((s) => s.partida?.match.hazards?.map((h) => h.id).join('|') ?? '');
@@ -418,13 +430,13 @@ export function Objetos() {
         .split('|')
         .filter(Boolean)
         .map((id) => (
-          <Objeto key={id} id={id} />
+          <Objeto key={id} id={id} escenario={escenario} />
         ))}
       {manchas
         .split('|')
         .filter(Boolean)
         .map((id) => (
-          <Mancha key={id} id={id} />
+          <Mancha key={id} id={id} escenario={escenario} />
         ))}
       <Vidrios />
     </group>

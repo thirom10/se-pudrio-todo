@@ -12,7 +12,7 @@ import type { Ficha } from '../characters/ficha';
 import { fichaAFighter } from '../characters/ficha';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import { engancharControles, sonarCuadro } from './controlesDePelea';
-import type { Dificultad, Modo } from './flujo';
+import type { Dificultad, Estilo, Modo } from './flujo';
 import { avanzar } from './loop';
 import { crearPartida, tickPartida } from './partida';
 import { crearMuneco, opcionesDePartida } from './practica';
@@ -25,6 +25,7 @@ export function usePelea(
   escenario: FichaEscenario,
   modo: Modo,
   dificultad: Dificultad,
+  estilo: Estilo,
 ): void {
   useEffect(() => {
     const store = useGameStore.getState;
@@ -32,7 +33,7 @@ export function usePelea(
     let partida = crearPartida(
       createMatch(
         { p1: fichaAFighter(p1), p2: fichaAFighter(p2) },
-        opcionesDePartida(escenario, practica),
+        opcionesDePartida(escenario, practica, estilo),
       ),
       practica,
     );
@@ -81,5 +82,5 @@ export function usePelea(
       cancelAnimationFrame(frame);
       controles.soltar();
     };
-  }, [p1, p2, escenario, modo, dificultad]);
+  }, [p1, p2, escenario, modo, dificultad, estilo]);
 }

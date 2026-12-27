@@ -13,6 +13,7 @@ import { aBits, deBits, TODOS } from './entradas';
 import { escribirPaquete, leerPaquete, MAX_BITS } from './paquete';
 import { crearRedSimulada } from './redSimulada';
 import type { CalidadDeRed } from './redSimulada';
+import { partidaDe } from './registro';
 import { crearSesion, DEMORA, MAX_ADELANTO } from './sesion';
 
 const nueva = (a: Ficha, b: Ficha) =>
@@ -26,7 +27,7 @@ function pelear(
   a: Ficha,
   b: Ficha,
   calidad: CalidadDeRed,
-  { semilla = 1, hz = [60, 60], corte = [0, 0] } = {},
+  { semilla = 1, hz = [60, 60], corte = [0, 0], armar = () => nueva(a, b) } = {},
 ) {
   const azar = mulberry32(semilla);
   const red = crearRedSimulada(calidad, azar);
@@ -36,7 +37,7 @@ function pelear(
   const duelos = ([0, 1] as const).map((i) =>
     crearDuelo({
       yo: i === 0 ? 1 : 2,
-      partida: nueva(a, b),
+      partida: armar(),
       pelea: 1,
       enviar: (d) => {
         if (reloj < corte[0]! || reloj >= corte[1]!) red.enviar(i === 0 ? 1 : 0, d);
@@ -68,7 +69,7 @@ function pelear(
 }
 
 describe('entradas', () => {
-  it('los 11 botones van y vuelven', () => {
+  it('los 13 botones van y vuelven', () => {
     expect(aBits(NEUTRAL_INPUT)).toBe(0);
     for (let b = 0; b <= TODOS; b++) expect(aBits(deBits(b))).toBe(b);
   });
@@ -82,7 +83,7 @@ describe('paquete', () => {
     expect(leerPaquete(new Uint8Array(15))).toBeNull();
     expect(leerPaquete(new Uint8Array(14 + (MAX_BITS + 1) * 2))).toBeNull();
   });
-  it('de los botones solo quedan los 11 bits que existen', () => {
+  it('de los botones solo quedan los 13 bits que existen', () => {
     const roto = escribirPaquete({ ...p, bits: [0xffff] });
     expect(leerPaquete(roto)!.bits).toEqual([TODOS]);
   });
@@ -158,6 +159,31 @@ describe('dos compus', () => {
     expect(huellas[0]!.size).toBeGreaterThan(5);
     for (const [tick, valor] of huellas[0]!)
       if (huellas[1]!.has(tick)) expect(huellas[1]!.get(tick)).toBe(valor);
+  });
+
+  it.each([
+    ['oficina', 0],
+    ['escuela', 2],
+    ['plaza-monte-grande', 4],
+  ])('pelea 3D en %s con wifi malo: ven lo mismo, tick por tick', (lugar, i) => {
+    const de = (n: number) => personajesJugables[n % personajesJugables.length]!;
+    const [a, b] = [de(i), de(i + 1)];
+    const { duelos, huellas, eventos } = pelear(a, b, MALA, {
+      semilla: 20 + i,
+      armar: () => partidaDe(a.id, b.id, lugar, '3d'),
+    });
+    expect(duelos.every((d) => d.terminado)).toBe(true);
+    const [uno, dos] = duelos.map((d) => d.sesion.seguro);
+    expect(uno!.partida.match.depth!.arena.obstacles.length).toBeGreaterThan(5);
+    expect(huella(uno!)).toBe(huella(dos!));
+    let comparadas = 0;
+    for (const [tick, valor] of huellas[0]!)
+      if (huellas[1]!.has(tick)) {
+        expect(huellas[1]!.get(tick)).toBe(valor);
+        comparadas++;
+      }
+    expect(comparadas).toBeGreaterThan(5);
+    expect(eventos[0]).toContain('hit');
   });
 
   it('con buena conexión casi no hay que rehacer nada ni esperar', () => {

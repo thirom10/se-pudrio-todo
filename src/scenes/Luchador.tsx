@@ -61,7 +61,11 @@ function ModeloGlb({ url, leer }: { url: string; leer: (t: number) => Lectura })
     if (!raiz.current) return;
     raiz.current.visible = l.visible !== false;
     raiz.current.position.set(l.x, l.y, l.z ?? 0);
-    raiz.current.rotation.set(l.pose.lie ? -Math.PI / 2 : 0, (l.facing * Math.PI) / 2, 0);
+    raiz.current.rotation.set(
+      l.pose.lie ? -Math.PI / 2 : 0,
+      l.rumbo ?? (l.facing * Math.PI) / 2,
+      0,
+    );
   });
   return (
     <group ref={raiz}>

@@ -82,7 +82,8 @@ export function vueloKO(m: MatchState, jugador: 1 | 2, seg: number): { dx: numbe
   if (yo.state !== 'ko' && yo.health > 0) return { dx: 0, dy: 0 };
   const p = Math.min(1, Math.max(0, seg / SEGUNDOS_KO));
   const lado = yo.x === otro.x ? -yo.facing : Math.sign(yo.x - otro.x);
-  const limite = m.stageHalfWidth - 0.4;
+  // En la 3D lo frena la escena, que sabe con qué choca.
+  const limite = m.depth ? Infinity : m.stageHalfWidth - 0.4;
   const fin = Math.max(-limite, Math.min(limite, yo.x + lado * DISTANCIA_KO));
   return { dx: (fin - yo.x) * (1 - (1 - p) ** 2), dy: 0.42 * 4 * p * (1 - p) };
 }

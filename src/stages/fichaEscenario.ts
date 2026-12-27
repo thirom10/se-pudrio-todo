@@ -8,7 +8,8 @@
  */
 import { Vector3 } from 'three';
 import type { Object3D } from 'three';
-import type { PropSpawn } from '../engine/types';
+import { isFree } from '../engine/depth';
+import type { DepthArena, Obstacle, PropSpawn } from '../engine/types';
 
 /** Nombre de carpeta: minúscula, sin tildes, sin espacios, sin guiones bajos. */
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -69,12 +70,54 @@ export interface FichaEscenario {
   limites: { xMin: number; xMax: number };
   /** Respaldo de los empties `prop_*`: objetos tirables cuando el `.glb` no trae ninguno. */
   props?: readonly PropRespaldo[];
+  /** Hasta dónde se puede caminar y con qué se choca en la pelea 3D. */
+  pelea3d?: FichaPelea3d;
+}
+
+/** Muebles que solo aparecen en la pelea 3D (`comun/Extras3d.tsx`). */
+export type Mueble3d = 'metegol' | 'cajas' | 'valla' | 'pupitres' | 'parrilla' | 'banco';
+
+/** Algo con lo que se choca. Redondo (`radio`) o rectangular derecho (`ancho` en x, `fondo` en z). */
+export interface Obstaculo3d {
+  id: string;
+  /** Como va en el cartel, con artículo: «el escritorio». Sin nombre frena, pero no lastima. */
+  nombre?: string;
+  x: number;
+  z: number;
+  radio?: number;
+  ancho?: number;
+  fondo?: number;
+  /** Lo que se tira pasa por arriba si va más alto. */
+  alto: number;
+  /** Si el decorado no lo trae, qué dibujar ahí. */
+  mueble?: Mueble3d;
+}
+
+export interface FichaPelea3d {
+  limites: { xMin: number; xMax: number; zMin: number; zMax: number };
+  /** Con qué se choca en los límites, con artículo: «la pared». */
+  borde: string;
+  obstaculos: readonly Obstaculo3d[];
+  /** Zonas más altas que la calle (escalones, veredas). Solo cambia el dibujo; vale la última. */
+  pisos?: readonly Piso3d[];
+  /** Tramos de cinta de peligro, donde el límite no se ve solo. */
+  cinta?: readonly (readonly [x: number, z: number])[][];
+}
+
+export interface Piso3d {
+  xMin?: number;
+  xMax?: number;
+  zMin?: number;
+  zMax?: number;
+  alto: number;
 }
 
 /** Objeto tirable de respaldo: nombre (va de id al motor) y X sobre el piso. */
 export interface PropRespaldo {
   nombre: string;
   x: number;
+  /** Solo en la pelea 3D; en la clásica está todo sobre la misma línea. */
+  z?: number;
 }
 
 /** Resultado de leer la escena cargada más los respaldos de la ficha. */
@@ -166,7 +209,77 @@ export function validarFichaEscenario(
       errores.push(`el prop «${prop.nombre}» está afuera del pasillo (x ${prop.x})`);
   }
 
+  errores.push(...validarPelea3d(ficha));
+
   return opciones.carpeta ? errores.map((e) => `${opciones.carpeta}/ficha.ts: ${e}`) : errores;
+}
+
+/** Lugar para que se paren los dos y se puedan mover al empezar (m). */
+const LUGAR_AL_EMPEZAR = 0.8;
+
+function validarPelea3d(ficha: FichaEscenario): string[] {
+  const p = ficha.pelea3d;
+  if (!p) return [];
+  const errores: string[] = [];
+  const { xMin, xMax, zMin, zMax } = p.limites;
+  if (![xMin, xMax, zMin, zMax].every(Number.isFinite) || xMin >= xMax || zMin >= zMax)
+    return ['pelea3d: los límites no tienen sentido'];
+  if (!p.borde.trim()) errores.push('pelea3d: falta con qué se choca en el borde');
+  const vistos = new Set<string>();
+  for (const o of p.obstaculos) {
+    if (vistos.has(o.id)) errores.push(`pelea3d: hay dos obstáculos «${o.id}»`);
+    vistos.add(o.id);
+    const caja = o.ancho !== undefined && o.fondo !== undefined;
+    if (!(o.radio !== undefined ? o.radio > 0 : caja && o.ancho! > 0 && o.fondo! > 0))
+      errores.push(`pelea3d: «${o.id}» necesita radio, o ancho y fondo`);
+    if (!(o.alto > 0)) errores.push(`pelea3d: «${o.id}» necesita alto`);
+  }
+  if (errores.length > 0) return errores;
+  const arena = arena3dDe(ficha);
+  for (const [cual, s] of [
+    ['spawnP1', ficha.spawnP1],
+    ['spawnP2', ficha.spawnP2],
+  ] as const)
+    if (!isFree(arena, s, LUGAR_AL_EMPEZAR))
+      errores.push(`pelea3d: algo tapa el lugar donde arranca ${cual}`);
+  for (const o of ficha.props ?? [])
+    if (!isFree(arena, { x: o.x, z: o.z ?? 0 }))
+      errores.push(`pelea3d: el prop «${o.nombre}» quedó metido en algo`);
+  return errores;
+}
+
+/** Lo que el motor necesita saber del lugar en la pelea 3D. Sin datos, un patio vacío. */
+export function arena3dDe(ficha: FichaEscenario): DepthArena {
+  const p = ficha.pelea3d;
+  if (!p) return { ...ficha.limites, zMin: -3, zMax: 3, edge: 'el borde', obstacles: [] };
+  return {
+    ...p.limites,
+    edge: p.borde,
+    obstacles: p.obstaculos.map((o): Obstacle => ({
+      id: o.id,
+      x: o.x,
+      z: o.z,
+      height: o.alto,
+      ...(o.nombre ? { name: o.nombre } : {}),
+      ...(o.radio !== undefined
+        ? { radius: o.radio }
+        : { halfX: (o.ancho ?? 0) / 2, halfZ: (o.fondo ?? 0) / 2 }),
+    })),
+  };
+}
+
+/** Alto del piso en un punto, para apoyar a los luchadores en los escalones y las veredas. */
+export function altoDelPiso(ficha: FichaEscenario, x: number, z: number): number {
+  let alto = 0;
+  for (const p of ficha.pelea3d?.pisos ?? [])
+    if (
+      x >= (p.xMin ?? -Infinity) &&
+      x <= (p.xMax ?? Infinity) &&
+      z >= (p.zMin ?? -Infinity) &&
+      z <= (p.zMax ?? Infinity)
+    )
+      alto = p.alto;
+  return alto;
 }
 
 /**
@@ -177,6 +290,7 @@ export function validarFichaEscenario(
 export function propsParaMotor(
   ficha: FichaEscenario,
   leidos: readonly PropLeido[] = [],
+  en3d = false,
 ): PropSpawn[] {
   const vistos = new Map<string, number>();
   const id = (nombre: string): string => {
@@ -184,9 +298,15 @@ export function propsParaMotor(
     vistos.set(nombre, n);
     return n === 1 ? nombre : `${nombre}-${n}`;
   };
+  const enPiso = (z = 0) => (en3d ? { z } : {});
   if (leidos.length > 0)
-    return leidos.map((p) => ({ id: id(p.nombre), x: p.posicion.x, y: p.posicion.y }));
-  return (ficha.props ?? []).map((p) => ({ id: id(p.nombre), x: p.x }));
+    return leidos.map((p) => ({
+      id: id(p.nombre),
+      x: p.posicion.x,
+      y: p.posicion.y,
+      ...enPiso(p.posicion.z),
+    }));
+  return (ficha.props ?? []).map((p) => ({ id: id(p.nombre), x: p.x, ...enPiso(p.z) }));
 }
 
 function dentro(x: number, limites: { xMin: number; xMax: number }): boolean {

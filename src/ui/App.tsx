@@ -41,7 +41,8 @@ function PeleaAca({ p1, p2 }: Luchadores) {
   if (!escenario) throw new Error(`Falta el escenario «${id}»`);
   const modo = useGameStore((s) => s.flujo.modo);
   const dificultad = useGameStore((s) => s.flujo.dificultad);
-  usePelea(p1, p2, escenario, modo, dificultad);
+  const estilo = useGameStore((s) => s.flujo.estilo);
+  usePelea(p1, p2, escenario, modo, dificultad, estilo);
   return <Pelea p1={p1} p2={p2} />;
 }
 
@@ -49,7 +50,8 @@ function PeleaAca({ p1, p2 }: Luchadores) {
 function PeleaOnline({ p1, p2 }: Luchadores) {
   const escenario = useGameStore((s) => s.flujo.escenario);
   const dificultad = useGameStore((s) => s.flujo.dificultad);
-  usePeleaOnline(p1, p2, escenario, dificultad);
+  const estilo = useGameStore((s) => s.flujo.estilo);
+  usePeleaOnline(p1, p2, escenario, dificultad, estilo);
   return <Pelea p1={p1} p2={p2} />;
 }
 

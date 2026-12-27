@@ -5,8 +5,9 @@
 import { NEUTRAL_INPUT } from '../engine/types';
 import type { EngineEvent, InputFrame, InputSource, MatchOptions } from '../engine/types';
 import type { Ficha } from '../characters/ficha';
+import type { Estilo } from './flujo';
 import { textoXray } from '../scenes/guion/xray';
-import { propsParaMotor, type FichaEscenario } from '../stages/fichaEscenario';
+import { arena3dDe, propsParaMotor, type FichaEscenario } from '../stages/fichaEscenario';
 
 /** El muñeco nunca ataca: se queda quieto, bloquea parado (L) o bloquea agachado (S + L). */
 export type ModoMuneco = 'quieto' | 'bloquea' | 'agachado';
@@ -38,12 +39,18 @@ export function crearMuneco(modo: ModoMuneco): InputSource {
  * Opciones de `createMatch` para el escenario. ÚNICO lugar donde se arman, incluidos los
  * objetos tirables del escenario.
  */
-export function opcionesDePartida(escenario: FichaEscenario, practica: boolean): MatchOptions {
+export function opcionesDePartida(
+  escenario: FichaEscenario,
+  practica: boolean,
+  estilo: Estilo = 'clasica',
+): MatchOptions {
+  const en3d = estilo === '3d';
   const { xMin, xMax } = escenario.limites;
   return {
     stageHalfWidth: (xMax - xMin) / 2,
     startDistance: escenario.spawnP2.x - escenario.spawnP1.x,
-    props: propsParaMotor(escenario),
+    props: propsParaMotor(escenario, [], en3d),
+    ...(en3d ? { depth: arena3dDe(escenario) } : {}),
     ...(practica ? { practice: true, initialMeter: 1 } : {}),
   };
 }
@@ -70,6 +77,8 @@ export function textoDeEvento(ev: EngineEvent, p1: Ficha, p2: Ficha): string | n
       return textoXray(ev);
     case 'tag':
       return `¡ENTRA ${(ev.player === 1 ? p1 : p2).nombre.toUpperCase()}!`;
+    case 'crash':
+      return `¡CONTRA ${(ev.quality ?? 'algo').toUpperCase()}!`;
     case 'ko':
       return ev.quality === 'retired' ? '¡SE DESCONECTÓ!' : null;
     default:

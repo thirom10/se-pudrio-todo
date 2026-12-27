@@ -209,10 +209,12 @@ function atender(m: Mensaje): void {
     case 'mapas':
       if (soyUno) return;
       aplicar({ tipo: 'escenario', id: m.escenario });
+      aplicar({ tipo: 'estilo', valor: m.estilo });
       return aplicar({ tipo: 'verMapas', p1: m.p1, p2: m.p2 });
     case 'mapa':
-      if (!soyUno) aplicar({ tipo: 'escenario', id: m.escenario });
-      return;
+      if (soyUno) return;
+      aplicar({ tipo: 'escenario', id: m.escenario });
+      return aplicar({ tipo: 'estilo', valor: m.estilo });
     case 'personajes':
       if (!soyUno && flujo.pantalla === 'mapa') aplicar({ tipo: 'volver' });
       return;
@@ -220,6 +222,7 @@ function atender(m: Mensaje): void {
       if (soyUno || !flujo.p1 || !flujo.p2) return;
       empezarPelea(m.n);
       aplicar({ tipo: 'escenario', id: m.escenario });
+      aplicar({ tipo: 'estilo', valor: m.estilo });
       return aplicar({ tipo: 'elegir', p1: flujo.p1, p2: flujo.p2 });
     case 'listo':
       poner({ rivalListo: Math.max(ahora().rivalListo, m.n) });
@@ -284,7 +287,7 @@ function comparar(tick: number): void {
   if (mia === undefined || suya === undefined) return;
   misHuellas.delete(tick);
   susHuellas.delete(tick);
-  const { p1, p2, escenario, yo } = useGameStore.getState().flujo;
+  const { p1, p2, escenario, estilo, yo } = useGameStore.getState().flujo;
   if (mia === suya || ahora().desfase || !p1 || !p2) return;
   poner({
     desfase: {
@@ -292,6 +295,7 @@ function comparar(tick: number): void {
       p1,
       p2,
       escenario,
+      estilo,
       yo,
       botones: pelea?.botones() ?? [[], []],
       desfase: { tick, mia, suya },
@@ -306,16 +310,27 @@ function guardia(accion: Accion, flujo: EstadoFlujo): boolean {
   switch (accion.tipo) {
     case 'verMapas':
       if (soyUno && flujo.pantalla === 'seleccion')
-        enviar({ t: 'mapas', p1: accion.p1, p2: accion.p2, escenario: flujo.escenario });
+        enviar({
+          t: 'mapas',
+          p1: accion.p1,
+          p2: accion.p2,
+          escenario: flujo.escenario,
+          estilo: flujo.estilo,
+        });
       return soyUno;
     case 'escenario':
       if (soyUno && flujo.pantalla === 'mapa' && accion.id !== flujo.escenario)
-        enviar({ t: 'mapa', escenario: accion.id });
+        enviar({ t: 'mapa', escenario: accion.id, estilo: flujo.estilo });
+      return soyUno;
+    case 'estilo':
+      if (soyUno && flujo.pantalla === 'mapa' && accion.valor !== flujo.estilo)
+        enviar({ t: 'mapa', escenario: flujo.escenario, estilo: accion.valor });
       return soyUno;
     case 'elegir':
       if (soyUno && flujo.pantalla === 'mapa') {
         empezarPelea(ahora().pelea + 1);
-        enviar({ t: 'pelea', n: ahora().pelea, escenario: flujo.escenario });
+        const { escenario, estilo } = flujo;
+        enviar({ t: 'pelea', n: ahora().pelea, escenario, estilo });
       }
       return soyUno;
     case 'volver':

@@ -13,6 +13,8 @@ import { Candado } from './Candado';
 import { fichasDeEquipos } from './fichas';
 import { claveDeMapa, useFotos } from './fotos';
 import { armarMapas, moverMapa } from './mapas';
+import { DETALLE_ESTILO, NOMBRE_ESTILO, otroEstilo } from './flujo';
+import type { Estilo } from './flujo';
 import { useGameStore } from './store';
 import { nombreElegir } from './mandos';
 import { useMandos } from './useMandos';
@@ -37,6 +39,7 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const despachar = useGameStore((s) => s.despachar);
   const modo = useGameStore((s) => s.flujo.modo);
   const visto = useGameStore((s) => s.flujo.escenario);
+  const estilo = useGameStore((s) => s.flujo.estilo);
   /** Online el mapa lo elige J1, y J2 lo va viendo. */
   const soyInvitado = useEquipos((s) => s.yo !== JEFE);
   const jefe = useEquipos((s) => s.jugadores.find((j) => j.numero === JEFE)?.nombre);
@@ -77,6 +80,14 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
     },
     [despachar],
   );
+  const ponerEstilo = useCallback(
+    (valor: Estilo) => {
+      if (valor === useGameStore.getState().flujo.estilo) return;
+      sonarEfecto('menu_mover');
+      despachar({ tipo: 'estilo', valor });
+    },
+    [despachar],
+  );
   const volver = useCallback(() => {
     if (listo) setListo(false);
     else despachar({ tipo: 'volver' });
@@ -90,9 +101,11 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
         if (orden === 'volver') volver();
         else if (listo || mira || orden === 'lados') return;
         else if (orden === 'elegir') elegir(i);
-        else ir(moverMapa(MAPAS.length, i, orden === 'abajo' || orden === 'derecha' ? 1 : -1));
+        else if (orden === 'izquierda' || orden === 'derecha')
+          ponerEstilo(otroEstilo(useGameStore.getState().flujo.estilo));
+        else ir(moverMapa(MAPAS.length, i, orden === 'abajo' ? 1 : -1));
       },
-      [i, listo, mira, elegir, ir, volver],
+      [i, listo, mira, elegir, ir, volver, ponerEstilo],
     ),
   );
 
@@ -128,12 +141,30 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
           {listo
             ? '¡A pelear!'
             : mira
-              ? `${modo === 'equipos' ? jefe : 'Tu rival'} elige el mapa`
-              : 'Elegí el mapa'}
+              ? `${modo === 'equipos' ? jefe : 'Tu rival'} elige el mapa y la modalidad`
+              : 'Elegí el mapa y la modalidad'}
         </h2>
         <div className="mapa-nombre" aria-live="polite" key={id ?? 'cerrado'}>
           <strong>{mapa?.nombre ?? '???'}</strong>
           <p>{mapa ? mapa.descripcion : 'Próximamente'}</p>
+        </div>
+        <div className="mapa-estilo">
+          <div role="radiogroup" aria-label="Modalidad de la pelea">
+            {(Object.keys(NOMBRE_ESTILO) as Estilo[]).map((e) => (
+              <button
+                key={e}
+                type="button"
+                role="radio"
+                tabIndex={-1}
+                aria-checked={e === estilo}
+                disabled={mira || listo}
+                onClick={() => ponerEstilo(e)}
+              >
+                {NOMBRE_ESTILO[e]}
+              </button>
+            ))}
+          </div>
+          <p aria-live="polite">{DETALLE_ESTILO[estilo]}</p>
         </div>
         <p className="mapa-versus">
           <Nombres fichas={equipos[0]} /> contra <Nombres fichas={equipos[1]} />
@@ -179,8 +210,8 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
           {mira ? 'Salir de la sala' : 'Volver'} <kbd>Esc</kbd>
         </button>
         <p>
-          <kbd>W S</kbd> o <kbd>↑ ↓</kbd> para moverte · <kbd>Enter</kbd> o <kbd>Espacio</kbd> para
-          elegir
+          <kbd>W S</kbd> o <kbd>↑ ↓</kbd> para el mapa · <kbd>A D</kbd> o <kbd>← →</kbd> para la
+          modalidad · <kbd>Enter</kbd> o <kbd>Espacio</kbd> para elegir
           {mando && (
             <>
               {' '}
