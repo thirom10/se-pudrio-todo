@@ -238,3 +238,41 @@ export const TAG_KO_TICKS = 70;
 export const TAG_KO_DISTANCE = 2.2;
 /** Segundos de pelea por cada luchador que puede caer antes del final. */
 export const TEAM_SECONDS_PER_FIGHTER = 60;
+
+/* ---------- Pelea 3D ---------- */
+
+/** Paso al costado: cuánto dura y cuánto avanza (m); con uno se esquiva un puño que ya salió. */
+export const SIDESTEP_TICKS = 15;
+export const SIDESTEP_DISTANCE = 0.85;
+/** Ticks del paso en los que todavía no se puede bloquear. */
+export const SIDESTEP_COMMIT_TICKS = 9;
+/** Caminar de costado, como múltiplo de la caminata. */
+export const SIDE_WALK_FACTOR = 0.62;
+/** Un toque de arriba o abajo de hasta estos ticks (0,1 s) es un paso al costado; más, saltar o agacharse. */
+export const SIDE_TAP_TICKS = 6;
+/** Tras un paso, volver a apretar el mismo lado dentro de estos ticks y mantener: sigue caminando. */
+export const SIDE_HOLD_TICKS = 24;
+/** Radio del cuerpo para chocar con los objetos: un poco menos que entre ellos, para poder arrimarse. */
+export const BODY_RADIUS = 0.35;
+/** Lo más que se avanza de una vez entre dos revisiones de choque: nadie saltea un poste. */
+export const SLIDE_STEP = 0.1;
+/** Más cerca que esto, la pantalla no gira: el que salta por arriba cambia de lado, como siempre. */
+export const AXIS_MIN_DISTANCE = 0.6;
+/** Choque por un golpe: a qué velocidad (m/tick) duele, cuánto saca y cuánto aturde de más. */
+export const CRASH_SPEED = 0.06;
+export const CRASH_DAMAGE = 4;
+export const CRASH_HITSTUN = 10;
+/**
+ * Cuánto puede estar corrido de costado el rival para que el golpe le entre igual (m, entre centros).
+ * Los puños van derecho y se esquivan; las patadas barren y agarran al que camina de costado.
+ */
+export const SIDE_REACH: Readonly<Record<AttackSlot, number>> = Object.freeze({
+  punch_light: 0.42,
+  punch_heavy: 0.45,
+  kick_light: 0.7,
+  kick_heavy: 1,
+  crouch_punch: 0.42,
+  crouch_kick: 0.85,
+  grab: 0.5,
+  special: 0.5,
+});

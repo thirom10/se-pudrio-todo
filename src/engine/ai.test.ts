@@ -125,7 +125,7 @@ describe('createAi', () => {
   });
 
   it('corre para acercarse, salta entero y corto, y a veces esquiva para atrás', () => {
-    const visto = { run: 0, back: 0, corto: 0, entero: 0 };
+    const visto = { run: 0, back: 0, side: 1, corto: 0, entero: 0 }; // `side` es de la pelea 3D
     for (let seed = 1; seed <= 6; seed++) {
       const [a, b] = [createAi({ seed }), createAi({ seed: seed + 50, difficulty: 'dificil' })];
       let s = createMatch(defs, { startDistance: 5 });

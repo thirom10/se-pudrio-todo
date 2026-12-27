@@ -13,6 +13,9 @@ import {
   xrayPlan,
 } from './combat';
 import {
+  BODY_RADIUS,
+  CRASH_DAMAGE,
+  CRASH_HITSTUN,
   FOOT_HALF_WIDTH,
   GRAVITY,
   HAZARD_HALF_WIDTH,
@@ -32,6 +35,17 @@ import {
   clamp,
 } from './constants';
 import {
+  FRONT_LINE,
+  along,
+  distance,
+  faceTo,
+  isFree,
+  length,
+  nextAxis,
+  separateOnFloor,
+  settle,
+} from './depth';
+import {
   advanceFighter,
   cloneFighter,
   createFighter,
@@ -41,7 +55,7 @@ import {
   canBeHit,
   hurtboxesWorld,
   interruptAttack,
-  updateFacing,
+  turnToRival,
   type ArenaBounds,
   type Fighter,
   type GrabAction,
@@ -52,6 +66,7 @@ import {
   advanceTeam,
   createTeam,
   entryAfterKo,
+  entryOnFloor,
   nextMember,
   swapIn,
   teamHealth,
@@ -65,6 +80,7 @@ import type {
   EngineEvent,
   EngineEvents,
   FighterDefinition,
+  FloorVector,
   HazardSnapshot,
   InputFrame,
   MatchOptions,
@@ -78,6 +94,9 @@ import type {
 /** Objeto tirable interno (mutable dentro de un `step`; el estado público lleva copias). */
 type Prop = { -readonly [K in keyof PropSnapshot]: PropSnapshot[K] } & {
   kind: string;
+  /** Siempre 0 en la pelea clásica. */
+  z: number;
+  vz: number;
   /** Mancha que deja si toca el piso sin pegarle a nadie (la botella). */
   hazard?: 'cerveza';
   /** Quién lo sacó con un especial: de esos hay uno solo por jugador. */
@@ -90,6 +109,7 @@ type Prop = { -readonly [K in keyof PropSnapshot]: PropSnapshot[K] } & {
 
 /** Mancha interna: `immune[i]` = el jugador i+1 ya se resbaló y todavía no salió de la mancha. */
 type Hazard = { -readonly [K in keyof HazardSnapshot]: HazardSnapshot[K] } & {
+  z: number;
   immune: [boolean, boolean];
 };
 
@@ -98,14 +118,16 @@ const spawnProps = (spawns: readonly PropSpawn[]): Prop[] =>
     id: p.id,
     x: p.x,
     y: p.y ?? 0,
+    z: p.z ?? 0,
     vx: 0,
     vy: 0,
+    vz: 0,
     state: 'ground',
     holder: null,
     kind: p.id,
   }));
 
-const propSnapshots = (props: readonly Prop[]): PropSnapshot[] =>
+const propSnapshots = (props: readonly Prop[], arena: ArenaBounds): PropSnapshot[] =>
   props.map((p) => ({
     id: p.id,
     x: p.x,
@@ -115,15 +137,17 @@ const propSnapshots = (props: readonly Prop[]): PropSnapshot[] =>
     state: p.state,
     holder: p.holder,
     kind: p.kind,
+    ...(arena.depth ? { z: p.z, vz: p.vz } : {}),
   }));
 
-const hazardSnapshots = (hazards: readonly Hazard[]): HazardSnapshot[] =>
+const hazardSnapshots = (hazards: readonly Hazard[], arena: ArenaBounds): HazardSnapshot[] =>
   hazards.map((h) => ({
     id: h.id,
     kind: h.kind,
     x: h.x,
     halfWidth: h.halfWidth,
     ticksLeft: h.ticksLeft,
+    ...(arena.depth ? { z: h.z } : {}),
   }));
 
 /** Round sin reloj (práctica). */
@@ -147,6 +171,8 @@ interface Internals {
   readonly spawnSeq: number;
   /** Solo por equipos. `f1`, `f2` y `defs` son siempre los que están peleando. */
   readonly teams?: Teams;
+  /** La derecha de la pantalla; en la pelea clásica no cambia nunca. */
+  readonly axis: FloorVector;
 }
 
 interface InternalState extends MatchState {
@@ -169,6 +195,10 @@ const withInternals = (state: MatchState, internals: Internals): InternalState =
 const teamsPart = (teams: Teams | undefined, f1: Fighter, f2: Fighter): Partial<MatchState> =>
   teams ? { teams: [teamSnapshot(teams[0], f1), teamSnapshot(teams[1], f2)] } : {};
 
+/** El piso de la pelea 3D para el estado público; nada en la clásica. */
+const depthPart = (arena: ArenaBounds, axis: FloorVector): Partial<MatchState> =>
+  arena.depth ? { depth: { arena: arena.depth, axis } } : {};
+
 const emptyEvents: EngineEvents = [];
 
 const secondsToTicks = (seconds: number): number => Math.max(1, Math.round(seconds * 60));
@@ -181,6 +211,7 @@ export const createMatch = (
   const arena: ArenaBounds = {
     halfWidth: options.stageHalfWidth ?? STAGE_HALF_WIDTH,
     gravity: GRAVITY,
+    ...(options.depth ? { depth: options.depth } : {}),
   };
   const startDistance = options.startDistance ?? START_DISTANCE;
   const meter = options.initialMeter ?? 0;
@@ -222,10 +253,11 @@ export const createMatch = (
       inputs: { p1: NEUTRAL_INPUT, p2: NEUTRAL_INPUT },
       events: emptyEvents,
       cinematic: null,
-      props: propSnapshots(props),
+      props: propSnapshots(props, arena),
       hazards: [],
       practice,
       ...teamsPart(teams, f1, f2),
+      ...depthPart(arena, FRONT_LINE),
     },
     {
       f1,
@@ -239,6 +271,7 @@ export const createMatch = (
       props,
       hazards: [],
       spawnSeq: 0,
+      axis: FRONT_LINE,
       ...(teams ? { teams } : {}),
     },
   );
@@ -387,7 +420,7 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
       const member = wantsTag(team, out);
       if (member === null) return team;
       dropHeldProp(out, props);
-      const swap = swapIn(team, out, member, out.x, out.facing, arena);
+      const swap = swapIn(team, out, member, out, out.facing, arena);
       if (side === 0) {
         f1 = swap.fighter;
         defs = { ...defs, p1: team.members[member]!.def };
@@ -416,10 +449,13 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     .filter((h) => h.ticksLeft > 0);
   const seq = { next: s.internals.spawnSeq };
 
-  updateFacing(f1, f2.x);
-  updateFacing(f2, f1.x);
+  let { axis } = s.internals;
+  turnToRival(f1, f2, axis);
+  turnToRival(f2, f1, axis);
   advanceFighter(f1, defs.p1, input1, prev.p1, arena, grabAction(f1, props));
   advanceFighter(f2, defs.p2, input2, prev.p2, arena, grabAction(f2, props));
+  collectCrash(f1, 1, events, base);
+  collectCrash(f2, 2, events, base);
   // X-ray pedido este tick (D1): se decide antes que los golpes; si arranca, el rival queda
   // sin ataque y la cinemática se abre al cerrar el tick.
   let cinematic: MatchState['cinematic'] = null;
@@ -470,8 +506,10 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
           id: `${projectile.kind}-${seq.next++}`,
           x: f.x,
           y: PROP_HAND_HEIGHT,
+          z: f.z,
           vx: 0,
           vy: 0,
+          vz: 0,
           state: 'held',
           holder: player,
           kind: projectile.kind,
@@ -493,7 +531,7 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     defs.p1,
     f2,
     defs.p2,
-    { ...base, defenderInput: input2, defenderPrev: prev.p2, guardPressure: s.guardPressure },
+    { ...base, defenderInput: input2, defenderPrev: prev.p2, guardPressure: s.guardPressure, axis },
     events,
   );
   resolveThrowHold(
@@ -502,7 +540,7 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     defs.p2,
     f1,
     defs.p1,
-    { ...base, defenderInput: input1, defenderPrev: prev.p1, guardPressure: s.guardPressure },
+    { ...base, defenderInput: input1, defenderPrev: prev.p1, guardPressure: s.guardPressure, axis },
     events,
   );
 
@@ -512,7 +550,7 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     defs.p1,
     f2,
     defs.p2,
-    { tick: s.tick, round: s.round, defenderInput: input2, guardPressure: s.guardPressure },
+    { ...base, defenderInput: input2, guardPressure: s.guardPressure, axis },
     events,
   );
   resolveAttack(
@@ -521,7 +559,7 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     defs.p2,
     f1,
     defs.p1,
-    { tick: s.tick, round: s.round, defenderInput: input1, guardPressure: s.guardPressure },
+    { ...base, defenderInput: input1, guardPressure: s.guardPressure, axis },
     events,
   );
 
@@ -541,15 +579,18 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   separate(f1, f2, arena);
   stopRunOnContact(f1, f2);
   stopRunOnContact(f2, f1);
-  updateFacing(f1, f2.x);
-  updateFacing(f2, f1.x);
+  if (arena.depth) axis = nextAxis(axis, f1, f2);
+  turnToRival(f1, f2, axis);
+  turnToRival(f2, f1, axis);
 
   return finishTick(
     {
       ...s,
       cinematic,
+      ...depthPart(arena, axis),
       internals: {
         ...s.internals,
+        axis,
         defs,
         props,
         hazards,
@@ -579,6 +620,7 @@ const stepTagPause = (s: InternalState): MatchState => {
       { ...s.internals, roundOverTicks },
     );
   const { arena, startDistance } = s.internals;
+  let { axis } = s.internals;
   const out = [s.internals.f1, s.internals.f2] as const;
   const fighters: [Fighter, Fighter] = [cloneFighter(out[0]), cloneFighter(out[1])];
   const teams: [Team, Team] = [s.internals.teams![0], s.internals.teams![1]];
@@ -590,11 +632,16 @@ const stepTagPause = (s: InternalState): MatchState => {
     // Justo se fue el que quedaba: lo resuelve el cierre del próximo tick.
     if (member === null) continue;
     const rival = out[side === 0 ? 1 : 0];
-    const x = both
-      ? ((side === 0 ? -1 : 1) * startDistance) / 2
-      : entryAfterKo(out[side], rival, arena);
+    const start = ((side === 0 ? -1 : 1) * startDistance) / 2;
+    const at = both
+      ? { x: start }
+      : arena.depth
+        ? entryOnFloor(out[side], rival, arena)
+        : { x: entryAfterKo(out[side], rival, arena) };
     const rivalX = both ? 0 : rival.x;
-    const swap = swapIn(teams[side], out[side], member, x, x <= rivalX ? 1 : -1, arena);
+    const swap = swapIn(teams[side], out[side], member, at, at.x <= rivalX ? 1 : -1, arena);
+    if (both) axis = FRONT_LINE;
+    else if (arena.depth) faceTo(swap.fighter, rival, axis);
     teams[side] = swap.team;
     fighters[side] = swap.fighter;
     events.push({
@@ -621,9 +668,11 @@ const stepTagPause = (s: InternalState): MatchState => {
       p2: fighterSnapshot(f2, defs.p2),
       events,
       ...teamsPart(teams, f1, f2),
+      ...depthPart(arena, axis),
     },
     {
       ...s.internals,
+      axis,
       f1,
       f2,
       defs,
@@ -802,8 +851,8 @@ const finishTick = (
       p2: fighterSnapshot(f2, defs.p2),
       inputs: { p1: input1, p2: input2 },
       events: events.map((e, i) => ({ ...e, index: i })),
-      props: propSnapshots(s.internals.props),
-      hazards: hazardSnapshots(s.internals.hazards),
+      props: propSnapshots(s.internals.props, arena),
+      hazards: hazardSnapshots(s.internals.hazards, arena),
       ...teamsPart(teams, f1, f2),
     },
     {
@@ -851,12 +900,14 @@ const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
       p2: fighterSnapshot(f2, defs.p2),
       inputs: { p1: NEUTRAL_INPUT, p2: NEUTRAL_INPUT },
       events: emptyEvents,
-      props: propSnapshots(props),
+      props: propSnapshots(props, arena),
       hazards: [],
       ...teamsPart(s.internals.teams, f1, f2),
+      ...depthPart(arena, FRONT_LINE),
     },
     {
       ...s.internals,
+      axis: FRONT_LINE,
       f1,
       f2,
       defs,
@@ -883,12 +934,15 @@ const grabAction = (f: Fighter, props: readonly Prop[]): GrabAction => {
   return nearestGroundProp(f, props) ? 'pickup' : 'none';
 };
 
+/** De los pies del luchador a algo que está en el piso. */
+const howFar = (f: Fighter, p: { readonly x: number; readonly z: number }): number =>
+  f.line === null ? Math.abs(p.x - f.x) : length(p.x - f.x, p.z - f.z);
+
 const nearestGroundProp = (f: Fighter, props: readonly Prop[]): Prop | null => {
   let best: Prop | null = null;
   for (const p of props) {
-    const d = Math.abs(p.x - f.x);
-    if (p.state === 'ground' && d < PROP_PICKUP_RANGE && (!best || d < Math.abs(best.x - f.x)))
-      best = p;
+    const d = howFar(f, p);
+    if (p.state === 'ground' && d < PROP_PICKUP_RANGE && (!best || d < howFar(f, best))) best = p;
   }
   return best;
 };
@@ -909,6 +963,7 @@ const handlePropRequest = (
     p.holder = player;
     p.x = f.x;
     p.y = PROP_HAND_HEIGHT;
+    p.z = f.z;
     f.heldProp = p.id;
     events.push({ ...base, index: events.length, player, type: 'prop_pickup', prop: p.id });
   } else if (f.propRequest === 'throw_prop') {
@@ -936,16 +991,26 @@ const launchProp = (
   p.y = PROP_HAND_HEIGHT;
   p.vx = f.facing * (p.speed ?? PROP_THROW_SPEED);
   p.vy = p.lift ?? PROP_THROW_LIFT;
+  if (f.line) {
+    // Sale sobre la línea del que tira, así que también se esquiva de costado.
+    const [out, speed] = [f.facing * f.pushBox.halfWidth, p.vx];
+    p.x = f.x + out * f.line.x;
+    p.z = f.z + out * f.line.z;
+    p.vx = speed * f.line.x;
+    p.vz = speed * f.line.z;
+  }
   events.push({ ...base, index: events.length, player, type: 'prop_throw', prop: p.id });
 };
 
-const dropProp = (p: Prop, x: number): void => {
+const dropProp = (p: Prop, x: number, z: number): void => {
   p.state = 'ground';
   p.holder = null;
   p.x = x;
   p.y = 0;
+  p.z = z;
   p.vx = 0;
   p.vy = 0;
+  p.vz = 0;
 };
 
 /** Al que le pegan (o lo agarran, o lo tiran) se le cae el objeto. */
@@ -959,7 +1024,7 @@ const dropHeldProp = (f: Fighter, props: Prop[]): void => {
   if (f.heldProp === null) return;
   const p = props.find((q) => q.id === f.heldProp);
   f.heldProp = null;
-  if (p) dropProp(p, f.x);
+  if (p) dropProp(p, f.x, f.z);
 };
 
 /** Mueve los objetos: en la mano siguen al luchador, en vuelo caen en arco y pueden pegar. */
@@ -981,20 +1046,25 @@ const advanceProps = (
       const holder = p.holder === 1 ? f1 : f2;
       p.x = holder.x;
       p.y = PROP_HAND_HEIGHT;
+      p.z = holder.z;
       continue;
     }
     if (p.state !== 'flying') continue;
+    const from = { x: p.x, z: p.z };
     p.vy -= PROP_GRAVITY;
     p.x += p.vx;
     p.y += p.vy;
+    p.z += p.vz;
     const thrower = p.holder ?? 1;
     const target = thrower === 1 ? f2 : f1;
     const targetDef = thrower === 1 ? defs.p2 : defs.p1;
-    const hurt = hurtboxesWorld(target, targetDef);
+    // En la 3D, a qué distancia pasa: la caja del rival se toma puesta en 0.
+    const px = target.line ? howFar(target, p) : p.x;
+    const hurt = hurtboxesWorld(target, targetDef, target.line ? 0 : target.x);
     const touches = hurt.some(
       (r) =>
-        p.x + PROP_RADIUS > r.minX &&
-        p.x - PROP_RADIUS < r.maxX &&
+        px + PROP_RADIUS > r.minX &&
+        px - PROP_RADIUS < r.maxX &&
         p.y + PROP_RADIUS > r.minY &&
         p.y - PROP_RADIUS < r.maxY,
     );
@@ -1004,7 +1074,7 @@ const advanceProps = (
         thrower,
         target,
         p.id,
-        p.vx,
+        target.line ? p.vx * target.line.x + p.vz * target.line.z : p.vx,
         { ...base, defenderInput: input },
         events,
         p.damage,
@@ -1013,20 +1083,34 @@ const advanceProps = (
       p.holder = null;
       p.vx = 0;
       p.vy = 0;
+      p.vz = 0;
       continue;
     }
     const wall = arena.halfWidth;
-    if (p.y > 0 && Math.abs(p.x) < wall) continue;
-    const x = clamp(p.x, -wall, wall);
+    if (arena.depth) {
+      // Pasa por arriba de lo que sea más bajo; contra lo demás se cae ahí mismo.
+      const low = {
+        ...arena.depth,
+        obstacles: arena.depth.obstacles.filter((o) => o.height > p.y),
+      };
+      if (p.y > 0 && isFree(low, p, PROP_RADIUS)) continue;
+      const spot = { x: p.x, z: p.z };
+      // Queda donde alguien pueda ir a buscarlo, no adentro de un mueble.
+      settle(arena.depth, spot, from, BODY_RADIUS);
+      p.x = spot.x;
+      p.z = spot.z;
+    } else if (p.y > 0 && Math.abs(p.x) < wall) continue;
+    const x = arena.depth ? p.x : clamp(p.x, -wall, wall);
     if (!p.hazard) {
-      dropProp(p, x);
+      dropProp(p, x, p.z);
       continue;
     }
     // La botella que no le pegó a nadie se rompe y deja una mancha (S6, D3).
     const h: Hazard = {
       id: `${p.hazard}-${seq.next++}`,
       kind: p.hazard,
-      x: clamp(x, -wall + HAZARD_HALF_WIDTH, wall - HAZARD_HALF_WIDTH),
+      x: arena.depth ? x : clamp(x, -wall + HAZARD_HALF_WIDTH, wall - HAZARD_HALF_WIDTH),
+      z: p.z,
       halfWidth: HAZARD_HALF_WIDTH,
       ticksLeft: HAZARD_TICKS,
       immune: [false, false],
@@ -1045,6 +1129,7 @@ const advanceProps = (
     p.y = 0;
     p.vx = 0;
     p.vy = 0;
+    p.vz = 0;
   }
 };
 
@@ -1066,7 +1151,7 @@ const slipOnHazards = (
 ): void => {
   const i = player - 1;
   for (const h of hazards) {
-    const touching = Math.abs(f.x - h.x) < h.halfWidth + FOOT_HALF_WIDTH;
+    const touching = howFar(f, h) < h.halfWidth + FOOT_HALF_WIDTH;
     const standing = f.state !== 'knockdown' && f.state !== 'getup' && f.state !== 'ko';
     if (h.immune[i]) {
       if (!touching && standing) h.immune[i] = false;
@@ -1096,6 +1181,32 @@ const slipOnHazards = (
   }
 };
 
+/* ---------- Choques (pelea 3D) ---------- */
+
+/**
+ * Un golpe fuerte lo mandó contra un objeto o contra el borde: le duele un poco más y queda aturdido
+ * otro rato, lo que deja seguirle pegando. El choque nunca deja K.O.: eso lo hace un golpe.
+ */
+const collectCrash = (f: Fighter, player: 1 | 2, events: EngineEvent[], base: TickBase): void => {
+  const against = f.crashSignal;
+  if (against === null) return;
+  f.crashSignal = null;
+  const damage = Math.min(CRASH_DAMAGE, Math.max(0, f.health - 1));
+  f.health -= damage;
+  if (f.state === 'hit') f.hitstun += CRASH_HITSTUN;
+  events.push({
+    ...base,
+    index: events.length,
+    player: player === 1 ? 2 : 1,
+    target: player,
+    type: 'crash',
+    damage,
+    rawDamage: CRASH_DAMAGE,
+    health: f.health,
+    quality: against,
+  });
+};
+
 /* ---------- Práctica ---------- */
 
 /**
@@ -1116,8 +1227,8 @@ const practiceRules = (f: Fighter, healthBefore: number): void => {
 /** El que corre se frena al chocar al rival: no lo lleva puesto hasta la pared. */
 const stopRunOnContact = (f: Fighter, rival: Fighter): void => {
   if (f.dash?.kind !== 'run' || f.y > 0 || rival.y > 0) return;
-  const gap = Math.abs(rival.x - f.x) - f.pushBox.halfWidth - rival.pushBox.halfWidth;
-  if (gap < 0.01 && (rival.x - f.x) * f.dash.dir > 0) f.dash = null;
+  const gap = distance(f, rival) - f.pushBox.halfWidth - rival.pushBox.halfWidth;
+  if (gap < 0.01 && along(f, rival) * f.dash.dir > 0) f.dash = null;
 };
 
 /** Los luchadores no se atraviesan: se separa la caja de empuje y se ajusta al escenario (S11). */
@@ -1126,6 +1237,7 @@ export const separate = (a: Fighter, b: Fighter, arena: ArenaBounds): void => {
   // superpuestos, se separan hacia el lado en que ya está cada uno (empujando al otro en la pared).
   if (a.y > 0 || b.y > 0) return;
   const minGap = a.pushBox.halfWidth + b.pushBox.halfWidth;
+  if (arena.depth) return separateOnFloor(a, b, minGap, arena.depth);
   const limitA = arena.halfWidth - a.pushBox.halfWidth;
   const limitB = arena.halfWidth - b.pushBox.halfWidth;
   let delta = b.x - a.x;

@@ -1,11 +1,13 @@
 /**
  * El rival de la CPU, detrás de un único módulo: usa la IA del motor (`src/engine/ai.ts`) y le
  * cuenta, a partir de la ficha, qué especiales tiene el personaje y desde dónde conviene usarlos.
+ * En la pelea 3D le suma los costados (`src/engine/aiDepth.ts`).
  */
 import type { Ficha } from '../characters/ficha';
 import { ataqueDelEspecial } from '../characters/ficha';
 import { createAi } from '../engine/ai';
 import type { AiOptions, AiSpecial } from '../engine/ai';
+import { withDepth } from '../engine/aiDepth';
 import type { InputSource } from '../engine/types';
 
 import type { Dificultad } from './flujo';
@@ -40,5 +42,7 @@ export function crearRival(
   semilla: number = Math.floor(Math.random() * 0x7fffffff),
   ficha?: Ficha,
 ): InputSource {
-  return createAi({ seed: semilla, difficulty: dificultad, ...(ficha ? estiloDe(ficha) : {}) });
+  const comun = { seed: semilla, difficulty: dificultad };
+  // En la pelea clásica `withDepth` no toca nada.
+  return withDepth(createAi({ ...comun, ...(ficha ? estiloDe(ficha) : {}) }), comun);
 }

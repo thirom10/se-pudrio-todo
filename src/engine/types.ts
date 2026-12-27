@@ -204,6 +204,9 @@ export interface InputFrame {
   readonly grab: boolean;
   /** Pasarle la pelea al compañero; solo cuenta en las peleas por equipos. */
   readonly tag?: boolean;
+  /** Moverse de costado, hacia el fondo o hacia la cámara; solo cuentan en la pelea 3D. */
+  readonly sideIn?: boolean;
+  readonly sideOut?: boolean;
 }
 
 export const NEUTRAL_INPUT: InputFrame = Object.freeze({
@@ -288,7 +291,9 @@ export type EventType =
   /** Un luchador pisó una mancha y se cayó (`target` = el que se cae). */
   | 'slip'
   /** Equipos: entró un compañero (`member`). `quality`: `tag` si lo llamaron, `ko` si cayó el anterior. */
-  | 'tag';
+  | 'tag'
+  /** Pelea 3D: un golpe lo mandó contra un objeto o el borde (`target`). `quality` dice contra qué. */
+  | 'crash';
 
 export interface EventBase {
   /** Orden dentro del tick (0 primero). */
@@ -342,6 +347,35 @@ export interface FighterInputs {
   readonly p2: InputFrame;
 }
 
+/** Punto o dirección en el piso: `x` a lo largo del escenario y `z` hacia la cámara de siempre. */
+export interface FloorVector {
+  readonly x: number;
+  readonly z: number;
+}
+
+/** Algo del escenario que no se atraviesa: redondo (`radius`) o una caja derecha (`halfX`, `halfZ`). */
+export interface Obstacle extends FloorVector {
+  readonly id: string;
+  /** Contra qué se choca, con artículo («el escritorio»). Sin nombre frena, pero el choque no duele. */
+  readonly name?: string;
+  readonly radius?: number;
+  readonly halfX?: number;
+  readonly halfZ?: number;
+  /** Hasta dónde llega: lo que se tira le pasa por arriba. A los luchadores los frena a cualquier altura. */
+  readonly height: number;
+}
+
+/** El piso de la pelea 3D: hasta dónde se puede ir y con qué se choca. */
+export interface DepthArena {
+  readonly xMin: number;
+  readonly xMax: number;
+  readonly zMin: number;
+  readonly zMax: number;
+  /** Cómo se llama el borde, para el cartel del choque. */
+  readonly edge: string;
+  readonly obstacles: readonly Obstacle[];
+}
+
 /** Opciones de `createMatch`. */
 export interface MatchOptions {
   /** Rounds para ganar; por defecto 2 (mejor de 3). */
@@ -360,6 +394,8 @@ export interface MatchOptions {
   readonly props?: readonly PropSpawn[];
   /** Modo práctica: sin reloj, sin KO y la vida se recupera sola. */
   readonly practice?: boolean;
+  /** Pelea 3D: se mueven por todo el piso y chocan con los objetos. Sin esto, la línea de siempre. */
+  readonly depth?: DepthArena;
   /**
    * Pelea por equipos: los compañeros que esperan afuera, en el orden en que entran. `defs.p1` y
    * `defs.p2` son los que empiezan. Con alguno, la pelea es a un solo round y termina cuando un equipo
@@ -369,6 +405,15 @@ export interface MatchOptions {
     readonly p1: readonly FighterDefinition[];
     readonly p2: readonly FighterDefinition[];
   };
+}
+
+/** Lo que se le suma a la posición en la pelea 3D. */
+export interface DepthPlace {
+  readonly z: number;
+  /** Hacia dónde mira, de largo 1. */
+  readonly look: FloorVector;
+  /** Velocidad de costado en m/tick: + hacia el fondo, - hacia la cámara. */
+  readonly side: number;
 }
 
 /** Uno del equipo, esté peleando o esperando. */
@@ -393,6 +438,7 @@ export interface TeamSnapshot {
     readonly ticks: number;
     readonly x: number;
     readonly facing: -1 | 1;
+    readonly depth?: DepthPlace;
   } | null;
 }
 
@@ -401,6 +447,8 @@ export interface PropSpawn {
   readonly id: string;
   readonly x: number;
   readonly y?: number;
+  /** Solo en la pelea 3D. */
+  readonly z?: number;
 }
 
 /** Estado de un objeto tirable. */
@@ -415,6 +463,9 @@ export interface PropSnapshot {
   readonly holder: 1 | 2 | null;
   /** Qué objeto es (por ejemplo `botella` para la que lanza Thiago); si falta, el `id` lo dice. */
   readonly kind?: string;
+  /** Solo en la pelea 3D. */
+  readonly z?: number;
+  readonly vz?: number;
 }
 
 /** Peligro en el piso: una mancha de cerveza que hace caer al que la pisa. */
@@ -423,6 +474,8 @@ export interface HazardSnapshot {
   readonly kind: 'cerveza';
   /** Centro de la mancha en metros. */
   readonly x: number;
+  /** Solo en la pelea 3D. */
+  readonly z?: number;
   /** Mitad del ancho de la mancha en metros. */
   readonly halfWidth: number;
   /** Ticks que le quedan antes de desaparecer. */
@@ -472,8 +525,11 @@ export interface FighterSnapshot {
   readonly crouchGuard?: boolean;
   /** El ataque en curso es un golpe en salto (sigue en `true` mientras se recupera al caer). */
   readonly airAttack?: boolean;
-  /** Doble toque en curso: corriendo hacia adelante o esquivando para atrás (con `state: 'walk'`). */
-  readonly dash?: 'run' | 'back' | null;
+  /**
+   * Doble toque en curso: corriendo hacia adelante o esquivando para atrás (con `state: 'walk'`). `side`
+   * es el paso al costado de la pelea 3D.
+   */
+  readonly dash?: 'run' | 'back' | 'side' | null;
   /** Ticks que lleva corriendo o esquivando. */
   readonly dashTicks?: number;
   /** Altura del ataque en curso; `null` si no ataca. */
@@ -485,6 +541,8 @@ export interface FighterSnapshot {
    * está haciendo un X-ray. Durante la cinemática queda congelado; tras un fallo cuenta la recuperación.
    */
   readonly xrayTick?: number | null;
+  /** Solo en la pelea 3D: ahí `x` es del mundo y `facing`, para qué lado de la pantalla mira. */
+  readonly depth?: DepthPlace;
 }
 
 /** Cinemática en curso: mientras dura, la simulación de la pelea queda congelada. */
@@ -531,6 +589,8 @@ export interface MatchState {
   readonly practice?: boolean;
   /** Los dos equipos; falta en las peleas de uno contra uno. */
   readonly teams?: readonly [TeamSnapshot, TeamSnapshot];
+  /** Solo en la pelea 3D: el piso, y hacia dónde queda la derecha de la pantalla (de largo 1). */
+  readonly depth?: { readonly arena: DepthArena; readonly axis: FloorVector };
 }
 
 /**
