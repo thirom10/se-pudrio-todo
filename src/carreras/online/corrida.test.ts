@@ -9,7 +9,8 @@ import { aTexto, huellaDe } from '../motor/copiar';
 import { manejar } from '../motor/cpu';
 import type { Carrera, MemoriaCpu, Suceso } from '../motor/tipos';
 import { pistas, trazadoDe } from '../pistas/registro';
-import { CADA_HUELLA, MAX_ADELANTO, crearInvitado, crearJefe } from './corrida';
+import { CADA_HUELLA, MAX_ADELANTO } from '../../online/enVivo/corrida';
+import { crearInvitado, crearJefe } from './corrida';
 import type { Corrida, DatosDeCorrida, Invitado, Jefe } from './corrida';
 import { aBits, SUELTO } from './volantes';
 

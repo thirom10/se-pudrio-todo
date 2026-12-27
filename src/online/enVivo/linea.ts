@@ -1,16 +1,44 @@
 /**
- * La carrera en una compu, online. Son dos copias: `firme` solo avanza con volantes confirmados y es igual
- * en todas las compus; `vista` es la que se ve y va más adelante, con lo propio al instante y suponiendo
- * que los demás siguen igual. Si lo supuesto no era, `vista` se rehace desde `firme`. Puro: no sabe de red.
+ * Un juego entre varios, visto desde una compu. Son dos copias: `firme` solo avanza con botones confirmados
+ * y es igual en todas; `vista` es la que se ve y va más adelante, con lo propio al instante y suponiendo que
+ * los demás siguen igual. Si lo supuesto no era, `vista` se rehace desde `firme`. Puro: no sabe de red.
  */
-import { copiarCarrera, deTexto } from '../motor/copiar';
-import { vueltaCorta } from '../motor/azar';
-import { avanzarCarrera } from '../motor/carrera';
-import type { Volantes } from '../motor/carrera';
-import type { Carrera, Suceso } from '../motor/tipos';
-import { CPU, SUELTO, deBits } from './volantes';
 
-/** Lo que falta para que un kart corregido llegue a su lugar: se dibuja corrido y se achica solo. */
+/** Lo que se dibuja y hay que acomodar de a poco cuando se corrige. */
+export interface Cuerpo {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly rumbo: number;
+}
+
+/** Qué sabe hacer un juego para jugarse así. `E` es su estado y `S`, lo que pasa en un tick. */
+export interface JuegoEnVivo<E, S> {
+  /** Botones de nadie tocando nada, y la marca de "que lo maneje la CPU". */
+  readonly suelto: number;
+  readonly cpu: number;
+  /**
+   * El jefe reparte también lo que todavía no confirmó. Gasta más internet, pero si uno anda lento los demás
+   * igual ven enseguida lo que hacen los otros.
+   */
+  readonly anticipa?: boolean;
+  /** Lo que llega de afuera se recorta a botones que existan. */
+  limpiar: (bits: number) => number;
+  /** Un tick, cambiando `e` en el lugar. `cuadro[p]` es de quien maneja al número `personas[p]`. */
+  avanzar: (e: E, personas: readonly number[], cuadro: readonly number[]) => void;
+  tick: (e: E) => number;
+  sucesos: (e: E) => readonly S[];
+  /** Qué suceso es, sin los números que cambian un pelito al rehacer. */
+  claveDe: (s: S) => string;
+  cuerpos: (e: E) => readonly Cuerpo[];
+  copiar: (de: E, a: E) => void;
+  aTexto: (e: E) => string;
+  /** `false`, sin tocar nada, si no tiene la forma de este juego. */
+  deTexto: (e: E, texto: string) => boolean;
+  huella: (e: E) => number;
+}
+
+/** Lo que falta para que uno corregido llegue a su lugar: se dibuja corrido y se achica solo. */
 export interface Corrimiento {
   x: number;
   y: number;
@@ -25,17 +53,17 @@ const SALTO = 9;
 /** Qué rápido se acomoda (por segundo). */
 const APURO = 9;
 
-export interface Linea {
-  readonly vista: Carrera;
-  readonly firme: Carrera;
+export interface Linea<E, S> {
+  readonly vista: E;
+  readonly firme: E;
   /** Ticks jugados en `vista`. */
   readonly tick: number;
-  /** Los volantes confirmados de cada tick, en el orden de `personas`. */
+  /** Los botones confirmados de cada tick, en el orden de `personas`. */
   readonly firmes: readonly (readonly number[])[];
   readonly corrimientos: readonly Corrimiento[];
   /** Cuántas veces se rehizo y cuántos ticks, para medir. */
   readonly correcciones: { veces: number; ticks: number };
-  /** Juega un tick más; `mio` es el volante propio. */
+  /** Juega un tick más; `mio` son los botones propios. */
   avanzar: (mio: number) => void;
   /** Lo que apretó uno en un tick que todavía no está confirmado. */
   anotar: (persona: number, tick: number, bits: number) => void;
@@ -48,32 +76,31 @@ export interface Linea {
   reemplazar: (texto: string) => boolean;
   /** Pasa el tiempo para los corrimientos. */
   suavizar: (dt: number) => void;
-  sacarSucesos: () => Suceso[];
+  sacarSucesos: () => S[];
 }
 
-/** `vista` y `firme` son dos carreras iguales recién creadas; `personas`, el kart de cada una. */
-export function crearLinea(
-  vista: Carrera,
-  firme: Carrera,
+/** `vista` y `firme` son dos estados iguales recién creados; `personas`, a quién maneja cada una. */
+export function crearLinea<E, S>(
+  juego: JuegoEnVivo<E, S>,
+  vista: E,
+  firme: E,
   personas: readonly number[],
   yo: number,
-): Linea {
+): Linea<E, S> {
   const firmes: (readonly number[])[] = [];
   const anotados: (number | undefined)[][] = personas.map(() => []);
   /** Lo que se usó en cada tick de `vista`. */
   const usados: (readonly number[])[] = [];
-  const corrimientos = vista.karts.map((): Corrimiento => ({ x: 0, y: 0, z: 0, rumbo: 0 }));
+  const corrimientos = juego
+    .cuerpos(vista)
+    .map((): Corrimiento => ({ x: 0, y: 0, z: 0, rumbo: 0 }));
   const correcciones = { veces: 0, ticks: 0 };
   let tick = 0;
   let mal = false;
-  let sucesos: Suceso[] = [];
+  let sucesos: S[] = [];
   let vistos: { clave: string; tick: number }[] = [];
 
-  const jugar = (c: Carrera, cuadro: readonly number[]) => {
-    const volantes: Record<number, Volantes[number]> = {};
-    personas.forEach((kart, p) => (volantes[kart] = deBits(cuadro[p]!)));
-    avanzarCarrera(c, volantes);
-  };
+  const jugar = (e: E, cuadro: readonly number[]) => juego.avanzar(e, personas, cuadro);
 
   const suponer = (t: number): readonly number[] =>
     firmes[t] ??
@@ -81,15 +108,15 @@ export function crearLinea(
       const sabido = anotados[p]![t];
       if (sabido !== undefined) return sabido;
       const ultimo = p === yo ? anotados[p]!.at(-1) : undefined;
-      return ultimo ?? firmes.at(-1)?.[p] ?? SUELTO;
+      return ultimo ?? firmes.at(-1)?.[p] ?? juego.suelto;
     });
 
   const jugarVista = (t: number) => {
     const cuadro = suponer(t);
     usados[t] = cuadro;
     jugar(vista, cuadro);
-    for (const s of vista.sucesos) {
-      const clave = claveDe(s);
+    for (const s of juego.sucesos(vista)) {
+      const clave = juego.claveDe(s);
       if (vistos.some((v) => v.clave === clave && Math.abs(v.tick - t) <= VENTANA)) continue;
       vistos.push({ clave, tick: t });
       sucesos.push(s);
@@ -97,9 +124,9 @@ export function crearLinea(
   };
 
   const rehacer = () => {
-    const antes = vista.karts.map(({ x, y, z, rumbo }) => ({ x, y, z, rumbo }));
+    const antes = juego.cuerpos(vista).map(({ x, y, z, rumbo }) => ({ x, y, z, rumbo }));
     const llegaba = tick;
-    copiarCarrera(firme, vista);
+    juego.copiar(firme, vista);
     tick = Math.max(tick, firmes.length);
     if (tick > firmes.length) {
       correcciones.veces++;
@@ -107,7 +134,7 @@ export function crearLinea(
       for (let t = firmes.length; t < tick; t++) jugarVista(t);
     }
     mal = false;
-    vista.karts.forEach((k, i) => {
+    juego.cuerpos(vista).forEach((k, i) => {
       const c = corrimientos[i]!;
       const a = antes[i]!;
       const nuevo = {
@@ -147,7 +174,7 @@ export function crearLinea(
       jugar(firme, cuadro);
       if (t >= tick) {
         // La compu estuvo parada: lo que se ve quedó atrás.
-        sucesos.push(...firme.sucesos);
+        sucesos.push(...juego.sucesos(firme));
         mal = true;
       } else if (usados[t]!.some((b, p) => b !== cuadro[p])) mal = true;
     },
@@ -156,11 +183,11 @@ export function crearLinea(
       vistos = vistos.filter((v) => v.tick >= firmes.length - VENTANA * 2);
     },
     reemplazar: (texto) => {
-      if (!deTexto(firme, texto)) return false;
+      if (!juego.deTexto(firme, texto)) return false;
       // Mientras viajaba se confirmaron más ticks, y se los vuelve a jugar; o todavía no llegaron, y no
       // hacen falta.
-      while (firmes.length < firme.tick) firmes.push(personas.map(() => SUELTO));
-      for (const cuadro of firmes.slice(firme.tick)) jugar(firme, cuadro);
+      while (firmes.length < juego.tick(firme)) firmes.push(personas.map(() => juego.suelto));
+      for (const cuadro of firmes.slice(juego.tick(firme))) jugar(firme, cuadro);
       rehacer();
       return true;
     },
@@ -181,10 +208,10 @@ export function crearLinea(
   };
 }
 
-/** Sin los números que cambian un pelito al rehacer, como la fuerza de un choque. */
-function claveDe(s: Suceso): string {
-  const { tipo, kart, luz, de, poder, con, vuelta } = s as Partial<Record<string, unknown>>;
-  return [tipo, kart, luz, de, poder, con, vuelta].join();
+/** Ángulo equivalente entre -π y π. */
+function vueltaCorta(a: number): number {
+  let r = a % (Math.PI * 2);
+  if (r > Math.PI) r -= Math.PI * 2;
+  if (r < -Math.PI) r += Math.PI * 2;
+  return r;
 }
-
-export const esCpu = (bits: number | undefined): boolean => bits === CPU;
