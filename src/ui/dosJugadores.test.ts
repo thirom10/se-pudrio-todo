@@ -70,6 +70,9 @@ describe('joysticks', () => {
     expect(leerMando(mando([14, 2]))).toEqual(new Set(['left', 'punchLight']));
     expect(leerMando(mando([], [0.9, 0.7]))).toEqual(new Set(['right', 'down']));
     expect(leerMando(mando([], [0.3, -0.2]))).toEqual(new Set());
+    // Pelea 3D: el derecho, para los costados.
+    expect(leerMando(mando([], [0, 0, 0, -0.9]))).toEqual(new Set(['sideIn']));
+    expect(leerMando(mando([], [0, 0, 0.9, 0.9]))).toEqual(new Set(['sideOut']));
     expect(leerMando(mando([7]))).toEqual(new Set(['punchHeavy', 'kickHeavy']));
   });
   it('el primero es de J1 y el segundo de J2', () => {

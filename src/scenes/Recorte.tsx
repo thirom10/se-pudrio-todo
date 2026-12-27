@@ -10,11 +10,13 @@ import { Mesh, Plane, Vector3 } from 'three';
 import type { Group, Material, Object3D } from 'three';
 
 /** Desde cuántos metros adelante de la pelea se corta. */
-const ADELANTE = 0.3;
+const ADELANTE = 0.15;
 /** Hasta qué altura queda lo de adelante: un escritorio entero, media pared. */
-export const ALTO_RECORTE = 0.85;
+export const ALTO_RECORTE = 1;
 /** Con la pared encima, más abajo, para que no tape las piernas. */
 export const ALTO_CONTRA_EL_BORDE = 0.25;
+/** Lo que está del otro lado del borde (gente, garitas, la pared del frente): apenas la huella. */
+export const ALTO_AFUERA = 0.14;
 /** Los materiales nuevos (algo que se funde o se carga tarde) se buscan cada tantos cuadros. */
 const CADA = 30;
 /** Sin corte, los planos quedan acá. */

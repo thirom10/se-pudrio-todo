@@ -16,7 +16,7 @@ Uno crea una sala, le pasa el link al otro y pelean cada uno en su compu.
 ## Por qué no se siente el lag
 
 El motor es determinístico: con los mismos botones da siempre lo mismo. Entonces no se mandan posiciones ni
-vidas, solo botones (11 bits por tick), y cada compu calcula la pelea entera.
+vidas, solo botones (13 bits por tick), y cada compu calcula la pelea entera.
 
 Esperar los botones del rival en cada tick haría el juego pesado, así que se usa **rollback**
 ([`sesion.ts`](../src/online/sesion.ts)):
@@ -31,10 +31,14 @@ los dos van parejos.
 
 ## Quién decide qué
 
-J1 es el que creó la sala. Cada uno mueve su lado del selector; **el mapa lo elige J1** y J2 lo va viendo.
+J1 es el que creó la sala. Cada uno mueve su lado del selector; **el mapa y la modalidad (clásica o 3D) los elige J1** y J2 los va viendo.
 La entrada se saltea para los dos cuando la saltea uno. Al final votan: revancha si los dos quieren; si
 alguno prefiere cambiar de personaje, vuelven los dos al selector. No hay pausa: Esc abre un menú, pero la
 pelea sigue.
+
+La pelea 3D usa el mismo rollback: los pasos al costado son dos botones más (`sideIn` y `sideOut`) y los
+muebles con los que se choca salen de la ficha del escenario, que las dos compus ya tienen. El servidor de salas
+no se entera.
 
 ## Por equipos
 

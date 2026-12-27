@@ -41,6 +41,18 @@ describe('flujo con mapa', () => {
     e = siguiente(e, { tipo: 'elegir', p1: 'juan', p2: 'thiago' });
     expect(e).toMatchObject({ pantalla: 'intro', escenario: 'escuela' });
   });
+  it('la modalidad se elige en el menú o con el mapa, y se conserva', () => {
+    const e = siguiente(ESTADO_INICIAL, { tipo: 'estilo', valor: '3d' });
+    expect(siguiente({ ...e, pantalla: 'seleccion' }, { tipo: 'volver' }).estilo).toBe('3d');
+    const enElMapa = siguiente(enMapa('dos'), { tipo: 'estilo', valor: '3d' });
+    const peleando = siguiente(enElMapa, { tipo: 'elegir', p1: 'juan', p2: 'thiago' });
+    expect(peleando).toMatchObject({ pantalla: 'intro', estilo: '3d' });
+    // Con la pelea andando ya no se cambia.
+    expect(siguiente(peleando, { tipo: 'estilo', valor: 'clasica' })).toBe(peleando);
+    const fin = { ...peleando, pantalla: 'victoria', escenaTerminada: true } as const;
+    expect(siguiente(fin, { tipo: 'revancha' }).estilo).toBe('3d');
+    expect(siguiente(fin, { tipo: 'elegirPersonaje' }).estilo).toBe('3d');
+  });
   it('en práctica va directo a la pelea', () => {
     const e = siguiente(enMapa('practica'), { tipo: 'elegir', p1: 'juan', p2: 'thiago' });
     expect(e.pantalla).toBe('pelea');

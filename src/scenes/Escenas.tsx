@@ -35,7 +35,7 @@ import { Objetos, PorTirar } from './ObjetosTirables';
 import type { Lectura } from './LuchadorBloques';
 import { LuzDeCine } from './Luces';
 import { poseDe, poseEscena, tiroDe } from './poses';
-import { ALTO_CONTRA_EL_BORDE, ALTO_RECORTE, Recorte } from './Recorte';
+import { ALTO_AFUERA, ALTO_CONTRA_EL_BORDE, ALTO_RECORTE, Recorte } from './Recorte';
 import type { Corte } from './Recorte';
 import { Sacudido } from './Sacudido';
 import type { PoseEscena } from './poses';
@@ -308,7 +308,9 @@ export function EscenaPelea({
       giro: giroDe(m.depth.axis),
     };
   };
+  const cortado = useRef<Corte | null>(null);
   const corte = (): Corte | null => {
+    cortado.current = null;
     const m = useGameStore.getState().partida?.match;
     const p = pivote();
     if (!m?.depth || !p || (m.cinematic && guionXray)) return null;
@@ -322,9 +324,15 @@ export function EscenaPelea({
     const falta = Math.min(hasta(p.x, nx, xMin, xMax), hasta(p.z, nz, zMin, zMax));
     const cerca = Math.max(0, Math.min(1, (2.2 - falta) / 1.2));
     borde.current += (cerca - borde.current) * 0.1;
-    const alto = ALTO_RECORTE + (ALTO_CONTRA_EL_BORDE - ALTO_RECORTE) * borde.current;
-    return { x: p.x, z: p.z, nx, nz, alto: p.y + alto };
+    // Con uno en el piso la cámara baja: lo de adelante, también.
+    const bajo = m.phase === 'fighting' ? borde.current : 1;
+    const alto = ALTO_RECORTE + (ALTO_CONTRA_EL_BORDE - ALTO_RECORTE) * bajo;
+    cortado.current = { x: p.x, z: p.z, nx, nz, alto: p.y + alto };
+    return cortado.current;
   };
+  /** Se dibuja después de `corte`, así que lee el del mismo cuadro. */
+  const corteDeAfuera = (): Corte | null =>
+    cortado.current && { ...cortado.current, alto: ALTO_AFUERA };
   const encuadre = (): Encuadre => {
     const partida = useGameStore.getState().partida;
     const m = partida?.match;
@@ -340,13 +348,17 @@ export function EscenaPelea({
     <>
       <Sacudido>
         {en3d ? (
-          <Recorte cual={corte}>
-            <Fondo ficha={escenario} escritoriosEnPie={false} produccionCaida />
-            <Frente id={escenario.id} />
-            <Mostrar si={!guionXray}>
-              <Extras3d ficha={escenario} />
-            </Mostrar>
-          </Recorte>
+          <>
+            <Recorte cual={corte}>
+              <Fondo ficha={escenario} escritoriosEnPie={false} produccionCaida />
+              <Mostrar si={!guionXray}>
+                <Extras3d ficha={escenario} />
+              </Mostrar>
+            </Recorte>
+            <Recorte cual={corteDeAfuera}>
+              <Frente id={escenario.id} />
+            </Recorte>
+          </>
         ) : (
           <>
             <Fondo ficha={escenario} escritoriosEnPie={false} produccionCaida />

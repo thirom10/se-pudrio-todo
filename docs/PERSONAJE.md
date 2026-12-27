@@ -196,6 +196,8 @@ Reglas de diseño de [PLAN.md](PLAN.md) que valida la propia ficha:
   agachado: su caja baja de 0,85 m (lo prueban los tests).
 - Los golpes en salto no van en la ficha: salen solos de `punch_light`, `punch_heavy`, `kick_light` y
   `kick_heavy` (mismo daño, tiempos y caja propios en `src/engine/aire.ts`).
+- En la pelea 3D sirven los mismos datos: las cajas se miden sobre la línea del que pega y cuánto barre
+  cada ranura para los costados sale de `SIDE_REACH` (`src/engine/constants.ts`), igual para todos.
 - Un agarre no se bloquea: se suele poner `blockstun: 0`, `hitstun: 0` y `knockdown: true`.
 - El X-ray hace el 30% de la vida máxima del rival para todos; la ficha solo pone nombre,
   descripción y animaciones.
@@ -397,6 +399,11 @@ props: [
 `propsParaMotor(ficha, lectura.props)` (en `src/stages/fichaEscenario.ts`) devuelve la lista que
 va a `createMatch(..., { props })`: usa los `prop_*` del modelo y, si no hay ninguno, los de la
 ficha. Conviene dejarlos lejos de los spawns para que no aparezcan bajo los pies de nadie.
+
+### Pelea 3D
+
+Con `pelea3d` en la ficha, el escenario dice hasta dónde se camina y con qué se choca. Sin eso es un patio
+vacío de 6 m de fondo. Cómo se arma: [src/stages/README.md](../src/stages/README.md#pelea-3d).
 
 ## Checklist antes de commit
 
