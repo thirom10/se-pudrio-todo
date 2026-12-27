@@ -103,6 +103,8 @@ export function engancharVolante(
   /** Se apretaron y todavía no salieron en ningún tick. */
   const nuevas = new Set<string>();
   const abajo = (e: KeyboardEvent) => {
+    // Quedó apretado de la carrera: que no elija el primer botón de la tabla.
+    if (e.code === 'Space' && e.repeat) e.preventDefault();
     if (!manejando() || !TECLAS[e.code] || e.ctrlKey || e.metaKey) return;
     // Que las flechas y el espacio no muevan la página ni aprieten un botón.
     e.preventDefault();
