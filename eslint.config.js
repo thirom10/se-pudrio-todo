@@ -18,8 +18,8 @@ export default tseslint.config(
     },
   },
   {
-    // El motor es TypeScript puro: sin React ni Three.
-    files: ['src/engine/**/*.ts'],
+    // Los motores son TypeScript puro: sin React ni Three.
+    files: ['src/engine/**/*.ts', 'src/carreras/motor/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

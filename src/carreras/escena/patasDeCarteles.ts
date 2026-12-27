@@ -19,7 +19,9 @@ export interface Cartel<N extends string> {
  * `patasDeCarteles` y el dibujo coincidan.
  */
 export function lugar<N extends string>(pista: Pista, c: Cartel<N>) {
-  const { x, z, giro } = new Terreno(pista).costado(c.s, c.lado, c.lejos ?? 0.8);
+  // Girado, un cartel ancho asoma por arriba de la pared: se lo corre para atrás.
+  const lejos = Math.max(c.lejos ?? 0.8, c.tam[0] * 0.36 + 0.4);
+  const { x, z, giro } = new Terreno(pista).costado(c.s, c.lado, lejos);
   // Los que vienen ven el cartel en diagonal: se lo gira hacia ellos.
   return { x, z, giro: giro - c.lado * 0.75, y: PISO + (c.alto ?? 1.6) };
 }

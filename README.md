@@ -1,6 +1,7 @@
 # Se Pudrió Todo
 
-Juego de pelea 3D 1 vs 1 entre amigos, en el navegador (React + Three.js).
+Juegos 3D entre amigos, en el navegador (React + Three.js): peleas 1 vs 1 y carreras de karts con los
+mismos personajes.
 
 - [Plan del proyecto](docs/PLAN.md)
 - [Guía de arte para Blender](docs/ARTE.md)
@@ -14,7 +15,35 @@ npm run dev   # abre http://localhost:5173/se-pudrio-todo/
 npm test
 ```
 
-## Controles
+Al entrar pregunta **¿A qué jugamos?**: Peleas o Carreras. Desde el menú de cada uno, **Cambiar de juego**
+vuelve a esa pregunta. Con `?juego=carreras` se entra directo.
+
+## Carreras
+
+Se elige corredor, pista y rivales, y son tres vueltas contra los demás personajes. Los mejores tiempos
+quedan guardados en el navegador.
+
+| Acción | Teclado | Joystick |
+|---|---|---|
+| Acelerar | W / ↑ | A o RT |
+| Frenar y marcha atrás | S / ↓ | B o LT |
+| Doblar | A D / ← → | stick o cruceta |
+| Saltar; doblando y manteniendo, derrapar | Espacio | RB |
+| Turbo del derrape | K / X | LB |
+| Usar el poder | J / Z | X |
+| Pausa | Esc | Start |
+
+- **Derrape**: mientras derrapás se llena una barra. Tocá el turbo cuando está en rojo y salís empujado, hasta
+  tres veces seguidas sin soltar. Si se llena del todo, se ahoga.
+- **Largada**: acelerá justo antes del verde para salir con turbo. Si acelerás desde el principio, se ahoga.
+- **Saltos**: los vuelos largos devuelven un turbo al caer.
+- **Empanadas**: cada una te hace un poco más rápido, y con diez los poderes salen recargados. Un golpe te saca tres.
+- **Poderes**: hotfix, bug, barril, birra derramada, firewall y lag. A los de atrás les tocan los mejores.
+
+Cómo está hecho y cómo sumar pistas o poderes: [src/carreras/README.md](src/carreras/README.md). Para sumar
+otro juego: [src/juegos/README.md](src/juegos/README.md).
+
+## Controles de las peleas
 
 En el menú están **Jugar** (contra la CPU), **2 jugadores**, **Online**, **Práctica**, **Música**, **Opciones**
 (dificultad de la CPU, volumen y pantalla completa) y **Controles**. Se recorre con W/S, las flechas, el

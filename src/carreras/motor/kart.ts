@@ -8,6 +8,7 @@ import {
   AJUSTE_DERRAPE,
   CON_LAG,
   DT,
+  EMPANADAS_POR_GOLPE,
   EMPUJE_TURBO,
   FRENO,
   GIRO,
@@ -297,7 +298,7 @@ export function golpear(k: Kart, sucesos: Suceso[], suave = false): boolean {
   k.vel *= suave ? 0.45 : 0.22;
   k.turbo = 0;
   soltarDerrape(k);
-  k.empanadas = Math.max(0, k.empanadas - 3);
+  k.empanadas = Math.max(0, k.empanadas - EMPANADAS_POR_GOLPE);
   if (!suave) {
     k.vy = 5.5;
     k.enPiso = false;
