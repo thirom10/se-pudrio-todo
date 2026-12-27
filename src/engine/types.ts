@@ -202,6 +202,8 @@ export interface InputFrame {
   readonly kickLight: boolean;
   readonly kickHeavy: boolean;
   readonly grab: boolean;
+  /** Pasarle la pelea al compañero; solo cuenta en las peleas por equipos. */
+  readonly tag?: boolean;
 }
 
 export const NEUTRAL_INPUT: InputFrame = Object.freeze({
@@ -284,7 +286,9 @@ export type EventType =
   /** Una botella tirada tocó el piso sin pegarle a nadie y dejó una mancha (`prop` = id de la mancha). */
   | 'hazard_spawn'
   /** Un luchador pisó una mancha y se cayó (`target` = el que se cae). */
-  | 'slip';
+  | 'slip'
+  /** Equipos: entró un compañero (`member`). `quality`: `tag` si lo llamaron, `ko` si cayó el anterior. */
+  | 'tag';
 
 export interface EventBase {
   /** Orden dentro del tick (0 primero). */
@@ -319,6 +323,8 @@ export interface EngineEvent extends EventBase {
   readonly prop?: string;
   /** Solo en `xray_strike`: orden del golpe dentro del X-ray (desde 0). */
   readonly strike?: number;
+  /** Solo en `tag`: qué lugar del equipo entra. */
+  readonly member?: number;
 }
 
 /** Lo que el motor emite en `MatchState.events` (cambiante en cada `step`). */
@@ -354,6 +360,40 @@ export interface MatchOptions {
   readonly props?: readonly PropSpawn[];
   /** Modo práctica: sin reloj, sin KO y la vida se recupera sola. */
   readonly practice?: boolean;
+  /**
+   * Pelea por equipos: los compañeros que esperan afuera, en el orden en que entran. `defs.p1` y
+   * `defs.p2` son los que empiezan. Con alguno, la pelea es a un solo round y termina cuando un equipo
+   * se queda sin nadie.
+   */
+  readonly bench?: {
+    readonly p1: readonly FighterDefinition[];
+    readonly p2: readonly FighterDefinition[];
+  };
+}
+
+/** Uno del equipo, esté peleando o esperando. */
+export interface TeamMemberSnapshot {
+  readonly id: string;
+  readonly health: number;
+  readonly maxHealth: number;
+  readonly meter: number;
+  /** Se fue de la pelea (se desconectó): ya no puede entrar. */
+  readonly retired: boolean;
+}
+
+/** Un equipo. El que está peleando es `members[active]`, y su estado completo, `p1` o `p2`. */
+export interface TeamSnapshot {
+  readonly active: number;
+  readonly members: readonly TeamMemberSnapshot[];
+  /** Ticks que faltan para poder pedir otro relevo. */
+  readonly cooldown: number;
+  /** El último que salió por un relevo, para dibujar cómo se va: desde dónde y hace cuántos ticks. */
+  readonly leaving: {
+    readonly member: number;
+    readonly ticks: number;
+    readonly x: number;
+    readonly facing: -1 | 1;
+  } | null;
 }
 
 /** Dónde aparece un objeto tirable al empezar cada round. */
@@ -466,8 +506,11 @@ export interface MatchState {
   readonly roundTicksLimit: number;
   readonly roundWins: [number, number];
   readonly roundsToWin: number;
-  /** `pending` mientras dura la pose de KO, tras el `round_end`. */
-  readonly phase: 'fighting' | 'round_over' | 'match_over';
+  /**
+   * `pending` mientras dura la pose de KO, tras el `round_end`. `tag` (equipos): cayó uno y está por
+   * entrar un compañero.
+   */
+  readonly phase: 'fighting' | 'round_over' | 'match_over' | 'tag';
   readonly winner: 1 | 2 | 0 | null;
   readonly method: MatchResult | null;
   readonly stageHalfWidth: number;
@@ -486,6 +529,8 @@ export interface MatchState {
   readonly hazards?: readonly HazardSnapshot[];
   /** `true` si el match es de práctica. */
   readonly practice?: boolean;
+  /** Los dos equipos; falta en las peleas de uno contra uno. */
+  readonly teams?: readonly [TeamSnapshot, TeamSnapshot];
 }
 
 /**

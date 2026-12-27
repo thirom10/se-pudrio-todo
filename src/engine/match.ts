@@ -27,6 +27,8 @@ import {
   ROUND_TICKS,
   ROUND_TRANSITION_TICKS,
   STAGE_HALF_WIDTH,
+  TAG_KO_TICKS,
+  TEAM_SECONDS_PER_FIGHTER,
   clamp,
 } from './constants';
 import {
@@ -45,6 +47,19 @@ import {
   type GrabAction,
 } from './fighter';
 import { addMeter, meterGainDealt, meterGainReceived } from './meter';
+import {
+  HELD_BUTTONS,
+  advanceTeam,
+  createTeam,
+  entryAfterKo,
+  nextMember,
+  swapIn,
+  teamHealth,
+  teamSnapshot,
+  wantsTag,
+  type Team,
+  type Teams,
+} from './teams';
 import { NEUTRAL_INPUT } from './types';
 import type {
   EngineEvent,
@@ -130,6 +145,8 @@ interface Internals {
   readonly hazards: readonly Hazard[];
   /** Contador para los ids de objetos y manchas creados en la pelea (determinístico). */
   readonly spawnSeq: number;
+  /** Solo por equipos. `f1`, `f2` y `defs` son siempre los que están peleando. */
+  readonly teams?: Teams;
 }
 
 interface InternalState extends MatchState {
@@ -147,6 +164,10 @@ const withInternals = (state: MatchState, internals: Internals): InternalState =
   ...state,
   internals,
 });
+
+/** Los equipos para el estado público; nada si es uno contra uno. */
+const teamsPart = (teams: Teams | undefined, f1: Fighter, f2: Fighter): Partial<MatchState> =>
+  teams ? { teams: [teamSnapshot(teams[0], f1), teamSnapshot(teams[1], f2)] } : {};
 
 const emptyEvents: EngineEvents = [];
 
@@ -168,6 +189,17 @@ export const createMatch = (
   const propSpawns = options.props ?? [];
   const props = spawnProps(propSpawns);
   const practice = options.practice === true;
+  const { p1: bench1 = [], p2: bench2 = [] } = options.bench ?? {};
+  const fighters = bench1.length + bench2.length + 2;
+  const teams: Teams | undefined =
+    fighters > 2
+      ? [
+          createTeam([defs.p1, ...bench1], f1, arena, meter),
+          createTeam([defs.p2, ...bench2], f2, arena, meter),
+        ]
+      : undefined;
+  const seconds =
+    options.roundSeconds ?? (teams ? (fighters - 1) * TEAM_SECONDS_PER_FIGHTER : undefined);
   return withInternals(
     {
       tick: 0,
@@ -175,11 +207,11 @@ export const createMatch = (
       roundTicks: 0,
       roundTicksLimit: practice
         ? NO_TIME_LIMIT
-        : options.roundSeconds === undefined
+        : seconds === undefined
           ? ROUND_TICKS
-          : secondsToTicks(options.roundSeconds),
+          : secondsToTicks(seconds),
       roundWins: [0, 0],
-      roundsToWin: options.roundsToWin ?? 2,
+      roundsToWin: teams ? 1 : (options.roundsToWin ?? 2),
       phase: 'fighting',
       winner: null,
       method: null,
@@ -194,6 +226,7 @@ export const createMatch = (
       props: propSnapshots(props),
       hazards: [],
       practice,
+      ...teamsPart(teams, f1, f2),
     },
     {
       f1,
@@ -207,6 +240,7 @@ export const createMatch = (
       props,
       hazards: [],
       spawnSeq: 0,
+      ...(teams ? { teams } : {}),
     },
   );
 };
@@ -272,6 +306,7 @@ const stepCinematic = (s: InternalState, input1: InputFrame, input2: InputFrame)
         p1: fighterSnapshot(f1, defs.p1),
         p2: fighterSnapshot(f2, defs.p2),
         events: events.map((e, i) => ({ ...e, index: i })),
+        ...teamsPart(s.internals.teams, f1, f2),
       },
       { ...s.internals, f1, f2, prevInputs },
     );
@@ -318,16 +353,17 @@ const stepCinematic = (s: InternalState, input1: InputFrame, input2: InputFrame)
 /** Avanza un tick con los inputs de cada jugador y devuelve el estado nuevo. */
 export const step = (state: MatchState, input1: InputFrame, input2: InputFrame): MatchState => {
   const s = internal(state);
-  const { arena, defs } = s.internals;
+  const { arena } = s.internals;
 
   if (s.phase === 'match_over') {
     return withInternals({ ...s, events: emptyEvents }, s.internals);
   }
 
   if (s.cinematic) return stepCinematic(s, input1, input2);
+  if (s.phase === 'tag') return stepTagPause(s);
 
-  const f1 = cloneFighter(s.internals.f1);
-  const f2 = cloneFighter(s.internals.f2);
+  let f1 = cloneFighter(s.internals.f1);
+  let f2 = cloneFighter(s.internals.f2);
 
   // Pausa entre rounds: solo corre el reloj de transición, la pelea está congelada.
   if (s.phase === 'round_over') {
@@ -341,7 +377,36 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
 
   const events: EngineEvent[] = [];
   const props = s.internals.props.map((p) => ({ ...p }));
-  const prev = s.internals.prevInputs;
+  const base = { tick: s.tick, round: s.round };
+  let { defs, prevInputs: prev, teams } = s.internals;
+  // Relevos: se cambia antes de todo, así el resto del tick ya es del que entró. En este tick nadie
+  // lo maneja todavía: lo que llegó lo apretó el que se fue.
+  if (teams) {
+    const relay = (side: 0 | 1, input: InputFrame, before: InputFrame): Team => {
+      const team = advanceTeam(teams![side], input, before);
+      const out = side === 0 ? f1 : f2;
+      const member = wantsTag(team, out);
+      if (member === null) return team;
+      dropHeldProp(out, props);
+      const swap = swapIn(team, out, member, out.x, out.facing, arena);
+      if (side === 0) {
+        f1 = swap.fighter;
+        defs = { ...defs, p1: team.members[member]!.def };
+        prev = { ...prev, p1: HELD_BUTTONS };
+        input1 = HELD_BUTTONS;
+      } else {
+        f2 = swap.fighter;
+        defs = { ...defs, p2: team.members[member]!.def };
+        prev = { ...prev, p2: HELD_BUTTONS };
+        input2 = HELD_BUTTONS;
+      }
+      const player = side === 0 ? 1 : 2;
+      events.push({ ...base, index: events.length, player, type: 'tag', quality: 'tag', member });
+      return swap.team;
+    };
+    const { p1, p2 } = prev;
+    teams = [relay(0, input1, p1), relay(1, input2, p2)];
+  }
   // Las manchas cuentan hacia atrás y desaparecen en 0 (S6: 180 ticks).
   const hazards = s.internals.hazards
     .map((h) => ({
@@ -356,7 +421,6 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   updateFacing(f2, f1.x);
   advanceFighter(f1, defs.p1, input1, prev.p1, arena, grabAction(f1, props));
   advanceFighter(f2, defs.p2, input2, prev.p2, arena, grabAction(f2, props));
-  const base = { tick: s.tick, round: s.round };
   // X-ray pedido este tick (D1): se decide antes que los golpes; si arranca, el rival queda
   // sin ataque y la cinemática se abre al cerrar el tick.
   let cinematic: MatchState['cinematic'] = null;
@@ -482,7 +546,18 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   updateFacing(f2, f1.x);
 
   return finishTick(
-    { ...s, cinematic, internals: { ...s.internals, props, hazards, spawnSeq: seq.next } },
+    {
+      ...s,
+      cinematic,
+      internals: {
+        ...s.internals,
+        defs,
+        props,
+        hazards,
+        spawnSeq: seq.next,
+        ...(teams ? { teams } : {}),
+      },
+    },
     f1,
     f2,
     events,
@@ -491,6 +566,145 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     input1,
     input2,
   );
+};
+
+/**
+ * Cayó uno y le queda un compañero: la pelea se frena unos ticks con él en el piso y después entra el
+ * que sigue. Si cayeron los dos a la vez, entran dos.
+ */
+const stepTagPause = (s: InternalState): MatchState => {
+  const roundOverTicks = Math.max(0, s.internals.roundOverTicks - 1);
+  if (roundOverTicks > 0)
+    return withInternals(
+      { ...s, tick: s.tick + 1, events: emptyEvents },
+      { ...s.internals, roundOverTicks },
+    );
+  const { arena, startDistance } = s.internals;
+  const out = [s.internals.f1, s.internals.f2] as const;
+  const fighters: [Fighter, Fighter] = [cloneFighter(out[0]), cloneFighter(out[1])];
+  const teams: [Team, Team] = [s.internals.teams![0], s.internals.teams![1]];
+  const events: EngineEvent[] = [];
+  const both = out[0].state === 'ko' && out[1].state === 'ko';
+  for (const side of [0, 1] as const) {
+    if (out[side].state !== 'ko') continue;
+    const member = nextMember(teams[side]);
+    // Justo se fue el que quedaba: lo resuelve el cierre del próximo tick.
+    if (member === null) continue;
+    const rival = out[side === 0 ? 1 : 0];
+    const x = both
+      ? ((side === 0 ? -1 : 1) * startDistance) / 2
+      : entryAfterKo(out[side], rival, arena);
+    const rivalX = both ? 0 : rival.x;
+    const swap = swapIn(teams[side], out[side], member, x, x <= rivalX ? 1 : -1, arena);
+    teams[side] = swap.team;
+    fighters[side] = swap.fighter;
+    events.push({
+      tick: s.tick,
+      round: s.round,
+      index: events.length,
+      player: side === 0 ? 1 : 2,
+      type: 'tag',
+      quality: 'ko',
+      member,
+    });
+  }
+  const [f1, f2] = fighters;
+  const defs = {
+    p1: teams[0].members[teams[0].active]!.def,
+    p2: teams[1].members[teams[1].active]!.def,
+  };
+  return withInternals(
+    {
+      ...s,
+      tick: s.tick + 1,
+      phase: 'fighting',
+      p1: fighterSnapshot(f1, defs.p1),
+      p2: fighterSnapshot(f2, defs.p2),
+      events,
+      ...teamsPart(teams, f1, f2),
+    },
+    {
+      ...s.internals,
+      f1,
+      f2,
+      defs,
+      teams,
+      roundOverTicks: 0,
+      prevInputs: { p1: HELD_BUTTONS, p2: HELD_BUTTONS },
+    },
+  );
+};
+
+/**
+ * Saca a uno de la pelea (se desconectó). Si estaba esperando, ya no entra; si estaba peleando, cae al
+ * cerrar el próximo tick y sigue un compañero. Pura, como `step`.
+ */
+export const retireMember = (state: MatchState, player: 1 | 2, member: number): MatchState => {
+  const s = internal(state);
+  const { teams, f1, f2 } = s.internals;
+  if (!teams) throw new TypeError('retireMember() es solo para peleas por equipos');
+  const retire = (team: Team, side: 1 | 2): Team =>
+    side !== player
+      ? team
+      : {
+          ...team,
+          members: team.members.map((m, i) => (i === member ? { ...m, retired: true } : m)),
+        };
+  const next: Teams = [retire(teams[0], 1), retire(teams[1], 2)];
+  return withInternals({ ...s, ...teamsPart(next, f1, f2) }, { ...s.internals, teams: next });
+};
+
+/** El que se fue estando adentro cae acá, con su `ko` como cualquiera. */
+const dropRetired = (
+  teams: Teams,
+  f1: Fighter,
+  f2: Fighter,
+  events: EngineEvent[],
+  base: TickBase,
+): void => {
+  for (const [side, f] of [f1, f2].entries()) {
+    const team = teams[side]!;
+    if (!team.members[team.active]!.retired || f.state === 'ko') continue;
+    interruptAttack(f);
+    f.xrayTick = null;
+    f.health = 0;
+    f.state = 'ko';
+    f.stateTicks = 0;
+    events.push({
+      ...base,
+      index: events.length,
+      player: side === 0 ? 1 : 2,
+      target: side === 0 ? 2 : 1,
+      type: 'ko',
+      quality: 'retired',
+      damage: 0,
+      health: 0,
+    });
+  }
+};
+
+/** Cómo termina el round por equipos: `null` si sigue, `tag` si cayó uno pero hay quien lo reemplace. */
+const teamOutcome = (
+  teams: Teams,
+  f1: Fighter,
+  f2: Fighter,
+  timeUp: boolean,
+): { outcome: RoundOutcome; winner: 1 | 2 | 0 } | 'tag' | null => {
+  const lost1 = f1.state === 'ko' && nextMember(teams[0]) === null;
+  const lost2 = f2.state === 'ko' && nextMember(teams[1]) === null;
+  if (lost1 || lost2)
+    return lost1 && lost2
+      ? { outcome: 'draw', winner: 0 }
+      : { outcome: 'ko', winner: lost1 ? 2 : 1 };
+  if (timeUp) {
+    // Gana el que conserva más de lo suyo: si no, el equipo más grande arrancaría ganando.
+    const [a, b] = [teamHealth(teams[0], f1), teamHealth(teams[1], f2)];
+    const [left, right] = [a.now * b.max, b.now * a.max];
+    return left === right
+      ? { outcome: 'draw', winner: 0 }
+      : { outcome: 'time', winner: left > right ? 1 : 2 };
+  }
+  return f1.state === 'ko' || f2.state === 'ko' ? 'tag' : null;
 };
 
 /** Cierre del tick: fin de round/match, snapshots y estado nuevo (S11). */
@@ -504,7 +718,7 @@ const finishTick = (
   input1: InputFrame,
   input2: InputFrame,
 ): MatchState => {
-  const { arena, defs } = s.internals;
+  const { arena, defs, teams } = s.internals;
   let events = eventsIn;
   if (s.practice) {
     practiceRules(f1, s.internals.f1.health);
@@ -517,18 +731,30 @@ const finishTick = (
   let roundWins: [number, number] = s.roundWins;
   let roundOverTicks = 0;
 
-  const outcome = roundOutcome(f1, f2, roundTicks, s.roundTicksLimit);
+  if (teams) dropRetired(teams, f1, f2, events, { tick: s.tick, round: s.round });
+  const byTeams = teams && teamOutcome(teams, f1, f2, roundTicks >= s.roundTicksLimit);
+  if (byTeams === 'tag') {
+    phase = 'tag';
+    roundOverTicks = TAG_KO_TICKS;
+  }
+  const outcome = teams
+    ? byTeams && byTeams !== 'tag'
+      ? byTeams.outcome
+      : null
+    : roundOutcome(f1, f2, roundTicks, s.roundTicksLimit);
   if (outcome !== null) {
     winner =
-      f1.state === 'ko'
-        ? 2
-        : f2.state === 'ko'
-          ? 1
-          : f1.health > f2.health
+      byTeams && byTeams !== 'tag'
+        ? byTeams.winner
+        : f1.state === 'ko'
+          ? 2
+          : f2.state === 'ko'
             ? 1
-            : f1.health < f2.health
-              ? 2
-              : 0;
+            : f1.health > f2.health
+              ? 1
+              : f1.health < f2.health
+                ? 2
+                : 0;
     phase = 'round_over';
     roundOverTicks = ROUND_TRANSITION_TICKS;
     roundWins = [s.roundWins[0], s.roundWins[1]];
@@ -545,7 +771,8 @@ const finishTick = (
       reason: outcome,
       rounds: roundWins,
     });
-    if (roundWins[0] >= s.roundsToWin || roundWins[1] >= s.roundsToWin) {
+    // Por equipos hay un solo round: un empate también termina la pelea.
+    if (teams || roundWins[0] >= s.roundsToWin || roundWins[1] >= s.roundsToWin) {
       phase = 'match_over';
       method = winner === 0 ? 'draw' : outcome === 'ko' ? 'ko' : 'time';
       events.push({
@@ -577,6 +804,7 @@ const finishTick = (
       events: events.map((e, i) => ({ ...e, index: i })),
       props: propSnapshots(s.internals.props),
       hazards: hazardSnapshots(s.internals.hazards),
+      ...teamsPart(teams, f1, f2),
     },
     {
       ...s.internals,
@@ -721,8 +949,13 @@ const dropProp = (p: Prop, x: number): void => {
 
 /** Al que le pegan (o lo agarran, o lo tiran) se le cae el objeto. */
 const dropPropsOnHit = (f: Fighter, props: Prop[]): void => {
-  if (f.heldProp === null) return;
   if (f.state !== 'hit' && f.state !== 'knockdown' && f.state !== 'ko' && !f.grabbed) return;
+  dropHeldProp(f, props);
+};
+
+/** Suelta lo que tiene en la mano, donde está parado. */
+const dropHeldProp = (f: Fighter, props: Prop[]): void => {
+  if (f.heldProp === null) return;
   const p = props.find((q) => q.id === f.heldProp);
   f.heldProp = null;
   if (p) dropProp(p, f.x);

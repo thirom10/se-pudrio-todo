@@ -623,8 +623,12 @@ export const resolveXrayRequest = (
   const push = (type: EngineEvent['type'], extra: Partial<EngineEvent> = {}): void => {
     events.push({ index: events.length, ...base, type, ...extra });
   };
+  // El que recién entró por un relevo cuenta como en el piso: no se gasta la barra en vano.
   const down =
-    defender.state === 'knockdown' || defender.state === 'getup' || defender.state === 'ko';
+    defender.state === 'knockdown' ||
+    defender.state === 'getup' ||
+    defender.state === 'ko' ||
+    defender.safeTicks > 0;
   if (down || Math.abs(defender.x - attacker.x) > XRAY_MAX_RANGE) {
     push('xray_denied');
     return 'denied';

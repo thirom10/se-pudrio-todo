@@ -197,6 +197,8 @@ export interface Fighter {
   easyQueued: boolean;
   /** Con qué liviano empezó el combo fácil y en qué paso va; `null` si encadena a mano. */
   easy: { from: AttackSlot; step: number } | null;
+  /** Ticks sin que le puedan pegar: recién entró por un relevo. */
+  safeTicks: number;
 }
 
 /** Qué hace H este tick; lo decide `step` mirando al rival y los objetos. */
@@ -300,6 +302,7 @@ export const createFighter = (
     hitLanded: false,
     easyQueued: false,
     easy: null,
+    safeTicks: 0,
   };
 };
 export const cloneFighter = (f: Fighter): Fighter => ({
@@ -438,6 +441,7 @@ export const resetHitConfirm = (f: Fighter): void => {
 
 /** Se puede golpear a un luchador parado, agachado, en el aire o aturdido (S7/S8). */
 export const canBeHit = (f: Fighter): boolean => {
+  if (f.safeTicks > 0) return false;
   if (f.state === 'getup')
     // Solo el ataque al levantarse es golpeable, y recién desde que deja de ser startup.
     return f.getupKind === 'attack' && f.attackTick >= GETUP_ATTACK.frames.startup;
@@ -631,6 +635,7 @@ export const beginAttack = (f: Fighter, slot: AttackSlot, startTick = 0): void =
   f.hitLanded = false;
   f.easyQueued = false;
   f.easy = null;
+  f.safeTicks = 0;
   f.specialSignal = slot === 'special';
   f.extraSpecial = null;
   f.specialId = slot === 'special' ? 'special' : null;
@@ -715,6 +720,7 @@ export const advanceFighter = (
   f.hitstun = Math.max(0, f.hitstun - 1);
   f.blockstun = Math.max(0, f.blockstun - 1);
   f.recovery = Math.max(0, f.recovery - 1);
+  f.safeTicks = Math.max(0, f.safeTicks - 1);
   if (f.hitConfirmTicks > 0) {
     f.hitConfirmTicks = Math.max(0, f.hitConfirmTicks - 1);
     if (f.hitConfirmTicks === 0) f.consumedSegments = [];
