@@ -15,7 +15,7 @@ export interface Impacto {
   bloqueado: boolean;
 }
 
-const ZONAS: Readonly<Record<AttackSlot, Zona>> = {
+export const ZONAS: Readonly<Record<AttackSlot, Zona>> = {
   punch_light: 'alta',
   punch_heavy: 'alta',
   kick_light: 'media',

@@ -10,6 +10,7 @@ import { Garage } from './Garage';
 import { AvisosDeCarrera, MenuEnCarrera, SalaDeCarreras } from './Online';
 import { PausaDeCarrera, Resultados } from './PausaYFinal';
 import { Tablero } from './Tablero';
+import '../../ui/juegos.css';
 import './carreras.css';
 
 export default function JuegoDeCarreras() {

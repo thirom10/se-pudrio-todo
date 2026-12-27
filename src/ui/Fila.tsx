@@ -1,6 +1,6 @@
 /** Un renglón del menú con varias opciones: izquierda y derecha las cambian, y Enter pasa a la próxima. */
 import { useRef } from 'react';
-import { sonarEfecto } from '../../audio/blips';
+import { sonarEfecto } from '../audio/blips';
 
 export function Fila<T extends string>({
   nombre,

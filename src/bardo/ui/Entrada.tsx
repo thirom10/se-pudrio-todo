@@ -1,0 +1,149 @@
+/** Antes de pelear: quién, dónde y contra cuántos. */
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { sonarEfecto } from '../../audio/blips';
+import { obtenerPersonaje } from '../../characters/registro';
+import { useJuego } from '../../juegos/estado';
+import { Fila } from '../../ui/Fila';
+import { Opcion } from '../../ui/Opcion';
+import { Radio } from '../../ui/Radio';
+import { useFlechas } from '../../ui/useFlechas';
+import { useBardo } from '../estado';
+import { useSala, vaDirectoAOnline } from '../online/useSala';
+import { Ayuda } from './Ayuda';
+import { PuertaOnline } from './Online';
+import { CUANTOS, ESCENARIOS, PERSONAJES } from './opciones';
+
+type Vista = 'inicio' | 'online' | 'ayuda' | 'musica';
+const nada = () => {};
+
+export function Entrada() {
+  const [vista, setVista] = useState<Vista>(() => (vaDirectoAOnline() ? 'online' : 'inicio'));
+  const volver = () => {
+    if (vista === 'inicio') useJuego.getState().salir();
+    else {
+      if (vista === 'online') useSala.setState({ aviso: null });
+      setVista('inicio');
+    }
+  };
+  // La puerta del online escucha Esc por su cuenta.
+  useFlechas(vista === 'online' ? nada : volver);
+  if (vista === 'online') return <PuertaOnline volver={volver} />;
+  const titulo = vista === 'ayuda' ? 'Cómo se pelea' : 'Música';
+  return (
+    <div className="menu-arcade garage">
+      <Logo chico={vista !== 'inicio'} />
+      {vista === 'inicio' ? (
+        <Inicio ver={setVista} />
+      ) : (
+        <section className="menu-hoja bardo-hoja" aria-label={titulo}>
+          <h2>{titulo}</h2>
+          {vista === 'ayuda' ? <Ayuda /> : <Radio />}
+          <Volver onClick={volver} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+export const Logo = ({ chico = false }: { chico?: boolean }) => (
+  <h1 className={`logo ${chico ? 'chico' : 'mediano'}`}>
+    <span>Todos</span> <span>contra todos</span>
+  </h1>
+);
+
+/** Toma el foco sin arrastrar la hoja: se abre desde el título. */
+function Volver({ onClick }: { onClick: () => void }) {
+  const boton = useRef<HTMLButtonElement>(null);
+  useEffect(() => boton.current?.focus({ preventScroll: true }), []);
+  return (
+    <button ref={boton} className="secundario" onClick={onClick}>
+      Volver <kbd>Esc</kbd>
+    </button>
+  );
+}
+
+function Inicio({ ver }: { ver: (v: Vista) => void }) {
+  const { personaje, escenario, cuantos, elegir, pelearSolo } = useBardo();
+  const ir = (v: Vista) => () => {
+    sonarEfecto('menu_elegir');
+    ver(v);
+  };
+  return (
+    <>
+      <nav className="menu-lista" aria-label="Todos contra todos">
+        <Opcion foco detalle="Hasta ocho, cada uno en su compu" onClick={ir('online')}>
+          Online
+        </Opcion>
+        <Fila
+          nombre="Peleador"
+          valor={personaje}
+          opciones={PERSONAJES}
+          alElegir={(v) => elegir({ personaje: v })}
+        />
+        <Fila
+          nombre="Lugar"
+          valor={escenario}
+          opciones={ESCENARIOS}
+          alElegir={(v) => elegir({ escenario: v })}
+        />
+        <Fila
+          nombre="Contra"
+          valor={String(cuantos)}
+          opciones={CUANTOS}
+          alElegir={(v) => elegir({ cuantos: Number(v) })}
+        />
+        <Opcion
+          detalle="Para practicar, contra la CPU"
+          onClick={() => {
+            sonarEfecto('menu_elegir');
+            pelearSolo();
+          }}
+        >
+          Pelear contra la CPU
+        </Opcion>
+        <Opcion detalle="Teclado, joystick y agarres" onClick={ir('ayuda')}>
+          Cómo se pelea
+        </Opcion>
+        <Opcion detalle="Radio y volumen" onClick={ir('musica')}>
+          Música
+        </Opcion>
+        <Opcion detalle="Volver a elegir a qué jugar" onClick={() => useJuego.getState().salir()}>
+          Cambiar de juego
+        </Opcion>
+      </nav>
+      <PlacaDePeleador id={personaje} />
+    </>
+  );
+}
+
+const STATS = [
+  ['velocidad', 'Velocidad'],
+  ['fuerza', 'Fuerza'],
+  ['aguante', 'Aguante'],
+] as const;
+
+export function PlacaDePeleador({ id }: { id: string }) {
+  const ficha = obtenerPersonaje(id);
+  if (!ficha) return null;
+  return (
+    <section
+      className="placa placa-2 bardo-placa"
+      style={{ '--acento': ficha.colores.acento ?? '#ffc83a' } as CSSProperties}
+    >
+      <strong className="placa-nombre" key={id}>
+        {ficha.nombre}
+      </strong>
+      <dl className="placa-stats">
+        {STATS.map(([clave, nombre]) => (
+          <div key={clave}>
+            <dt>{nombre}</dt>
+            <dd aria-label={`${ficha.stats[clave]} de 10`}>
+              <i style={{ width: `${ficha.stats[clave] * 10}%` }} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}

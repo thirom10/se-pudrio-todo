@@ -38,6 +38,7 @@ interface EstadoDeBardo {
   puestos: readonly Puesto[];
   /** La ficha de cada uno, con otra ropa si el personaje se repite. */
   fichas: readonly Ficha[];
+  nombres: readonly string[];
   cuadro: number;
   /** Cuál soy en `pelea.peleadores`. */
   yo: number;
@@ -70,7 +71,7 @@ interface EstadoDeBardo {
 }
 
 const DE_CERO = { pausado: false, menu: false, sucesos: [], cuadro: 0 };
-const SIN_PELEA = { pelea: null, puestos: [], fichas: [], enLinea: null };
+const SIN_PELEA = { pelea: null, puestos: [], fichas: [], nombres: [], enLinea: null };
 let correlativo = 0;
 
 /** Arma la pelea de cero: con lo mismo da siempre la misma, en cualquier compu. */
@@ -122,7 +123,8 @@ export function armarPuestos(
   return lista;
 }
 
-const vestidos = (puestos: readonly Puesto[]): readonly Ficha[] =>
+/** Las fichas en orden; el personaje repetido cambia de ropa. */
+export const vestidos = (puestos: readonly Pick<Puesto, 'id'>[]): readonly Ficha[] =>
   vestir([puestos.map((p) => obtenerPersonaje(p.id)!), []])[0];
 
 export const useBardo = create<EstadoDeBardo>((set, get) => ({
@@ -152,6 +154,7 @@ export const useBardo = create<EstadoDeBardo>((set, get) => ({
       pelea,
       puestos,
       fichas: vestidos(puestos),
+      nombres: nombresDe(puestos),
       yo,
       mirando: yo,
       enLinea: null,
@@ -166,6 +169,7 @@ export const useBardo = create<EstadoDeBardo>((set, get) => ({
       pelea,
       puestos,
       fichas: vestidos(puestos),
+      nombres: nombresDe(puestos),
       yo,
       mirando: yo,
       enLinea: corrida,
@@ -188,6 +192,14 @@ export const useBardo = create<EstadoDeBardo>((set, get) => ({
   volver: () => set({ ...DE_CERO, ...SIN_PELEA, pantalla: 'entrada' }),
 }));
 
-/** Cómo se llama cada uno: el nombre que puso o, si es de la CPU, el del personaje. */
-export const nombreDe = (p: Puesto | undefined): string =>
-  p ? p.nombre || (obtenerPersonaje(p.id)?.nombre ?? '') : '';
+/** Cómo se llama cada uno: el nombre que puso o, si no puso o es de la CPU, el del personaje. */
+export function nombresDe(puestos: readonly Pick<Puesto, 'id' | 'nombre'>[]): string[] {
+  const usados = new Map<string, number>();
+  return puestos.map(({ id, nombre }) => {
+    const n = nombre || (obtenerPersonaje(id)?.nombre ?? '');
+    const veces = (usados.get(n) ?? 0) + 1;
+    usados.set(n, veces);
+    // Dos iguales no se distinguirían en la barra ni en los avisos.
+    return veces === 1 ? n : `${n} ${veces}`;
+  });
+}

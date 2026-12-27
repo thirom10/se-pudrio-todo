@@ -6,6 +6,7 @@ Todos comparten los personajes, la radio, los volúmenes y los joysticks.
 | Juego | Dónde está |
 |---|---|
 | Peleas | `src/ui`, `src/engine`, `src/scenes`, `src/stages` y `src/online` |
+| Todos contra todos | `src/bardo` |
 | Carreras | `src/carreras` |
 
 ## Sumar uno
@@ -19,4 +20,8 @@ Todos comparten los personajes, la radio, los volúmenes y los joysticks.
    - `ponerClima('normal' | 'tension' | 'bajo' | null)` para la música.
    - `salir()` vuelve a la pregunta.
 
-`?juego=carreras` en la dirección entra directo a uno. Los links de sala (`?sala=`) van a las peleas.
+5. Si tiene online, los renglones del menú, la sala y la tabla del final ya están en `src/ui/juegos.css` y
+   `src/ui/Fila.tsx`, y la conexión en `src/online/enVivo`.
+
+`?juego=carreras` en la dirección entra directo a uno. Los links de sala (`?sala=`) sin juego van a las
+peleas.

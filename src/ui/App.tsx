@@ -139,6 +139,7 @@ function JuegoDePeleas() {
 
 /** La pantalla de cada juego que no son las peleas. Se bajan recién cuando se eligen. */
 const PANTALLAS: Readonly<Record<Exclude<IdJuego, 'peleas'>, ComponentType>> = {
+  bardo: lazy(() => import('../bardo/ui/JuegoDeBardo')),
   carreras: lazy(() => import('../carreras/ui/JuegoDeCarreras')),
 };
 

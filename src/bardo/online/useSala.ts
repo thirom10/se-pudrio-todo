@@ -4,6 +4,7 @@
  * `online/enVivo/corrida.ts`, y la mueve `useLoop.ts`.
  */
 import { create } from 'zustand';
+import { avisoDeOtroJuego } from '../../juegos/registro';
 import { SERVIDOR, VERSION } from '../../online/config';
 import { crearInvitado, crearJefe } from '../../online/enVivo/corrida';
 import type { Huella } from '../../online/enVivo/corrida';
@@ -119,11 +120,7 @@ export const useSala = create<Sala>((set, get) => ({
       if (!('lugares' in nueva)) nueva.salir(true);
       else if (nueva.juego === JUEGO) return nueva;
       else dejar(nueva);
-      throw new ErrorDeSala(
-        'lugares' in nueva && nueva.juego === 'carreras'
-          ? 'Ese código es de una carrera: entrá desde Carreras.'
-          : 'Ese código es de una pelea: entrá desde Peleas.',
-      );
+      throw new ErrorDeSala(avisoDeOtroJuego('juego' in nueva ? nueva.juego : undefined));
     });
   },
   salir: (aviso) => {
