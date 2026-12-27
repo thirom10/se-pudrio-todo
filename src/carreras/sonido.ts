@@ -18,6 +18,9 @@ export function sonarSucesos(sucesos: readonly Suceso[], c: Carrera, yo: Kart | 
   for (const s of sucesos) {
     if (s.tipo === 'semaforo') suenan.add('semaforo');
     if (s.tipo === 'verde') suenan.add('verde');
+    if (s.tipo === 'frenado' && yo && Math.hypot(s.x - yo.x, s.z - yo.z) < OIDO)
+      suenan.add('kart_golpe');
+    if (s.tipo === 'eliminado') suenan.add('kart_fuera');
     if (!('kart' in s)) continue;
     const mio = s.kart === yo?.n;
     if (mio)
@@ -29,7 +32,12 @@ export function sonarSucesos(sucesos: readonly Suceso[], c: Carrera, yo: Kart | 
           if (s.aire > 24) suenan.add('kart_cae');
           break;
         case 'turbo':
-          suenan.add('kart_turbo');
+          suenan.add(
+            s.de === 'rebufo' ? 'kart_rebufo' : `kart_turbo${yo && yo.nivel > 1 ? yo.nivel : ''}`,
+          );
+          break;
+        case 'truco':
+          suenan.add('kart_truco');
           break;
         case 'ahogado':
           suenan.add('kart_ahogado');
@@ -109,7 +117,11 @@ export function crearMotor(): Motor {
   const a = (p: AudioParam, v: number, t = 0.05) => p.setTargetAtTime(v, ac.currentTime, t);
   return {
     sonar: (k, volumen) => {
-      if (!k) return;
+      if (!k) {
+        a(salida.gain, 0);
+        a(volumenGomas.gain, 0);
+        return;
+      }
       const v = Math.min(1.4, Math.abs(k.vel) / VEL_MAX);
       const acelera = k.antes.acelera || k.turbo > 0;
       // Tres cambios: sube, cae y vuelve a subir.

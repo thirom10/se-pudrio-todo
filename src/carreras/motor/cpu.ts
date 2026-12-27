@@ -1,10 +1,18 @@
 /** El piloto automático: maneja con los mismos volantes que una persona, sin trampas de física. */
-import { AJUSTE_DERRAPE, GIRO_DERRAPE, TICKS, VEL_DERRAPE, ZONA_ROJA } from './constantes';
+import {
+  ALTO_DE_TRUCO,
+  AJUSTE_DERRAPE,
+  GIRO_DERRAPE,
+  TICKS,
+  VEL_DERRAPE,
+  ZONA_ROJA,
+} from './constantes';
 import { acotar, sortear, vueltaCorta } from './azar';
 import { angulo } from './cuentas';
 import { distancia, muestraEn, puntoEn } from './pista';
+import { compite } from './kart';
 import { elDeAdelante } from './poderes';
-import type { Carrera, Dificultad, Kart, Volante } from './tipos';
+import type { Carrera, Dificultad, Kart, Poder, Volante } from './tipos';
 
 interface Manejo {
   /** Tope de velocidad en proporción al de una persona. */
@@ -65,6 +73,7 @@ export function manejar(c: Carrera, k: Kart): Volante {
       derrapa: false,
       turbo: false,
       poder: false,
+      atras: false,
     };
   }
 
@@ -83,6 +92,8 @@ export function manejar(c: Carrera, k: Kart): Volante {
     // En el saltito previo se mantiene apretado para caer derrapando.
     derrapa = k.antes.derrapa;
     if (derrapa) giro = Math.sign(k.giro || error);
+    // En una rampa, el truco: con la misma maña con la que saca turbos.
+    if (k.alto > ALTO_DE_TRUCO && !k.truco && mem.punto < 2) derrapa = !k.antes.derrapa;
   } else if (k.vel > VEL_DERRAPE + 6 && k.trompo === 0) {
     const viene = curvaEntre(c, k.s, 8, 26);
     if (Math.abs(viene) > 0.026 && viene * error > 0) {
@@ -90,6 +101,7 @@ export function manejar(c: Carrera, k: Kart): Volante {
       giro = Math.sign(viene);
     }
   }
+  const { poder, atras } = tiraPoder(c, k, modo.duda);
   const frena = !k.derrape && Math.abs(error) > 0.75 && k.vel > 14;
 
   return {
@@ -98,7 +110,8 @@ export function manejar(c: Carrera, k: Kart): Volante {
     giro,
     derrapa,
     turbo,
-    poder: tiraPoder(c, k, modo.duda),
+    poder,
+    atras,
   };
 }
 
@@ -129,7 +142,33 @@ function esquivar(c: Carrera, k: Kart, d: number): number {
 }
 
 /** Cuándo conviene tirar lo que tiene; si no se da, igual lo tira a los pocos segundos. */
-function tiraPoder(c: Carrera, k: Kart, duda: number): boolean {
+function tiraPoder(c: Carrera, k: Kart, duda: number): { poder: boolean; atras: boolean } {
+  const atras = seDefiende(c, k);
+  return { poder: atras || conviene(c, k, duda), atras };
+}
+
+const CON_QUE_TAPARSE = new Set<Poder | null>(['barril', 'charco']);
+
+/** Un bug que lo persigue ya está cerca y tiene con qué frenarlo, o alguien se le pegó atrás. */
+function seDefiende(c: Carrera, k: Kart): boolean {
+  if (!CON_QUE_TAPARSE.has(k.poder) || k.trompo > 0 || k.antes.poder) return false;
+  const viene = c.tiros.some((t) => {
+    const falta = distancia(c.pista, t.s, k.s);
+    return t.tipo === 'bug' && t.blanco === k.n && falta > 3 && falta < 16;
+  });
+  if (viene) return true;
+  const pegado = c.karts[c.orden[k.puesto] ?? -1];
+  return (
+    k.poder === 'barril' &&
+    k.puesto === 1 &&
+    !!pegado &&
+    compite(pegado) &&
+    k.avance - pegado.avance < 12 &&
+    Math.abs(pegado.d - k.d) < 1.2
+  );
+}
+
+function conviene(c: Carrera, k: Kart, duda: number): boolean {
   if (!k.poder) {
     k.cpu.conPoder = 0;
     return false;

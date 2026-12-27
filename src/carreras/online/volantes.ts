@@ -1,10 +1,10 @@
 /**
- * El volante de un tick en un número de 11 bits, que es lo único que viaja mientras se corre: cinco
+ * El volante de un tick en un número de 12 bits, que es lo único que viaja mientras se corre: seis
  * botones y el giro en 63 posiciones (sobra para un stick).
  */
 import type { Volante } from '../motor/tipos';
 
-const BOTONES = ['acelera', 'frena', 'derrapa', 'turbo', 'poder'] as const;
+const BOTONES = ['acelera', 'frena', 'derrapa', 'turbo', 'poder', 'atras'] as const;
 const PASOS = 31;
 
 export const SUELTO = PASOS << BOTONES.length;
@@ -19,7 +19,7 @@ export const aBits = (v: Volante): number =>
 
 /** Lo que llega de afuera se recorta a algo que exista. */
 export const limpiar = (bits: number): number =>
-  bits === CPU || (bits & 0x7ff) >> BOTONES.length <= PASOS * 2 ? bits & (CPU | 0x7ff) : SUELTO;
+  bits === CPU || (bits & 0xfff) >> BOTONES.length <= PASOS * 2 ? bits & (CPU | 0xfff) : SUELTO;
 
 const armados = new Map<number, Volante>();
 
@@ -34,6 +34,7 @@ export function deBits(bits: number): Volante | 'cpu' {
       derrapa: con(2),
       turbo: con(3),
       poder: con(4),
+      atras: con(5),
       giro: ((bits >> BOTONES.length) - PASOS) / PASOS,
     });
     armados.set(bits, v);

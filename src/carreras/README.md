@@ -1,6 +1,7 @@
 # Carreras
 
-Karts con los personajes del juego, contra la CPU u [online](online/README.md): tres vueltas, derrapes con turbo, saltos y poderes.
+Karts con los personajes del juego, contra la CPU u [online](online/README.md): derrapes con turbo, saltos, trucos y
+poderes.
 Entra por **¿A qué jugamos?** o con `?juego=carreras`.
 
 | Carpeta | Qué tiene |
@@ -10,6 +11,24 @@ Entra por **¿A qué jugamos?** o con `?juego=carreras`.
 | `escena/` | El dibujo 3D: la cinta de la pista, los karts, la cámara y las chispas |
 | `ui/` | Garage, sala online, tablero, pausa y resultados |
 | `online/` | La sala y la carrera entre varias compus: [cómo funciona](online/README.md) |
+
+## Modos
+
+| Modo | Cómo es |
+|---|---|
+| Carrera | tres vueltas y gana el primero |
+| Eliminación | una vuelta por rival: en cada una queda afuera el último |
+| Contra el reloj | solo y sin cajas, contra el fantasma de tu mejor vuelta (`fantasma.ts`, se guarda en el navegador) |
+
+Se elige en el garage; online, el que armó la sala elige entre las dos primeras.
+
+## El turbo
+
+Un turbo arriba de otro sube un nivel, hasta ×3: `darTurbo` en `motor/kart.ts` es el único lugar que los da. Salen
+del derrape, de un truco (saltar de nuevo en el aire, en una rampa), de ir pegado atrás de otro, de las flechas
+del piso, de la largada y del Hotfix. Se pierden al frenar, contra la pared o con un golpe.
+
+Un barril o la birra en el camino frenan al bug y a los barriles de los demás (`frenarTiros`, `motor/poderes.ts`).
 
 Los números para ajustar cómo se siente están en `motor/constantes.ts`, y qué tan bien maneja la CPU en
 cada dificultad, en `MANEJO` (`motor/cpu.ts`).
@@ -23,7 +42,7 @@ medio, **positivo a la izquierda**. `puntoEn` pasa de ahí al mundo y `ubicar`, 
 
 1. Una carpeta en `pistas/` con el id. Aparece sola en el garage.
 2. `datos.ts`: los puntos por donde pasa, en orden y con la largada primero. Sale una curva cerrada.
-   Las curvas, de 15 m de radio para arriba, y entre un tramo y otro, 25 m por lo menos.
+   En `flechas`, las de turbo: en una recta y lejos de cajas y rampas. Las curvas, de 15 m de radio para arriba, y entre un tramo y otro, 25 m por lo menos.
 3. `decorado.ts`: recibe una `Obra` (cajas, cilindros, bochas) y la pista. `Terreno` dice qué lugares quedan
    libres. Todo se une en pocas mallas, así que se puede poner mucho sin perder fps.
 4. `carteles.ts`: los dibujos en una sola textura, y dónde va cada uno.

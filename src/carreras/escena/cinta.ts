@@ -4,7 +4,8 @@
  */
 import { BufferAttribute, BufferGeometry, Color } from 'three';
 import { azar } from '../../scenes/guion/pedazos';
-import { alturaDeRampa, enVuelta, muestraEn } from '../motor/pista';
+import { FLECHA_ANCHO, FLECHA_LARGO } from '../motor/constantes';
+import { alturaDeRampa, enVuelta, muestraEn, puntoEn } from '../motor/pista';
 import type { Muestra, Pista } from '../motor/tipos';
 
 export interface ColoresPista {
@@ -151,6 +152,7 @@ export function dibujarPista(pista: Pista, colores: ColoresPista): BufferGeometr
   });
   largada(q, pista);
   rampas(q, pista, colores);
+  flechas(q, pista);
   return q.geometria();
 }
 
@@ -224,6 +226,45 @@ function rampas(q: Cuadros, pista: Pista, colores: ColoresPista): void {
       colores.rampa,
       0.6,
     );
+  }
+}
+
+/** Las flechas de turbo: una alfombra oscura con tres puntas de flecha que miran para adelante. */
+function flechas(q: Cuadros, pista: Pista): void {
+  for (const f of pista.flechas) {
+    const en = (hecho: number, lado: number, alto: number): P => {
+      const p = puntoEn(pista, f.s + hecho, f.d + lado);
+      return [p.x, p.y + alto, p.z];
+    };
+    const [ancho, largo] = [FLECHA_ANCHO, FLECHA_LARGO];
+    q.poner(
+      en(0, -ancho, 0.025),
+      en(0, ancho, 0.025),
+      en(largo, ancho, 0.025),
+      en(largo, -ancho, 0.025),
+      '#123a4a',
+    );
+    const [paso, grueso, punta] = [largo / 3, 0.9, 1.1];
+    for (let k = 0; k < 3; k++) {
+      const h = 0.1 + k * paso;
+      const a = ancho * 0.86;
+      const color = k === 1 ? '#fff2a8' : '#37d9ff';
+      // Dos mitades que se juntan en la punta.
+      q.poner(
+        en(h + punta, 0, 0.035),
+        en(h, a, 0.035),
+        en(h + grueso, a, 0.035),
+        en(h + punta + grueso, 0, 0.035),
+        color,
+      );
+      q.poner(
+        en(h, -a, 0.035),
+        en(h + punta, 0, 0.035),
+        en(h + punta + grueso, 0, 0.035),
+        en(h + grueso, -a, 0.035),
+        color,
+      );
+    }
   }
 }
 

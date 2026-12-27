@@ -10,6 +10,8 @@ export interface Volante {
   derrapa: boolean;
   turbo: boolean;
   poder: boolean;
+  /** Con `poder`: lo tira para atrás. */
+  atras: boolean;
 }
 
 export const VOLANTE_SUELTO: Volante = Object.freeze({
@@ -19,10 +21,16 @@ export const VOLANTE_SUELTO: Volante = Object.freeze({
   derrapa: false,
   turbo: false,
   poder: false,
+  atras: false,
 });
 
 export type Poder = 'hotfix' | 'bug' | 'barril' | 'charco' | 'firewall' | 'lag';
 export type Dificultad = 'facil' | 'normal' | 'dificil';
+/**
+ * `carrera`: tres vueltas y gana el primero. `eliminacion`: en cada vuelta queda afuera el último.
+ * `contrarreloj`: uno solo, sin cajas, contra el fantasma de su mejor vuelta.
+ */
+export type Modo = 'carrera' | 'eliminacion' | 'contrarreloj';
 
 /** Números de la ficha del personaje, de 1 a 10. */
 export interface Stats {
@@ -79,6 +87,13 @@ export interface Juntable {
   vuelve: number;
 }
 
+/** Flecha pintada en el piso que da turbo al pisarla. */
+export interface Flecha {
+  /** Dónde empieza, en metros desde la largada, y su medio. */
+  s: number;
+  d: number;
+}
+
 export interface Pista {
   id: string;
   /** Metros de una vuelta. */
@@ -87,6 +102,7 @@ export interface Pista {
   paso: number;
   muestras: readonly Muestra[];
   rampas: readonly Rampa[];
+  flechas: readonly Flecha[];
   cajas: readonly Omit<Juntable, 'vuelve'>[];
   empanadas: readonly Omit<Juntable, 'vuelve'>[];
 }
@@ -135,6 +151,16 @@ export interface Kart {
   ahogado: boolean;
   /** Ticks de turbo que quedan. */
   turbo: number;
+  /** Qué tan rápido empuja, de 1 a 3; 0 sin turbo. Se pierde al chocar o frenar. */
+  nivel: number;
+  /** Ticks que lleva pegado atrás de otro. */
+  rebufo: number;
+  /** Ticks hasta que le sirva otra flecha. */
+  flecha: number;
+  /** Metros que lo separan del piso. */
+  alto: number;
+  /** Ticks desde que empezó el truco de este vuelo; 0, no hizo. */
+  truco: number;
   /** Ticks en el aire. */
   aire: number;
   /** Ticks girando en trompo por un golpe. */
@@ -158,6 +184,8 @@ export interface Kart {
   puesto: number;
   /** Tick en el que cruzó la meta. */
   llegada: number | null;
+  /** Tick en el que lo eliminaron: ya no está en la pista. */
+  fuera: number | null;
   /** Tick en el que empezó la vuelta actual y la mejor hasta ahora, en ticks. */
   desdeVuelta: number;
   mejorVuelta: number | null;
@@ -224,13 +252,28 @@ export interface Charco {
   seguro: number;
 }
 
+export type OrigenDeTurbo =
+  'derrape' | 'salto' | 'truco' | 'poder' | 'largada' | 'rebufo' | 'flecha';
+
 /** Cosas que pasaron en un tick, para el sonido, los carteles y las chispas. */
 export type Suceso =
   | { tipo: 'semaforo'; luz: 1 | 2 | 3 }
   | { tipo: 'verde' }
   | { tipo: 'salto'; kart: number }
   | { tipo: 'aterriza'; kart: number; aire: number }
-  | { tipo: 'turbo'; kart: number; de: 'derrape' | 'salto' | 'poder' | 'largada'; cadena: number }
+  | { tipo: 'turbo'; kart: number; de: OrigenDeTurbo; cadena: number }
+  | { tipo: 'truco'; kart: number }
+  /** Algo que quedó en la pista frenó un tiro que venía. */
+  | {
+      tipo: 'frenado';
+      autor: number;
+      de: number;
+      con: Tiro['tipo'] | 'charco';
+      x: number;
+      y: number;
+      z: number;
+    }
+  | { tipo: 'eliminado'; kart: number; quedan: number }
   | { tipo: 'ahogado'; kart: number }
   | { tipo: 'pared'; kart: number; fuerza: number }
   | { tipo: 'choque'; kart: number; otro: number }
@@ -250,6 +293,9 @@ export interface Carrera {
   pista: Pista;
   vueltas: number;
   dificultad: Dificultad;
+  modo: Modo;
+  /** Eliminación: en qué vuelta queda afuera el próximo. */
+  corte: number;
   karts: Kart[];
   /** Índices de `karts`, del primero al último. */
   orden: number[];

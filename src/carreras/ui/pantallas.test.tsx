@@ -56,6 +56,37 @@ describe('las pantallas de las carreras', () => {
     for (const p of personajes) expect(t).toContain(p.nombre);
   });
 
+  it('el modo se elige en el menú, y contra el reloj no se eligen rivales', () => {
+    expect(texto(renderToStaticMarkup(<Garage />))).toContain('Modo');
+    e().elegir({ modo: 'eliminacion' });
+    expect(texto(renderToStaticMarkup(<Garage />))).toContain('queda afuera el último');
+    e().elegir({ modo: 'contrarreloj' });
+    const t = texto(renderToStaticMarkup(<Garage />));
+    expect(t).toContain('contra tu mejor vuelta');
+    expect(t).not.toContain('Rivales');
+    e().elegir({ modo: 'carrera' });
+  });
+
+  it('eliminación: avisa al que va último y la tabla dice quién quedó afuera', () => {
+    e().elegir({ modo: 'eliminacion' });
+    e().largar(3);
+    const c = e().carrera!;
+    const yo = miKart(c)!;
+    c.fase = 'carrera';
+    yo.puesto = 7;
+    c.karts.find((k) => k !== yo && k.puesto === 7)!.puesto = 5;
+    expect(texto(renderToStaticMarkup(<Tablero />))).toContain('Vas último');
+    yo.fuera = c.tick;
+    c.orden = [...c.orden.filter((n) => n !== yo.n), yo.n];
+    expect(renderToStaticMarkup(<Tablero />)).toContain('afuera');
+    const t = texto(renderToStaticMarkup(<Resultados />));
+    expect(t).toContain('Quedaste afuera, 7º');
+    expect(t).toContain('Afuera en la vuelta 1');
+    e().elegir({ modo: 'carrera' });
+    e().volver();
+    e().elegir({ modo: 'carrera' });
+  });
+
   it('la pausa y la tabla del final', () => {
     e().largar(3);
     expect(texto(renderToStaticMarkup(<PausaDeCarrera />))).toContain('Volver al garage');
@@ -94,6 +125,7 @@ describe('las pantallas de las carreras', () => {
         yo,
         pista: 'barrio',
         cpu: 'normal',
+        modo: 'eliminacion',
         corriendo: false,
         pings: { 1: 34, 2: 34 },
         gente: [
@@ -125,6 +157,7 @@ describe('las pantallas de las carreras', () => {
         'Copiar el link',
         '¡A correr!',
         'Pista',
+        'Eliminación',
         'Largan 2 y la CPU',
         '34 ms',
       ])
