@@ -36,6 +36,29 @@ La entrada se saltea para los dos cuando la saltea uno. Al final votan: revancha
 alguno prefiere cambiar de personaje, vuelven los dos al selector. No hay pausa: Esc abre un menú, pero la
 pelea sigue.
 
+## Por equipos
+
+De dos a seis en una sala, con uno peleando por lado y los demás esperando el relevo.
+
+```
+ J2 ─╮        ╭─ J4      todos conectados con el que armó la sala (el jefe), que reparte
+ J3 ─┼─ jefe ─┼─ J5
+     ╰────────╯
+```
+
+- **Los botones pasan por el jefe**, que los reenvía apenas llegan. Entre dos invitados el lag es la suma de
+  los dos caminos; conviene que arme la sala el que tenga mejor conexión. Si se va, la sala se cierra.
+- **El rollback es el mismo**, con una diferencia: solo importan los botones de los dos que están peleando. A
+  los que esperan no los espera nadie, y si se atrasan se ponen al día solos.
+- **El relevo es un botón más** (`tag`), así que cae en el mismo tick en todas las compus.
+- **Si alguien se va**, el jefe decide para dentro de unos ticks desde cuándo no juega más y se lo manda a
+  todos. En ese tick su personaje queda afuera en todas las pantallas y entra un compañero. Si a uno se le
+  corta, se lo espera, y el jefe puede seguir sin él.
+- **La sala la lleva el jefe**: quiénes están, en qué equipo, qué eligieron y qué votaron. Los demás le piden
+  cambios y él les manda cómo quedó. Para la revancha tienen que querer todos.
+- **El servidor de salas** tiene que saber de grupos. Con uno viejo, la sala por equipos avisa que hay que
+  actualizarlo y la pelea de a dos anda igual.
+
 ## Qué hay en cada archivo
 
 | Archivo (`src/online/`) | Qué hace |
@@ -48,9 +71,15 @@ pelea sigue.
 | `conexion.ts`, `sala.ts` | WebRTC y el servidor de salas |
 | `mensajes.ts`, `useOnline.ts` | lo que se dicen y el estado de la sala |
 | `registro.ts` | guardar y repetir una pelea |
+| `grupo.ts` | varias compus conectadas con el jefe; no sabe de peleas, sirve para otros juegos |
+| `equipos.ts` | quién maneja a quién por equipos, y repetir una de esas peleas |
+| `dueloDeGrupo.ts`, `paqueteDeGrupo.ts` | `duelo.ts` y `paquete.ts`, para más de dos |
+| `mensajesDeGrupo.ts`, `useEquipos.ts` | `mensajes.ts` y `useOnline.ts`, para la sala por equipos |
+| `testing/navegadores.ts` | navegadores de mentira, para probar contra el servidor de salas de verdad |
 | `config.ts` | dirección del servidor y versión |
 
-En `src/ui/`: `PantallaOnline.tsx` (menú y avisos) y `usePeleaOnline.ts` (el loop).
+En `src/ui/`: `PantallaOnline.tsx` (menú y avisos) y `usePeleaOnline.ts` (el loop). Por equipos:
+`SalaDeEquipos.tsx`, `HudEquipos.tsx` y `usePeleaEquipos.ts`.
 
 ## Mantenerlo
 
@@ -62,6 +91,8 @@ que decide la pelea (`src/engine/`, las fichas y `ui/partida.ts`) dé lo mismo e
 
 Lo cuidan dos pruebas que corren en cada PR: `pureza.test.ts` busca esas funciones y `duelo.test.ts` hace
 pelear a todos los personajes en dos compus simuladas con mala conexión y compara tick por tick.
+`dueloDeGrupo.test.ts` hace lo mismo con equipos de todos los tamaños, y `salaDeEquipos.test.ts` prueba la
+sala entera con varios clientes contra el servidor real.
 
 **Versiones.** Los dos tienen que tener el mismo commit publicado. Si no, avisa que recarguen; después de un
 deploy, GitHub Pages puede tardar unos 10 minutos en dejar de mostrar la versión anterior.

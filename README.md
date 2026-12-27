@@ -68,6 +68,7 @@ en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, 
 | H | con un objeto cerca: agarrarlo; H otra vez: tirarlo |
 | ↓ → + botón | movimiento especial (Thiago: ↓ → + puño, embestida con el hombro; Juan: ↓ → + patada, barrida rápida; Mateo: ↓ → + puño, palmazo de sumo; Workill: ↓ → + puño, panzazo; Mariano: ↓ → + puño, llave fija, y ↓ ← + puño, el casco) |
 | K + I juntos | X-ray (con la barra llena) |
+| Q | pasarle la pelea a un compañero (online, por equipos) |
 | Esc | pausa |
 | Tab | lista de movimientos (modo práctica) |
 
@@ -92,11 +93,26 @@ Según lo que haya enchufado:
 | Bloquear | Espacio | L (o 0) | RB |
 | Objeto | H | O (o 3) | LB |
 | X-ray | G + T | K + I (o 2 + 5) | RT |
+| Relevo (online, por equipos) | | Q, con todo el teclado | LT |
 
 ### Online
 
 En el menú, **Online**: uno crea la sala y le pasa el link o el código al otro. Cada uno juega en su compu
 con los controles de siempre, teclado o joystick. El mapa lo elige el que creó la sala y no hay pausa.
+
+#### Por equipos
+
+En **Online → Por equipos** entran hasta seis, cada uno en su compu, con su personaje y su barra de vida. Se
+arman equipos de uno a tres, parejos o no: 2 contra 2, 2 contra 1, 3 contra 2… El que creó la sala empieza la
+pelea y elige el mapa.
+
+- Pelea uno por lado. Con **Q** (o **LT**) el que está peleando le pasa la pelea al compañero que sigue, que
+  cae desde arriba. Hay que esperar 2 segundos entre un relevo y otro, y no sale en medio de un golpe.
+- El que sale guarda su vida y su barra de X-ray como estaban. Si cae uno, entra el siguiente.
+- Es a un solo round: pierde el equipo que se queda sin nadie. Si se acaba el tiempo, gana el que conserva
+  mayor parte de su vida.
+- Los que esperan ven la pelea en vivo. Si alguien se desconecta, su personaje queda afuera y sigue un
+  compañero.
 
 **Probar solo cómo se siente el lag** juega contra la CPU con la demora de una conexión real, sin
 necesitar a nadie. Cómo funciona y cómo se mantiene: [docs/ONLINE.md](docs/ONLINE.md).

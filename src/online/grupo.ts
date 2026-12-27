@@ -34,8 +34,6 @@ export interface Grupo {
   enviarRapido: (para: number, datos: Uint8Array<ArrayBuffer>) => void;
   /** Jefe: corta con uno y deja su lugar libre. */
   echar: (lugar: number) => void;
-  /** Jefe: corta con uno que ya avisó que se va; su lugar lo libera él. */
-  soltar: (lugar: number) => void;
   /** Cuelga con todos. */
   cerrar: () => void;
 }
@@ -114,7 +112,6 @@ export function crearGrupo(servidor: string, entrada: Entrada, oido: OidoDeGrupo
       sala.echar(lugar);
       colgar(lugar);
     },
-    soltar: colgar,
     cerrar: () => {
       for (const lugar of [...conexiones.keys()]) colgar(lugar);
       sala.salir();

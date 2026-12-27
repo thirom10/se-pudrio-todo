@@ -1,6 +1,7 @@
 # Servidor de salas
 
-Presenta a los dos jugadores para que sus navegadores se conecten directo. Es un solo archivo
+Presenta a los jugadores para que sus navegadores se conecten directo: de a dos, o en grupos de hasta ocho
+con el que armó la sala. Es un solo archivo
 ([`servidor.ts`](servidor.ts)), sin dependencias ni base de datos: las salas viven en memoria y se borran
 solas. La pelea no pasa por acá. Cómo encaja con el juego está en [docs/ONLINE.md](../docs/ONLINE.md).
 
@@ -77,6 +78,9 @@ El token queda en el VPS: a los navegadores les llegan credenciales que vencen a
 ## Mantenerlo
 
 - Casi no se toca: solo cuando cambia `servidor.ts`. Los cambios del juego no lo afectan.
+- Los grupos se sumaron después. Las salas de dos funcionan igual con el servidor viejo y con el nuevo, así
+  que no importa si se actualiza antes o después que el juego: hasta entonces, las salas de más de dos
+  avisan que falta actualizarlo.
 - Para actualizarlo: copiar la carpeta de nuevo y `docker compose up -d --build`. Al reiniciar se pierden
   las salas que esperan a alguien; las peleas en curso siguen, porque van directo.
 - Si algo falla: `docker compose logs --tail 50`.
