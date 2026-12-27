@@ -788,6 +788,72 @@
   outline: none;
   border-color: var(--naranja);
 }
+.online-entrar.online-nombre input {
+  letter-spacing: normal;
+  text-transform: none;
+}
+.sala-invitar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+.sala-equipos {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+}
+.sala-equipos h3 {
+  margin: 0 0 0.4rem;
+  font: 400 1.2rem/1 var(--letra);
+  text-transform: uppercase;
+}
+.sala-equipos section:first-child h3 {
+  color: #fff;
+}
+.sala-equipos section:last-child h3 {
+  color: #ff5a5a;
+}
+.sala-equipos ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.sala-equipos li {
+  padding: 0.35rem 0.7rem;
+  border-left: 4px solid #4a5168;
+  background: #0b0d14b3;
+  font-weight: 700;
+}
+.sala-equipos li.mio {
+  border-color: var(--naranja);
+}
+.sala-equipos li.libre {
+  opacity: 0.45;
+  font-weight: 400;
+}
+.sala-equipos small {
+  font-weight: 400;
+  opacity: 0.75;
+}
+.sala-versus {
+  font: 400 1.6rem/1 var(--letra);
+  color: var(--dorado);
+  white-space: nowrap;
+}
+.placa-equipo {
+  margin: 0.2rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
 .online-ping {
   position: absolute;
   bottom: 0.6vh;

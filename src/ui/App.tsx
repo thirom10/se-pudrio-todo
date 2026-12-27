@@ -6,6 +6,8 @@ import { obtenerPersonaje } from '../characters/registro';
 import type { Ficha } from '../characters/ficha';
 import { escenarioDeUrl, obtenerEscenario } from '../stages/registro';
 import { Arena } from '../scenes/Arena';
+import { fichasDeEquipos, useAdentro } from './fichas';
+import type { EquiposDeFichas } from './fichas';
 import { Hud } from './HudPelea';
 import { PanelMovimientos } from './PanelMovimientos';
 import { Menu } from './MenuPrincipal';
@@ -19,8 +21,10 @@ import { useGameStore } from './store';
 import { useMandoMenu } from './useMandoMenu';
 import { useMandos } from './useMandos';
 import { useMusica } from './useMusica';
+import { useEquipos } from '../online/useEquipos';
 import { useOnline } from '../online/useOnline';
 import { usePelea } from './usePelea';
+import { usePeleaEquipos } from './usePeleaEquipos';
 import { usePeleaOnline } from './usePeleaOnline';
 import './app.css';
 import './menu.css';
@@ -49,9 +53,18 @@ function PeleaOnline({ p1, p2 }: Luchadores) {
   return <Pelea p1={p1} p2={p2} />;
 }
 
-function Pelea({ p1, p2 }: Luchadores) {
+/** Por equipos, cada uno en su compu: `p1` y `p2` van cambiando con los relevos. */
+function PeleaEquipos({ equipos }: { equipos: EquiposDeFichas }) {
+  usePeleaEquipos();
+  const [a, b] = useAdentro();
+  return <Pelea p1={equipos[0][a]!} p2={equipos[1][b]!} equipos={equipos} />;
+}
+
+function Pelea({ p1, p2, equipos }: Luchadores & { equipos?: EquiposDeFichas }) {
   const modo = useGameStore((s) => s.flujo.modo);
   const yo = useGameStore((s) => s.flujo.yo);
+  const numero = useEquipos((s) => s.yo);
+  const puestos = useEquipos((s) => s.puestos);
   const pausado = useGameStore((s) => s.pausado);
   const verMovimientos = useGameStore((s) => s.verMovimientos);
   const alternar = useGameStore((s) => s.alternarPausa);
@@ -67,13 +80,16 @@ function Pelea({ p1, p2 }: Luchadores) {
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [alternar, alternarMovimientos, modo]);
+  // En la pausa van los movimientos del mío: por equipos puede no ser el que está peleando.
+  const lado = yo === 2 ? 1 : 0;
+  const mio = equipos?.[lado][puestos?.[lado].findIndex((p) => p.numero === numero) ?? 0];
   return (
     <>
-      <Hud p1={p1} p2={p2} />
+      <Hud p1={p1} p2={p2} equipos={equipos} />
       {modo === 'practica' && verMovimientos && !pausado && (
         <PanelMovimientos ficha={p1} className="flotante" />
       )}
-      {pausado && <Pausa ficha={yo === 2 ? p2 : p1} />}
+      {pausado && <Pausa ficha={mio ?? (yo === 2 ? p2 : p1)} />}
     </>
   );
 }
@@ -94,8 +110,10 @@ function JuegoDePeleas() {
   const eligiendo = useJuego((s) => s.actual === null);
   const conLag = useOnline((s) => s.lag !== null);
   const QuePelea = flujo.modo === 'online' || conLag ? PeleaOnline : PeleaAca;
-  const p1 = flujo.p1 ? obtenerPersonaje(flujo.p1) : undefined;
-  const p2 = flujo.p2 ? obtenerPersonaje(flujo.p2) : undefined;
+  const equipos = fichasDeEquipos(flujo.equipos);
+  const deEquipo = (lado: 0 | 1) => equipos?.[lado][flujo.adentro[lado]];
+  const p1 = deEquipo(0) ?? (flujo.p1 ? obtenerPersonaje(flujo.p1) : undefined);
+  const p2 = deEquipo(1) ?? (flujo.p2 ? obtenerPersonaje(flujo.p2) : undefined);
   return (
     <>
       <Arena />
@@ -105,7 +123,10 @@ function JuegoDePeleas() {
       {flujo.pantalla === 'intro' && p1 && p2 && (
         <Intro p1={p1} p2={p2} hayPuerta={!!obtenerEscenario(flujo.escenario)?.puerta} />
       )}
-      {flujo.pantalla === 'pelea' && p1 && p2 && <QuePelea p1={p1} p2={p2} />}
+      {flujo.pantalla === 'pelea' &&
+        p1 &&
+        p2 &&
+        (equipos ? <PeleaEquipos equipos={equipos} /> : <QuePelea p1={p1} p2={p2} />)}
       {flujo.pantalla === 'victoria' && p1 && p2 && (
         <Victoria p1={p1} p2={p2} hayPuerta={!!obtenerEscenario(flujo.escenario)?.puerta} />
       )}

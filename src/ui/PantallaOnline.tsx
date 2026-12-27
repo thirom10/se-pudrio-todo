@@ -4,7 +4,11 @@ import { sonarEfecto } from '../audio/blips';
 import { SERVIDOR } from '../online/config';
 import type { Registro } from '../online/registro';
 import { codigoDe, salaDeUrl } from '../online/sala';
+import { MAX_POR_EQUIPO, type RegistroDeEquipos } from '../online/equipos';
+import { JEFE } from '../online/grupo';
+import { useEquipos } from '../online/useEquipos';
 import { useOnline } from '../online/useOnline';
+import { SalaDeEquipos } from './SalaDeEquipos';
 import { useGameStore } from './store';
 
 const linkDe = (codigo: string) => {
@@ -17,7 +21,10 @@ const linkDe = (codigo: string) => {
 /** Pantalla "Online" del menú. */
 export function Online() {
   const estado = useOnline((s) => s.estado);
-  const aviso = useOnline((s) => s.aviso);
+  const avisoDeDos = useOnline((s) => s.aviso);
+  const porEquipos = useEquipos((s) => s.estado !== 'libre');
+  const avisoDeEquipos = useEquipos((s) => s.aviso);
+  const aviso = avisoDeEquipos ?? avisoDeDos;
   // Si se vuelve al menú sin haberse conectado, la sala se cierra.
   useEffect(
     () => () => {
@@ -33,7 +40,9 @@ export function Online() {
           {aviso}
         </p>
       )}
-      {estado === 'libre' ? (
+      {porEquipos ? (
+        <SalaDeEquipos linkDe={linkDe} />
+      ) : estado === 'libre' ? (
         <>
           {SERVIDOR ? (
             <Puerta />
@@ -56,6 +65,8 @@ export function Online() {
 /** Crear una sala o entrar a la de otro. */
 function Puerta() {
   const { crear, entrar } = useOnline.getState();
+  const { crear: crearPorEquipos, ponerNombre } = useEquipos.getState();
+  const nombre = useEquipos((s) => s.nombre);
   const [invitado] = useState(() => salaDeUrl(window.location.search));
   const [codigo, setCodigo] = useState(invitado);
   // El link sirve una sola vez: que al recargar no quiera entrar de nuevo.
@@ -72,6 +83,7 @@ function Puerta() {
         onSubmit={(e) => {
           e.preventDefault();
           sonarEfecto('menu_elegir');
+          useEquipos.setState({ aviso: null });
           void entrar(codigo);
         }}
       >
@@ -100,11 +112,38 @@ function Puerta() {
         className={invitado ? 'secundario' : ''}
         onClick={() => {
           sonarEfecto('menu_elegir');
+          useEquipos.setState({ aviso: null });
           void crear();
         }}
       >
-        Crear una sala
+        Crear una sala para dos
       </button>
+      <button
+        className="secundario"
+        onClick={() => {
+          sonarEfecto('menu_elegir');
+          useOnline.setState({ aviso: null });
+          void crearPorEquipos();
+        }}
+      >
+        Crear una sala por equipos{' '}
+        <small>
+          hasta {MAX_POR_EQUIPO} contra {MAX_POR_EQUIPO}
+        </small>
+      </button>
+      <div className="online-entrar online-nombre">
+        <label htmlFor="nombre">Tu nombre, para que te vean tus amigos</label>
+        <input
+          id="nombre"
+          type="text"
+          defaultValue={nombre}
+          onChange={(e) => ponerNombre(e.target.value)}
+          placeholder="Jugador"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={12}
+        />
+      </div>
     </>
   );
 }
@@ -165,11 +204,12 @@ function PruebaDeLag() {
   );
 }
 
-const guardarRegistro = (r: Registro) => {
+const guardarRegistro = (r: Registro | RegistroDeEquipos) => {
   const url = URL.createObjectURL(new Blob([JSON.stringify(r)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `desfase-${r.p1}-${r.p2}-J${r.yo}.json`;
+  const quienes = 'p1' in r ? `${r.p1}-${r.p2}` : 'equipos';
+  link.download = `desfase-${quienes}-J${r.yo}.json`;
   link.click();
   URL.revokeObjectURL(url);
 };
@@ -186,26 +226,12 @@ export function AvisosOnline() {
   const { pantalla, modo } = useGameStore((s) => s.flujo);
   const { salir } = useOnline.getState();
 
+  if (modo === 'equipos') return <AvisosDeEquipos />;
   if (lag !== null && pantalla === 'pelea')
     return <div className="online-ping">Lag de prueba: {lag} ms</div>;
   if (modo !== 'online') return null;
 
-  if (desfase)
-    return (
-      <div className="panel online-desfase" role="alertdialog" aria-label="Se desfasaron">
-        <h2>Se desfasaron las pantallas</h2>
-        <p>
-          Cada uno estaba viendo una pelea distinta. Es un error del juego: guarden el registro los
-          dos y pásenselo a quien lo programa.
-        </p>
-        <button autoFocus onClick={() => guardarRegistro(desfase)}>
-          Guardar el registro
-        </button>
-        <button className="secundario" onClick={() => salir()}>
-          Salir de la sala
-        </button>
-      </div>
-    );
+  if (desfase) return <Desfasados registro={desfase} salir={salir} />;
 
   const texto =
     estado === 'cortado'
@@ -226,6 +252,71 @@ export function AvisosOnline() {
         <div className="online-cartel" role="status">
           {texto}
           {(estado === 'cortado' || pantalla === 'victoria') && (
+            <button className="secundario" onClick={() => salir()}>
+              Salir de la sala
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Desfasados({
+  registro,
+  salir,
+}: {
+  registro: Registro | RegistroDeEquipos;
+  salir: () => void;
+}) {
+  return (
+    <div className="panel online-desfase" role="alertdialog" aria-label="Se desfasaron">
+      <h2>Se desfasaron las pantallas</h2>
+      <p>
+        Cada uno estaba viendo una pelea distinta. Es un error del juego: guarden el registro todos
+        y pásenselo a quien lo programa.
+      </p>
+      <button autoFocus onClick={() => guardarRegistro(registro)}>
+        Guardar el registro
+      </button>
+      <button className="secundario" onClick={() => salir()}>
+        Salir de la sala
+      </button>
+    </div>
+  );
+}
+
+/** Lo mismo que `AvisosOnline`, para las salas por equipos. */
+function AvisosDeEquipos() {
+  const { yo, jugadores, puestos, ping, cortado, esperando, desfase } = useEquipos();
+  const { salir, seguirSin } = useEquipos.getState();
+  const pantalla = useGameStore((s) => s.flujo.pantalla);
+  if (desfase) return <Desfasados registro={desfase} salir={salir} />;
+  const nombre = (numero: number) =>
+    puestos?.flat().find((p) => p.numero === numero)?.nombre ?? 'alguien';
+  const yaVote = !!jugadores.find((j) => j.numero === yo)?.voto;
+  const faltan = jugadores.filter(
+    (j) => !j.voto && j.numero !== yo && puestos?.flat().some((p) => p.numero === j.numero),
+  );
+  const texto = cortado
+    ? 'Se te cortó la conexión. Reconectando…'
+    : pantalla === 'pelea' && esperando !== null
+      ? `Esperando a ${nombre(esperando)}…`
+      : pantalla === 'victoria' && yaVote
+        ? `Falta que elija: ${faltan.map((j) => j.nombre).join(', ')}`
+        : null;
+  return (
+    <>
+      {ping !== null && <div className="online-ping">{ping} ms</div>}
+      {texto && (
+        <div className="online-cartel" role="status">
+          {texto}
+          {pantalla === 'pelea' && esperando !== null && yo === JEFE && !cortado && (
+            <button className="secundario" onClick={() => seguirSin(esperando)}>
+              Seguir sin {nombre(esperando)}
+            </button>
+          )}
+          {(cortado || pantalla === 'victoria') && (
             <button className="secundario" onClick={() => salir()}>
               Salir de la sala
             </button>

@@ -15,6 +15,7 @@ import { faseIntro } from './intro';
 import { nombreElegir } from './mandos';
 import { useMandos } from './useMandos';
 import { useGameStore } from './store';
+import { esOnline } from './useSeleccion';
 import { Radio } from './Radio';
 
 /** Subtítulos, sonidos y reloj de las entradas; termina sola o con Enter / Espacio / Esc. */
@@ -93,7 +94,7 @@ export function Pausa({ ficha }: { ficha: Ficha }) {
   const muneco = useGameStore((s) => s.muneco);
   const alternarMuneco = useGameStore((s) => s.alternarMuneco);
   const practica = flujo.modo === 'practica';
-  const online = flujo.modo === 'online';
+  const online = esOnline(flujo.modo);
   return (
     <div className="panel pausa">
       <h2>{online ? 'La pelea sigue' : 'Pausa'}</h2>

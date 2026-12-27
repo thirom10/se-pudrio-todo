@@ -7,6 +7,7 @@ import { Ayuda, AyudaDeADos } from './Ayuda';
 import { NOMBRE_DIFICULTAD } from './flujo';
 import type { Accion, Dificultad } from './flujo';
 import { Joystick } from './Joystick';
+import { useEquipos } from '../online/useEquipos';
 import { useOnline } from '../online/useOnline';
 import { salaDeUrl } from '../online/sala';
 import { Online } from './PantallaOnline';
@@ -29,7 +30,13 @@ const TITULO: Readonly<Record<Exclude<Vista, 'inicio'>, string>> = {
 export function Menu() {
   // Con un link de invitación, o si se cortó una sala, se abre directo en Online.
   const [vista, setVista] = useState<Vista>(() =>
-    useOnline.getState().aviso || salaDeUrl(window.location.search) ? 'online' : 'inicio',
+    useOnline.getState().aviso ||
+    useEquipos.getState().aviso ||
+    // De una pelea por equipos se vuelve a la sala, que sigue abierta.
+    useEquipos.getState().estado !== 'libre' ||
+    salaDeUrl(window.location.search)
+      ? 'online'
+      : 'inicio',
   );
   /** De dónde se vino, para dejar el foco en la misma opción al volver. */
   const [ultima, setUltima] = useState<Vista>('inicio');
@@ -41,6 +48,7 @@ export function Menu() {
 
   const volver = useCallback(() => {
     if (vista === 'inicio') return useJuego.getState().salir();
+    if (vista === 'online') useEquipos.getState().salir();
     setUltima(vista);
     setVista('inicio');
   }, [vista]);
@@ -97,7 +105,7 @@ function Inicio({ ir, foco }: { ir: (v: Vista) => void; foco: Vista }) {
         2 jugadores
       </Opcion>
       <Opcion
-        detalle="Con un amigo, cada uno en su compu"
+        detalle="Uno contra uno o por equipos, cada uno en su compu"
         foco={foco === 'online'}
         onClick={() => ir('online')}
       >

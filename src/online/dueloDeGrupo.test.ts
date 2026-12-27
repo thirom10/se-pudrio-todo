@@ -25,8 +25,8 @@ interface Opciones {
   tapada?: { quien: number; desde: number; hasta: number };
   /** Quién se va y cuándo (ms). El jefe se entera al rato. */
   seVa?: readonly { quien: number; cuando: number }[];
-  /** Cada cuántos ticks piden el relevo. */
-  relevo?: number;
+  /** Cada cuántos ticks piden el relevo, o si `quien` lo pide en ese tick. */
+  relevo?: number | ((quien: number, tick: number) => boolean);
 }
 
 /**
@@ -35,6 +35,8 @@ interface Opciones {
  */
 function pelear(n1: number, n2: number, o: Opciones = {}) {
   const { calidad = MALA, semilla = 1, hz = [], tapada, seVa = [], relevo = 300 } = o;
+  const pide =
+    typeof relevo === 'function' ? relevo : (j: number, t: number) => (t + j * 40) % relevo < 3;
   const azar = mulberry32(semilla);
   const total = n1 + n2;
   const puestos: Equipos<number> = [[], []].map((_, lado) =>
@@ -99,7 +101,7 @@ function pelear(n1: number, n2: number, o: Opciones = {}) {
         const m = d.partida.match;
         return aBits({
           ...cpu[j]!(m, lado === 0 ? 1 : 2),
-          tag: (d.sesion.tick + j * 40) % relevo < 3,
+          tag: pide(j, d.sesion.tick),
         });
       };
       for (const ev of d.cuadro(dt / 1000, leer)) eventos[j]!.push(`${ev.type}:${ev.quality}`);
@@ -184,16 +186,19 @@ describe('equipos entre varias compus', () => {
     expect(r.atrasoMax[3]).toBeGreaterThan(100);
   });
 
-  it('si el jefe está esperando y tapa la ventana, la pelea de los otros sigue', () => {
-    // El jefe es el 0: con el relevo enseguida queda en el banco.
-    const r = pelear(2, 1, {
+  it('si el jefe está esperando y tapa la ventana, la pelea de los otros sigue, relevos incluidos', () => {
+    // El jefe (0) le pasa la pelea al 2 y tapa; con él tapado, el 1 le pasa la pelea al 3.
+    const r = pelear(2, 2, {
       calidad: BUENA,
       semilla: 3,
-      relevo: 1e9,
-      seVa: [],
-      tapada: { quien: 0, desde: 200, hasta: 400 },
+      relevo: (j, t) => (j === 0 && t >= 300 && t < 340) || (j === 1 && t >= 480 && t < 520),
+      tapada: { quien: 0, desde: 6500, hasta: 11_000 },
     });
     vieronLoMismo(r);
+    for (const j of [1, 2, 3])
+      expect(r.eventos[j]!.filter((e) => /^tag:(?!ko)/.test(e)).length).toBe(2);
+    expect(r.atrasoMax[0]).toBeGreaterThan(100);
+    expect(Math.max(...r.esperaMax.slice(1))).toBeLessThan(0.3);
   });
 });
 

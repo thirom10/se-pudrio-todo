@@ -129,6 +129,14 @@ export function sonarEvento(ev: EngineEvent): void {
     case 'xray_whiff':
       sonar([AIRE(0.35, 0.34)]);
       break;
+    // Relevo: uno sale silbando para arriba y el otro cae.
+    case 'tag':
+      sonar([
+        AIRE(0.3, 0.3),
+        T({ tipo: 'triangle', de: 320, a: 900, dura: 0.16, vol: 0.2 }),
+        T({ tipo: 'triangle', de: 900, a: 420, dura: 0.14, vol: 0.16, en: 0.14 }),
+      ]);
+      break;
     // Botella que se rompe contra el piso: vidrio y un chapoteo.
     case 'hazard_spawn':
       sonar([...VIDRIO, R({ filtro: 'lowpass', de: 1500, a: 300, dura: 0.24, vol: 0.4 })]);

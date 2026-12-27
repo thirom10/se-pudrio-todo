@@ -120,8 +120,10 @@ export const useEquipos = create<EstadoDeEquipos>((set, get) => ({
     grupo = null;
     duelo = null;
     pings.clear();
-    set({ ...LIBRE, aviso: aviso ?? null });
+    set({ ...LIBRE });
+    // El aviso va después: al pasar por otras pantallas se borra.
     alMenu();
+    set({ aviso: aviso ?? null });
   },
   ponerNombre: (crudo) => {
     const nombre = limpiarNombre(crudo);
@@ -289,7 +291,7 @@ function alJefe(de: number, m: MensajeDeGrupo): void {
   if (!jugadores.some((j) => j.numero === de)) return;
   switch (m.t) {
     case 'chau':
-      grupo?.echar(de);
+      grupo?.soltar(de);
       return seFue(de);
     case 'equipo':
       return ponerEnEquipo(de, m.equipo);
@@ -555,9 +557,10 @@ function seguir(que: VotoDeGrupo, aviso: string): void {
   const { flujo, aplicar } = useGameStore.getState();
   if (que === 'sala' || !flujo.equipos) {
     duelo = null;
-    poner({ puestos: null, esperando: null, desfase: null, aviso: aviso || null });
+    poner({ puestos: null, esperando: null, desfase: null });
     olvidarEleccion();
-    return alMenu();
+    alMenu();
+    return poner({ aviso: aviso || null });
   }
   // Por si todavía estaba mirando la escena del que ganó.
   aplicar({ tipo: 'victoriaTerminada' });
@@ -607,7 +610,9 @@ function guardia(accion: Accion, flujo: EstadoFlujo): boolean {
         olvidarEleccion();
         return true;
       }
-      ahora().salir();
+      // Del selector, el jefe los lleva a todos de vuelta a la sala; los demás se van.
+      if (jefe && flujo.pantalla === 'seleccion') mandarSeguir('sala');
+      else ahora().salir();
       return false;
     case 'revancha':
     case 'elegirPersonaje':
@@ -619,5 +624,10 @@ function guardia(accion: Accion, flujo: EstadoFlujo): boolean {
   }
 }
 ponerGuardia(guardia);
+
+// Los avisos duran hasta que se sale del menú.
+useGameStore.subscribe(({ flujo }) => {
+  if (flujo.pantalla !== 'menu' && ahora().aviso) poner({ aviso: null });
+});
 
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => ahora().salir());

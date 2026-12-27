@@ -10,6 +10,7 @@ import { obtenerPersonaje } from '../characters/registro';
 import { anunciar, sonarEfecto } from '../audio/blips';
 import { reproducirVoz } from '../audio/voces';
 import { evaluarGuion, pasosEntre, ritmoDeGuion } from '../scenes/guion/evaluar';
+import { useEquipos } from '../online/useEquipos';
 import { useGameStore } from './store';
 import { TICKS_CARTEL, duracionVictoria, faseVictoria } from './faseVictoria';
 
@@ -27,6 +28,7 @@ export function Victoria({
   const terminada = useGameStore((s) => s.flujo.escenaTerminada);
   const tick = useGameStore((s) => s.tickVictoria);
   const despachar = useGameStore((s) => s.despachar);
+  const porEquipos = useGameStore((s) => s.flujo.modo === 'equipos');
   const empate = ganador !== 1 && ganador !== 2;
   const yo = ganador === 2 ? p2 : p1;
   const rival = ganador === 2 ? p1 : p2;
@@ -90,7 +92,12 @@ export function Victoria({
   const sub =
     guion && !fase.cartel && !fase.fin ? evaluarGuion(guion, fase.tickGuion).subtitulo : null;
   const habla = sub ? fichaDe(sub.quien) : undefined;
-  const titulo = empate ? 'EMPATE' : `¡GANA ${yo.nombre.toUpperCase()}!`;
+  const deAVarios = useGameStore((s) => (s.flujo.equipos?.flat().length ?? 0) > 2);
+  const titulo = empate
+    ? 'EMPATE'
+    : deAVarios
+      ? `¡GANA EL EQUIPO ${ganador}!`
+      : `¡GANA ${yo.nombre.toUpperCase()}!`;
 
   return (
     <div className="victoria">
@@ -118,6 +125,11 @@ export function Victoria({
           <button className="secundario" onClick={() => despachar({ tipo: 'elegirPersonaje' })}>
             Elegir personaje
           </button>
+          {porEquipos && (
+            <button className="secundario" onClick={() => useEquipos.getState().votar('sala')}>
+              Cambiar los equipos
+            </button>
+          )}
         </div>
       )}
     </div>

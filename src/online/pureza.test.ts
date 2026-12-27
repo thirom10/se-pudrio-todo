@@ -14,6 +14,7 @@ const archivos: Record<string, string> = {
       '../stages/fichaEscenario.ts',
       './cuadro.ts',
       './sesion.ts',
+      './equipos.ts',
     ],
     { query: '?raw', import: 'default', eager: true },
   ),

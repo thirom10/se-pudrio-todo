@@ -30,7 +30,14 @@ export function climaPara(
   if (m?.cinematic) return null;
   if (s.pausado) return 'bajo';
   if (!m || s.flujo.modo === 'practica') return 'normal';
-  return climaDePelea(segundosRestantes(m), porcentajeVida(m.p1), porcentajeVida(m.p2));
+  // Por equipos, uno en las últimas no alcanza: la tensión es cuando le queda poco a todo el equipo.
+  const vida = (lado: 0 | 1) => {
+    const equipo = m.teams?.[lado].members;
+    if (!equipo) return porcentajeVida(lado === 0 ? m.p1 : m.p2);
+    const suma = (que: 'health' | 'maxHealth') => equipo.reduce((n, x) => n + x[que], 0);
+    return porcentajeVida({ health: suma('health'), maxHealth: suma('maxHealth') });
+  };
+  return climaDePelea(segundosRestantes(m), vida(0), vida(1));
 }
 
 export function useMusica(): void {

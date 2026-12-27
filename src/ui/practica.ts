@@ -68,6 +68,10 @@ export function textoDeEvento(ev: EngineEvent, p1: Ficha, p2: Ficha): string | n
     case 'xray_denied':
     case 'xray_whiff':
       return textoXray(ev);
+    case 'tag':
+      return `¡ENTRA ${(ev.player === 1 ? p1 : p2).nombre.toUpperCase()}!`;
+    case 'ko':
+      return ev.quality === 'retired' ? '¡SE DESCONECTÓ!' : null;
     default:
       return null;
   }
