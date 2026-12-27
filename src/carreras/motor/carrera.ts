@@ -62,19 +62,26 @@ export const vueltaDe = (c: Pick<Carrera, 'pista' | 'vueltas'>, k: Kart): number
 /** Ticks desde el verde. */
 export const relojDe = (c: Pick<Carrera, 'tick'>): number => Math.max(0, c.tick - TICKS_LARGADA);
 
-/** `volantes` trae el de cada kart manejado por una persona, por índice; a los demás los lleva la CPU. */
-export function avanzarCarrera(
-  c: Carrera,
-  volantes: Readonly<Record<number, Volante | undefined>>,
-): void {
+/**
+ * El de cada kart manejado por una persona, por índice; a los demás los lleva la CPU. Con `'cpu'` también
+ * al de una persona: online, al que se le cortó.
+ */
+export type Volantes = Readonly<Record<number, Volante | 'cpu' | undefined>>;
+
+const deLaPersona = (volantes: Volantes, k: Kart): Volante => {
+  const v = volantes[k.n];
+  return v === undefined || v === 'cpu' ? VOLANTE_SUELTO : v;
+};
+
+export function avanzarCarrera(c: Carrera, volantes: Volantes): void {
   c.tick += 1;
   c.sucesos = [];
   if (c.fase === 'largada') return largar(c, volantes);
 
   for (const k of c.karts) {
     // El que ya llegó sigue solo, paseando.
-    const propio = k.humano && k.llegada === null;
-    const v = propio ? (volantes[k.n] ?? VOLANTE_SUELTO) : manejar(c, k);
+    const propio = k.humano && k.llegada === null && volantes[k.n] !== 'cpu';
+    const v = propio ? deLaPersona(volantes, k) : manejar(c, k);
     const apretoPoder = v.poder && !k.antes.poder;
     moverKart(k, v, c.pista, c.sucesos, propio ? 1 : ayudaDe(c, k));
     if (apretoPoder && k.trompo === 0 && k.llegada === null) usarPoder(c, k);
@@ -87,12 +94,12 @@ export function avanzarCarrera(
   ordenar(c);
 }
 
-function largar(c: Carrera, volantes: Readonly<Record<number, Volante | undefined>>): void {
+function largar(c: Carrera, volantes: Volantes): void {
   const falta = TICKS_LARGADA - c.tick;
   for (const luz of [1, 2, 3] as const)
     if (falta === (4 - luz) * 60) c.sucesos.push({ tipo: 'semaforo', luz });
   for (const k of c.karts) {
-    const v = k.humano ? (volantes[k.n] ?? VOLANTE_SUELTO) : VOLANTE_SUELTO;
+    const v = k.humano ? deLaPersona(volantes, k) : VOLANTE_SUELTO;
     k.previa = v.acelera ? k.previa + 1 : 0;
     k.antes = v;
     k.previo = { x: k.x, y: k.y, z: k.z, rumbo: k.rumbo, desvio: 0 };
