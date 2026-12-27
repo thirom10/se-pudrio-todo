@@ -53,7 +53,7 @@ export const useSeleccion = create<Guardado>((set, get) => {
   return {
     s: empezar(ids, 'versus'),
     // Online cada uno elige lo suyo, como de a dos.
-    empezar: (modo) => set({ s: empezar(ids, modo === 'online' ? 'dos' : modo) }),
+    empezar: (modo) => set({ s: empezar(ids, esOnline(modo) ? 'dos' : modo) }),
     mover: (jugador, hacia) => aplicar(moverCursor(get().s, jugador, hacia)),
     apuntar: (jugador, lugar) => aplicar(ponerCursor(get().s, jugador, lugar)),
     confirmar: (jugador) => aplicar(confirmar(get().s, jugador)),
@@ -127,6 +127,9 @@ export const DE_MANDO: Readonly<Record<OrdenDeMenu, Orden>> = {
   select: 'lados',
 };
 
+/** Contra gente en otras compus, sea uno contra uno o por equipos. */
+export const esOnline = (modo: Modo): boolean => modo === 'online' || modo === 'equipos';
+
 /** Online, de qué lado estoy. */
 export const ladoMio = (): 0 | 1 => (useGameStore.getState().flujo.yo === 2 ? 1 : 0);
 
@@ -134,7 +137,7 @@ export function useControlesSeleccion(modo: Modo, volver: () => void): void {
   const cumplir = useCallback(
     (quien: 0 | 1, orden: Orden) => {
       // Online, todo lo de esta compu es de un solo jugador.
-      const jugador = modo === 'online' ? ladoMio() : quien;
+      const jugador = esOnline(modo) ? ladoMio() : quien;
       const sel = useSeleccion.getState();
       const { lista, cambiarLados } = useMandos.getState();
       if (orden === 'volver') volver();

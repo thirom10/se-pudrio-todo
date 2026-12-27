@@ -30,6 +30,7 @@ const TITULOS: Readonly<Record<Modo, string>> = {
   versus: 'Elegí tu luchador',
   dos: 'Elijan su luchador',
   online: 'Elegí tu luchador',
+  equipos: 'Elegí tu luchador',
   practica: 'Elegí tu luchador',
 };
 

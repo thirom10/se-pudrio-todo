@@ -6,7 +6,7 @@ import { obtenerEscenario } from '../stages/registro';
 import { crearPartida } from '../ui/partida';
 import type { Partida } from '../ui/partida';
 import { opcionesDePartida } from '../ui/practica';
-import { tickCuadro } from './cuadro';
+import { crearCuadro, tickCuadro } from './cuadro';
 import type { Cuadro } from './cuadro';
 import type { Reglas } from './sesion';
 
@@ -58,4 +58,43 @@ export function partidaDeEquipos(personajes: Equipos<string>, escenario: string)
       { ...opcionesDePartida(e, false), bench: { p1: uno.slice(1), p2: dos.slice(1) } },
     ),
   );
+}
+
+/** Todo lo que hace falta para repetir una pelea por equipos tal cual, como `registro.ts`. */
+export interface RegistroDeEquipos {
+  readonly version: string;
+  readonly personajes: Equipos<string>;
+  readonly puestos: Equipos<number>;
+  readonly escenario: string;
+  /** Qué jugador lo guardó. */
+  readonly yo: number;
+  /** Botones por tick de cada jugador. */
+  readonly botones: readonly (readonly number[])[];
+  /** Quiénes se fueron y desde qué tick. */
+  readonly bajas: readonly (readonly [jugador: number, desde: number])[];
+  /** El tick en que las compus dieron distinto. */
+  readonly tick: number;
+}
+
+/** Juega de nuevo un registro hasta donde alcancen los botones, o hasta el tick `hasta`. */
+export function reproducirEquipos(
+  r: Pick<RegistroDeEquipos, 'personajes' | 'puestos' | 'escenario' | 'botones' | 'bajas'>,
+  hasta = Infinity,
+): { cuadro: Cuadro; tick: number } {
+  const reglas = reglasDeEquipos(r.puestos);
+  let cuadro = crearCuadro(partidaDeEquipos(r.personajes, r.escenario));
+  let tick = 0;
+  const bitsDe = (j: number) =>
+    r.bajas.some(([quien, desde]) => quien === j && tick >= desde) ? 0 : r.botones[j]![tick];
+  while (tick < hasta && !cuadro.partida.terminada) {
+    for (const [j, desde] of r.bajas) if (desde === tick) cuadro = reglas.retirar!(cuadro, j);
+    const bits = r.botones.map((_, j) => bitsDe(j));
+    if (reglas.adentro(cuadro).some((j) => bits[j] === undefined)) break;
+    cuadro = reglas.avanzar(
+      cuadro,
+      bits.map((b) => b ?? 0),
+    );
+    tick++;
+  }
+  return { cuadro, tick };
 }
