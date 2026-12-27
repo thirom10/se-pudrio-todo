@@ -14,6 +14,7 @@ import {
   VUELVE_EMPANADA,
 } from './constantes';
 import { acotar } from './azar';
+import { coseno, cuadrado, hipotenusa, seno } from './cuentas';
 import { MANEJO, manejar } from './cpu';
 import { crearKart, darTurbo, moverKart } from './kart';
 import { mojar, moverTiros, sortearPoder, usarPoder } from './poderes';
@@ -61,19 +62,26 @@ export const vueltaDe = (c: Pick<Carrera, 'pista' | 'vueltas'>, k: Kart): number
 /** Ticks desde el verde. */
 export const relojDe = (c: Pick<Carrera, 'tick'>): number => Math.max(0, c.tick - TICKS_LARGADA);
 
-/** `volantes` trae el de cada kart manejado por una persona, por índice; a los demás los lleva la CPU. */
-export function avanzarCarrera(
-  c: Carrera,
-  volantes: Readonly<Record<number, Volante | undefined>>,
-): void {
+/**
+ * El de cada kart manejado por una persona, por índice; a los demás los lleva la CPU. Con `'cpu'` también
+ * al de una persona: online, al que se le cortó.
+ */
+export type Volantes = Readonly<Record<number, Volante | 'cpu' | undefined>>;
+
+const deLaPersona = (volantes: Volantes, k: Kart): Volante => {
+  const v = volantes[k.n];
+  return v === undefined || v === 'cpu' ? VOLANTE_SUELTO : v;
+};
+
+export function avanzarCarrera(c: Carrera, volantes: Volantes): void {
   c.tick += 1;
   c.sucesos = [];
   if (c.fase === 'largada') return largar(c, volantes);
 
   for (const k of c.karts) {
     // El que ya llegó sigue solo, paseando.
-    const propio = k.humano && k.llegada === null;
-    const v = propio ? (volantes[k.n] ?? VOLANTE_SUELTO) : manejar(c, k);
+    const propio = k.humano && k.llegada === null && volantes[k.n] !== 'cpu';
+    const v = propio ? deLaPersona(volantes, k) : manejar(c, k);
     const apretoPoder = v.poder && !k.antes.poder;
     moverKart(k, v, c.pista, c.sucesos, propio ? 1 : ayudaDe(c, k));
     if (apretoPoder && k.trompo === 0 && k.llegada === null) usarPoder(c, k);
@@ -86,12 +94,12 @@ export function avanzarCarrera(
   ordenar(c);
 }
 
-function largar(c: Carrera, volantes: Readonly<Record<number, Volante | undefined>>): void {
+function largar(c: Carrera, volantes: Volantes): void {
   const falta = TICKS_LARGADA - c.tick;
   for (const luz of [1, 2, 3] as const)
     if (falta === (4 - luz) * 60) c.sucesos.push({ tipo: 'semaforo', luz });
   for (const k of c.karts) {
-    const v = k.humano ? (volantes[k.n] ?? VOLANTE_SUELTO) : VOLANTE_SUELTO;
+    const v = k.humano ? deLaPersona(volantes, k) : VOLANTE_SUELTO;
     k.previa = v.acelera ? k.previa + 1 : 0;
     k.antes = v;
     k.previo = { x: k.x, y: k.y, z: k.z, rumbo: k.rumbo, desvio: 0 };
@@ -124,7 +132,7 @@ function chocarEntreEllos(c: Carrera): void {
     for (let j = i + 1; j < c.karts.length; j++) {
       const [a, b] = [c.karts[i]!, c.karts[j]!];
       const [dx, dz] = [b.x - a.x, b.z - a.z];
-      const lejos = Math.hypot(dx, dz);
+      const lejos = hipotenusa(dx, dz);
       if (lejos >= RADIO_KART * 2 || lejos < 1e-6 || Math.abs(a.y - b.y) > 1.2) continue;
       const [nx, nz] = [dx / lejos, dz / lejos];
       const encima = RADIO_KART * 2 - lejos;
@@ -134,7 +142,7 @@ function chocarEntreEllos(c: Carrera): void {
       a.z -= nz * encima * parteA;
       b.x += nx * encima * (1 - parteA);
       b.z += nz * encima * (1 - parteA);
-      const va = (k: Kart) => Math.sin(k.rumbo) * k.vel * nx + Math.cos(k.rumbo) * k.vel * nz;
+      const va = (k: Kart) => seno(k.rumbo) * k.vel * nx + coseno(k.rumbo) * k.vel * nz;
       const choque = va(a) - va(b);
       if (choque <= 0.5) continue;
       const fuerza = Math.min(6, 1 + choque * 0.5);
@@ -153,7 +161,7 @@ function juntar(c: Carrera): void {
       c.sucesos.push({ tipo: 'poder', kart: k.n, poder: k.poder });
     }
     const cerca = (o: { x: number; y: number; z: number }, r: number) =>
-      (k.x - o.x) ** 2 + (k.z - o.z) ** 2 < r * r && Math.abs(k.y - o.y) < 1.8;
+      cuadrado(k.x - o.x) + cuadrado(k.z - o.z) < r * r && Math.abs(k.y - o.y) < 1.8;
     for (const o of c.cajas)
       if (o.vuelve <= c.tick && cerca(o, 1.55)) {
         o.vuelve = c.tick + VUELVE_CAJA;

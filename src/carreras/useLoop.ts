@@ -10,10 +10,15 @@ import { anotarMarca } from './marcas';
 import { TICKS, TICKS_LARGADA } from './motor/constantes';
 import { avanzarCarrera } from './motor/carrera';
 import type { Carrera, Suceso } from './motor/tipos';
+import { crearLatido } from './online/latido';
+import { anotarHuellas, yaCargue } from './online/useSala';
+import { SUELTO, aBits } from './online/volantes';
 import { crearMotor, sonarSucesos } from './sonido';
 
 /** Cuánto se ve la llegada antes de la tabla. */
 const FESTEJO = TICKS * 3;
+/** Cuadros dibujados para darla por cargada: el primero arma toda la pista. */
+const CARGADA = 3;
 
 export function useLoop(carrera: Carrera | null): void {
   useEffect(() => {
@@ -21,7 +26,8 @@ export function useLoop(carrera: Carrera | null): void {
     const estado = useCarreras.getState;
     const { ponerClima, ponerEnCurso } = useJuego.getState();
     const enCurso = { pausar: () => estado().alternarPausa() };
-    const manejando = () => estado().pantalla === 'carrera' && !estado().pausado;
+    const { enLinea } = estado();
+    const manejando = () => estado().pantalla === 'carrera' && !estado().pausado && !estado().menu;
     const control = engancharVolante(manejando);
     const motor = crearMotor();
     // "Al azar" cambia de tema en cada carrera.
@@ -30,10 +36,10 @@ export function useLoop(carrera: Carrera | null): void {
     let acumulado = 0;
     let antes = performance.now();
     let clima = '';
-    let frame = requestAnimationFrame(function cuadro(ahora) {
-      frame = requestAnimationFrame(cuadro);
-      const dt = (ahora - antes) / 1000;
-      antes = ahora;
+    let cuadros = 0;
+    const pasar = (ahora: number) => {
+      const dt = Math.max(0, ahora - antes) / 1000;
+      antes = Math.max(antes, ahora);
       const { pausado, pantalla, publicar, terminar } = estado();
       const nuevo = pausado ? 'bajo' : enUltima(carrera) ? 'tension' : 'normal';
       if (nuevo !== clima) ponerClima((clima = nuevo) as typeof nuevo);
@@ -45,26 +51,42 @@ export function useLoop(carrera: Carrera | null): void {
         motor.callar();
         return;
       }
-      const avance = avanzar(acumulado, dt);
-      acumulado = avance.acumulado;
       const nuevos: Suceso[] = [];
-      for (let i = 0; i < avance.ticks; i++) {
-        const v = control.leer();
-        avanzarCarrera(carrera, yo ? { [yo.n]: v } : {});
-        nuevos.push(...carrera.sucesos);
+      if (enLinea) {
+        if (++cuadros === CARGADA) yaCargue();
+        nuevos.push(...enLinea.cuadro(dt, () => (manejando() ? aBits(control.leer()) : SUELTO)));
+        anotarHuellas(enLinea.sacarHuellas());
+      } else {
+        const avance = avanzar(acumulado, dt);
+        acumulado = avance.acumulado;
+        for (let i = 0; i < avance.ticks; i++) {
+          const v = control.leer();
+          avanzarCarrera(carrera, yo ? { [yo.n]: v } : {});
+          nuevos.push(...carrera.sucesos);
+        }
       }
       if (nuevos.length) sonarSucesos(nuevos, carrera, yo);
-      if (yo && nuevos.some((s) => s.tipo === 'llegada' && s.kart === yo.n))
+      const anotar = () =>
         useCarreras.setState({
           record: anotarMarca(carrera.pista.id, {
-            carrera: yo.llegada! - TICKS_LARGADA,
-            vuelta: yo.mejorVuelta ?? undefined,
+            carrera: yo!.llegada! - TICKS_LARGADA,
+            vuelta: yo!.mejorVuelta ?? undefined,
           }),
         });
+      if (!enLinea && yo && nuevos.some((s) => s.tipo === 'llegada' && s.kart === yo.n)) anotar();
       motor.sonar(yo, pantalla === 'carrera' ? 1 : 0.35);
-      publicar(acumulado / PASO, nuevos);
-      if (yo?.llegada != null && carrera.tick - yo.llegada > FESTEJO) terminar();
+      publicar(enLinea ? enLinea.alfa : acumulado / PASO, nuevos);
+      if (yo?.llegada != null && carrera.tick - yo.llegada > FESTEJO && pantalla === 'carrera') {
+        // Online, recién ahora está confirmado el tiempo.
+        if (enLinea) anotar();
+        terminar();
+      }
+    };
+    let frame = requestAnimationFrame(function cuadro(ahora) {
+      frame = requestAnimationFrame(cuadro);
+      pasar(ahora);
     });
+    const soltarLatido = enLinea ? crearLatido(() => pasar(performance.now())) : null;
     // Si se va el joystick en plena carrera, se pausa.
     const soltarMandos = useMandos.subscribe((s, previo) => {
       if (s.lista.length < previo.lista.length && manejando()) estado().alternarPausa();
@@ -75,6 +97,7 @@ export function useLoop(carrera: Carrera | null): void {
     window.addEventListener('keydown', tecla);
     return () => {
       cancelAnimationFrame(frame);
+      soltarLatido?.();
       control.soltar();
       motor.soltar();
       soltarMandos();

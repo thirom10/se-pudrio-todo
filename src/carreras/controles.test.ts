@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { botonesDe, guardarBotones } from '../ui/mandos';
 import type { EstadoMando } from '../ui/mandos';
+import { miKart, useCarreras } from './estado';
+import { avanzarCarrera } from './motor/carrera';
+import { manejar } from './motor/cpu';
 import {
   ayudaDeManejo,
   engancharVolante,
@@ -45,6 +49,54 @@ describe('manejar con el joystick', () => {
   it('con el teclado a la vez vale lo que pida cualquiera', () => {
     const junto = juntarVolantes([volanteDeTeclas(['KeyW']), volanteDeMando(mando([5], -1))]);
     expect(junto).toMatchObject({ acelera: true, derrapa: true, giro: 1 });
+  });
+});
+
+describe('casos raros del joystick', () => {
+  it('si el navegador lo ve dos veces, no dobla el doble', () => {
+    const uno = volanteDeMando(mando([], 0.5));
+    expect(uno.giro).toBeGreaterThan(-0.7);
+    expect(juntarVolantes([uno, uno]).giro).toBe(uno.giro);
+  });
+  it('en uno genérico, sin mapeo estándar, también se maneja con la cruceta', () => {
+    const m = { ...mando([2, 5]), mapping: '', axes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 5 / 7] };
+    expect(volanteDeMando(m)).toMatchObject({ acelera: true, derrapa: true, giro: 1 });
+  });
+  it('el gatillo izquierdo no frena si se lo puso para derrapar', () => {
+    const m = { ...mando([0, 6]), id: 'a gusto' };
+    guardarBotones('a gusto', { ...botonesDe(mando()), block: 6 });
+    expect(volanteDeMando(m)).toMatchObject({ acelera: true, frena: false, derrapa: true });
+    guardarBotones('a gusto', null);
+    expect(volanteDeMando(m)).toMatchObject({ frena: true, derrapa: false });
+  });
+  it('se puede correr una carrera entera, con derrapes y turbos', () => {
+    useCarreras.getState().largar(3);
+    const c = useCarreras.getState().carrera!;
+    const yo = miKart(c)!;
+    const vistos = new Set<string>();
+    while (yo.llegada === null && c.tick < 60 * 200) {
+      // La CPU decide y el joystick aprieta: lo que llega al kart sale de los botones.
+      const v = manejar(c, yo);
+      const m = mando(
+        (
+          [
+            [0, v.acelera],
+            [1, v.frena],
+            [5, v.derrapa],
+            [4, v.turbo],
+            [2, v.poder],
+          ] as const
+        )
+          .filter(([, si]) => si)
+          .map(([b]) => b),
+        -v.giro,
+      );
+      avanzarCarrera(c, { [yo.n]: volanteDeMando(m) });
+      for (const s of c.sucesos) if ('kart' in s && s.kart === yo.n) vistos.add(s.tipo);
+    }
+    expect(yo.llegada).not.toBeNull();
+    expect([...vistos]).toEqual(expect.arrayContaining(['salto', 'turbo', 'usa', 'llegada']));
+    useCarreras.getState().volver();
   });
 });
 

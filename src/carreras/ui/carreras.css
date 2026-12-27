@@ -109,6 +109,52 @@
   width: min(36rem, 100%);
 }
 
+/* ---------- Sala online ---------- */
+
+.sala-codigo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+}
+.sala-codigo .online-codigo {
+  font-size: clamp(2rem, 8vh, 3.4rem);
+}
+.sala-gente {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-width: 34rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sala-gente li {
+  display: flex;
+  flex-direction: column;
+  min-width: 6.5rem;
+  padding: 0.3rem 0.7rem;
+  border-left: 5px solid var(--acento);
+  background: #0b0d14b3;
+}
+.sala-gente li.yo {
+  background: color-mix(in srgb, var(--acento) 42%, #14121a);
+}
+.sala-gente small,
+.resultados th small {
+  font-weight: 400;
+  opacity: 0.75;
+}
+.carrera-ping {
+  left: auto;
+  right: 0.8vw;
+}
+/* Arriba: abajo están el puesto y el turbo. */
+.carrera-cartel {
+  top: 15vh;
+  bottom: auto;
+}
+
 /* ---------- Tablero ---------- */
 
 .tablero {

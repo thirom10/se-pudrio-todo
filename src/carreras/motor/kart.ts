@@ -27,6 +27,7 @@ import {
   ZONA_ROJA,
 } from './constantes';
 import { acotar, vueltaCorta } from './azar';
+import { coseno, cuadrado, seno } from './cuentas';
 import { alturaEn, distancia, puntoEn, ubicar } from './pista';
 import { VOLANTE_SUELTO } from './tipos';
 import type { Corredor, Kart, Pista, Suceso, Volante } from './tipos';
@@ -165,7 +166,7 @@ export function moverKart(
     if (v.frena && !v.acelera) {
       k.vel = k.vel > 0 ? Math.max(0, k.vel - FRENO * DT) : Math.max(-REVERSA, k.vel - 12 * DT);
     } else if ((v.acelera || k.turbo > 0) && k.vel <= tope) {
-      const falta = 1 - 0.72 * (Math.max(0, k.vel) / tope) ** 2;
+      const falta = 1 - 0.72 * cuadrado(Math.max(0, k.vel) / tope);
       const fuerza = k.turbo > 0 ? 42 : ACELERACION * k.arranque * falta;
       k.vel = Math.min(tope, k.vel + fuerza * DT);
       // Los dos pedales juntos: frena sin parar, para cerrar una curva.
@@ -199,8 +200,8 @@ export function moverKart(
 
   // --- Avanzar ---
   const antesDe = { s: k.s, y: k.y };
-  k.x += (Math.sin(k.rumbo) * k.vel + k.ex) * DT;
-  k.z += (Math.cos(k.rumbo) * k.vel + k.ez) * DT;
+  k.x += (seno(k.rumbo) * k.vel + k.ex) * DT;
+  k.z += (coseno(k.rumbo) * k.vel + k.ez) * DT;
   k.ex *= 0.9;
   k.ez *= 0.9;
   let lugar = ubicar(pista, k.x, k.z, k.i);
@@ -238,7 +239,7 @@ export function moverKart(
     if (k.y <= piso) aterrizar(k, v, piso, sucesos);
   }
 
-  const alReves = Math.cos(k.rumbo - lugar.rumbo) * k.vel < -2;
+  const alReves = coseno(k.rumbo - lugar.rumbo) * k.vel < -2;
   k.contramano = alReves ? k.contramano + 1 : 0;
   k.antes = crudo;
 }
@@ -266,16 +267,16 @@ function chocarPared(
 ): void {
   const lado = Math.sign(d);
   // Hacia afuera del lado del choque.
-  const [nx, nz] = [Math.cos(rumboPista) * lado, -Math.sin(rumboPista) * lado];
+  const [nx, nz] = [coseno(rumboPista) * lado, -seno(rumboPista) * lado];
   k.x -= nx * Math.abs(sobra);
   k.z -= nz * Math.abs(sobra);
-  const haciaAfuera = (Math.sin(k.rumbo) * nx + Math.cos(k.rumbo) * nz) * Math.sign(k.vel || 1);
+  const haciaAfuera = (seno(k.rumbo) * nx + coseno(k.rumbo) * nz) * Math.sign(k.vel || 1);
   if (haciaAfuera <= 0) return;
-  const deFrente = Math.cos(k.rumbo - rumboPista) >= 0 ? rumboPista : rumboPista + Math.PI;
+  const deFrente = coseno(k.rumbo - rumboPista) >= 0 ? rumboPista : rumboPista + Math.PI;
   const torcido = vueltaCorta(k.rumbo - deFrente);
   k.rumbo = vueltaCorta(k.rumbo - torcido * 0.32);
   const fuerza = haciaAfuera * Math.min(1, Math.abs(k.vel) / VEL_MAX);
-  k.vel *= 1 - 0.2 * haciaAfuera ** 2 - 0.012;
+  k.vel *= 1 - 0.2 * haciaAfuera * haciaAfuera - 0.012;
   if (fuerza > 0.3) {
     k.ex = -nx * 5 * fuerza;
     k.ez = -nz * 5 * fuerza;

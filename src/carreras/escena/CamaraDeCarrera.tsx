@@ -24,11 +24,11 @@ export function CamaraDeCarrera() {
   const destino = useRef(new Vector3());
 
   useFrame(({ camera, clock }, delta) => {
-    const { carrera: c, alfa, sucesos, pausado } = useCarreras.getState();
+    const { carrera: c, alfa, sucesos, pausado, enLinea } = useCarreras.getState();
     const k = miKart(c);
     if (!c || !k) return;
     const dt = pausado ? 0 : Math.min(delta, 0.1);
-    const p = entre(k, alfa);
+    const p = entre(k, alfa, enLinea?.linea.corrimientos[k.n]);
     // En el derrape mira un poco hacia adentro, que es a donde se va.
     const quiere = p.rumbo + k.desvio * 0.35;
     if (rumbo.current === null) {

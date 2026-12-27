@@ -6,6 +6,7 @@
  * desde el medio (positivo a la izquierda).
  */
 import { acotar } from './azar';
+import { angulo, arcoseno, cuadrado, hipotenusa, seno } from './cuentas';
 import type { Juntable, Muestra, Pista, Rampa, TipoRampa } from './tipos';
 
 export interface PuntoDePista {
@@ -48,7 +49,10 @@ function curva(p: readonly number[], t: number): number {
   const [a, b, c, d] = [en(-1), en(0), en(1), en(2)];
   return (
     0.5 *
-    (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3)
+    (2 * b +
+      (c - a) * f +
+      (2 * a - 5 * b + 4 * c - d) * f * f +
+      (3 * b - a - 3 * c + d) * f * f * f)
   );
 }
 
@@ -76,7 +80,7 @@ export function crearPista(datos: DatosPista): Pista {
   for (let k = 1; k <= n * FINO; k++) {
     const [a, b] = [(k - 1) / FINO, k / FINO];
     largos.push(
-      largos[k - 1]! + Math.hypot(curva(xs, b) - curva(xs, a), curva(zs, b) - curva(zs, a)),
+      largos[k - 1]! + hipotenusa(curva(xs, b) - curva(xs, a), curva(zs, b) - curva(zs, a)),
     );
   }
   const largo = largos.at(-1)!;
@@ -95,13 +99,13 @@ export function crearPista(datos: DatosPista): Pista {
 
   const tangentes = donde.map((_, i) => {
     const [a, b] = [vecino(donde, i - 1), vecino(donde, i + 1)];
-    const h = Math.hypot(b.x - a.x, b.z - a.z);
+    const h = hipotenusa(b.x - a.x, b.z - a.z);
     return { x: (b.x - a.x) / h, z: (b.z - a.z) / h };
   });
   const curvas = tangentes.map((_, i) => {
     const [a, b] = [vecino(tangentes, i - 1), vecino(tangentes, i + 1)];
     // Seno del ángulo entre las dos: positivo si dobla a la izquierda (+x yendo hacia +z).
-    return Math.asin(acotar(a.z * b.x - a.x * b.z, -1, 1)) / (2 * paso);
+    return arcoseno(acotar(a.z * b.x - a.x * b.z, -1, 1)) / (2 * paso);
   });
 
   const muestras = donde.map((p, i): Muestra => {
@@ -191,7 +195,7 @@ export function puntoEn(p: Omit<Pista, 'cajas' | 'empanadas'>, donde: number, d:
     x: mezcla(a.x, b.x) + tz * d,
     y: alturaEn(p, s, d),
     z: mezcla(a.z, b.z) - tx * d,
-    rumbo: Math.atan2(tx, tz),
+    rumbo: angulo(tx, tz),
   };
 }
 
@@ -211,7 +215,7 @@ export function alturaEn(p: Omit<Pista, 'cajas' | 'empanadas'>, donde: number, d
 export function alturaDeRampa(r: Rampa, hecho: number, d: number): number {
   if (hecho < 0 || hecho > r.largo || d < r.desde || d > r.hasta) return 0;
   const k = hecho / r.largo;
-  return r.tipo === 'lomo' ? r.alto * Math.sin(k * Math.PI) : r.alto * k * (0.45 + 0.55 * k);
+  return r.tipo === 'lomo' ? r.alto * seno(k * Math.PI) : r.alto * k * (0.45 + 0.55 * k);
 }
 
 /** Muestras que se miran para cada lado al seguir algo que se mueve. */
@@ -228,7 +232,7 @@ export function ubicar(p: Base, x: number, z: number, desde: number) {
   for (let k = -CERCA; k <= CERCA; k++) {
     const i = (((desde + k) % total) + total) % total;
     const m = p.muestras[i]!;
-    const lejos = (x - m.x) ** 2 + (z - m.z) ** 2;
+    const lejos = cuadrado(x - m.x) + cuadrado(z - m.z);
     if (lejos < menos) {
       menos = lejos;
       mejor = i;
@@ -247,7 +251,7 @@ export function ubicar(p: Base, x: number, z: number, desde: number) {
     i: mejor,
     s: enVuelta(p, mejor * p.paso + acotar(hecho, -p.paso, p.paso)),
     d: (x - cx) * tz - (z - cz) * tx,
-    rumbo: Math.atan2(tx, tz),
+    rumbo: angulo(tx, tz),
     muestra: m,
   };
 }

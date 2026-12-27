@@ -4,6 +4,7 @@
  */
 import { DT, MAX_EMPANADAS, RADIO_KART, TICKS } from './constantes';
 import { acotar, sortear, vueltaCorta } from './azar';
+import { coseno, cuadrado, seno } from './cuentas';
 import { darTurbo, golpear } from './kart';
 import { alturaEn, distancia, puntoEn, ubicar } from './pista';
 import type { Carrera, Charco, Kart, Poder, Tiro } from './tipos';
@@ -109,14 +110,14 @@ export function elDeAdelante(c: Carrera, k: Kart): Kart | null {
 
 function tirar(c: Carrera, k: Kart, tipo: Tiro['tipo'], angulo: number, vel: number): void {
   const rumbo = vueltaCorta(k.rumbo + angulo);
-  const lugar = ubicar(c.pista, k.x + Math.sin(rumbo) * 2.4, k.z + Math.cos(rumbo) * 2.4, k.i);
+  const lugar = ubicar(c.pista, k.x + seno(rumbo) * 2.4, k.z + coseno(rumbo) * 2.4, k.i);
   c.tiros.push({
     id: ++c.correlativo,
     tipo,
     duenio: k.n,
     blanco: tipo === 'bug' ? (elDeAdelante(c, k)?.n ?? null) : null,
-    x: k.x + Math.sin(rumbo) * 2.4,
-    z: k.z + Math.cos(rumbo) * 2.4,
+    x: k.x + seno(rumbo) * 2.4,
+    z: k.z + coseno(rumbo) * 2.4,
     y: k.y,
     rumbo,
     vel: Math.max(vel, k.vel + 8),
@@ -153,7 +154,7 @@ const RADIO_TIRO = 0.75;
 const RADIO_CHARCO = 1.15;
 
 function toca(k: Kart, o: { x: number; y: number; z: number }, radio: number, alto: number) {
-  return (k.x - o.x) ** 2 + (k.z - o.z) ** 2 < radio ** 2 && Math.abs(k.y - o.y) < alto;
+  return cuadrado(k.x - o.x) + cuadrado(k.z - o.z) < radio * radio && Math.abs(k.y - o.y) < alto;
 }
 
 export function moverTiros(c: Carrera): void {
@@ -189,8 +190,8 @@ function seguirPista(c: Carrera, t: Tiro): void {
 }
 
 function rodar(c: Carrera, t: Tiro): void {
-  t.x += Math.sin(t.rumbo) * t.vel * DT;
-  t.z += Math.cos(t.rumbo) * t.vel * DT;
+  t.x += seno(t.rumbo) * t.vel * DT;
+  t.z += coseno(t.rumbo) * t.vel * DT;
   const lugar = ubicar(c.pista, t.x, t.z, t.i);
   const { mitad, izq, der } = lugar.muestra;
   const borde = mitad + (lugar.d > 0 ? izq : der) - RADIO_TIRO;
