@@ -40,11 +40,11 @@ export function KartEnPista({ ficha, n }: { ficha: Ficha; n: number }) {
   const chasis = useMemo(() => carroceria(ficha), [ficha]);
 
   useFrame(({ clock }, dt) => {
-    const { carrera, alfa, pausado } = useCarreras.getState();
+    const { carrera, alfa, pausado, enLinea } = useCarreras.getState();
     const k = carrera?.karts[n];
     if (!k || !raiz.current || !cuerpo.current) return;
     const t = clock.elapsedTime;
-    const p = entre(k, alfa);
+    const p = entre(k, alfa, enLinea?.linea.corrimientos[n]);
     const paso = pausado ? 0 : Math.min(dt, 0.1);
     const s = pose.current;
     const suave = (r: number) => 1 - Math.exp(-paso * r);

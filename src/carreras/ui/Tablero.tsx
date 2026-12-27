@@ -95,6 +95,7 @@ function Posiciones() {
 
 function Mapita() {
   const carrera = useCarreras((s) => s.carrera);
+  const yo = useCarreras((s) => s.yo);
   const puntos = useRef<(SVGCircleElement | null)[]>([]);
   // Los puntos se mueven a mano, sin pasar por React en cada cuadro.
   useEffect(
@@ -113,7 +114,7 @@ function Mapita() {
   if (!carrera) return null;
   const { camino } = dibujoDe(carrera.pista);
   // El propio se dibuja último, arriba de los demás.
-  const orden = [...carrera.karts].sort((a, b) => Number(a.humano) - Number(b.humano));
+  const orden = [...carrera.karts].sort((a, b) => Number(a.n === yo) - Number(b.n === yo));
   return (
     <svg className="tablero-mapita" viewBox="0 0 100 100" aria-hidden="true">
       <path d={camino} className="mapita-borde" />
@@ -124,10 +125,10 @@ function Mapita() {
           ref={(g) => {
             puntos.current[k.n] = g;
           }}
-          r={k.humano ? 4.2 : 3}
+          r={k.n === yo ? 4.2 : 3}
           fill={acentoDe(k.id)}
-          stroke={k.humano ? '#fff' : '#0b0d14'}
-          strokeWidth={k.humano ? 1.6 : 0.8}
+          stroke={k.n === yo ? '#fff' : '#0b0d14'}
+          strokeWidth={k.n === yo ? 1.6 : 0.8}
         />
       ))}
     </svg>

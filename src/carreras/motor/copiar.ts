@@ -9,29 +9,29 @@ import type { Carrera, Charco, Kart, Tiro } from './tipos';
  * `antes` y `previo` se comparten: el motor los reemplaza enteros, nunca los cambia por adentro.
  */
 export function copiarCarrera(de: Carrera, a: Carrera): void {
-  const { pista: _, karts, orden, cajas, empanadas, tiros, charcos, sucesos, ...sueltos } = de;
-  Object.assign(a, sueltos);
-  karts.forEach((k, i) => {
-    const otro = a.karts[i]!;
+  const { pista, karts, cajas, empanadas } = a;
+  Object.assign(a, de, { pista, karts, cajas, empanadas });
+  de.karts.forEach((k, i) => {
+    const otro = karts[i]!;
     const { cpu } = otro;
     Object.assign(otro, k);
     otro.cpu = Object.assign(cpu, k.cpu);
   });
-  a.orden = [...orden];
-  cajas.forEach((o, i) => (a.cajas[i]!.vuelve = o.vuelve));
-  empanadas.forEach((o, i) => (a.empanadas[i]!.vuelve = o.vuelve));
-  a.tiros = tiros.map((t) => ({ ...t }));
-  a.charcos = charcos.map((o) => ({ ...o }));
-  a.sucesos = sucesos;
+  a.orden = [...de.orden];
+  cajas.forEach((o, i) => (o.vuelve = de.cajas[i]!.vuelve));
+  empanadas.forEach((o, i) => (o.vuelve = de.empanadas[i]!.vuelve));
+  a.tiros = de.tiros.map((t) => ({ ...t }));
+  a.charcos = de.charcos.map((o) => ({ ...o }));
 }
 
 /** El estado como texto, sin lo que sale solo de la pista. */
 export function aTexto(c: Carrera): string {
-  const { pista: _, sucesos: __, cajas, empanadas, ...resto } = c;
   return JSON.stringify({
-    ...resto,
-    cajas: cajas.map((o) => o.vuelve),
-    empanadas: empanadas.map((o) => o.vuelve),
+    ...c,
+    pista: undefined,
+    sucesos: undefined,
+    cajas: c.cajas.map((o) => o.vuelve),
+    empanadas: c.empanadas.map((o) => o.vuelve),
   });
 }
 

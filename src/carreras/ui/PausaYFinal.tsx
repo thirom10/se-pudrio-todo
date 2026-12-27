@@ -10,10 +10,14 @@ import { TICKS_LARGADA } from '../motor/constantes';
 import type { Carrera } from '../motor/tipos';
 import { obtenerPista } from '../pistas/registro';
 import { AyudaDeManejo } from './AyudaDeManejo';
+import { DespuesDeCorrer } from './Online';
 import { puestoDe } from './avisos';
 
 const nada = () => {};
-const salir = () => useCarreras.getState().volver();
+/** Online, Esc no hace nada: si se le escapa al que armó la sala, los echa a todos. */
+const salir = () => {
+  if (!useCarreras.getState().enLinea) useCarreras.getState().volver();
+};
 
 export function PausaDeCarrera() {
   const { alternarPausa, largar, volver, pista, dificultad } = useCarreras.getState();
@@ -46,7 +50,7 @@ const llegadas = (c: Carrera | null): string =>
 
 export function Resultados() {
   useCarreras((s) => llegadas(s.carrera));
-  const { carrera: c, largar, record } = useCarreras.getState();
+  const { carrera: c, largar, record, enLinea } = useCarreras.getState();
   useFlechas(salir);
   const yo = miKart(c);
   if (!c || !yo) return null;
@@ -65,7 +69,10 @@ export function Resultados() {
                 style={{ '--acento': ficha?.colores.acento ?? '#fff' } as CSSProperties}
               >
                 <td>{puestoDe(i + 1)}</td>
-                <th scope="row">{ficha?.nombre}</th>
+                <th scope="row">
+                  {ficha?.nombre}
+                  {enLinea && !k.humano && <small> CPU</small>}
+                </th>
                 <td>
                   {k.llegada === null
                     ? 'Sigue corriendo'
@@ -90,14 +97,18 @@ export function Resultados() {
           !
         </p>
       )}
-      <div className="resultados-botones">
-        <button autoFocus onClick={() => largar()}>
-          Revancha
-        </button>
-        <button className="secundario" onClick={salir}>
-          Volver al garage
-        </button>
-      </div>
+      {enLinea ? (
+        <DespuesDeCorrer />
+      ) : (
+        <div className="resultados-botones">
+          <button autoFocus onClick={() => largar()}>
+            Revancha
+          </button>
+          <button className="secundario" onClick={salir}>
+            Volver al garage
+          </button>
+        </div>
+      )}
     </div>
   );
 }

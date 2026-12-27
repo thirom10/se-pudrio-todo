@@ -38,6 +38,8 @@ export interface Huella {
 
 export interface Corrida {
   readonly linea: Linea;
+  /** El kart de cada persona. */
+  readonly personas: readonly number[];
   /** Todavía no largó: falta que carguen los demás. */
   readonly quieta: boolean;
   /** Segundos que lleva frenada porque no llega nada. */
@@ -170,6 +172,7 @@ export function crearJefe(
 
   return {
     linea,
+    personas,
     get quieta() {
       return quieta;
     },
@@ -280,6 +283,7 @@ export function crearInvitado(
 
   return {
     linea,
+    personas,
     get quieta() {
       return suTick === 0 && !solo;
     },

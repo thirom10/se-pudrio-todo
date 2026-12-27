@@ -1,6 +1,6 @@
 # Carreras
 
-Karts con los personajes del juego contra la CPU: tres vueltas, derrapes con turbo, saltos y poderes.
+Karts con los personajes del juego, contra la CPU u [online](online/README.md): tres vueltas, derrapes con turbo, saltos y poderes.
 Entra por **¿A qué jugamos?** o con `?juego=carreras`.
 
 | Carpeta | Qué tiene |
@@ -8,7 +8,8 @@ Entra por **¿A qué jugamos?** o con `?juego=carreras`.
 | `motor/` | La física, los poderes, la CPU y las vueltas. TypeScript puro, a 60 ticks por segundo y con azar por semilla: los mismos volantes dan la misma carrera |
 | `pistas/` | Una carpeta por pista: trazado, decorado, carteles y ficha |
 | `escena/` | El dibujo 3D: la cinta de la pista, los karts, la cámara y las chispas |
-| `ui/` | Garage, tablero, pausa y resultados |
+| `ui/` | Garage, sala online, tablero, pausa y resultados |
+| `online/` | La sala y la carrera entre varias compus: [cómo funciona](online/README.md) |
 
 Los números para ajustar cómo se siente están en `motor/constantes.ts`, y qué tan bien maneja la CPU en
 cada dificultad, en `MANEJO` (`motor/cpu.ts`).

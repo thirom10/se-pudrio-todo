@@ -7,6 +7,7 @@ import { useCarreras } from '../estado';
 import { obtenerPista } from '../pistas/registro';
 import { useLoop } from '../useLoop';
 import { Garage } from './Garage';
+import { AvisosDeCarrera, MenuEnCarrera, SalaDeCarreras } from './Online';
 import { PausaDeCarrera, Resultados } from './PausaYFinal';
 import { Tablero } from './Tablero';
 import './carreras.css';
@@ -15,6 +16,8 @@ export default function JuegoDeCarreras() {
   const pantalla = useCarreras((s) => s.pantalla);
   const carrera = useCarreras((s) => s.carrera);
   const pausado = useCarreras((s) => s.pausado);
+  const menu = useCarreras((s) => s.menu);
+  const online = useCarreras((s) => s.enLinea !== null);
   const ficha = obtenerPista(useCarreras((s) => s.pista));
   useLoop(carrera);
   return (
@@ -32,7 +35,10 @@ export default function JuegoDeCarreras() {
         <Posproceso />
       </Canvas>
       {pantalla === 'garage' && <Garage />}
+      {pantalla === 'sala' && <SalaDeCarreras />}
       {pantalla === 'carrera' && <Tablero />}
+      {pantalla === 'carrera' && online && <AvisosDeCarrera />}
+      {pantalla === 'carrera' && menu && <MenuEnCarrera />}
       {pantalla === 'carrera' && pausado && <PausaDeCarrera />}
       {pantalla === 'resultados' && <Resultados />}
     </>
