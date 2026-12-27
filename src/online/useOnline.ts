@@ -133,12 +133,6 @@ async function abrir(pedir: () => Promise<Sala | Entrada>, despues: EstadoOnline
     if ('lugares' in nueva) {
       // El código era de un grupo: sigue por otro lado.
       if (ahora().estado === antes) poner(LIBRE);
-      if (nueva.juego === 'carreras') {
-        // Deja el lugar, que era para correr.
-        const { codigo, clave } = nueva;
-        navigator.sendBeacon(`${SERVIDOR}/salas/${codigo}/salir`, JSON.stringify({ clave }));
-        return poner({ aviso: 'Ese código es de una carrera: entrá desde Carreras.' });
-      }
       return alGrupo?.(nueva);
     }
     // Se arrepintió mientras tanto.
