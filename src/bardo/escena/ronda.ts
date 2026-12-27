@@ -69,3 +69,21 @@ export function armarRonda(ficha: FichaEscenario): Montoncito[] {
   }
   return salida;
 }
+
+/** Lo más alto que llega uno saltando con el cartel, y cuánto aire hay que dejar por arriba. */
+const ALTO_DE_GENTE = 2.6;
+
+/**
+ * Los del frente están entre la cámara y la pelea: ¿se los ve por encima, o hay que correrlos? `camara` y
+ * `foco` son alto y z de cada punta de la mirada, y `z` dónde están parados.
+ */
+export function estorban(
+  camara: { y: number; z: number },
+  foco: { y: number; z: number },
+  z: number,
+): boolean {
+  // Quedaron atrás de la cámara.
+  if (camara.z <= z) return false;
+  const k = (z - foco.z) / Math.max(0.1, camara.z - foco.z);
+  return foco.y + (camara.y - foco.y) * k < ALTO_DE_GENTE + 0.35;
+}

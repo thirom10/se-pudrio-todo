@@ -3,7 +3,7 @@ import { escenarios } from '../../stages/registro';
 import { useBardo } from '../estado';
 import { CARTELES } from './carteles';
 import { tomaDe } from './encuadre';
-import { armarRonda } from './ronda';
+import { armarRonda, estorban } from './ronda';
 import { anotarSuceso, suavizar } from './visto';
 import type { Visto } from './visto';
 
@@ -60,6 +60,13 @@ describe('la gente', () => {
       }
     },
   );
+  it('los del frente se corren cuando tapan, y si se los ve por encima se quedan', () => {
+    const foco = { y: 1, z: 4 };
+    expect(estorban({ y: 3.6, z: 10 }, foco, 5.6)).toBe(true);
+    expect(estorban({ y: 5, z: 7 }, { y: 1, z: -2 }, 5.6)).toBe(false);
+    // Con la pelea en el fondo quedan a espaldas de la cámara.
+    expect(estorban({ y: 3.6, z: 3 }, { y: 1, z: -3 }, 5.6)).toBe(false);
+  });
   it('los carteles entran en la textura', () => {
     expect(() => CARTELES.acomodar()).not.toThrow();
   });

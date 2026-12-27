@@ -96,21 +96,33 @@ describe('moverse', () => {
     expect(s.peleadores[0]!.f.y).toBeGreaterThan(0.5);
   });
 
-  it('nadie se atraviesa ni se mete en un mueble', () => {
+  it('nadie se sale ni se pierde en una pelea entera de ocho', () => {
+    const afuera: string[] = [];
     for (const escenario of ['oficina', 'escuela', 'plaza-monte-grande']) {
       const s = peleaDe(8, { escenario, semilla: 5 });
       while (!terminada(s)) {
         avanzarPelea(s, todosCpu(s));
-        for (const p of s.peleadores) {
-          const { x, z, y } = p.f;
-          expect(Number.isFinite(x + z + y)).toBe(true);
-          expect(x).toBeGreaterThan(s.arena.xMin);
-          expect(x).toBeLessThan(s.arena.xMax);
-          expect(z).toBeGreaterThan(s.arena.zMin);
-          expect(z).toBeLessThan(s.arena.zMax);
-        }
+        for (const { f } of s.peleadores)
+          if (
+            !Number.isFinite(f.x + f.z + f.y) ||
+            !(f.x > s.arena.xMin && f.x < s.arena.xMax) ||
+            !(f.z > s.arena.zMin && f.z < s.arena.zMax)
+          )
+            afuera.push(`${escenario} ${s.tick}: ${f.x} ${f.z}`);
       }
     }
+    expect(afuera).toEqual([]);
+  });
+
+  it('nadie se atraviesa: los dos se frenan', () => {
+    const s = armar([
+      [0, 0],
+      [1.2, 0],
+    ]);
+    jugar(s, 60, [b('right'), b('left')]);
+    const [p, q] = s.peleadores;
+    expect(p!.f.x).toBeLessThan(q!.f.x);
+    expect(distancia(p!.f, q!.f)).toBeGreaterThan(0.5);
   });
 });
 

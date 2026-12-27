@@ -12,7 +12,7 @@ export function Ayuda({ corta = false }: { corta?: boolean }) {
       {!corta && (
         <p>
           Gana <b>el que queda en pie</b>. Tirar a alguien contra la pared o un mueble duele el
-          doble, y donde no hay pared la gente lo devuelve de un empujón.
+          triple, y donde no hay pared la gente lo devuelve de un empujón.
         </p>
       )}
       <Tabla filas={ayudaDePelea(mando)} titulo="Peleando" />

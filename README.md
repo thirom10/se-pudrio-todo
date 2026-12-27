@@ -1,7 +1,7 @@
 # Se Pudrió Todo
 
-Juegos 3D entre amigos, en el navegador (React + Three.js): peleas 1 vs 1 y carreras de karts con los
-mismos personajes.
+Juegos 3D entre amigos, en el navegador (React + Three.js): peleas 1 vs 1, todos contra todos y carreras de
+karts con los mismos personajes.
 
 - [Plan del proyecto](docs/PLAN.md)
 - [Guía de arte para Blender](docs/ARTE.md)
@@ -15,8 +15,36 @@ npm run dev   # abre http://localhost:5173/se-pudrio-todo/
 npm test
 ```
 
-Al entrar pregunta **¿A qué jugamos?**: Peleas o Carreras. Desde el menú de cada uno, **Cambiar de juego**
-vuelve a esa pregunta. Con `?juego=carreras` se entra directo.
+Al entrar pregunta **¿A qué jugamos?**: Peleas, Todos contra todos o Carreras. Desde el menú de cada uno,
+**Cambiar de juego** vuelve a esa pregunta. Con `?juego=carreras` o `?juego=bardo` se entra directo.
+
+## Todos contra todos
+
+Hasta ocho a la vez, cada uno en su compu, y gana el que queda en pie. En **Online** uno crea la sala y pasa el
+link; cada uno elige su personaje, y el que la creó, el lugar y con cuántos se completa con la CPU. También se
+puede practicar contra la CPU.
+
+| Acción | Teclado | Joystick |
+|---|---|---|
+| Moverse para cualquier lado | W A S D / flechas | stick o cruceta |
+| Correr | dos toques o Shift | dos toques o L3 |
+| Saltar | Espacio | stick derecho |
+| Puño / fuerte | J / K | X / Y |
+| Patada / fuerte | U / I | A / B |
+| Cubrirse (de frente) | L | RB |
+| Gancho / barrida | L + J / L + U | RB + X / RB + A |
+| Especiales | L + K / L + I | RB + Y / RB + B |
+| Agarrar a uno, o levantar y tirar algo | H | LB |
+| Cambiar de rival | Q | LT |
+| ¡Se pudrió! (barra llena) | K + I | RT |
+
+- **Con uno agarrado**: caminando lo arrastrás; J o U, rodillazo; K, al piso; H o I, lo tirás para donde
+  apretás. Contra una pared o un mueble duele el triple, y al que está en el camino se lo lleva puesto.
+- **Para zafar**: agarrar enseguida, o apretar de todo.
+- En la escuela y la plaza no hay paredes: hay gente mirando, que te devuelve de un empujón.
+- El que cae mira a los demás; con Q (o LT) cambia a quién. Al que se le corta lo maneja la CPU hasta que vuelva.
+
+Cómo está hecho: [src/bardo/README.md](src/bardo/README.md).
 
 ## Carreras
 

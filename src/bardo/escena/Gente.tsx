@@ -15,7 +15,7 @@ import type { FichaEscenario } from '../../stages/fichaEscenario';
 import { useBardo } from '../estado';
 import type { Suceso } from '../motor/tipos';
 import { CARTELES, PARA_LLEVAR } from './carteles';
-import { armarRonda } from './ronda';
+import { armarRonda, estorban } from './ronda';
 import type { Montoncito, Parado } from './ronda';
 import { crearLector } from './visto';
 
@@ -75,9 +75,6 @@ const ANIMA: Readonly<Partial<Record<Suceso['tipo'], number>>> = {
   fin: 1,
 };
 
-/** Los que están entre la cámara y la pelea se corren cuando uno se les acerca, para no tapar. */
-const TAPAN = 2.6;
-
 export function Gente({ escenario }: { escenario: FichaEscenario }) {
   const ronda = useMemo(() => armarRonda(escenario), [escenario]);
   const leer = useMemo(() => crearLector(), []);
@@ -121,7 +118,7 @@ function Monton({
       })),
     [gente, escenario],
   );
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     const o = g.current;
     if (!o) return;
     const t = clock.elapsedTime;
@@ -130,9 +127,10 @@ function Monton({
     o.position.y = salto * 0.2 * Math.min(1, animo.current);
     o.rotation.z = Math.sin(t * 1.3 + n) * 0.004;
     if (lado !== 'frente') return;
+    // La cámara mira al que uno maneja, un poco más o menos.
     const { pelea, mirando } = useBardo.getState();
     const yo = pelea?.peleadores[mirando]?.f;
-    o.visible = !yo || (escenario.pelea3d?.limites.zMax ?? 0) - yo.z > TAPAN;
+    o.visible = !yo || !estorban(camera.position, { y: 0.95, z: yo.z }, gente[0]!.z);
   });
   return (
     <group ref={g}>
