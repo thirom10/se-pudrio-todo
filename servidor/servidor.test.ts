@@ -106,3 +106,83 @@ describe('servidor de salas', () => {
     callado.mockRestore();
   });
 });
+
+describe('grupos', () => {
+  type Lugar = { codigo: string; clave: string; yo: number; lugares: number; juego: string };
+  const armar = async (lugares: number) =>
+    (await (await mandar('/salas', { lugares, juego: 'peleas' })).json()) as Lugar;
+  const entrar = async (codigo: string) =>
+    (await (await mandar(`/salas/${codigo}/entrar`)).json()) as Lugar;
+
+  it('cada uno tiene su lugar y los mensajes van y vienen con nombre', async () => {
+    await prender();
+    const jefe = await armar(4);
+    expect(jefe).toMatchObject({ yo: 1, lugares: 4, juego: 'peleas' });
+    const [b, c] = [await entrar(jefe.codigo), await entrar(jefe.codigo)];
+    expect([b, c]).toMatchObject([
+      { yo: 2, lugares: 4, juego: 'peleas' },
+      { yo: 3, lugares: 4 },
+    ]);
+    const ruta = `/salas/${jefe.codigo}/mensajes`;
+    await mandar(ruta, { clave: jefe.clave, para: 3, datos: 'para c' });
+    await mandar(ruta, { clave: jefe.clave, para: 2, datos: 'para b' });
+    // Sin decir para quién, le llega al que la creó.
+    await mandar(ruta, { clave: c.clave, datos: 'soy c' });
+    expect(await escuchar(jefe.codigo, jefe.clave, 3)).toEqual([
+      { tipo: 'entro', lugar: 2 },
+      { tipo: 'entro', lugar: 3 },
+      { tipo: 'mensaje', de: 3, datos: 'soy c' },
+    ]);
+    expect(await escuchar(jefe.codigo, b.clave, 1)).toEqual([
+      { tipo: 'mensaje', de: 1, datos: 'para b' },
+    ]);
+    expect(await escuchar(jefe.codigo, c.clave, 1)).toEqual([
+      { tipo: 'mensaje', de: 1, datos: 'para c' },
+    ]);
+  });
+
+  it('si uno se va, su lugar queda para otro; si se va el que la creó, se cierra', async () => {
+    await prender();
+    const jefe = await armar(3);
+    const b = await entrar(jefe.codigo);
+    await entrar(jefe.codigo);
+    expect((await mandar(`/salas/${jefe.codigo}/entrar`)).status).toBe(409);
+    await mandar(`/salas/${jefe.codigo}/salir`, { clave: b.clave });
+    expect(await escuchar(jefe.codigo, jefe.clave, 3)).toContainEqual({ tipo: 'salio', lugar: 2 });
+    const nuevo = await entrar(jefe.codigo);
+    expect(nuevo.yo).toBe(2);
+    // La clave del que se fue ya no sirve.
+    expect((await mandar(`/salas/${jefe.codigo}/mensajes`, { clave: b.clave })).status).toBe(403);
+    const seCierra = escuchar(jefe.codigo, nuevo.clave, 1);
+    await new Promise((listo) => setTimeout(listo, 50));
+    await mandar(`/salas/${jefe.codigo}/salir`, { clave: jefe.clave });
+    expect(await seCierra).toEqual([{ tipo: 'salio' }]);
+    expect((await mandar(`/salas/${jefe.codigo}/entrar`)).status).toBe(404);
+  });
+
+  it('solo el que la creó puede echar, y no a sí mismo', async () => {
+    await prender();
+    const jefe = await armar(3);
+    const b = await entrar(jefe.codigo);
+    const echar = (clave: string, lugar: number) =>
+      mandar(`/salas/${jefe.codigo}/echar`, { clave, lugar });
+    expect((await echar(b.clave, 1)).status).toBe(403);
+    expect((await echar(jefe.clave, 1)).status).toBe(403);
+    expect((await echar(jefe.clave, 2)).status).toBe(204);
+    expect((await entrar(jefe.codigo)).yo).toBe(2);
+  });
+
+  it('no se arman salas de uno ni enormes', async () => {
+    await prender();
+    for (const lugares of [1, 9, 2.5, 'muchos'])
+      expect((await mandar('/salas', { lugares })).status).toBe(400);
+  });
+
+  it('una sala de dos se porta como siempre aunque la pida una página vieja', async () => {
+    await prender();
+    const uno = await crear();
+    const dos = (await (await mandar(`/salas/${uno.codigo}/entrar`)).json()) as { clave: string };
+    await mandar(`/salas/${uno.codigo}/salir`, { clave: dos.clave });
+    expect((await mandar(`/salas/${uno.codigo}/entrar`)).status).toBe(404);
+  });
+});

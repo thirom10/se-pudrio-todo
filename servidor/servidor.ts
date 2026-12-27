@@ -1,15 +1,21 @@
 /**
- * Servidor de salas: presenta a los dos navegadores y nada más. La pelea va directo de uno al otro, así
- * que esto no la calcula, no la ve y no guarda nada en disco. Sin dependencias: `node servidor.ts`.
+ * Servidor de salas: presenta a los navegadores y nada más. El juego va directo de uno al otro, así que
+ * esto no lo calcula, no lo ve y no guarda nada en disco. Sin dependencias: `node servidor.ts`.
  *
  * | Pedido | Qué hace |
  * |---|---|
- * | `POST /salas` | crea una sala; devuelve el código y la clave de J1 |
- * | `POST /salas/:codigo/entrar` | entra el segundo; devuelve la clave de J2 |
+ * | `POST /salas` | crea una sala; devuelve el código y la clave del que la creó |
+ * | `POST /salas/:codigo/entrar` | entra otro; devuelve su clave |
  * | `POST /salas/:codigo/mensajes` | le pasa `datos` al otro |
- * | `GET /salas/:codigo/eventos?clave=` | lo que manda el otro, a medida que llega (SSE) |
- * | `POST /salas/:codigo/salir` | cierra la sala |
+ * | `GET /salas/:codigo/eventos?clave=` | lo que mandan los otros, a medida que llega (SSE) |
+ * | `POST /salas/:codigo/salir` | cierra la sala; en un grupo, si no es el que la creó, solo deja su lugar |
+ * | `POST /salas/:codigo/echar` | grupo: el que la creó libera el lugar `lugar` |
  * | `GET /salud` | para saber si está prendido |
+ *
+ * Las salas son de dos, salvo que al crearlas se pida `lugares` (3 a 8): eso es un **grupo**. Ahí cada uno
+ * tiene su número de lugar (el 1 es el que la creó), los mensajes llevan `para` y llegan con `de`, y
+ * `juego` es una etiqueta para que el que entra sepa a qué lo invitaron. Lo de las salas de dos no cambia:
+ * una página vieja sigue andando con este servidor.
  */
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
@@ -32,7 +38,10 @@ interface Lugar {
   salida: ServerResponse | null;
 }
 interface Sala {
-  lugares: [Lugar, Lugar | null];
+  /** Uno por lugar; el primero es el que la creó. */
+  lugares: (Lugar | null)[];
+  grupo: boolean;
+  juego: string;
   /** La última vez que hubo alguien conectado. */
   vista: number;
 }
@@ -40,6 +49,8 @@ interface Sala {
 /** Sin vocales ni letras que se confunden: se dicta fácil y no arma palabras. */
 const LETRAS = 'BCDFGHJKMNPQRTVWXY346789';
 const LARGO = 5;
+/** Lo más grande que puede ser un grupo. */
+const MAX_LUGARES = 8;
 const MAX_SALAS = 300;
 const MAX_CUERPO = 64 * 1024;
 const MAX_EVENTOS = 200;
@@ -96,6 +107,12 @@ export function crearServidor({
   const borrar = (codigo: string): void => {
     for (const l of salas.get(codigo)?.lugares ?? []) l?.salida?.end();
     salas.delete(codigo);
+  };
+
+  /** Deja el lugar `numero` libre para otro. */
+  const liberar = (sala: Sala, numero: number): void => {
+    sala.lugares[numero - 1]?.salida?.end();
+    if (sala.lugares[numero - 1]) sala.lugares[numero - 1] = null;
   };
 
   const limitar = (req: IncomingMessage): void => {
@@ -155,12 +172,23 @@ export function crearServidor({
     if (codigo === undefined && req.method === 'POST') {
       limitar(req);
       if (salas.size >= MAX_SALAS) throw new Rechazo(503, 'Hay demasiadas salas abiertas');
+      const pedido = await leerCuerpo(req);
+      const cuantos = lugaresDe(pedido.lugares);
       const lugar = nuevoLugar();
       const nuevo = nuevoCodigo();
-      salas.set(nuevo, { lugares: [lugar, null], vista: ahora() });
+      const juego = typeof pedido.juego === 'string' ? pedido.juego.slice(0, 20) : '';
+      salas.set(nuevo, {
+        lugares: [lugar, ...Array.from({ length: cuantos - 1 }, () => null)],
+        grupo: cuantos > 2,
+        juego,
+        vista: ahora(),
+      });
       return responder(res, 201, {
         codigo: nuevo,
         clave: lugar.clave,
+        yo: 1,
+        lugares: cuantos,
+        juego,
         iceServers: await servidoresIce(),
       });
     }
@@ -172,13 +200,20 @@ export function crearServidor({
     if (!sala) throw new Rechazo(404, 'Esa sala no existe o ya se cerró');
 
     if (que === 'entrar' && req.method === 'POST') {
-      if (sala.lugares[1]) throw new Rechazo(409, 'Esa sala ya está completa');
+      const libre = sala.lugares.indexOf(null);
+      if (libre < 0) throw new Rechazo(409, 'Esa sala ya está completa');
       const lugar = nuevoLugar();
-      sala.lugares[1] = lugar;
+      sala.lugares[libre] = lugar;
       sala.vista = ahora();
       const iceServers = await servidoresIce();
-      avisar(sala.lugares[0], { tipo: 'entro' });
-      return responder(res, 200, { clave: lugar.clave, iceServers });
+      avisar(sala.lugares[0]!, { tipo: 'entro', ...(sala.grupo ? { lugar: libre + 1 } : {}) });
+      return responder(res, 200, {
+        clave: lugar.clave,
+        yo: libre + 1,
+        lugares: sala.lugares.length,
+        juego: sala.juego,
+        iceServers,
+      });
     }
 
     if (que === 'eventos' && req.method === 'GET') {
@@ -201,17 +236,29 @@ export function crearServidor({
       return;
     }
 
-    if (req.method === 'POST' && (que === 'mensajes' || que === 'salir')) {
+    if (req.method === 'POST' && (que === 'mensajes' || que === 'salir' || que === 'echar')) {
       const cuerpo = await leerCuerpo(req);
       const yo = lugarDe(sala, cuerpo.clave);
-      if (que === 'salir') {
-        for (const l of sala.lugares) if (l !== yo) avisar(l, { tipo: 'salio' });
-        borrar(codigo!);
-      } else
-        avisar(yo === sala.lugares[0] ? sala.lugares[1] : sala.lugares[0], {
+      const numero = sala.lugares.indexOf(yo) + 1;
+      if (que === 'mensajes') {
+        // En una sala de dos es siempre para el otro; en un grupo, si no dice, para el que la creó.
+        const para = sala.grupo ? Number(cuerpo.para ?? 1) : 3 - numero;
+        avisar(sala.lugares[para - 1] ?? null, {
           tipo: 'mensaje',
+          ...(sala.grupo ? { de: numero } : {}),
           datos: cuerpo.datos,
         });
+      } else if (que === 'echar') {
+        const cual = Number(cuerpo.lugar);
+        if (numero !== 1 || cual === 1) throw new Rechazo(403, 'Solo puede el que creó la sala');
+        liberar(sala, cual);
+      } else if (sala.grupo && numero !== 1) {
+        liberar(sala, numero);
+        avisar(sala.lugares[0]!, { tipo: 'salio', lugar: numero });
+      } else {
+        for (const l of sala.lugares) if (l !== yo) avisar(l, { tipo: 'salio' });
+        borrar(codigo!);
+      }
       res.writeHead(204).end();
       return;
     }
@@ -245,6 +292,15 @@ function lugarDe(sala: Sala, clave: unknown): Lugar {
   const lugar = sala.lugares.find((l) => l && l.clave === clave);
   if (!lugar) throw new Rechazo(403, 'Esa clave no es de esta sala');
   return lugar;
+}
+
+/** Cuántos entran: dos, o un grupo de hasta `MAX_LUGARES`. */
+function lugaresDe(pedidos: unknown): number {
+  if (pedidos === undefined) return 2;
+  const n = Number(pedidos);
+  if (!Number.isInteger(n) || n < 2 || n > MAX_LUGARES)
+    throw new Rechazo(400, `Una sala es de 2 a ${MAX_LUGARES}`);
+  return n;
 }
 
 function responder(res: ServerResponse, estado: number, cuerpo: object): void {

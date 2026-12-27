@@ -40,7 +40,7 @@ del ataque contados desde 0 (el primer tick del ataque), con `to` **inclusive**.
 
 ## Entradas (S10)
 
-`InputFrame` es la única entrada: 10 campos booleanos (`left`, `right`, `up`, `down`, `block`,
+`InputFrame` es la única entrada: 10 campos booleanos, más `tag` opcional, (`left`, `right`, `up`, `down`, `block`,
 `punchLight`, `punchHeavy`, `kickLight`, `kickHeavy`, `grab`). Las direcciones son **absolutas de
 pantalla**; el motor decide adelante/atrás según el `facing`.
 
@@ -264,6 +264,22 @@ Después del `round_end` hay una pausa de `ROUND_TRANSITION_TICKS` y el round si
 posición, vida, guardia y timer (la barra de X-ray se conserva). Con `roundsToWin` rondas ganadas llega `match_end` con
 `winner` (0 = empate) y `method: 'ko' | 'time' | 'draw'`.
 
+## Equipos y relevo
+
+Con `MatchOptions.bench` cada lado trae compañeros: `{ p1: [def], p2: [] }` es un 2 contra 1. `p1` y `p2`
+son siempre los que están peleando, así que lo demás del motor no se entera (`teams.ts`).
+
+- **Relevo**: con `InputFrame.tag`, parado o caminando y pasados `TAG_COOLDOWN_TICKS` del anterior, entra el
+  siguiente que siga en pie. Cae desde arriba, protegido un momento. El que sale guarda vida y barra.
+- **K.O.**: la fase pasa a `tag` por un rato y entra el siguiente. Sin nadie más, gana el otro equipo.
+- `state.teams` tiene a todos con su vida; `active` es el que está peleando.
+- Es a un round, con `TEAM_SECONDS_PER_FIGHTER` por cada peleador menos uno. Por tiempo gana el equipo con
+  mayor parte de su vida total.
+- `retireMember(match, lado, i)` deja afuera a uno que se fue.
+- Cada entrada emite `tag` con `quality`: `tag` si lo pidió, `ko` si cayó el anterior.
+
+Sin `bench` no hay `teams` y la pelea da exactamente lo mismo que antes.
+
 ## Eventos
 
 `state.events` son los eventos **del último tick** (el array se reemplaza en cada `step`), con
@@ -306,6 +322,7 @@ Para el acumulador de eventos de un test o un replay, `runMatchWithEvents` en `t
 - `match.ts`: `createMatch`/`step`, rounds, timer, separación de cajas, carga de barra y cinemática.
 - `meter.ts`: barra de X-ray (funciones puras y constantes de carga).
 - `motion.ts`: lector de secuencias del especial (historial relativo al facing, tolerancias).
+- `teams.ts`: equipos, relevo y vida de los que esperan.
 - `testing/fixtures.ts`: `FighterDefinition` de prueba (8 slots), helpers `runMatch`, `runTrace`, `withAttack`.
 
 Tests: `npx vitest run src/engine`.

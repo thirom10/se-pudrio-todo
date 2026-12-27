@@ -169,6 +169,72 @@ kbd {
   margin-left: auto;
 }
 
+/* Por equipos: una barrita por compañero, con el que pelea marcado. */
+.banco {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: min(15rem, 70%);
+  font-size: 0.75rem;
+  text-shadow: 0 1px 0 #000;
+}
+.banco li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.5rem;
+  padding: 0.1rem 0.35rem;
+  border-left: 3px solid transparent;
+  background: #0b0d1480;
+}
+.banco li.peleando {
+  border-color: #ffd166;
+}
+.banco li.caido {
+  opacity: 0.5;
+}
+.banco-nombre {
+  font-weight: 800;
+}
+.banco li.mio .banco-quien {
+  font-weight: 800;
+  color: #ffd166;
+}
+.banco-vida {
+  grid-column: 1 / -1;
+  height: 0.35rem;
+  background: #3a0d12;
+}
+.banco-vida i {
+  display: block;
+  height: 100%;
+  background: #ffc83a;
+}
+.banco-vida i.critica {
+  background: #ff4d2e;
+}
+.lado-2 .banco-vida i {
+  margin-left: auto;
+}
+.mi-turno {
+  position: absolute;
+  bottom: 2.5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.35rem 0.9rem;
+  border-radius: 8px;
+  background: #0b0d14b3;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mi-turno.espera {
+  font-weight: 400;
+}
+
 .vida-relleno,
 .vida-rastro {
   position: absolute;

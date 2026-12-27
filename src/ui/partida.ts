@@ -51,10 +51,12 @@ export function crearPartida(match: MatchState, practica = false): Partida {
       practica,
     };
   }
+  const [a, b] = match.teams?.map((t) => t.members.length) ?? [1, 1];
   return {
     match,
     espera: ESPERA_ROUND,
-    cartel: `ROUND ${match.round}`,
+    // Con compañeros hay un solo round: se anuncia cuántos son.
+    cartel: a! + b! > 2 ? `${a} CONTRA ${b}` : `ROUND ${match.round}`,
     cartelTicks: ESPERA_ROUND,
     final: -1,
     terminada: false,
@@ -94,6 +96,11 @@ export function tickPartida(p: Partida, in1: InputFrame, in2: InputFrame): Parti
     }
     if (ev.type === 'match_end') final = ESPERA_FINAL;
   }
+  // Por equipos: cayó uno, pero sigue otro.
+  if (match.phase === 'tag' && p.match.phase !== 'tag') {
+    cartel = 'K.O.';
+    cartelTicks = 55;
+  }
   if (match.round !== p.match.round) {
     espera = ESPERA_ROUND;
     cartel = `ROUND ${match.round}`;
@@ -106,7 +113,8 @@ export function tickPartida(p: Partida, in1: InputFrame, in2: InputFrame): Parti
   const { impacto, pausa } = leerImpacto(match.events);
   const antes = p.impactos ?? [null, null];
   const termino = match.events.some((e) => e.type === 'xray_end' && (e.health ?? 1) <= 0);
-  const koDeXray = termino || (!!p.koDeXray && match.round === p.match.round);
+  const entro = match.events.some((e) => e.type === 'tag' && e.quality === 'ko');
+  const koDeXray = termino || (!!p.koDeXray && match.round === p.match.round && !entro);
   return {
     match,
     pausa,

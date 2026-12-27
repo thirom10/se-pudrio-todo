@@ -80,7 +80,7 @@ export const motionMatchTick = (
 };
 
 const edge = (input: InputFrame, prev: InputFrame, key: keyof InputFrame): boolean =>
-  input[key] && !prev[key];
+  !!input[key] && !prev[key];
 
 /** Flanco de subida del botón que cierra la secuencia. */
 export const buttonPressed = (button: ButtonName, input: InputFrame, prev: InputFrame): boolean => {

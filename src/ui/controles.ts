@@ -25,6 +25,7 @@ const MANDO: Mapa = Object.fromEntries(
       'kickLight',
       'kickHeavy',
       'grab',
+      'tag',
     ] as const
   ).map((campo) => [codigoDeMando(campo), campo]),
 );
@@ -113,7 +114,7 @@ export function teclasXray(
 /** Cómo se llama cada jugador en el HUD; online, `yo` es el de esta compu. */
 export function etiquetaDe(modo: Modo, jugador: 1 | 2, dificultad: string, yo: 1 | 2 = 1): string {
   if (modo === 'dos') return `J${jugador}`;
-  if (modo === 'online') return jugador === yo ? 'VOS' : 'RIVAL';
+  if (modo === 'online' || modo === 'equipos') return jugador === yo ? 'VOS' : 'RIVAL';
   if (jugador === 1) return 'VOS';
   return modo === 'practica' ? 'MUÑECO' : `CPU · ${dificultad.toUpperCase()}`;
 }

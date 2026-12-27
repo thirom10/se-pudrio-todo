@@ -107,6 +107,7 @@ describe('S10: mapeo de teclado (docs/PLAN.md)', () => {
       'kickLight',
       'kickHeavy',
       'grab',
+      'tag',
     ];
     for (const code of Object.keys(KEYBOARD_MAP)) {
       expect(fields).toContain(KEYBOARD_MAP[code]);

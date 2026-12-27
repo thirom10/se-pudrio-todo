@@ -48,9 +48,9 @@ let correlativo = 0;
 
 /** Mira cada acción antes de que se cumpla; `false` la frena. */
 type Guardia = (accion: Accion, flujo: EstadoFlujo) => boolean;
-let guardia: Guardia | null = null;
-export const ponerGuardia = (g: Guardia | null): void => {
-  guardia = g;
+const guardias: Guardia[] = [];
+export const ponerGuardia = (g: Guardia): void => {
+  guardias.push(g);
 };
 
 export const useGameStore = create<GameStore>((set, get) => ({
@@ -63,7 +63,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   muneco: 'quieto',
   verMovimientos: true,
   despachar: (accion) => {
-    if (!guardia || guardia(accion, get().flujo)) get().aplicar(accion);
+    if (guardias.every((g) => g(accion, get().flujo))) get().aplicar(accion);
   },
   aplicar: (accion) =>
     set((s) => {

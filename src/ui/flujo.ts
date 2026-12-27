@@ -6,9 +6,9 @@
 export type Pantalla = 'menu' | 'seleccion' | 'mapa' | 'intro' | 'pelea' | 'victoria';
 /**
  * `versus` contra la CPU; `dos` jugadores en la misma compu; `online`, cada uno en la suya; `practica`
- * contra un muñeco, sin intro ni reloj.
+ * contra un muñeco, sin intro ni reloj; `equipos`, online de a varios con relevo.
  */
-export type Modo = 'versus' | 'dos' | 'online' | 'practica';
+export type Modo = 'versus' | 'dos' | 'online' | 'practica' | 'equipos';
 export type Dificultad = 'facil' | 'normal' | 'dificil';
 
 export const NOMBRE_DIFICULTAD: Readonly<Record<Dificultad, string>> = {
@@ -28,7 +28,11 @@ export interface EstadoFlujo {
   /** En `victoria`: la escena terminó (o se saltó) y se ven los botones. El empate no tiene escena. */
   escenaTerminada: boolean;
   modo: Modo;
-  /** Online: qué jugador soy en esta compu. */
+  /** Por equipos: los personajes de cada uno, en el orden en que entran. `p1` y `p2` son los que están. */
+  equipos: readonly [readonly string[], readonly string[]] | null;
+  /** Por equipos, en `victoria`: qué lugar de cada equipo quedó adentro. */
+  adentro: readonly [number, number];
+  /** Online: qué jugador soy en esta compu; por equipos, de qué lado estoy. */
   yo: 1 | 2;
   /** Dificultad de la CPU; se elige en el menú y se conserva al volver. */
   dificultad: Dificultad;
@@ -42,14 +46,16 @@ export type Accion =
   | { tipo: 'practicar' }
   /** Los dos ya están conectados. */
   | { tipo: 'online'; yo: 1 | 2 }
+  /** Ya están los equipos: a elegir personajes. */
+  | { tipo: 'equipos'; yo: 1 | 2 }
   | { tipo: 'dificultad'; valor: Dificultad }
   | { tipo: 'escenario'; id: string }
   /** Los personajes ya están: falta el mapa. */
-  | { tipo: 'verMapas'; p1: string; p2: string }
+  | { tipo: 'verMapas'; p1: string; p2: string; equipos?: EstadoFlujo['equipos'] }
   /** Arranca la pelea, en `escenario`. */
   | { tipo: 'elegir'; p1: string; p2: string }
   | { tipo: 'introTerminada' }
-  | { tipo: 'finPartida'; ganador: 1 | 2 | 0 }
+  | { tipo: 'finPartida'; ganador: 1 | 2 | 0; adentro?: readonly [number, number] }
   | { tipo: 'victoriaTerminada' }
   | { tipo: 'revancha' }
   | { tipo: 'elegirPersonaje' }
@@ -59,6 +65,8 @@ export const ESTADO_INICIAL: EstadoFlujo = Object.freeze({
   pantalla: 'menu',
   p1: null,
   p2: null,
+  equipos: null,
+  adentro: [0, 0] as const,
   ganador: null,
   escenaTerminada: false,
   modo: 'versus',
@@ -66,6 +74,16 @@ export const ESTADO_INICIAL: EstadoFlujo = Object.freeze({
   dificultad: 'normal',
   escenario: 'oficina',
 }) as EstadoFlujo;
+
+/** Por equipos, `p1` y `p2` son los que están adentro; si no, los de siempre. */
+const conAdentro = (
+  { equipos, p1, p2 }: EstadoFlujo,
+  adentro: readonly [number, number],
+): Pick<EstadoFlujo, 'p1' | 'p2' | 'adentro'> => ({
+  p1: equipos?.[0][adentro[0]] ?? p1,
+  p2: equipos?.[1][adentro[1]] ?? p2,
+  adentro,
+});
 
 export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
   switch (accion.tipo) {
@@ -85,6 +103,10 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
       return estado.pantalla === 'menu'
         ? { ...estado, pantalla: 'seleccion', modo: 'online', yo: accion.yo }
         : estado;
+    case 'equipos':
+      return estado.pantalla === 'menu'
+        ? { ...estado, pantalla: 'seleccion', modo: 'equipos', yo: accion.yo }
+        : estado;
     case 'dificultad':
       return estado.pantalla === 'menu' && estado.dificultad !== accion.valor
         ? { ...estado, dificultad: accion.valor }
@@ -96,7 +118,13 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
         : estado;
     case 'verMapas':
       return estado.pantalla === 'seleccion'
-        ? { ...estado, pantalla: 'mapa', p1: accion.p1, p2: accion.p2 }
+        ? {
+            ...estado,
+            pantalla: 'mapa',
+            p1: accion.p1,
+            p2: accion.p2,
+            equipos: accion.equipos ?? null,
+          }
         : estado;
     case 'elegir':
       return estado.pantalla === 'seleccion' || estado.pantalla === 'mapa'
@@ -116,6 +144,7 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
         ? {
             ...estado,
             pantalla: 'victoria',
+            ...conAdentro(estado, accion.adentro ?? [0, 0]),
             ganador: accion.ganador,
             escenaTerminada: accion.ganador === 0,
           }
@@ -126,7 +155,13 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
         : estado;
     case 'revancha':
       return estado.pantalla === 'victoria' && estado.escenaTerminada
-        ? { ...estado, pantalla: 'pelea', ganador: null, escenaTerminada: false }
+        ? {
+            ...estado,
+            pantalla: 'pelea',
+            ...conAdentro(estado, [0, 0]),
+            ganador: null,
+            escenaTerminada: false,
+          }
         : estado;
     case 'elegirPersonaje':
       return estado.pantalla === 'victoria' && estado.escenaTerminada
@@ -142,7 +177,7 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
     case 'volver':
       // Del mapa se vuelve a los personajes, no al menú.
       if (estado.pantalla === 'mapa')
-        return { ...estado, pantalla: 'seleccion', p1: null, p2: null };
+        return { ...estado, pantalla: 'seleccion', p1: null, p2: null, equipos: null };
       return estado.dificultad === ESTADO_INICIAL.dificultad &&
         estado.escenario === ESTADO_INICIAL.escenario
         ? ESTADO_INICIAL
@@ -162,13 +197,42 @@ export function elegirRival(
   return otros[i] ?? p1;
 }
 
+type ConRopa = { colores: { primario: string; acento?: string } };
+
+/** Buzos para el tercero en adelante con el mismo personaje; apagados, para que no brillen. */
+const MAS_BUZOS = ['#2f6b46', '#8a3b2a', '#5b3f86', '#8a6a1f'];
+
+/**
+ * Los personajes de los dos equipos, con otra ropa para los que se repiten: el primero va con la suya,
+ * el segundo con la alternativa de siempre y los demás con un buzo de cada color.
+ */
+export function vestir<T extends ConRopa & { id: string }>(
+  equipos: readonly [readonly T[], readonly T[]],
+): readonly [readonly T[], readonly T[]] {
+  const vistos = new Map<string, number>();
+  const uno = (ficha: T): T => {
+    const n = vistos.get(ficha.id) ?? 0;
+    vistos.set(ficha.id, n + 1);
+    if (n === 0) return ficha;
+    if (n === 1) return ropaAlternativa(ficha);
+    const primario = MAS_BUZOS[(n - 2) % MAS_BUZOS.length]!;
+    return { ...ficha, colores: { ...ficha.colores, primario } };
+  };
+  // De a uno por equipo: en un espejo, el que cambia es el del segundo.
+  const salida: [T[], T[]] = [[], []];
+  for (let i = 0; i < Math.max(equipos[0].length, equipos[1].length); i++)
+    for (const lado of [0, 1] as const) {
+      const ficha = equipos[lado][i];
+      if (ficha) salida[lado][i] = uno(ficha);
+    }
+  return salida;
+}
+
 /**
  * Ficha con otra ropa para el segundo cuando los dos eligen el mismo personaje: así no se
  * confunden. Cambia el buzo por el color de acento oscurecido.
  */
-export function ropaAlternativa<T extends { colores: { primario: string; acento?: string } }>(
-  ficha: T,
-): T {
+export function ropaAlternativa<T extends ConRopa>(ficha: T): T {
   const acento = /^#[0-9a-f]{6}$/i.test(ficha.colores.acento ?? '')
     ? ficha.colores.acento!
     : '#7a5cff';

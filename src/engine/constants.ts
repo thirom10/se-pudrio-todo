@@ -221,3 +221,20 @@ export const GETUP_ATTACK: AttackData = Object.freeze({
 }) as AttackData;
 /** Práctica: ticks sin recibir daño para que la vida se llene sola (1 s). */
 export const PRACTICE_REFILL_TICKS = 60;
+
+/* ---------- Relevos (peleas por equipos) ---------- */
+
+/** Ticks entre un relevo y el siguiente del mismo equipo. */
+export const TAG_COOLDOWN_TICKS = 120;
+/** Un relevo pedido mientras no se puede (pegando, aturdido, en el aire) espera estos ticks. */
+export const TAG_BUFFER_TICKS = 12;
+/** Desde qué altura cae el que entra, en metros. */
+export const TAG_ENTRY_HEIGHT = 2.4;
+/** Ticks sin que le puedan pegar al que entra; se pierden si ataca. */
+export const TAG_SAFE_TICKS = 24;
+/** Ticks con el caído en el piso antes de que entre el compañero. */
+export const TAG_KO_TICKS = 70;
+/** A qué distancia del rival entra el que reemplaza a un caído, en metros. */
+export const TAG_KO_DISTANCE = 2.2;
+/** Segundos de pelea por cada luchador que puede caer antes del final. */
+export const TEAM_SECONDS_PER_FIGHTER = 60;

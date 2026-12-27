@@ -18,7 +18,15 @@ export interface EstadoMando {
 
 /** Lo que se puede poner en un botón. */
 export type Accion =
-  'punchLight' | 'punchHeavy' | 'kickLight' | 'kickHeavy' | 'block' | 'grab' | 'xray' | 'pausa';
+  | 'punchLight'
+  | 'punchHeavy'
+  | 'kickLight'
+  | 'kickHeavy'
+  | 'block'
+  | 'grab'
+  | 'xray'
+  | 'tag'
+  | 'pausa';
 export const ACCIONES: readonly (readonly [Accion, string])[] = [
   ['punchLight', 'Puño'],
   ['punchHeavy', 'Puño fuerte'],
@@ -27,12 +35,13 @@ export const ACCIONES: readonly (readonly [Accion, string])[] = [
   ['block', 'Bloquear'],
   ['grab', 'Objeto'],
   ['xray', 'X-ray'],
+  ['tag', 'Relevo (equipos)'],
   ['pausa', 'Pausa'],
 ];
 /** Número de botón de cada acción. */
 export type Botones = Readonly<Record<Accion, number>>;
 
-/** Mapeo estándar: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 7 RT, 9 Start. */
+/** Mapeo estándar: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 9 Start. */
 const ESTANDAR: Botones = {
   punchLight: 2,
   punchHeavy: 3,
@@ -41,6 +50,7 @@ const ESTANDAR: Botones = {
   grab: 4,
   block: 5,
   xray: 7,
+  tag: 6,
   pausa: 9,
 };
 /** Los USB genéricos numeran los cuatro de la derecha al revés: 1 △, 2 ○, 3 ✕, 4 □. */
@@ -65,14 +75,26 @@ export const apretado = (m: EstadoMando, i: number): boolean =>
 const CLAVE = 'spt.mandos';
 let propios: Record<string, Botones> | null = null;
 
+/**
+ * Los que se configuraron antes de que existiera el relevo no lo tienen: va en el primer botón que no
+ * estén usando, para no pisarles ninguno.
+ */
+function conRelevo(b: Partial<Botones> | null): Partial<Botones> | null {
+  if (!b || b.tag !== undefined) return b;
+  const usados = Object.values(b);
+  return { ...b, tag: [6, 7, 4, 5, 10, 11, SELECT].find((i) => !usados.includes(i)) ?? 12 };
+}
+
 /** Lee lo guardado; lo que no se entienda se ignora y quedan los de fábrica. */
 export function leerPropios(texto: string | null): Record<string, Botones> {
   try {
-    const todo = JSON.parse(texto ?? '{}') as Record<string, Partial<Botones>>;
+    const todo = JSON.parse(texto ?? '{}') as Record<string, Partial<Botones> | null>;
     return Object.fromEntries(
-      Object.entries(todo).filter((e): e is [string, Botones] =>
-        ACCIONES.every(([a]) => Number.isInteger(e[1]?.[a]) && e[1][a]! >= 0),
-      ),
+      Object.entries(todo)
+        .map(([id, b]) => [id, conRelevo(b)] as const)
+        .filter((e): e is [string, Botones] =>
+          ACCIONES.every(([a]) => Number.isInteger(e[1]?.[a]) && e[1]![a]! >= 0),
+        ),
     );
   } catch {
     return {};
@@ -217,7 +239,15 @@ export function leerMando(
 ): Set<keyof InputFrame> {
   const out = new Set<keyof InputFrame>(direcciones(m, antes));
   const b = botonesDe(m);
-  for (const a of ['punchLight', 'punchHeavy', 'kickLight', 'kickHeavy', 'block', 'grab'] as const)
+  for (const a of [
+    'punchLight',
+    'punchHeavy',
+    'kickLight',
+    'kickHeavy',
+    'block',
+    'grab',
+    'tag',
+  ] as const)
     if (apretado(m, b[a])) out.add(a);
   if (apretado(m, b.xray)) out.add('punchHeavy').add('kickHeavy');
   return out;

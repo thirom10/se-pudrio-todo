@@ -30,7 +30,7 @@ const ATTACK_FIELDS = ['punchLight', 'punchHeavy', 'kickLight', 'kickHeavy'] as 
 
 /** Comparación tick a tick de los campos de `InputFrame`. */
 export const inputEdges = (current: InputFrame, previous: InputFrame): InputEdges => {
-  const pressed = (key: keyof InputFrame): boolean => current[key] && !previous[key];
+  const pressed = (key: keyof InputFrame): boolean => !!current[key] && !previous[key];
   return {
     left: pressed('left'),
     right: pressed('right'),
@@ -48,7 +48,7 @@ export const inputEdges = (current: InputFrame, previous: InputFrame): InputEdge
 
 /** `released` de cada campo (útil para animaciones y para soltar un bloqueo). */
 export const releasedEdges = (current: InputFrame, previous: InputFrame): InputEdges => {
-  const pressed = (key: keyof InputFrame): boolean => !current[key] && previous[key];
+  const pressed = (key: keyof InputFrame): boolean => !current[key] && !!previous[key];
   return {
     left: pressed('left'),
     right: pressed('right'),
@@ -78,7 +78,7 @@ export const attackButtonPressed = (edges: InputEdges): boolean =>
 
 /**
  * Tabla de teclado (docs/PLAN.md): A/D mover, W saltar, S agachar, L bloquear,
- * J/K puño ligero/fuerte, U/I patada ligera/fuerte, H agarre.
+ * J/K puño ligero/fuerte, U/I patada ligera/fuerte, H agarre, Q relevo (por equipos).
  * `e.code` de KeyboardEvent; distribución QWERTY.
  */
 export const KEYBOARD_MAP: Readonly<Record<string, keyof InputFrame>> = Object.freeze({
@@ -92,6 +92,7 @@ export const KEYBOARD_MAP: Readonly<Record<string, keyof InputFrame>> = Object.f
   KeyU: 'kickLight',
   KeyI: 'kickHeavy',
   KeyH: 'grab',
+  KeyQ: 'tag',
 });
 
 /** Conjunto inmutable de campos que produce la tabla (para keysSet de la UI). */
@@ -109,7 +110,7 @@ export const inputFromKeyCodes = (
   codes: Iterable<string>,
   map: Readonly<Record<string, keyof InputFrame>> = KEYBOARD_MAP,
 ): InputFrame => {
-  const input: Record<keyof InputFrame, boolean> = {
+  const input: { -readonly [K in keyof InputFrame]: InputFrame[K] } = {
     left: false,
     right: false,
     up: false,

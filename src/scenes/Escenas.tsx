@@ -9,7 +9,9 @@ import type { Group } from 'three';
 import type { Ficha } from '../characters/ficha';
 import { Fondo, Frente } from '../stages/Decorado';
 import type { FichaEscenario } from '../stages/fichaEscenario';
-import type { FighterSnapshot } from '../engine/types';
+import type { FighterSnapshot, MatchState } from '../engine/types';
+import { useAdentro } from '../ui/fichas';
+import type { EquiposDeFichas } from '../ui/fichas';
 import { vueloKO } from '../ui/impacto';
 import { entradaDe, faseIntro, inicioDe } from '../ui/intro';
 import { useGameStore } from '../ui/store';
@@ -130,8 +132,33 @@ export function EscenaIntro({
   );
 }
 
+/** ¿El que está en ese lugar del equipo es el que pelea? */
+const peleando = (m: MatchState, jugador: 1 | 2, lugar: number): boolean =>
+  (m.teams?.[jugador - 1]?.active ?? 0) === lugar;
+
+/** Ticks que tarda en irse de cuadro el que salió por un relevo. */
+const TICKS_SALIDA = 34;
+
+/** Por equipos, el que no está peleando no se ve, salvo mientras se va: de un salto para atrás. */
+function enElBanco(m: MatchState, jugador: 1 | 2, lugar: number, ficha: Ficha, t: number): Lectura {
+  const sale = m.teams?.[jugador - 1]?.leaving;
+  if (sale?.member !== lugar || sale.ticks > TICKS_SALIDA)
+    return { ...quieto(0, 1, 'stand', t), visible: false };
+  const s = jugador === 1 ? m.p1 : m.p2;
+  const salto: FighterSnapshot = { ...s, state: 'jump', attackSlot: null, dash: null };
+  return {
+    x: sale.x - sale.facing * sale.ticks * 0.05,
+    y: sale.ticks * 0.17,
+    facing: sale.facing,
+    pose: poseDe(salto, ficha, t),
+    rapidez: 20,
+    // En la cinemática del X-ray solo están los dos que la actúan.
+    visible: !m.cinematic,
+  };
+}
+
 /** Lo que tiran los especiales de un personaje, en su mano hasta que lo suelta. */
-function porTirar(jugador: 1 | 2, ficha: Ficha): ReactNode {
+function porTirar(jugador: 1 | 2, ficha: Ficha, lugar = 0): ReactNode {
   const tipos = [ficha.especial, ...(ficha.especiales ?? [])].flatMap(
     (e) => e.proyectil?.tipo ?? [],
   );
@@ -139,7 +166,7 @@ function porTirar(jugador: 1 | 2, ficha: Ficha): ReactNode {
   const cual = () => {
     const m = useGameStore.getState().partida?.match;
     const s = m && (jugador === 1 ? m.p1 : m.p2);
-    if (!s || s.state !== 'attack') return null;
+    if (!s || s.state !== 'attack' || !peleando(m, jugador, lugar)) return null;
     const tiro = tiroDe(s, ficha);
     return tiro && s.attackTick < tiro.datos.frames.startup ? tiro.tipo : null;
   };
@@ -161,14 +188,16 @@ function extremidad(s: FighterSnapshot, ficha: Ficha): Lectura['estela'] {
 }
 
 export function EscenaPelea({
-  p1,
-  p2,
+  equipos,
   escenario,
 }: {
-  p1: Ficha;
-  p2: Ficha;
+  /** De cada lado, el que pelea o todo el equipo; uno contra uno son listas de uno. */
+  equipos: EquiposDeFichas;
   escenario: FichaEscenario;
 }) {
+  const [a, b] = useAdentro();
+  const p1 = equipos[0][a]!;
+  const p2 = equipos[1][b]!;
   // S1: con `xray.guion`, mientras dura la cinemática la escena la actúa con el reproductor.
   const atacante = useGameStore((s) => s.partida?.match.cinematic?.attacker ?? 0);
   const fichaAtacante = atacante === 1 ? p1 : atacante === 2 ? p2 : null;
@@ -176,11 +205,12 @@ export function EscenaPelea({
   /** Desde cuándo está K.O. cada uno (reloj de la escena). */
   const caida = useRef<[number | null, number | null]>([null, null]);
   const leer =
-    (jugador: 1 | 2, ficha: Ficha) =>
+    (jugador: 1 | 2, ficha: Ficha, lugar = 0) =>
     (t: number): Lectura => {
       const partida = useGameStore.getState().partida;
       const m = partida?.match;
       if (!partida || !m) return quieto(jugador === 1 ? -2 : 2, jugador === 1 ? 1 : -1, 'stand', t);
+      if (!peleando(m, jugador, lugar)) return enElBanco(m, jugador, lugar, ficha, t);
       const s = jugador === 1 ? m.p1 : m.p2;
       const cin = m.cinematic;
       const ganó = m.phase !== 'fighting' && m.winner === jugador && s.state !== 'ko';
@@ -239,13 +269,23 @@ export function EscenaPelea({
           <Frente id={escenario.id} />
         </Mostrar>
       </Sacudido>
-      <Luchador ficha={p1} clave="p1" leer={leer(1, p1)} enMano={porTirar(1, p1)} />
-      <Luchador ficha={p2} clave="p2" leer={leer(2, p2)} enMano={porTirar(2, p2)} />
+      {([1, 2] as const).map((jugador) =>
+        equipos[jugador - 1]!.map((ficha, i) => (
+          <Luchador
+            key={`p${jugador}-${i}`}
+            ficha={ficha}
+            // Cada uno con sus materiales: en un equipo se puede repetir el personaje.
+            clave={i === 0 ? `p${jugador}` : `p${jugador}-${i}`}
+            leer={leer(jugador, ficha, i)}
+            enMano={porTirar(jugador, ficha, i)}
+          />
+        )),
+      )}
       <Mostrar si={!guionXray}>
         <Objetos />
       </Mostrar>
       <Chispas />
-      <Precarga guiones={[p1.xray.guion, p2.xray.guion]} />
+      <Precarga guiones={equipos.flat().map((f) => f.xray.guion)} />
       {guionXray && fichaAtacante ? (
         <XrayActuado
           key={atacante}

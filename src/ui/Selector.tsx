@@ -3,10 +3,11 @@
  * luchadores parados los dibuja `scenes/EscenaSeleccion.tsx` con el mismo estado.
  */
 import { useCallback, useEffect, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { anunciar } from '../audio/blips';
 import type { Ficha } from '../characters/ficha';
 import { obtenerPersonaje, personajesJugables } from '../characters/registro';
+import { personajesElegidos, rivalDeEnfrente, useEquipos } from '../online/useEquipos';
 import { Candado } from './Candado';
 import { aparatoDe, etiquetaDe } from './controles';
 import { NOMBRE_DIFICULTAD } from './flujo';
@@ -17,7 +18,7 @@ import { ladoDe, mostrado, pelea } from './seleccion';
 import type { Casilla, Seleccion } from './seleccion';
 import { useGameStore } from './store';
 import { useMandos } from './useMandos';
-import { ladoMio, useControlesSeleccion, useSeleccion } from './useSeleccion';
+import { esOnline, ladoMio, useControlesSeleccion, useSeleccion } from './useSeleccion';
 
 /** Lo que tarda "al azar" en decidirse, y cuánto se festeja antes de ir al mapa (ms). */
 const SORTEO = 1200;
@@ -30,6 +31,7 @@ const TITULOS: Readonly<Record<Modo, string>> = {
   versus: 'Elegí tu luchador',
   dos: 'Elijan su luchador',
   online: 'Elegí tu luchador',
+  equipos: 'Elegí tu luchador',
   practica: 'Elegí tu luchador',
 };
 
@@ -42,7 +44,7 @@ export function Selector() {
 
   const volver = useCallback(() => {
     // Online cada uno deshace lo suyo; sin nada que deshacer, sale de la sala.
-    const lado = modo === 'online' ? ladoMio() : undefined;
+    const lado = esOnline(modo) ? ladoMio() : undefined;
     if (!useSeleccion.getState().deshacer(lado)) despachar({ tipo: 'volver' });
   }, [despachar, modo]);
   useControlesSeleccion(modo, volver);
@@ -58,7 +60,13 @@ export function Selector() {
   useEffect(() => decirNombre(listo1), [listo1]);
   useEffect(() => decirNombre(listo2), [listo2]);
 
-  const final = pelea(s);
+  // Por equipos hacen falta los de todos; quién pasa al mapa lo decide el que armó la sala.
+  const puestos = useEquipos((e) => e.puestos);
+  const jugadores = useEquipos((e) => e.jugadores);
+  const numero = useEquipos((e) => e.yo);
+  const porEquipos = modo === 'equipos';
+  const deTodos = porEquipos ? personajesElegidos(puestos, jugadores) : null;
+  const final = porEquipos ? deTodos && { p1: deTodos[0].join(), p2: deTodos[1].join() } : pelea(s);
   const p1 = final?.p1;
   const p2 = final?.p2;
   useEffect(() => {
@@ -71,6 +79,10 @@ export function Selector() {
   const cambiado = useMandos((e) => e.cambiado);
   /** De a dos con joystick se dice con qué juega cada uno. */
   const etiqueta = (jugador: 1 | 2) => {
+    if (porEquipos)
+      return jugador === yo
+        ? 'VOS'
+        : (rivalDeEnfrente(puestos, jugadores, numero)?.nombre.toUpperCase() ?? 'RIVAL');
     const base = etiquetaDe(modo, jugador, NOMBRE_DIFICULTAD[dificultad], yo);
     if (modo !== 'dos' || mandos.length === 0) return base;
     const con = aparatoDe(modo, jugador, mandos.length, cambiado);
@@ -81,11 +93,19 @@ export function Selector() {
   return (
     <div className={`selector ${final ? 'listo' : ''}`}>
       <h2 className="selector-titulo">
-        {final ? '¡Listos!' : eligeMuneco ? 'Elegí el muñeco' : TITULOS[modo]}
+        {final
+          ? '¡Listos!'
+          : eligeMuneco
+            ? 'Elegí el muñeco'
+            : porEquipos && s.elegido[ladoMio()]
+              ? 'Esperando a los demás'
+              : TITULOS[modo]}
       </h2>
       <Grilla s={s} modo={modo} />
       {([0, 1] as const).map((lado) => (
-        <Placa key={lado} s={s} lado={lado} etiqueta={etiqueta(lado ? 2 : 1)} />
+        <Placa key={lado} s={s} lado={lado} etiqueta={etiqueta(lado ? 2 : 1)}>
+          {porEquipos && <Equipo lado={lado} />}
+        </Placa>
       ))}
       <footer className="selector-pie">
         <button className="secundario" onClick={volver}>
@@ -161,7 +181,10 @@ function Grilla({ s, modo }: { s: Seleccion; modo: Modo }) {
   const saltos = [useSalto(s.girando[0]), useSalto(s.girando[1])];
   const { apuntar, confirmar } = useSeleccion.getState();
   // El mouse maneja al primero que todavía no eligió.
-  const jugador = modo === 'online' ? ladoMio() : ladoDe(s, 0) === null && modo === 'dos' ? 1 : 0;
+  const jugador = esOnline(modo) ? ladoMio() : ladoDe(s, 0) === null && modo === 'dos' ? 1 : 0;
+  const puestos = useEquipos((e) => e.puestos);
+  const jugadores = useEquipos((e) => e.jugadores);
+  const numero = useEquipos((e) => e.yo);
 
   /** Quiénes están parados en una casilla: `1`, `2` o los dos. */
   const cursores = (f: number, c: number, casilla: Casilla): (1 | 2)[] =>
@@ -190,13 +213,29 @@ function Grilla({ s, modo }: { s: Seleccion; modo: Modo }) {
             ? 'CPU'
             : 'MUÑECO';
 
+  /** Los carteles de una casilla: de qué lado es cada uno y qué dice. */
+  const carteles = (f: number, c: number, casilla: Casilla): { n: 1 | 2; dice: string }[] =>
+    modo !== 'equipos'
+      ? cursores(f, c, casilla).map((n) => ({ n, dice: corta(n) }))
+      : ([0, 1] as const).flatMap((lado) =>
+          (puestos?.[lado] ?? []).flatMap((p) => {
+            const soyYo = p.numero === numero;
+            const lugar = soyYo
+              ? s.cursor[lado]
+              : jugadores.find((j) => j.numero === p.numero)?.lugar;
+            return lugar?.[0] === f && lugar[1] === c
+              ? [{ n: lado === 0 ? (1 as const) : (2 as const), dice: soyYo ? 'VOS' : p.nombre }]
+              : [];
+          }),
+        );
+
   return (
     <div className="grilla">
       {s.grilla.map((fila, f) => (
         <div key={f} className="grilla-fila">
           {fila.map((casilla, c) => {
             const ficha = fichaDe(casilla);
-            const estan = cursores(f, c, casilla);
+            const estan = carteles(f, c, casilla);
             const rechazada = casilla.tipo === 'bloqueado' && estan.length > 0 && s.rechazos > 0;
             return (
               <button
@@ -206,7 +245,7 @@ function Grilla({ s, modo }: { s: Seleccion; modo: Modo }) {
                 className={[
                   'casilla',
                   casilla.tipo,
-                  ...estan.map((n) => `cursor-${n}`),
+                  ...estan.map(({ n }) => `cursor-${n}`),
                   rechazada ? 'rechazada' : '',
                 ].join(' ')}
                 style={{ '--acento': ficha?.colores.acento ?? '#ffc83a' } as CSSProperties}
@@ -229,9 +268,16 @@ function Grilla({ s, modo }: { s: Seleccion; modo: Modo }) {
                   {casilla.tipo === 'azar' && '?'}
                   {casilla.tipo === 'bloqueado' && <Candado />}
                 </span>
-                {estan.map((n) => (
-                  <span key={n} className={`ficha-cursor ficha-${n}`}>
-                    {corta(n)}
+                {estan.map(({ n, dice }, i) => (
+                  <span
+                    key={i}
+                    className={`ficha-cursor ficha-${n}`}
+                    // Varios del mismo equipo en la misma casilla: uno abajo del otro.
+                    style={{
+                      marginTop: `${1.2 * estan.slice(0, i).filter((x) => x.n === n).length}rem`,
+                    }}
+                  >
+                    {dice}
                   </span>
                 ))}
               </button>
@@ -249,8 +295,39 @@ const STATS = [
   ['aguante', 'Aguante'],
 ] as const;
 
+/** Por equipos, quiénes son de ese lado y qué eligió cada uno, en el orden en que entran. */
+function Equipo({ lado }: { lado: 0 | 1 }) {
+  const puestos = useEquipos((e) => e.puestos);
+  const jugadores = useEquipos((e) => e.jugadores);
+  const yo = useEquipos((e) => e.yo);
+  return (
+    <ol className="placa-equipo">
+      {puestos?.[lado].map(({ numero, nombre }) => {
+        const j = jugadores.find((x) => x.numero === numero);
+        const ficha = j?.elegido && !j.girando ? obtenerPersonaje(j.elegido) : undefined;
+        return (
+          <li key={numero}>
+            {numero === yo ? 'Vos' : nombre}:{' '}
+            <b style={{ color: ficha?.colores.acento }}>{ficha?.nombre ?? 'eligiendo…'}</b>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** Nombre, números y movimientos del que está parado de ese lado. */
-function Placa({ s, lado, etiqueta }: { s: Seleccion; lado: 0 | 1; etiqueta: string }) {
+function Placa({
+  s,
+  lado,
+  etiqueta,
+  children,
+}: {
+  s: Seleccion;
+  lado: 0 | 1;
+  etiqueta: string;
+  children?: ReactNode;
+}) {
   const que = mostrado(s, lado);
   const ficha = fichaDe(que);
   const color = ficha?.colores.acento ?? (que.tipo === 'azar' ? '#ffc83a' : '#8b93a8');
@@ -286,6 +363,7 @@ function Placa({ s, lado, etiqueta }: { s: Seleccion; lado: 0 | 1; etiqueta: str
           {que.tipo === 'azar' ? 'Que decida la suerte' : 'Bloqueado · Próximamente'}
         </p>
       )}
+      {children}
     </section>
   );
 }

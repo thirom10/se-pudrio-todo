@@ -1,5 +1,5 @@
 /**
- * Los botones de un tick en un número de 10 bits, que es lo único que viaja en una pelea online.
+ * Los botones de un tick en un número de 11 bits, que es lo único que viaja en una pelea online.
  */
 import type { InputFrame } from '../engine/types';
 
@@ -14,6 +14,7 @@ const CAMPOS = [
   'kickLight',
   'kickHeavy',
   'grab',
+  'tag',
 ] as const satisfies readonly (keyof InputFrame)[];
 
 /** Todos los botones apretados: lo que llegue de afuera se recorta a esto. */

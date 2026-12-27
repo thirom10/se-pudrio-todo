@@ -14,7 +14,7 @@ import { leerMensaje } from './mensajes';
 import type { Mensaje, Voto } from './mensajes';
 import type { Registro } from './registro';
 import { codigoDe, crearSala, entrarASala, ErrorDeSala } from './sala';
-import type { OidoDeSala, Sala } from './sala';
+import type { Entrada, OidoDeSala, Sala } from './sala';
 import type { Huella } from './sesion';
 
 export type EstadoOnline =
@@ -58,6 +58,12 @@ export interface OidoDePelea {
   /** Los botones de los dos, para el registro. */
   botones: () => Registro['botones'];
 }
+
+/** Quién atiende si el código era de un grupo; lo pone `useEquipos.ts`. */
+let alGrupo: ((entrada: Entrada) => void) | null = null;
+export const cuandoSeaDeGrupo = (atender: (entrada: Entrada) => void): void => {
+  alGrupo = atender;
+};
 
 let sala: Sala | null = null;
 let conexion: Conexion | null = null;
@@ -120,10 +126,15 @@ export const enviar = (m: Mensaje): void => conexion?.enviar(JSON.stringify(m));
 export const enviarPaquete = (datos: Uint8Array<ArrayBuffer>): void =>
   conexion?.enviarRapido(datos);
 
-async function abrir(pedir: () => Promise<Sala>, despues: EstadoOnline): Promise<void> {
+async function abrir(pedir: () => Promise<Sala | Entrada>, despues: EstadoOnline): Promise<void> {
   const antes = ahora().estado;
   try {
     const nueva = await pedir();
+    if ('lugares' in nueva) {
+      // El código era de un grupo: sigue por otro lado.
+      if (ahora().estado === antes) poner(LIBRE);
+      return alGrupo?.(nueva);
+    }
     // Se arrepintió mientras tanto.
     if (ahora().estado !== antes) return nueva.salir(true);
     sala = nueva;

@@ -13,10 +13,24 @@ import {
   porcentajeVida,
   segundosRestantes,
 } from './hud';
+import type { EquiposDeFichas } from './fichas';
+import { Banco, MiTurno } from './HudEquipos';
 import { textoDeEvento } from './practica';
 import { nombresDe } from './mandos';
 import { useGameStore } from './store';
+import { useEquipos } from '../online/useEquipos';
 import { useAparato, useMandoDe, useMandos } from './useMandos';
+
+/** Por equipos, quién está manejando al que pelea de ese lado; si no, nada. */
+function useQuienPelea(jugador: 1 | 2): { nombre: string; soyYo: boolean } | null {
+  const porEquipos = useGameStore((s) => s.flujo.modo === 'equipos');
+  const activo = useGameStore((s) => s.partida?.match.teams?.[jugador - 1]?.active ?? 0);
+  const puesto = useEquipos((s) => s.puestos?.[jugador - 1]?.[activo]);
+  const yo = useEquipos((s) => s.yo);
+  if (!porEquipos || !puesto) return null;
+  const soyYo = puesto.numero === yo;
+  return { nombre: soyYo ? 'VOS' : puesto.nombre.toUpperCase(), soyYo };
+}
 
 /** Cartel corto del último especial, llave, zafada u objetazo (se desvanece solo). */
 function Destello({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
@@ -34,12 +48,22 @@ function Destello({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   return null;
 }
 
-function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
+function Lado({
+  ficha,
+  jugador,
+  equipos,
+}: {
+  ficha: Ficha;
+  jugador: 1 | 2;
+  equipos: EquiposDeFichas | null;
+}) {
   const partida = useGameStore((s) => s.partida);
   const flujo = useGameStore((s) => s.flujo);
-  const etiqueta = etiquetaDe(flujo.modo, jugador, NOMBRE_DIFICULTAD[flujo.dificultad], flujo.yo);
+  const quien = useQuienPelea(jugador);
+  const etiqueta =
+    quien?.nombre ?? etiquetaDe(flujo.modo, jugador, NOMBRE_DIFICULTAD[flujo.dificultad], flujo.yo);
   /** Online, las teclas del rival no se saben. */
-  const ajeno = flujo.modo === 'online' && jugador !== flujo.yo;
+  const ajeno = quien ? !quien.soyYo : flujo.modo === 'online' && jugador !== flujo.yo;
   const aparato = useAparato(flujo.modo, jugador);
   const boton = nombresDe(useMandoDe(flujo.modo, jugador)).xray;
   const mandos = useMandos((s) => s.lista.length);
@@ -82,6 +106,7 @@ function Lado({ ficha, jugador }: { ficha: Ficha; jugador: 1 | 2 }) {
           <b>{combo}</b> GOLPES
         </div>
       )}
+      {equipos && <Banco jugador={jugador} equipos={equipos} />}
     </div>
   );
 }
@@ -100,13 +125,25 @@ function AnuncioXray() {
 /** Si el X-ray terminó fundido a negro, la pelea vuelve aclarándose. */
 function VueltaDelXray({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const eventos = useGameStore((s) => s.eventos);
-  const fin = [...eventos].reverse().find((e) => e.ev.type === 'xray_end');
+  const fin = [...eventos]
+    .reverse()
+    .find((e) => e.ev.type === 'xray_end' || (e.ev.type === 'tag' && e.ev.quality === 'tag'));
   const guion = (fin?.ev.player === 1 ? p1 : p2).xray.guion;
-  if (!fin || !guion?.pasos.some((p) => p.efectos?.includes('fundido'))) return null;
+  // Con un relevo después, el del X-ray ya no es el que está.
+  if (fin?.ev.type !== 'xray_end' || !guion?.pasos.some((p) => p.efectos?.includes('fundido')))
+    return null;
   return <div key={fin.id} className="fundido vuelve" />;
 }
 
-export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
+export function Hud({
+  p1,
+  p2,
+  equipos = null,
+}: {
+  p1: Ficha;
+  p2: Ficha;
+  equipos?: EquiposDeFichas | null;
+}) {
   const partida = useGameStore((s) => s.partida);
   const practica = useGameStore((s) => s.flujo.modo === 'practica');
   if (!partida) return null;
@@ -120,7 +157,7 @@ export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   return (
     <div className="hud">
       <div className="barra-superior">
-        <Lado ficha={p1} jugador={1} />
+        <Lado ficha={p1} jugador={1} equipos={equipos} />
         {practica ? (
           <div className="reloj practica">
             ∞<small>PRÁCTICA</small>
@@ -129,8 +166,9 @@ export function Hud({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
           // S1: durante el X-ray el reloj del round queda congelado (y se ve).
           <div className={`reloj ${cin ? 'congelado' : ''}`}>{segundosRestantes(m)}</div>
         )}
-        <Lado ficha={p2} jugador={2} />
+        <Lado ficha={p2} jugador={2} equipos={equipos} />
       </div>
+      {equipos && <MiTurno />}
       {partida.cartel && (
         <div key={partida.cartel} className="cartel">
           {partida.cartel}

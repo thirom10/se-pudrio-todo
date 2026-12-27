@@ -7,7 +7,10 @@ import type { CSSProperties } from 'react';
 import { anunciar, sonarEfecto } from '../audio/blips';
 import type { Ficha } from '../characters/ficha';
 import { escenarios } from '../stages/registro';
+import { JEFE } from '../online/grupo';
+import { useEquipos } from '../online/useEquipos';
 import { Candado } from './Candado';
+import { fichasDeEquipos } from './fichas';
 import { claveDeMapa, useFotos } from './fotos';
 import { armarMapas, moverMapa } from './mapas';
 import { useGameStore } from './store';
@@ -22,12 +25,25 @@ const PARADO = 130;
 /** Lo que se ve "¡A pelear!" antes de arrancar (ms). */
 const DESPEDIDA = 1000;
 
+const Nombres = ({ fichas }: { fichas: readonly Ficha[] }) =>
+  fichas.map((f, i) => (
+    <span key={i} style={{ color: f.colores.acento }}>
+      {i > 0 && ' + '}
+      {f.nombre}
+    </span>
+  ));
+
 export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
   const despachar = useGameStore((s) => s.despachar);
   const modo = useGameStore((s) => s.flujo.modo);
   const visto = useGameStore((s) => s.flujo.escenario);
   /** Online el mapa lo elige J1, y J2 lo va viendo. */
-  const mira = useGameStore((s) => s.flujo.modo === 'online' && s.flujo.yo === 2);
+  const soyInvitado = useEquipos((s) => s.yo !== JEFE);
+  const jefe = useEquipos((s) => s.jugadores.find((j) => j.numero === JEFE)?.nombre);
+  const mira = useGameStore((s) =>
+    s.flujo.modo === 'equipos' ? soyInvitado : s.flujo.modo === 'online' && s.flujo.yo === 2,
+  );
+  const equipos = fichasDeEquipos(useGameStore((s) => s.flujo.equipos)) ?? [[p1], [p2]];
   const fotos = useFotos((s) => s.fotos);
   const mando = useMandos((s) => s.lista[0]);
   const enLista = Math.max(
@@ -109,15 +125,18 @@ export function SelectorMapa({ p1, p2 }: { p1: Ficha; p2: Ficha }) {
           </div>
         )}
         <h2 className="selector-titulo">
-          {listo ? '¡A pelear!' : mira ? 'Tu rival elige el mapa' : 'Elegí el mapa'}
+          {listo
+            ? '¡A pelear!'
+            : mira
+              ? `${modo === 'equipos' ? jefe : 'Tu rival'} elige el mapa`
+              : 'Elegí el mapa'}
         </h2>
         <div className="mapa-nombre" aria-live="polite" key={id ?? 'cerrado'}>
           <strong>{mapa?.nombre ?? '???'}</strong>
           <p>{mapa ? mapa.descripcion : 'Próximamente'}</p>
         </div>
         <p className="mapa-versus">
-          <span style={{ color: p1.colores.acento }}>{p1.nombre}</span> contra{' '}
-          <span style={{ color: p2.colores.acento }}>{p2.nombre}</span>
+          <Nombres fichas={equipos[0]} /> contra <Nombres fichas={equipos[1]} />
         </p>
       </div>
       <div className="mapa-lista" ref={lista}>
