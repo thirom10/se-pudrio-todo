@@ -37,7 +37,8 @@ alguno prefiere cambiar de personaje, vuelven los dos al selector. No hay pausa:
 pelea sigue.
 
 La pelea 3D usa el mismo rollback: los pasos al costado son dos botones más (`sideIn` y `sideOut`) y los
-muebles con los que se choca salen de la ficha del escenario, que las dos compus ya tienen. El servidor de salas
+muebles con los que se choca salen de la ficha del escenario, que las dos compus ya tienen. Lo que se rompe va en
+el estado de la pelea: si al rehacer un tick resulta que algo no se había roto, vuelve a su lugar. El servidor de salas
 no se entera.
 
 ## Por equipos

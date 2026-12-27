@@ -47,13 +47,14 @@ import {
   SIDESTEP_COMMIT_TICKS,
   SIDESTEP_DISTANCE,
   SIDESTEP_TICKS,
+  RAM_ANGLE,
   SIDE_HOLD_TICKS,
   SIDE_TAP_TICKS,
   SIDE_WALK_FACTOR,
   STAGE_HALF_WIDTH,
   WALK_SPEED,
 } from './constants';
-import { faceTo, slide, FRONT_LINE } from './depth';
+import { faceTo, slide, stagger, FRONT_LINE } from './depth';
 import type { Bump } from './depth';
 import { isMeterFull } from './meter';
 import {
@@ -232,7 +233,20 @@ export interface Fighter {
   /** Ya chocó contra algo en esta reacción: no le duele dos veces. */
   crashed: boolean;
   /** Señal de este tick para que `step` cobre el choque. */
-  crashSignal: string | null;
+  crashSignal: Crash | null;
+  /** Señal de este tick: corriendo se llevó por delante este obstáculo. */
+  ramSignal: string | null;
+  /** Obstáculos a los que ya les pegó con el golpe que está tirando. */
+  struck: readonly string[];
+  /** Tiene algo contra la espalda (lo mira `step` al cerrar cada tick). */
+  cornered: boolean;
+}
+
+/** Contra qué lo tiraron y a qué velocidad venía sobre su línea. */
+export interface Crash {
+  readonly id: string | null;
+  readonly name: string;
+  readonly vx: number;
 }
 
 /** Qué hace H este tick; lo decide `step` mirando al rival y los objetos. */
@@ -349,6 +363,9 @@ export const createFighter = (
     rollSide: 0,
     crashed: false,
     crashSignal: null,
+    ramSignal: null,
+    struck: [],
+    cornered: false,
   };
 };
 export const cloneFighter = (f: Fighter): Fighter => ({
@@ -417,6 +434,7 @@ export const depthPlace = (f: Fighter, line: FloorVector): DepthPlace => ({
   z: f.z,
   look: { x: line.x * f.facing, z: line.z * f.facing },
   side: f.side,
+  cornered: f.cornered,
 });
 
 const enterState = (f: Fighter, state: FighterState): void => {
@@ -1184,13 +1202,32 @@ const applyGravity = (f: Fighter, arena: ArenaBounds): void => {
 
 /* ---------- Pelea 3D ---------- */
 
-/** Mueve sobre el piso y frena contra lo que haya. Si lo mandó un golpe fuerte, avisa del choque. */
+/** No se mueve por las suyas: lo lleva el golpe. */
+const isReeling = (f: Fighter): boolean =>
+  f.blockstun > 0 || f.state === 'hit' || f.state === 'knockdown' || f.state === 'ko';
+
+/**
+ * Mueve sobre el piso y frena contra lo que haya. Al que lo lleva un golpe no resbala: se queda ahí, y
+ * si venía fuerte avisa del choque.
+ */
 const moveOnFloor = (f: Fighter, line: FloorVector, arena: DepthArena): void => {
   const dx = f.vx * line.x + f.side * line.z;
   const dz = f.vx * line.z - f.side * line.x;
   if (dx === 0 && dz === 0) return;
+  if (isReeling(f)) {
+    const bump = stagger(arena, f, dx, dz);
+    if (!bump) return;
+    crash(f, bump, dx, dz);
+    f.vx = 0;
+    f.side = 0;
+    return;
+  }
   const bump = slide(arena, f, dx, dz);
-  if (bump) crash(f, bump, dx, dz);
+  if (bump === null || bump.id === null || f.dash?.kind !== 'run') return;
+  // Corriendo de frente contra algo, se lo lleva puesto y ahí termina la corrida.
+  if (-(dx * bump.normal.x + dz * bump.normal.z) < Math.abs(f.vx) * RAM_ANGLE) return;
+  f.ramSignal = bump.id;
+  f.dash = null;
 };
 
 const crash = (f: Fighter, bump: Bump, dx: number, dz: number): void => {
@@ -1198,8 +1235,7 @@ const crash = (f: Fighter, bump: Bump, dx: number, dz: number): void => {
   const speed = -(dx * bump.normal.x + dz * bump.normal.z);
   if (!reeling || f.crashed || bump.name === undefined || speed < CRASH_SPEED) return;
   f.crashed = true;
-  f.crashSignal = bump.name;
-  f.vx = 0;
+  f.crashSignal = { id: bump.id, name: bump.name, vx: f.vx };
 };
 
 /** Costado pedido con los botones propios o, sin ellos, con arriba (al fondo) y abajo. */

@@ -14,12 +14,15 @@ import {
 } from './combat';
 import {
   BODY_RADIUS,
+  BREAK_THROUGH,
   CRASH_DAMAGE,
   CRASH_HITSTUN,
   FOOT_HALF_WIDTH,
   GRAVITY,
   HAZARD_HALF_WIDTH,
   HAZARD_TICKS,
+  OBJECT_REACH,
+  PRACTICE_REBUILD_TICKS,
   PRACTICE_REFILL_TICKS,
   PROP_GRAVITY,
   PROP_HAND_HEIGHT,
@@ -29,26 +32,36 @@ import {
   PROP_THROW_SPEED,
   ROUND_TICKS,
   ROUND_TRANSITION_TICKS,
+  SIDE_REACH,
   STAGE_HALF_WIDTH,
   TAG_KO_TICKS,
   TEAM_SECONDS_PER_FIGHTER,
+  WEAR_HEAVY,
+  WEAR_LIGHT,
   clamp,
 } from './constants';
 import {
   FRONT_LINE,
   along,
+  aside,
   distance,
   faceTo,
+  isCornered,
   isFree,
   length,
   nextAxis,
   separateOnFloor,
   settle,
+  sweeps,
+  touching,
 } from './depth';
 import {
+  activeHitboxesWorld,
   advanceFighter,
+  attackPhase,
   cloneFighter,
   createFighter,
+  currentAttack,
   defaultArena,
   endXray,
   fighterSnapshot,
@@ -77,6 +90,7 @@ import {
 } from './teams';
 import { NEUTRAL_INPUT } from './types';
 import type {
+  DepthArena,
   EngineEvent,
   EngineEvents,
   FighterDefinition,
@@ -173,6 +187,9 @@ interface Internals {
   readonly teams?: Teams;
   /** La derecha de la pantalla; en la pelea clásica no cambia nunca. */
   readonly axis: FloorVector;
+  /** Pelea 3D: el piso con todo sano, y ticks desde el último golpe contra algo. */
+  readonly intact?: DepthArena | undefined;
+  readonly objectsCalm: number;
 }
 
 interface InternalState extends MatchState {
@@ -272,6 +289,8 @@ export const createMatch = (
       hazards: [],
       spawnSeq: 0,
       axis: FRONT_LINE,
+      intact: options.depth,
+      objectsCalm: 0,
       ...(teams ? { teams } : {}),
     },
   );
@@ -385,7 +404,7 @@ const stepCinematic = (s: InternalState, input1: InputFrame, input2: InputFrame)
 /** Avanza un tick con los inputs de cada jugador y devuelve el estado nuevo. */
 export const step = (state: MatchState, input1: InputFrame, input2: InputFrame): MatchState => {
   const s = internal(state);
-  const { arena } = s.internals;
+  let { arena } = s.internals;
 
   if (s.phase === 'match_over') {
     return withInternals({ ...s, events: emptyEvents }, s.internals);
@@ -449,13 +468,14 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     .filter((h) => h.ticksLeft > 0);
   const seq = { next: s.internals.spawnSeq };
 
-  let { axis } = s.internals;
+  let { axis, objectsCalm } = s.internals;
   turnToRival(f1, f2, axis);
   turnToRival(f2, f1, axis);
   advanceFighter(f1, defs.p1, input1, prev.p1, arena, grabAction(f1, props));
   advanceFighter(f2, defs.p2, input2, prev.p2, arena, grabAction(f2, props));
-  collectCrash(f1, 1, events, base);
-  collectCrash(f2, 2, events, base);
+  const blows: ObjectBlow[] = [];
+  collectCrash(f1, 1, events, base, blows);
+  collectCrash(f2, 2, events, base, blows);
   // X-ray pedido este tick (D1): se decide antes que los golpes; si arranca, el rival queda
   // sin ataque y la cinemática se abre al cerrar el tick.
   let cinematic: MatchState['cinematic'] = null;
@@ -563,12 +583,17 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
     events,
   );
 
+  if (arena.depth) {
+    strikeObjects(f1, 1, defs.p1, f2, arena.depth, blows);
+    strikeObjects(f2, 2, defs.p2, f1, arena.depth, blows);
+  }
+
   // Al que le pegaron se le corta el golpe: si no, lo terminaba al salir del aturdimiento. Va
   // después de resolver los dos para que un choque siga siendo parejo.
   for (const f of [f1, f2])
     if (f.state === 'hit' || f.state === 'knockdown' || f.state === 'ko') interruptAttack(f);
 
-  advanceProps(props, hazards, seq, f1, f2, defs, input1, input2, arena, events, base);
+  advanceProps(props, hazards, seq, f1, f2, defs, input1, input2, arena, events, base, blows);
   slipOnHazards(f1, 1, hazards, events, base);
   slipOnHazards(f2, 2, hazards, events, base);
   dropPropsOnHit(f1, props);
@@ -579,9 +604,19 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
   separate(f1, f2, arena);
   stopRunOnContact(f1, f2);
   stopRunOnContact(f2, f1);
-  if (arena.depth) axis = nextAxis(axis, f1, f2);
+  if (arena.depth) {
+    arena = wearObjects(arena, blows, events, base);
+    objectsCalm = blows.length > 0 ? 0 : objectsCalm + 1;
+    if (s.practice && objectsCalm >= PRACTICE_REBUILD_TICKS)
+      arena = rebuild(arena, s.internals.intact!, f1, f2);
+    axis = nextAxis(axis, f1, f2);
+  }
   turnToRival(f1, f2, axis);
   turnToRival(f2, f1, axis);
+  if (arena.depth) {
+    f1.cornered = isCornered(arena.depth, f1, f2);
+    f2.cornered = isCornered(arena.depth, f2, f1);
+  }
 
   return finishTick(
     {
@@ -590,11 +625,13 @@ export const step = (state: MatchState, input1: InputFrame, input2: InputFrame):
       ...depthPart(arena, axis),
       internals: {
         ...s.internals,
+        arena,
         axis,
         defs,
         props,
         hazards,
         spawnSeq: seq.next,
+        objectsCalm,
         ...(teams ? { teams } : {}),
       },
     },
@@ -1040,6 +1077,7 @@ const advanceProps = (
   arena: ArenaBounds,
   events: EngineEvent[],
   base: TickBase,
+  blows: ObjectBlow[],
 ): void => {
   for (const p of props) {
     if (p.state === 'held') {
@@ -1094,6 +1132,8 @@ const advanceProps = (
         obstacles: arena.depth.obstacles.filter((o) => o.height > p.y),
       };
       if (p.y > 0 && isFree(low, p, PROP_RADIUS)) continue;
+      const against = touching(arena.depth, p, PROP_RADIUS, Math.max(0, p.y));
+      if (against) blows.push({ id: against.id, power: WEAR_LIGHT, player: thrower });
       const spot = { x: p.x, z: p.z };
       // Queda donde alguien pueda ir a buscarlo, no adentro de un mueble.
       settle(arena.depth, spot, from, BODY_RADIUS);
@@ -1187,10 +1227,26 @@ const slipOnHazards = (
  * Un golpe fuerte lo mandó contra un objeto o contra el borde: le duele un poco más y queda aturdido
  * otro rato, lo que deja seguirle pegando. El choque nunca deja K.O.: eso lo hace un golpe.
  */
-const collectCrash = (f: Fighter, player: 1 | 2, events: EngineEvent[], base: TickBase): void => {
+const collectCrash = (
+  f: Fighter,
+  player: 1 | 2,
+  events: EngineEvent[],
+  base: TickBase,
+  blows: ObjectBlow[],
+): void => {
+  if (f.ramSignal !== null) blows.push({ id: f.ramSignal, power: WEAR_LIGHT, player });
+  f.ramSignal = null;
   const against = f.crashSignal;
   if (against === null) return;
   f.crashSignal = null;
+  // El que vuela por un golpe que tira se lleva puesto lo que sea; a los tumbos, lo sacude.
+  if (against.id !== null)
+    blows.push({
+      id: against.id,
+      power: f.state === 'knockdown' ? Infinity : WEAR_HEAVY,
+      player: player === 1 ? 2 : 1,
+      thrown: { f, vx: against.vx },
+    });
   const damage = Math.min(CRASH_DAMAGE, Math.max(0, f.health - 1));
   f.health -= damage;
   if (f.state === 'hit') f.hitstun += CRASH_HITSTUN;
@@ -1203,7 +1259,7 @@ const collectCrash = (f: Fighter, player: 1 | 2, events: EngineEvent[], base: Ti
     damage,
     rawDamage: CRASH_DAMAGE,
     health: f.health,
-    quality: against,
+    quality: against.name,
   });
 };
 
@@ -1223,6 +1279,95 @@ const practiceRules = (f: Fighter, healthBefore: number): void => {
   else f.calmTicks += 1;
   if (f.calmTicks >= PRACTICE_REFILL_TICKS) f.health = f.maxHealth;
 };
+
+/* ---------- Pelea 3D: objetos que se rompen ---------- */
+
+/** Un golpe que recibió un objeto en este tick. */
+interface ObjectBlow {
+  readonly id: string;
+  /** Contra `toughness`; `Infinity` lo rompe de una. */
+  readonly power: number;
+  /** Quién lo causó. */
+  readonly player: 1 | 2;
+  /** Si fue un cuerpo, para que siga de largo cuando lo rompe. */
+  readonly thrown?: { readonly f: Fighter; readonly vx: number };
+}
+
+/** Los golpes al aire también pegan contra lo que haya adelante, una vez por ataque y objeto. */
+const strikeObjects = (
+  f: Fighter,
+  player: 1 | 2,
+  def: FighterDefinition,
+  rival: Fighter,
+  arena: DepthArena,
+  blows: ObjectBlow[],
+): void => {
+  const attack = currentAttack(f, def);
+  const phase = attack && attackPhase(attack.frames, f.attackTick);
+  if (!attack || phase === 'startup') {
+    if (f.struck.length > 0) f.struck = [];
+    return;
+  }
+  if (phase !== 'active' || f.attackSlot === 'grab') return;
+  const boxes = activeHitboxesWorld(f, def, 0);
+  if (boxes.length === 0) return;
+  let reach = Math.max(...boxes.map((b) => (f.facing === 1 ? b.maxX : -b.minX)));
+  const width = SIDE_REACH[f.attackSlot ?? 'kick_light'];
+  // El rival tapa lo que tenga atrás: a eso se lo rompe tirándolo a él.
+  const ahead = along(f, rival) * f.facing;
+  if (ahead > 0 && Math.abs(aside(f, rival)) <= width) reach = Math.min(reach, ahead - BODY_RADIUS);
+  if (reach <= BODY_RADIUS) return;
+  const power =
+    f.attackSlot === 'special'
+      ? Infinity
+      : f.attackSlot === 'punch_heavy' || f.attackSlot === 'kick_heavy'
+        ? WEAR_HEAVY
+        : WEAR_LIGHT;
+  for (const o of arena.obstacles) {
+    if (o.toughness === undefined || f.y >= o.height || f.struck.includes(o.id)) continue;
+    if (!sweeps(o, f, BODY_RADIUS, reach, Math.min(width, BODY_RADIUS) + OBJECT_REACH)) continue;
+    f.struck = [...f.struck, o.id];
+    blows.push({ id: o.id, power, player });
+  }
+};
+
+/** Gasta los objetos golpeados. El que no da más sale del piso: desde el tick que viene no frena. */
+const wearObjects = (
+  arena: ArenaBounds,
+  blows: readonly ObjectBlow[],
+  events: EngineEvent[],
+  base: TickBase,
+): ArenaBounds => {
+  let depth = arena.depth!;
+  for (const { id, power, player, thrown } of blows) {
+    const o = depth.obstacles.find((q) => q.id === id);
+    if (o?.toughness === undefined) continue;
+    const wear = Math.min(o.toughness, (o.wear ?? 0) + power);
+    const broken = wear >= o.toughness;
+    events.push({
+      ...base,
+      index: events.length,
+      player,
+      type: broken ? 'object_break' : 'object_hit',
+      prop: id,
+      ...(o.name === undefined ? {} : { quality: o.name }),
+    });
+    depth = {
+      ...depth,
+      obstacles: broken
+        ? depth.obstacles.filter((q) => q !== o)
+        : depth.obstacles.map((q) => (q === o ? { ...o, wear } : q)),
+    };
+    if (broken && thrown) thrown.f.vx = thrown.vx * BREAK_THROUGH;
+  }
+  return depth === arena.depth ? arena : { ...arena, depth };
+};
+
+/** Práctica: vuelve todo a su lugar, si no hay nadie parado ahí. */
+const rebuild = (arena: ArenaBounds, intact: DepthArena, f1: Fighter, f2: Fighter): ArenaBounds =>
+  arena.depth !== intact && isFree(intact, f1) && isFree(intact, f2)
+    ? { ...arena, depth: intact }
+    : arena;
 
 /** El que corre se frena al chocar al rival: no lo lleva puesto hasta la pared. */
 const stopRunOnContact = (f: Fighter, rival: Fighter): void => {

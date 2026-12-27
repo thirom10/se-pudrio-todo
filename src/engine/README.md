@@ -296,8 +296,17 @@ secuencias valen lo mismo que siempre. Lo nuevo es que esa línea (`Fighter.line
   válido, así que nadie queda metido en nada. No se saltan. Lo que se tira pasa por arriba si va más alto.
 - **Choque**: si una reacción lo lleva contra algo con nombre a más de `CRASH_SPEED`, evento `crash`:
   `CRASH_DAMAGE` (nunca deja K.O.) y `CRASH_HITSTUN` ticks más de aturdido, una vez por reacción.
+- **Objetos que se rompen**: los que tienen `toughness`. Gastan `wear`: un golpe liviano, correr de frente contra
+  él o algo que se tira, `WEAR_LIGHT`; un golpe fuerte o un cuerpo a los tumbos, `WEAR_HEAVY`; un especial o un
+  cuerpo que cae volando, todo. Cada ataque le pega una vez a cada objeto, y el rival tapa lo que tiene atrás. Los
+  golpes se juntan durante el tick y se cobran al final (`wearObjects`), con evento `object_hit` u `object_break`.
+  El roto sale de `state.depth.arena.obstacles`, así que deja de existir para todos (choques, CPU, cámara) sin
+  otra lista que mantener, viaja en el estado y entra en la huella del online. Vuelve en la pelea siguiente.
+- **Contra la pared**: el que va a los tumbos no resbala, se queda contra lo primero que toca (`stagger`). Con algo
+  pegado a la espalda queda `cornered`: `separateOnFloor` no lo corre, el que le pega retrocede un poco más
+  (`CORNER_RECOIL`) y a los `CORNER_MAX_HITS` golpes seguidos cae. El único que lo saca de ahí es él.
 - **CPU**: `withDepth` (`aiDepth.ts`) le muestra a la de siempre la pelea de costado (`flatten`) y le suma
-  esquivar, rodear y salir de contra un mueble.
+  esquivar, rodear, romper lo que le corta el paso y salir de contra la pared.
 
 Sin `depth`, `line` es `null` y todo da exactamente lo mismo que antes.
 
@@ -327,6 +336,8 @@ Sin `depth`, `line` es `null` y todo da exactamente lo mismo que antes.
 | `prop_throw`   | `player`, `prop`                                            |
 | `prop_hit`     | `player` (el que tiró), `target`, `damage`, `health`, `quality` (`hit`/`blocked`), `prop` |
 | `crash`        | `player` (el que lo mandó), `target` (el que chocó), `damage`, `health`, `quality` (contra qué) |
+| `object_hit`   | `player`, `prop` (id del obstáculo), `quality` (su nombre): lo gastó y sigue en pie |
+| `object_break` | igual que `object_hit`: se rompió                          |
 | `getup`        | `player`, `getup` y `quality` (`normal`/`roll`/`attack`)    |
 
 La barra carga con `hit`, `block`, `throw` y `prop_hit`.

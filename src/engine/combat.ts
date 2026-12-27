@@ -9,6 +9,8 @@ import { AIR_LANDING_TICKS } from './aire';
 import { anyOverlap } from './boxes';
 import {
   CHIP_RATIO,
+  CORNER_MAX_HITS,
+  CORNER_RECOIL,
   COMBO_DAMAGE_FLOOR,
   COMBO_DAMAGE_STEP,
   COUNTER_MULT,
@@ -178,7 +180,11 @@ const pushback = (attacker: Fighter, defender: Fighter, amount: number): void =>
     const encimados = attacker.pushBox.halfWidth + defender.pushBox.halfWidth;
     const falta = encimados - distance(attacker, defender) - amount;
     attacker.vx = (-away * Math.max(0, falta)) / ticksHastaCaer(attacker);
-  } else attacker.vx -= away * amount * PUSHBACK_IMPULSE * 0.4;
+  } else {
+    // El acorralado no retrocede: parte de ese lugar lo hace el que pega, y así no lo tiene para siempre.
+    const recoil = 0.4 + (defender.cornered ? CORNER_RECOIL : 0);
+    attacker.vx -= away * amount * PUSHBACK_IMPULSE * recoil;
+  }
 };
 
 /** Recuperación que le espera al que pegó: en salto, la de la caída. */
@@ -383,7 +389,11 @@ const applyHit = (
   if (defender.slipped && defender.state === 'knockdown' && defender.health > 0) {
     // OTG: sigue tirado (no se reinicia la caída) y no se le puede volver a pegar en este resbalón.
     defender.slipped = false;
-  } else if (attack.knockdown || defender.health <= 0) {
+  } else if (
+    attack.knockdown ||
+    defender.health <= 0 ||
+    (defender.cornered && defender.comboCount >= CORNER_MAX_HITS)
+  ) {
     defender.state = 'knockdown';
     defender.stateTicks = 0;
     defender.hitstun = 0;

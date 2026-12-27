@@ -89,6 +89,12 @@ export interface Obstaculo3d {
   fondo?: number;
   /** Lo que se tira pasa por arriba si va más alto. */
   alto: number;
+  /**
+   * Cuántos golpes livianos aguanta antes de romperse (los fuertes valen por dos; los especiales y las
+   * caídas lo rompen de una). Sin esto no se rompe: paredes, árboles, postes. Lo que se rompe se dibuja
+   * adentro de un `<Rompible id>` con este mismo id.
+   */
+  aguante?: number;
   /** Si el decorado no lo trae, qué dibujar ahí. */
   mueble?: Mueble3d;
 }
@@ -233,6 +239,10 @@ function validarPelea3d(ficha: FichaEscenario): string[] {
     if (!(o.radio !== undefined ? o.radio > 0 : caja && o.ancho! > 0 && o.fondo! > 0))
       errores.push(`pelea3d: «${o.id}» necesita radio, o ancho y fondo`);
     if (!(o.alto > 0)) errores.push(`pelea3d: «${o.id}» necesita alto`);
+    if (o.aguante !== undefined && !(Number.isInteger(o.aguante) && o.aguante > 0))
+      errores.push(`pelea3d: el aguante de «${o.id}» tiene que ser un entero mayor que 0`);
+    if (o.aguante !== undefined && !o.nombre)
+      errores.push(`pelea3d: «${o.id}» se rompe, así que necesita nombre`);
   }
   if (errores.length > 0) return errores;
   const arena = arena3dDe(ficha);
@@ -261,6 +271,7 @@ export function arena3dDe(ficha: FichaEscenario): DepthArena {
       z: o.z,
       height: o.alto,
       ...(o.nombre ? { name: o.nombre } : {}),
+      ...(o.aguante !== undefined ? { toughness: o.aguante } : {}),
       ...(o.radio !== undefined
         ? { radius: o.radio }
         : { halfX: (o.ancho ?? 0) / 2, halfZ: (o.fondo ?? 0) / 2 }),

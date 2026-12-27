@@ -89,6 +89,12 @@ choca contra lo que hay en cada lugar. Anda contra la CPU, de a dos, en práctic
   agarran al que camina de costado. Mientras se camina de costado no se bloquea.
 - Los **objetos** y los bordes frenan. Si un golpe fuerte te manda contra uno, saca 4 de vida y te deja
   aturdido un rato más, así que conviene arrinconar. Ese choque nunca deja K.O.
+- Los **muebles se rompen**: aguantan entre dos y cinco golpes livianos (un fuerte vale por dos, y correr contra
+  algo o tirarle un objeto, por uno). Un especial, como la embestida, o alguien que cae volando encima los rompe
+  de una. Antes de romperse se van ladeando. Quedan rotos hasta que termina la pelea; en la práctica se arman
+  solos a los 8 segundos. Las paredes, los árboles, los postes y la parada no se rompen, y el perro no se toca.
+- **Contra la pared** te quedás ahí: ni los golpes ni los empujones te corren. Se sale caminando de costado,
+  saltando o empujando para adelante. A los 7 golpes seguidos caés al piso y se corta.
 - Lo que se tira pasa por arriba de lo bajo y se cae contra lo alto.
 - De lo que queda entre la cámara y la pelea se ve solo la parte de abajo.
 

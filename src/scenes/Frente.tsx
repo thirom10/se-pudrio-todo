@@ -16,6 +16,7 @@ import {
 } from 'three';
 import type { Group, MeshBasicMaterial } from 'three';
 import { Fundido } from './Fundido';
+import { Rompible } from './Rompibles';
 import { bloque, unaVez } from './geometria';
 import { azar } from './guion/pedazos';
 
@@ -152,45 +153,49 @@ export function Frente({ puerta }: { puerta?: () => number }) {
           <meshLambertMaterial color="#3a4152" />
         </mesh>
         {/* Estantería con carpetas */}
-        <group position={[-3.1, 0, 0.22]}>
-          <mesh position={[0, 1.2, -0.12]}>
-            <boxGeometry args={[1.7, 2.4, 0.04]} />
-            <meshLambertMaterial color="#5e4128" />
-          </mesh>
-          {[0.04, 0.46, 0.94, 1.42, 1.9, 2.38].map((y) => (
-            <mesh key={y} position={[0, y, 0]}>
-              <boxGeometry args={[1.7, 0.04, 0.32]} />
-              <meshLambertMaterial color="#8a5f3a" />
+        <Rompible id="biblioteca">
+          <group position={[-3.1, 0, 0.22]}>
+            <mesh position={[0, 1.2, -0.12]}>
+              <boxGeometry args={[1.7, 2.4, 0.04]} />
+              <meshLambertMaterial color="#5e4128" />
             </mesh>
-          ))}
-          {[-0.84, 0.84].map((x) => (
-            <mesh key={x} position={[x, 1.2, 0]}>
-              <boxGeometry args={[0.05, 2.4, 0.32]} />
-              <meshLambertMaterial color="#8a5f3a" />
-            </mesh>
-          ))}
-          {libros.map((l, i) => (
-            <mesh key={i} position={[l.x, l.y - 0.02 + l.alto / 2, 0.02]}>
-              <boxGeometry args={[l.ancho, l.alto, 0.2]} />
-              <meshLambertMaterial color={LOMOS[l.tono]!} />
-            </mesh>
-          ))}
-        </group>
+            {[0.04, 0.46, 0.94, 1.42, 1.9, 2.38].map((y) => (
+              <mesh key={y} position={[0, y, 0]}>
+                <boxGeometry args={[1.7, 0.04, 0.32]} />
+                <meshLambertMaterial color="#8a5f3a" />
+              </mesh>
+            ))}
+            {[-0.84, 0.84].map((x) => (
+              <mesh key={x} position={[x, 1.2, 0]}>
+                <boxGeometry args={[0.05, 2.4, 0.32]} />
+                <meshLambertMaterial color="#8a5f3a" />
+              </mesh>
+            ))}
+            {libros.map((l, i) => (
+              <mesh key={i} position={[l.x, l.y - 0.02 + l.alto / 2, 0.02]}>
+                <boxGeometry args={[l.ancho, l.alto, 0.2]} />
+                <meshLambertMaterial color={LOMOS[l.tono]!} />
+              </mesh>
+            ))}
+          </group>
+        </Rompible>
         {/* Gaseosas */}
-        <group position={[3, 0, 0.34]}>
-          <mesh position-y={0.98}>
-            <primitive object={bloque(1.05, 1.96, 0.7, 0.03)} attach="geometry" />
-            <meshLambertMaterial color="#b3202c" />
-          </mesh>
-          <mesh position={[0.36, 1.1, 0.355]}>
-            <boxGeometry args={[0.16, 0.5, 0.02]} />
-            <meshLambertMaterial color="#1b1f29" />
-          </mesh>
-          <mesh position={[-0.1, 0.24, 0.355]}>
-            <boxGeometry args={[0.6, 0.18, 0.02]} />
-            <meshLambertMaterial color="#1b1f29" />
-          </mesh>
-        </group>
+        <Rompible id="gaseosas">
+          <group position={[3, 0, 0.34]}>
+            <mesh position-y={0.98}>
+              <primitive object={bloque(1.05, 1.96, 0.7, 0.03)} attach="geometry" />
+              <meshLambertMaterial color="#b3202c" />
+            </mesh>
+            <mesh position={[0.36, 1.1, 0.355]}>
+              <boxGeometry args={[0.16, 0.5, 0.02]} />
+              <meshLambertMaterial color="#1b1f29" />
+            </mesh>
+            <mesh position={[-0.1, 0.24, 0.355]}>
+              <boxGeometry args={[0.6, 0.18, 0.02]} />
+              <meshLambertMaterial color="#1b1f29" />
+            </mesh>
+          </group>
+        </Rompible>
         <mesh position={[5.4, 2.05, 0.03]}>
           <primitive object={bloque(2.1, 1.1, 0.05, 0.02)} attach="geometry" />
           <meshLambertMaterial color="#6b4a2c" />
@@ -220,28 +225,32 @@ export function Frente({ puerta }: { puerta?: () => number }) {
           </group>
         ))}
         {/* Sillón de la recepción */}
-        <group position={[-5.8, 0, 0.55]}>
-          <mesh position-y={0.24}>
-            <primitive object={bloque(1.9, 0.36, 0.8, 0.06)} attach="geometry" />
-            <meshLambertMaterial color="#2f5d62" />
-          </mesh>
-          <mesh position={[0, 0.62, -0.3]}>
-            <primitive object={bloque(1.9, 0.62, 0.22, 0.06)} attach="geometry" />
-            <meshLambertMaterial color="#2f5d62" />
-          </mesh>
-          {[-0.92, 0.92].map((x) => (
-            <mesh key={x} position={[x, 0.42, 0]}>
-              <primitive object={bloque(0.2, 0.5, 0.8, 0.06)} attach="geometry" />
-              <meshLambertMaterial color="#27494d" />
+        <Rompible id="sillon">
+          <group position={[-5.8, 0, 0.55]}>
+            <mesh position-y={0.24}>
+              <primitive object={bloque(1.9, 0.36, 0.8, 0.06)} attach="geometry" />
+              <meshLambertMaterial color="#2f5d62" />
             </mesh>
-          ))}
-        </group>
+            <mesh position={[0, 0.62, -0.3]}>
+              <primitive object={bloque(1.9, 0.62, 0.22, 0.06)} attach="geometry" />
+              <meshLambertMaterial color="#2f5d62" />
+            </mesh>
+            {[-0.92, 0.92].map((x) => (
+              <mesh key={x} position={[x, 0.42, 0]}>
+                <primitive object={bloque(0.2, 0.5, 0.8, 0.06)} attach="geometry" />
+                <meshLambertMaterial color="#27494d" />
+              </mesh>
+            ))}
+          </group>
+        </Rompible>
       </Fundido>
       <Puerta abierta={puerta} />
-      <mesh position={[2.9, 1.2, 0.7]}>
-        <planeGeometry args={[0.66, 1.4]} />
-        <meshBasicMaterial map={tex.maquina} />
-      </mesh>
+      <Rompible id="gaseosas">
+        <mesh position={[2.9, 1.2, 0.7]}>
+          <planeGeometry args={[0.66, 1.4]} />
+          <meshBasicMaterial map={tex.maquina} />
+        </mesh>
+      </Rompible>
       <mesh position={[0, 2.56, 0.08]}>
         <planeGeometry args={[0.62, 0.23]} />
         <meshBasicMaterial map={tex.salida} color={[1.15, 1.15, 1.15]} />

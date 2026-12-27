@@ -54,7 +54,12 @@ export function Camara({
         // Empujón hacia adelante en los golpes fuertes.
         if (f > 0.35) empuje.current = Math.max(empuje.current, f * 0.75);
       }
-      if (ev.type === 'guard_break' || ev.type === 'xray_hit' || ev.type === 'crash')
+      if (
+        ev.type === 'guard_break' ||
+        ev.type === 'xray_hit' ||
+        ev.type === 'crash' ||
+        ev.type === 'object_break'
+      )
         temblor.current = 0.35;
       if (ev.type === 'ko') {
         temblor.current = 0.5;

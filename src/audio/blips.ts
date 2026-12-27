@@ -65,6 +65,10 @@ const VIDRIO: readonly Capa[] = [
 const FIERRO: readonly Capa[] = [1480, 2230, 3370].map((de, i) =>
   T({ tipo: 'triangle', de, a: de * 0.985, dura: 0.42 - i * 0.09, vol: 0.15 - i * 0.035 }),
 );
+/** Pelea 3D: a qué suenan los objetos, según su id en la ficha. Los demás, a madera. */
+const DE_FIERRO = /^(moto|bicis|carrito|tacho|parrilla|metegol|servidores|gaseosas)/;
+const CON_VIDRIO =
+  /^(escritorio|volcad|pupitres|servidores|gaseosas|dispenser|fotocopiadora|carrito)/;
 const AIRE = (vol: number, dura: number): Capa =>
   R({ filtro: 'bandpass', de: 500, a: 1900, q: 1.2, dura, vol });
 
@@ -110,6 +114,21 @@ export function sonarEvento(ev: EngineEvent): void {
     // Pelea 3D: se la dio contra un mueble.
     case 'crash':
       sonar([...PESADO, ...CAIDA]);
+      break;
+    case 'object_hit':
+      sonar(
+        DE_FIERRO.test(ev.prop ?? '') ? [...LIVIANO, ...FIERRO] : [...LIVIANO, ...CRUJIDO],
+        0.1,
+      );
+      break;
+    case 'object_break':
+      sonar([
+        ...PESADO,
+        ...CRUJIDO,
+        ...CAIDA.map((c) => ({ ...c, en: (c.en ?? 0) + 0.14 })),
+        ...(DE_FIERRO.test(ev.prop ?? '') ? FIERRO : []),
+        ...(CON_VIDRIO.test(ev.prop ?? '') ? VIDRIO : []),
+      ]);
       break;
     case 'throw_tech':
       sonar([T({ tipo: 'triangle', de: 600, a: 1200, dura: 0.12, vol: 0.2 })]);

@@ -2,14 +2,14 @@
  * La CPU en la pelea 3D: le suma los costados a la de siempre (`ai.ts`).
  *
  * Le muestra la pelea de costado (`flatten`), así decide como en la clásica, y encima de eso resuelve
- * lo que ahí no existe: esquivar golpes derechos, rodear, salir de contra un mueble y pegarle al que
- * camina de costado. En la clásica devuelve lo mismo que la original, tick por tick.
+ * lo que ahí no existe: esquivar golpes derechos, rodear, romper lo que le corta el paso, salir de
+ * contra la pared y pegarle al que camina de costado. En la clásica devuelve lo mismo que la original, tick por tick.
  */
 
 import { AI_ATTACK_RANGE, AI_PROFILES, mulberry32 } from './ai';
 import type { AiDifficulty } from './ai';
 import { HOP_TICKS, SIDE_TAP_TICKS } from './constants';
-import { flatten, isFree } from './depth';
+import { flatten, isFree, sweeps } from './depth';
 import type {
   AttackSlot,
   DepthArena,
@@ -28,6 +28,8 @@ const JUMP_HOLD = SIDE_TAP_TICKS + HOP_TICKS + 3;
 const STUCK_TICKS = 14;
 /** Cuánto camina de costado para rodear o destrabarse. */
 const CIRCLE_TICKS = 26;
+/** Cuántas veces de cada una rompe lo que le corta el paso en vez de rodearlo. */
+const SMASH_CHANCE = 0.6;
 /** Hasta dónde mira si hay lugar a los costados. */
 const LOOK_AROUND = [0.5, 1, 1.5];
 
@@ -154,6 +156,14 @@ export const withDepth = (base: InputSource, options: AiDepthOptions = {}): Inpu
     lastDistance = dist;
     if (stuck > STUCK_TICKS && side === 0) {
       stuck = 0;
+      // Si lo que está adelante se rompe, a veces prefiere romperlo.
+      const look = me.depth!.look;
+      const front = { ...at, facing: 1 as const, line: look };
+      if (
+        rand() < SMASH_CHANCE &&
+        arena.obstacles.some((o) => o.toughness !== undefined && sweeps(o, front, 0, 0.8, 0.3))
+      )
+        return { ...input, left: false, right: false, kickHeavy: true };
       side = openSide(arena, at, axis);
       sideTicks = CIRCLE_TICKS;
     }
@@ -162,10 +172,9 @@ export const withDepth = (base: InputSource, options: AiDepthOptions = {}): Inpu
     if (side === 0 && --think <= 0) {
       think = profile.thinkTicks * 3;
       const back = foe.x > me.x ? -1 : 1;
-      const cornered = !isFree(arena, {
-        x: at.x + back * axis.x * 0.5,
-        z: at.z + back * axis.z * 0.5,
-      });
+      const cornered =
+        me.depth!.cornered ||
+        !isFree(arena, { x: at.x + back * axis.x * 0.5, z: at.z + back * axis.z * 0.5 });
       if (dist < 3 && rand() < (cornered ? 0.6 : 0.12)) {
         side = openSide(arena, at, axis);
         sideTicks = CIRCLE_TICKS;

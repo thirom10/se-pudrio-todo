@@ -46,6 +46,11 @@ van en `pelea3d`, en la ficha:
 - `obstaculos`: redondos (`radio`) o rectangulares derechos (`ancho` en x, `fondo` en z), con su `alto` para lo
   que se tira. El `nombre` va con artículo, porque sale en el cartel: «¡CONTRA EL METEGOL!». Sin nombre, frena
   pero no lastima (el perro).
+- `aguante`, en cada obstáculo: cuántos golpes livianos soporta antes de romperse (una silla 2, un rack 5). Sin
+  esto no se rompe nunca: es lo que va en paredes, árboles y postes. Lo que se rompe tiene que estar dibujado
+  adentro de un `<Rompible id="...">` con el mismo `id` (lo de `mueble` ya lo está). Así `Fundido` lo deja en su
+  propia malla y `scenes/Rompibles.tsx` lo ladea, lo saca y arma los pedazos con sus mismas piezas y colores.
+  Puede haber varios `<Rompible>` con el mismo `id`, para lo que tiene partes con textura en otro lado.
 - `mueble`: algo que el decorado no trae y se dibuja solo en la 3D (`comun/Extras3d.tsx`). Conviene poner un par
   a unos 4 m del medio, para que haya contra qué chocar sin tapar el lugar donde arrancan.
 - `pisos`: zonas más altas, como escalones y veredas. Es solo dibujo: el motor no se entera.

@@ -293,7 +293,11 @@ export type EventType =
   /** Equipos: entró un compañero (`member`). `quality`: `tag` si lo llamaron, `ko` si cayó el anterior. */
   | 'tag'
   /** Pelea 3D: un golpe lo mandó contra un objeto o el borde (`target`). `quality` dice contra qué. */
-  | 'crash';
+  | 'crash'
+  /** Pelea 3D: un objeto recibió un golpe y sigue en pie. `prop` = su id, `quality` = su nombre. */
+  | 'object_hit'
+  /** Pelea 3D: se rompió un objeto y ya no frena a nadie. Mismos datos que `object_hit`. */
+  | 'object_break';
 
 export interface EventBase {
   /** Orden dentro del tick (0 primero). */
@@ -363,6 +367,10 @@ export interface Obstacle extends FloorVector {
   readonly halfZ?: number;
   /** Hasta dónde llega: lo que se tira le pasa por arriba. A los luchadores los frena a cualquier altura. */
   readonly height: number;
+  /** Cuántos golpes livianos aguanta antes de romperse. Sin esto no se rompe con nada. */
+  readonly toughness?: number;
+  /** Cuánto de eso ya recibió. Va en el estado: al romperse, el obstáculo sale de la lista. */
+  readonly wear?: number;
 }
 
 /** El piso de la pelea 3D: hasta dónde se puede ir y con qué se choca. */
@@ -414,6 +422,8 @@ export interface DepthPlace {
   readonly look: FloorVector;
   /** Velocidad de costado en m/tick: + hacia el fondo, - hacia la cámara. */
   readonly side: number;
+  /** Tiene algo contra la espalda: no retrocede ni resbala, y solo sale si se mueve él. */
+  readonly cornered: boolean;
 }
 
 /** Uno del equipo, esté peleando o esperando. */

@@ -23,6 +23,9 @@ export interface OnFloor {
 
 export const FRONT_LINE: FloorVector = Object.freeze({ x: 1, z: 0 });
 
+/** A cuánto de la pared ya cuenta como contra la pared. */
+const CORNER_GAP = 0.06;
+
 export const length = (x: number, z: number): number => Math.sqrt(x * x + z * z);
 
 /** Distancia entre los dos, sobre el piso. */
@@ -62,6 +65,8 @@ export const nextAxis = (axis: FloorVector, a: FloorVector, b: FloorVector): Flo
 
 /** Contra qué chocó y hacia dónde lo empuja. */
 export interface Bump {
+  /** Qué obstáculo; `null` si es el borde. */
+  readonly id: string | null;
   readonly name: string | undefined;
   readonly normal: FloorVector;
 }
@@ -119,8 +124,8 @@ export const settle = (
   r = BODY_RADIUS,
 ): Bump | null => {
   let bump: Bump | null = null;
-  const hit = (name: string | undefined, normal: FloorVector): void => {
-    bump ??= { name, normal };
+  const hit = (name: string | undefined, normal: FloorVector, id: string | null = null): void => {
+    bump ??= { id, name, normal };
   };
   for (let i = 0; i < 4; i++) {
     let moved = false;
@@ -142,7 +147,7 @@ export const settle = (
       const normal = pushOut(o, p, r);
       if (!normal) continue;
       moved = true;
-      hit(o.name, normal);
+      hit(o.name, normal, o.id);
     }
     if (!moved) return bump;
   }
@@ -173,8 +178,65 @@ export const slide = (
   return first;
 };
 
-/** Separa a los dos hasta `gap`; si a uno lo frena algo, el resto lo pone el otro. */
-export const separateOnFloor = (a: OnFloor, b: OnFloor, gap: number, arena: DepthArena): void => {
+/**
+ * Como `slide`, para el que va a los tumbos: no resbala, se queda contra lo primero que toca. Así, al
+ * que mandan contra la pared queda ahí en vez de irse por el costado.
+ */
+export const stagger = (
+  arena: DepthArena,
+  p: { x: number; z: number },
+  dx: number,
+  dz: number,
+): Bump | null => {
+  const steps = Math.max(1, Math.ceil(length(dx, dz) / SLIDE_STEP));
+  for (let i = 0; i < steps; i++) {
+    const from = { x: p.x, z: p.z };
+    p.x += dx / steps;
+    p.z += dz / steps;
+    const bump = settle(arena, p, from);
+    if (!bump) continue;
+    // Si ya iba saliendo (justo tocaba la esquina), no lo frena.
+    const { normal } = bump;
+    if (dx * normal.x + dz * normal.z >= 0) continue;
+    const k = (p.x - from.x) * normal.x + (p.z - from.z) * normal.z;
+    const at = { x: from.x + normal.x * k, z: from.z + normal.z * k };
+    const free = isFree(arena, at);
+    p.x = free ? at.x : from.x;
+    p.z = free ? at.z : from.z;
+    return bump;
+  }
+  return null;
+};
+
+/** ¿Tiene algo pegado del otro lado del rival? Entonces no puede retroceder. */
+export const isCornered = (arena: DepthArena, f: OnFloor, rival: FloorVector): boolean => {
+  const x = f.x - rival.x;
+  const z = f.z - rival.z;
+  const d = length(x, z);
+  if (d < 1e-6) return false;
+  const k = CORNER_GAP / d;
+  return !isFree(arena, { x: f.x + x * k, z: f.z + z * k });
+};
+
+/**
+ * Separa a los dos hasta `gap`; si a uno lo frena algo, el resto lo pone el otro. Al acorralado no se
+ * lo corre: el lugar lo hace el que se le vino encima.
+ */
+export const separateOnFloor = (
+  a: OnFloor & { readonly cornered?: boolean },
+  b: OnFloor & { readonly cornered?: boolean },
+  gap: number,
+  arena: DepthArena,
+): void => {
+  if (a.cornered !== b.cornered) {
+    const [stays, moves] = a.cornered ? [a, b] : [b, a];
+    const d = distance(stays, moves);
+    if (d >= gap - 1e-9) return;
+    if (d > 1e-6) {
+      const k = (gap - d) / d;
+      slide(arena, moves, (moves.x - stays.x) * k, (moves.z - stays.z) * k);
+    }
+  }
   for (const share of [0.5, 0.5, 1, 1]) {
     const d = distance(a, b);
     const rest = gap - d;
@@ -189,6 +251,37 @@ export const separateOnFloor = (a: OnFloor, b: OnFloor, gap: number, arena: Dept
     }
   }
 };
+
+/** ¿Pasa por el obstáculo una franja de `width` a cada lado, que va de `from` a `to` sobre la línea? */
+export const sweeps = (
+  o: Obstacle,
+  f: OnFloor,
+  from: number,
+  to: number,
+  width: number,
+): boolean => {
+  const line = f.line ?? FRONT_LINE;
+  const n = Math.max(1, Math.ceil((to - from) / SLIDE_STEP));
+  for (let i = 0; i <= n; i++) {
+    const d = (from + ((to - from) * i) / n) * f.facing;
+    const p = { x: f.x + line.x * d, z: f.z + line.z * d };
+    const q = nearest(o, p);
+    if (length(p.x - q.x, p.z - q.z) < width + (o.radius ?? 0)) return true;
+  }
+  return false;
+};
+
+/** Qué obstáculo toca un cuerpo de radio `r`; `undefined` si ninguno. */
+export const touching = (
+  arena: DepthArena,
+  p: FloorVector,
+  r: number,
+  height = 0,
+): Obstacle | undefined =>
+  arena.obstacles.find((o) => {
+    const q = nearest(o, p);
+    return o.height > height && length(p.x - q.x, p.z - q.z) < r + (o.radius ?? 0);
+  });
 
 /**
  * La pelea 3D vista de costado: los dos sobre una línea derecha, como en la clásica. Para lo que solo

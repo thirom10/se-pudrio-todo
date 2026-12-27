@@ -9,6 +9,7 @@ import { AdditiveBlending, CanvasTexture, Object3D, RepeatWrapping, SRGBColorSpa
 import type { InstancedMesh, MeshBasicMaterial } from 'three';
 import type { FichaEscenario } from '../stages/fichaEscenario';
 import { Fundido } from './Fundido';
+import { Rompible } from './Rompibles';
 import { bloque } from './geometria';
 import { Luces } from './Luces';
 import { leerSismo, saltoPorOnda } from './sismo';
@@ -266,14 +267,17 @@ function Escritorio({
   rotacion = 0,
   tex,
   error = false,
+  lugar,
 }: {
   posicion: [number, number, number];
   rotacion?: number;
   tex: Texturas;
   error?: boolean;
+  /** Qué escritorio de la pelea 3D es: él y su silla se rompen por separado. */
+  lugar?: number;
 }) {
-  return (
-    <group position={posicion} rotation-y={rotacion}>
+  const mesa = (
+    <>
       <mesh position-y={0.74} castShadow receiveShadow>
         <primitive object={bloque(1.5, 0.05, 0.8, 0.012)} attach="geometry" />
         <meshLambertMaterial color="#a8733f" />
@@ -311,7 +315,22 @@ function Escritorio({
         <cylinderGeometry args={[0.04, 0.035, 0.1, 12]} />
         <meshLambertMaterial color="#e5383b" />
       </mesh>
-      <Silla posicion={[0, 0, 0.78]} />
+    </>
+  );
+  const silla = <Silla posicion={[0, 0, 0.78]} />;
+  return (
+    <group position={posicion} rotation-y={rotacion}>
+      {lugar === undefined ? (
+        <>
+          {mesa}
+          {silla}
+        </>
+      ) : (
+        <>
+          <Rompible id={`escritorio-${lugar}`}>{mesa}</Rompible>
+          <Rompible id={`silla-${lugar}`}>{silla}</Rompible>
+        </>
+      )}
     </group>
   );
 }
@@ -421,10 +440,12 @@ export function Oficina({ ficha, escritoriosEnPie, produccionCaida }: PropsOfici
             k={0.34}
           />
         ))}
-      <mesh position={[-1.3, 1.23, -4.65]}>
-        <cylinderGeometry args={[0.16, 0.16, 0.45, 20]} />
-        <meshLambertMaterial color="#5fb8ff" transparent opacity={0.6} />
-      </mesh>
+      <Rompible id="dispenser">
+        <mesh position={[-1.3, 1.23, -4.65]}>
+          <cylinderGeometry args={[0.16, 0.16, 0.45, 20]} />
+          <meshLambertMaterial color="#5fb8ff" transparent opacity={0.6} />
+        </mesh>
+      </Rompible>
       {!escritoriosEnPie && <Papeles />}
     </group>
   );
@@ -516,23 +537,44 @@ function Fijos({
         <planeGeometry args={[0.55, 0.77]} />
         <meshLambertMaterial map={tex.poster} />
       </mesh>
-      <Servidores x={-6.6} tex={tex} />
+      <Rompible id="servidores">
+        <Servidores x={-6.6} tex={tex} />
+      </Rompible>
       {/* Dispenser de agua y fotocopiadora */}
-      <mesh position={[-1.3, 0.5, -4.65]} castShadow>
-        <primitive object={bloque(0.38, 1, 0.38, 0.04)} attach="geometry" />
-        <meshLambertMaterial color="#cfd3d9" />
-      </mesh>
-      <mesh position={[1.4, 0.45, -4.7]} castShadow>
-        <primitive object={bloque(0.9, 0.9, 0.5, 0.03)} attach="geometry" />
-        <meshLambertMaterial color="#4a5060" />
-      </mesh>
-      <mesh position={[1.4, 0.93, -4.7]}>
-        <primitive object={bloque(0.86, 0.07, 0.48, 0.02)} attach="geometry" />
-        <meshLambertMaterial color="#cfd3da" />
-      </mesh>
-      {[-7.6, 7.6].flatMap((x) => [-4.2, 2.2].map((z) => <Planta key={`${x}${z}`} x={x} z={z} />))}
-      {[-4.4, -2.7, 2.7, 4.4].map((x) => (
-        <Escritorio key={x} posicion={[x, 0, -4.25]} tex={tex} error={produccionCaida} />
+      <Rompible id="dispenser">
+        <mesh position={[-1.3, 0.5, -4.65]} castShadow>
+          <primitive object={bloque(0.38, 1, 0.38, 0.04)} attach="geometry" />
+          <meshLambertMaterial color="#cfd3d9" />
+        </mesh>
+      </Rompible>
+      <Rompible id="fotocopiadora">
+        <mesh position={[1.4, 0.45, -4.7]} castShadow>
+          <primitive object={bloque(0.9, 0.9, 0.5, 0.03)} attach="geometry" />
+          <meshLambertMaterial color="#4a5060" />
+        </mesh>
+        <mesh position={[1.4, 0.93, -4.7]}>
+          <primitive object={bloque(0.86, 0.07, 0.48, 0.02)} attach="geometry" />
+          <meshLambertMaterial color="#cfd3da" />
+        </mesh>
+      </Rompible>
+      {[-7.6, 7.6].flatMap((x) =>
+        [-4.2, 2.2].map((z) => (
+          <Rompible
+            key={`${x}${z}`}
+            id={`planta${x < 0 ? '-izq' : '-der'}${z < 0 ? '-fondo' : '-frente'}`}
+          >
+            <Planta x={x} z={z} />
+          </Rompible>
+        )),
+      )}
+      {[-4.4, -2.7, 2.7, 4.4].map((x, i) => (
+        <Escritorio
+          key={x}
+          posicion={[x, 0, -4.25]}
+          tex={tex}
+          error={produccionCaida}
+          lugar={i + 1}
+        />
       ))}
       {escritoriosEnPie ? (
         <>
@@ -552,12 +594,16 @@ function Fijos({
       ) : (
         <>
           {/* Los escritorios que se tiraron quedan volcados al fondo. */}
-          <group position={[-6.4, 0.4, -2.6]} rotation={[0, 0.5, 1.6]}>
-            <Escritorio posicion={[0, 0, 0]} tex={tex} error />
-          </group>
-          <group position={[6.4, 0.4, -2.6]} rotation={[0, -0.5, -1.6]}>
-            <Escritorio posicion={[0, 0, 0]} tex={tex} error />
-          </group>
+          <Rompible id="volcado-izq">
+            <group position={[-6.4, 0.4, -2.6]} rotation={[0, 0.5, 1.6]}>
+              <Escritorio posicion={[0, 0, 0]} tex={tex} error />
+            </group>
+          </Rompible>
+          <Rompible id="volcado-der">
+            <group position={[6.4, 0.4, -2.6]} rotation={[0, -0.5, -1.6]}>
+              <Escritorio posicion={[0, 0, 0]} tex={tex} error />
+            </group>
+          </Rompible>
         </>
       )}
     </>
