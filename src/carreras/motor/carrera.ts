@@ -14,6 +14,7 @@ import {
   VUELVE_EMPANADA,
 } from './constantes';
 import { acotar } from './azar';
+import { coseno, cuadrado, hipotenusa, seno } from './cuentas';
 import { MANEJO, manejar } from './cpu';
 import { crearKart, darTurbo, moverKart } from './kart';
 import { mojar, moverTiros, sortearPoder, usarPoder } from './poderes';
@@ -124,7 +125,7 @@ function chocarEntreEllos(c: Carrera): void {
     for (let j = i + 1; j < c.karts.length; j++) {
       const [a, b] = [c.karts[i]!, c.karts[j]!];
       const [dx, dz] = [b.x - a.x, b.z - a.z];
-      const lejos = Math.hypot(dx, dz);
+      const lejos = hipotenusa(dx, dz);
       if (lejos >= RADIO_KART * 2 || lejos < 1e-6 || Math.abs(a.y - b.y) > 1.2) continue;
       const [nx, nz] = [dx / lejos, dz / lejos];
       const encima = RADIO_KART * 2 - lejos;
@@ -134,7 +135,7 @@ function chocarEntreEllos(c: Carrera): void {
       a.z -= nz * encima * parteA;
       b.x += nx * encima * (1 - parteA);
       b.z += nz * encima * (1 - parteA);
-      const va = (k: Kart) => Math.sin(k.rumbo) * k.vel * nx + Math.cos(k.rumbo) * k.vel * nz;
+      const va = (k: Kart) => seno(k.rumbo) * k.vel * nx + coseno(k.rumbo) * k.vel * nz;
       const choque = va(a) - va(b);
       if (choque <= 0.5) continue;
       const fuerza = Math.min(6, 1 + choque * 0.5);
@@ -153,7 +154,7 @@ function juntar(c: Carrera): void {
       c.sucesos.push({ tipo: 'poder', kart: k.n, poder: k.poder });
     }
     const cerca = (o: { x: number; y: number; z: number }, r: number) =>
-      (k.x - o.x) ** 2 + (k.z - o.z) ** 2 < r * r && Math.abs(k.y - o.y) < 1.8;
+      cuadrado(k.x - o.x) + cuadrado(k.z - o.z) < r * r && Math.abs(k.y - o.y) < 1.8;
     for (const o of c.cajas)
       if (o.vuelve <= c.tick && cerca(o, 1.55)) {
         o.vuelve = c.tick + VUELVE_CAJA;

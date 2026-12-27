@@ -1,6 +1,7 @@
 /** El piloto automático: maneja con los mismos volantes que una persona, sin trampas de física. */
 import { AJUSTE_DERRAPE, GIRO_DERRAPE, TICKS, VEL_DERRAPE, ZONA_ROJA } from './constantes';
 import { acotar, sortear, vueltaCorta } from './azar';
+import { angulo } from './cuentas';
 import { distancia, muestraEn, puntoEn } from './pista';
 import { elDeAdelante } from './poderes';
 import type { Carrera, Dificultad, Kart, Volante } from './tipos';
@@ -47,7 +48,7 @@ export function manejar(c: Carrera, k: Kart): Volante {
   d = esquivar(c, k, d);
   d = acotar(d, -m.mitad + 1, m.mitad - 1);
   const punto = puntoEn(c.pista, k.s + mira, d);
-  const error = vueltaCorta(Math.atan2(punto.x - k.x, punto.z - k.z) - k.rumbo);
+  const error = vueltaCorta(angulo(punto.x - k.x, punto.z - k.z) - k.rumbo);
 
   // --- Trabado contra algo: marcha atrás un ratito ---
   mem.trabado = Math.abs(k.vel) < 2 && k.trompo === 0 && k.calado === 0 ? mem.trabado + 1 : 0;
