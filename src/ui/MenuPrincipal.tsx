@@ -1,8 +1,8 @@
-/** Menú principal estilo arcade: la lista de opciones y las pantallas de Música, Opciones y Controles. */
-import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+/** Menú de las peleas, estilo arcade: la lista de opciones y las pantallas de Música, Opciones y Controles. */
+import { useCallback, useEffect, useState } from 'react';
 import { sonarEfecto } from '../audio/blips';
 import { useRadio, APAGADA, dialDe } from '../audio/radio';
+import { useJuego } from '../juegos/estado';
 import { Ayuda, AyudaDeADos } from './Ayuda';
 import { NOMBRE_DIFICULTAD } from './flujo';
 import type { Accion, Dificultad } from './flujo';
@@ -13,7 +13,8 @@ import { Online } from './PantallaOnline';
 import { Radio } from './Radio';
 import { useMandos } from './useMandos';
 import { useGameStore } from './store';
-import { moverFoco } from './useMandoMenu';
+import { Opcion } from './Opcion';
+import { useFlechas } from './useFlechas';
 import { Volumen } from './Volumen';
 
 type Vista = 'inicio' | 'online' | 'musica' | 'opciones' | 'controles';
@@ -38,27 +39,12 @@ export function Menu() {
     setVista(v);
   };
 
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => {
-      // Escribiendo el código, W y S son letras.
-      const escribe = e.target instanceof HTMLInputElement && e.target.type === 'text';
-      if (escribe && e.code.startsWith('Key')) return;
-      const paso = ['ArrowDown', 'KeyS'].includes(e.code)
-        ? 1
-        : ['ArrowUp', 'KeyW'].includes(e.code)
-          ? -1
-          : 0;
-      if (paso) {
-        e.preventDefault();
-        moverFoco(paso);
-      } else if (e.code === 'Escape' && vista !== 'inicio') {
-        setUltima(vista);
-        setVista('inicio');
-      }
-    };
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
+  const volver = useCallback(() => {
+    if (vista === 'inicio') return useJuego.getState().salir();
+    setUltima(vista);
+    setVista('inicio');
   }, [vista]);
+  useFlechas(volver);
 
   return (
     <div className="menu-arcade">
@@ -74,14 +60,7 @@ export function Menu() {
           {vista === 'musica' && <Radio />}
           {vista === 'opciones' && <Opciones />}
           {vista === 'controles' && <Controles />}
-          <button
-            autoFocus={vista !== 'online'}
-            className="secundario"
-            onClick={() => {
-              setUltima(vista);
-              setVista('inicio');
-            }}
-          >
+          <button autoFocus={vista !== 'online'} className="secundario" onClick={volver}>
             Volver <kbd>Esc</kbd>
           </button>
         </section>
@@ -144,37 +123,16 @@ function Inicio({ ir, foco }: { ir: (v: Vista) => void; foco: Vista }) {
       >
         Controles
       </Opcion>
+      <Opcion
+        detalle="Volver a elegir a qué jugar"
+        onClick={() => {
+          sonarEfecto('menu_elegir');
+          useJuego.getState().salir();
+        }}
+      >
+        Cambiar de juego
+      </Opcion>
     </nav>
-  );
-}
-
-function Opcion({
-  children,
-  detalle,
-  foco = false,
-  onClick,
-}: {
-  children: ReactNode;
-  detalle: string;
-  foco?: boolean;
-  onClick: () => void;
-}) {
-  // El foco inicial no hace ruido; los que vienen después, sí.
-  const callado = useRef(foco);
-  return (
-    <button
-      className="opcion"
-      autoFocus={foco}
-      onClick={onClick}
-      onMouseEnter={(e) => e.currentTarget.focus()}
-      onFocus={() => {
-        if (callado.current) callado.current = false;
-        else sonarEfecto('menu_mover');
-      }}
-    >
-      <span className="opcion-nombre">{children}</span>
-      <small>{detalle}</small>
-    </button>
   );
 }
 

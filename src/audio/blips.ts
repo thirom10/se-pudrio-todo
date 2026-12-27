@@ -3,6 +3,7 @@
  * los fuertes, un crujido. Cada golpe varía un poco para que no canse.
  */
 import { JAZZ } from './jazz';
+import { KARTS } from './karts';
 import type { AttackSlot, EngineEvent } from '../engine/types';
 import { abrirMesa, soplido, tono, volumenes } from './mezcla';
 import type { Mesa, Soplido, Tono } from './mezcla';
@@ -263,6 +264,7 @@ const EFECTOS: Readonly<Record<string, readonly Capa[]>> = {
     R({ filtro: 'bandpass', de: 900, a: 500, q: 2, dura: 0.6, vol: 0.12, en: 0.95 }),
   ],
   ...JAZZ,
+  ...KARTS,
   silbido: [AIRE(0.42, 0.3), AIRE(0.24, 0.42)],
   caida: [...CAIDA, R({ filtro: 'lowpass', de: 420, a: 120, dura: 0.3, vol: 0.5, en: 0.05 })],
   // Sopapo de gancho: el golpe, el crujido y la cola grave.

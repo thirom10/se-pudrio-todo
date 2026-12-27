@@ -9,6 +9,7 @@ import { resolver, useRadio } from '../audio/radio';
 import { obtenerPersonaje } from '../characters/registro';
 import { TICKS_CARTEL } from './faseVictoria';
 import { porcentajeVida, segundosRestantes } from './hud';
+import { useJuego } from '../juegos/estado';
 import { useGameStore } from './store';
 
 type Estado = ReturnType<typeof useGameStore.getState>;
@@ -38,7 +39,10 @@ export function useMusica(): void {
     let antes = '';
     const aplicar = () => {
       const { id, propias, vuelta } = useRadio.getState();
-      const clima = tocado && !document.hidden ? climaPara(useGameStore.getState()) : null;
+      const { actual, clima: pedido } = useJuego.getState();
+      const enPeleas = actual === null || actual === 'peleas';
+      const quiere = enPeleas ? climaPara(useGameStore.getState()) : pedido;
+      const clima = tocado && !document.hidden ? quiere : null;
       const tema = clima && resolver(id, propias, vuelta);
       const ahora = tema ? `${tema}|${clima}` : '';
       if (ahora === antes) return;
@@ -63,12 +67,14 @@ export function useMusica(): void {
       aplicar();
     });
     const soltarRadio = useRadio.subscribe(aplicar);
+    const soltarJuegos = useJuego.subscribe(aplicar);
     return () => {
       window.removeEventListener('pointerdown', primerToque);
       window.removeEventListener('keydown', primerToque);
       document.removeEventListener('visibilitychange', aplicar);
       soltarJuego();
       soltarRadio();
+      soltarJuegos();
       callarMusica();
     };
   }, []);
