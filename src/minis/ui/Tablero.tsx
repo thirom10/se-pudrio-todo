@@ -2,12 +2,14 @@
 import type { CSSProperties } from 'react';
 import { COMPU, useMinis } from '../estado';
 import type { Participante } from '../estado';
+import type { Colores } from '../juegos/color/motor';
 import type { Dibujo } from '../juegos/dibujo/motor';
 import type { Futbol } from '../juegos/futbol/motor';
 import { miniDe } from '../juegos/registro';
 import { AyudaDeTeclado } from './AyudaDeTeclado';
 import type { ConAire } from '../motor/comun';
 import { cartelDe, dato, estaAfuera, reloj } from './carteles';
+import { PanelDeColor } from './PanelDeColor';
 import { PanelDeDibujo } from './PanelDeDibujo';
 
 export function Tablero() {
@@ -48,6 +50,7 @@ export function Tablero() {
         )}
       </div>
       {mini === 'dibujo' && <PanelDeDibujo s={partida as Dibujo} participantes={participantes} />}
+      {mini === 'color' && <PanelDeColor s={partida as Colores} participantes={participantes} />}
       {mio && partida.fase !== 'fin' && (suyo || mio.titulo) && (
         <div className="minis-teclado">
           {mio.titulo && <strong>{mio.titulo}</strong>}

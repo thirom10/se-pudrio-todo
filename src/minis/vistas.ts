@@ -45,6 +45,7 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
     color: j.color,
     mando: null,
     extra: null,
+    sensor: null,
     aire: null,
     paseo: null,
     acciones: [],
@@ -58,6 +59,11 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
     return vista({
       titulo: 'Pausa',
       detalle: manda ? '' : espera,
+      // Que no se apague y haya que volver a dar el permiso.
+      sensor:
+        s.mini && (s.fase === 'previa' || s.fase === 'juego')
+          ? (miniDe(s.mini).sensor ?? null)
+          : null,
       acciones: manda ? [...seguir('Seguir'), { id: 'sala', texto: 'Volver a la sala' }] : [],
     });
   const i = s.participantes.findIndex((p) => p.id === j.id);
@@ -68,6 +74,7 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
       return vista({
         titulo: mini.nombre,
         detalle: esLaUltima(s) ? `Vale doble. ${mini.lema}` : mini.lema,
+        sensor: mini.sensor ?? null,
         acciones: s.listos.includes(j.id)
           ? [...seguir('Empezar ya')]
           : [{ id: 'listo', texto: '¡Listo!', fuerte: true }],
@@ -82,7 +89,15 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
         mando = mini.mando,
         extra = null,
       } = mini.celular?.(p, i) ?? {};
-      return vista({ titulo, detalle, mando, extra, aire: mando?.b ? aireDe(p, i) : null });
+      const sensor = mini.sensor ?? null;
+      return vista({
+        titulo,
+        detalle,
+        mando,
+        extra,
+        sensor,
+        aire: mando?.b ? aireDe(p, i) : null,
+      });
     }
     case 'festejo': {
       if (i < 0) break;

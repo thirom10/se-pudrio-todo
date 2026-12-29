@@ -26,12 +26,22 @@ export interface Mando {
   /** Qué dice cada botón. */
   a?: string;
   b?: string;
+  /** Se maneja moviendo el celular (`celular/Gesto.tsx`). Al que no puede le queda lo de arriba. */
+  gesto?: 'inclinar' | 'agitar' | 'lanzar';
 }
+
+/** Lo que el celular tiene que prestar en algunos mini juegos, con el permiso de cada uno. */
+export type Sensor = 'movimiento' | 'camara';
 
 /** Lo que un mini juego necesita en el celular y no es un joystick. `turno` cambia para empezar de cero. */
 export type Extra =
   | { tipo: 'lienzo'; turno: number; colores: readonly string[]; puedeCambiar: boolean }
-  | { tipo: 'escribir'; turno: number };
+  | { tipo: 'escribir'; turno: number }
+  /**
+   * Buscar un color con la cámara. `color` y `pasa` son números de `juegos/color/colores.ts`: el pedido (`null`,
+   * todavía no se busca) y, para el que juega sin cámara, el que está pasando ahora. `van`, los que ya cazó.
+   */
+  | { tipo: 'color'; ronda: number; color: number | null; pasa: number | null; van: number };
 
 /** Lo que manda un celular además de la palanca y los botones. */
 export type DelCelular =
@@ -39,6 +49,8 @@ export type DelCelular =
   | { t: 'trazo'; puntos: readonly number[]; color: number; sigue: boolean }
   | { t: 'borrar' }
   | { t: 'texto'; texto: string }
+  /** Encontró el color. `foto`, chiquita, solo si habla directo con la pantalla; si no, vacía. */
+  | { t: 'hallazgo'; ronda: number; foto: string }
   | { t: 'accion'; id: string };
 
 /** El celular lleva la cuenta de los toques: si un paquete se pierde, el siguiente trae el total. */

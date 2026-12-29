@@ -1,5 +1,5 @@
 /** Lo que tiene que saber hacer un mini juego. Corre solo en la pantalla; el celular manda botones. */
-import type { DelCelular, Entrada, Extra, Mando } from '../mando';
+import type { DelCelular, Entrada, Extra, Mando, Sensor } from '../mando';
 import type { Tribuna } from './bollos';
 import type { Cosas } from './cosas';
 
@@ -30,7 +30,9 @@ export interface Suceso {
     | 'tira'
     | 'bollo'
     | 'agarra'
-    | 'sopla';
+    | 'sopla'
+    | 'vuelca'
+    | 'agita';
   quien?: number;
   x?: number;
   z?: number;
@@ -77,6 +79,8 @@ export interface Mini<P extends Partida = Partida> {
   /** Se puede completar con la CPU. */
   conCpu: boolean;
   mando: Mando;
+  /** Lo que pide del celular, además de la palanca y los botones. */
+  sensor?: Sensor;
   crear: (jugadores: number, semilla: number) => P;
   /** Un tick: 60 por segundo. */
   avanzar: (p: P, entradas: readonly Entrada[]) => void;

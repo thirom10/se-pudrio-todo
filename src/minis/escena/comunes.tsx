@@ -344,6 +344,7 @@ const ESTALLIDOS: Partial<Record<Suceso['que'], Estallido>> = {
   bollo: { cuantos: 5, colores: ['#f4f1e8'], rapidez: 1.8, tam: 0.08 },
   agarra: { cuantos: 14, colores: ['#ffc83a', '#ffffff'], rapidez: 3, tam: 0.08 },
   sopla: { cuantos: 60, colores: ['#ffffff', '#dfeaf2'], rapidez: 7.5, tam: 0.2, tiembla: 1.2 },
+  vuelca: { cuantos: 9, colores: ['#4a2c18', '#7a4a28'], rapidez: 2.6, tam: 0.09 },
   pasa: { cuantos: 8, colores: ['#7ee04a'], rapidez: 2.6, tam: 0.08 },
 };
 const molde = new Object3D();

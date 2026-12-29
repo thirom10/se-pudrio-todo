@@ -24,6 +24,8 @@ const SUENA: Readonly<Record<Suceso['que'], string>> = {
   bollo: 'chasquido',
   agarra: 'chapita',
   sopla: 'viento',
+  vuelca: 'aplastada',
+  agita: 'chasquido',
 };
 /** Más juntos que esto, no se distinguen y aturden. */
 const JUNTOS = 3;

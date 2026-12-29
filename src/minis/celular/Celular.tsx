@@ -8,13 +8,18 @@ import { JUEGOS } from '../../juegos/registro';
 import { linkCompleto } from '../../telefono';
 import { Escaner } from './Escaner';
 import { useHayEscaner } from './useHayEscaner';
+import { Buscar } from './Buscar';
 import { Escribir } from './Escribir';
+import { Gesto } from './Gesto';
 import { Joystick } from './Joystick';
 import { Lienzo } from './Lienzo';
+import { Permiso } from './Permiso';
 import { usePantallaCompleta } from './usePantallaCompleta';
 import { useDespierto } from './useDespierto';
 import { useMando } from './useMando';
+import { useSensor } from './useSensor';
 import './celular.css';
+import './sensores.css';
 
 export function Celular() {
   const estado = useMando((s) => s.estado);
@@ -146,6 +151,7 @@ function Adentro({ vista }: { vista: Vista }) {
   const mando = vista.mando ?? (camina ? paseo : null);
   const jugando = !!mando || !!extra;
   const { completa, alternar, enIphone } = usePantallaCompleta();
+  useSensor(vista.sensor);
   return (
     <>
       <header className="celular-arriba">
@@ -187,11 +193,18 @@ function Adentro({ vista }: { vista: Vista }) {
           <i style={{ transform: `scaleX(${aire / 10})` }} />
         </div>
       )}
-      {mando && <Joystick mando={mando} />}
+      {extra?.tipo === 'color' && <Buscar extra={extra} />}
+      {mando?.gesto ? (
+        <Gesto mando={mando} />
+      ) : (
+        // Buscando con la cámara no hay nada que apretar: que la imagen use todo el lugar.
+        mando && (!extra || mando.a) && <Joystick mando={mando} />
+      )}
       {extra?.tipo === 'lienzo' && <Lienzo key={extra.turno} extra={extra} />}
       {extra?.tipo === 'escribir' && <Escribir key={extra.turno} />}
       {!jugando && (
         <div className="celular-menu">
+          {vista.sensor && <Permiso sensor={vista.sensor} />}
           {vista.elegir && <Perfil />}
           {paseo && (
             <button className="grande" onClick={() => setCamina(true)}>
