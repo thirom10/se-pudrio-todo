@@ -395,3 +395,31 @@ body,
 .celular-aire.poco i {
   background: #ff5a48;
 }
+
+/* Los botones de más del podio y de la sala: arriba del joystick, para el pulgar que esté libre. */
+.celular-emotes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.8rem 0.2rem;
+}
+.celular .celular-emotes button {
+  min-height: 2.9rem;
+  padding: 0.4rem 0.95rem;
+  background: #ffffff24;
+  font-weight: 700;
+}
+.celular .celular-emotes button.fuerte {
+  background: #f2eee8;
+  color: #14121a;
+}
+.celular .celular-emotes button:active {
+  background: var(--color);
+  color: #14121a;
+}
+@media (orientation: landscape) {
+  .celular .celular-emotes button {
+    min-height: 2.6rem;
+  }
+}

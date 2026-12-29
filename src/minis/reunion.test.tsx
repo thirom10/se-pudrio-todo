@@ -161,19 +161,10 @@ describe('los mini juegos con celulares', () => {
       await hasta(() => e().partida!.fase === 'juego');
       await hasta(() => telefonos.some((t) => vista(t).mando || vista(t).extra));
       expect(texto(<Tablero />)).toContain('Hugo');
-      await hasta(() => e().fase === 'festejo');
-      const sumaron = e().sumaron.reduce((a, b) => a + b, 0);
-      expect(sumaron).toBeGreaterThan(0);
-      // Todos arriba del mismo podio, con la palanca en el celular.
-      expect(e().patio.gente.map((c) => c.id)).toEqual(e().participantes.map((p) => p.id));
-      expect(texto(<Festejo />)).toContain('La foto');
-      await hasta(() => telefonos.every((t) => vista(t).mando?.b === 'Empujar'));
       if (ronda === 7) break;
-      await hasta(() => e().falta < 0);
-      if (ronda === 0) e().guardarFoto('data:image/jpeg;base64,AAAA');
       await hasta(() => e().fase === 'puntos');
+      expect(e().sumaron.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
       expect(texto(<Puntos />)).toContain(mini.nombre);
-      expect(e().fotos).toHaveLength(1);
       if (e().eleccion) {
         // Antes de la última, el que va último elige desde su celular.
         expect(ronda).toBe(6);
@@ -192,6 +183,26 @@ describe('los mini juegos con celulares', () => {
     // Mezclados, no se repite ninguno; la última la pudo haber elegido el que iba último.
     expect(new Set(jugados.slice(0, 7)).size).toBe(7);
     expect(TODOS).toContain(jugados[7]);
+    // El podio, una sola vez y al final: todos arriba, con la palanca y sus botones en el celular.
+    await hasta(() => e().fase === 'festejo');
+    expect(e().patio.gente.map((c) => c.id)).toEqual(e().participantes.map((p) => p.id));
+    expect(texto(<Festejo />)).toContain('La foto');
+    await hasta(() => telefonos.every((t) => vista(t).mando?.b === 'Agarrar'));
+    expect(vista(primero).emotes.length).toBeGreaterThan(4);
+    // Al cambiar de pantalla el celular suelta la palanca.
+    for (const t of telefonos) t.c.mover({ x: 0, y: 0, a: false, b: false });
+    await hasta(() => e().patio.gente.every((c) => c.quieto > 5));
+    primero.c.enviar({ t: 'accion', id: 'emote:1' });
+    const yo = () => e().patio.gente.find((c) => c.id === primero.id)!;
+    await hasta(() => yo().emote?.cual === 1);
+    // Con otro adelante, B lo agarra y pasa a decir Lanzar; al otro le avisa.
+    const otro = e().patio.gente.find((c) => c.id !== primero.id)!;
+    Object.assign(yo(), { x: 0, z: 2.3, y: 0, rumbo: Math.PI / 2 });
+    Object.assign(otro, { x: 0.8, z: 2.3, y: 0 });
+    primero.c.mover({ x: 0, y: 0, a: false, b: true });
+    await hasta(() => vista(primero).mando?.b === 'Lanzar');
+    primero.c.mover({ x: 0, y: 0, a: false, b: false });
+    await hasta(() => vista(telefonos.find((t) => t.id === otro.id)!).titulo === '¡Te agarraron!');
     await hasta(() => e().fase === 'podio');
     expect(texto(<Podio />)).toMatch(/Ganó|Empataron/);
     expect(telefonos.some((t) => t.vibro > 0)).toBe(true);
@@ -240,18 +251,18 @@ describe('los mini juegos con celulares', () => {
       e().seguir();
       expect(e().fase).toBe('juego');
       expect(texto(<Tablero />)).toMatch(/Espacio|WASD/);
-      await hasta(() => e().fase === 'festejo');
-      expect(e().pausado).toBe(false);
-      // Apurar el podio saca la foto ya, sin saltearla.
-      e().seguir();
-      expect(e().fase).toBe('festejo');
       if (ronda === 2) break;
       await hasta(() => e().fase === 'puntos');
       if (e().eleccion) e().elegirUltima(e().eleccion!.opciones[0]!);
       await hasta(() => e().fase === 'previa');
     }
+    await hasta(() => e().fase === 'festejo');
+    expect(e().pausado).toBe(false);
+    expect(texto(<Festejo />)).toMatch(/Agarrar.*Empujar/);
+    // Apurar el podio saca la foto ya, sin saltearla.
+    e().seguir();
+    expect(e().fase).toBe('festejo');
     await hasta(() => e().fase === 'podio');
-    expect(e().fase).toBe('podio');
     expect(texto(<Podio />)).toContain('Teclado');
     e().seguir();
     // En la sala, solo los celulares.
@@ -315,25 +326,29 @@ describe('los mini juegos con celulares', () => {
     expect(e().fase).toBe('juego');
     const suma: number[] = [];
     for (let ronda = 0; ronda < 3; ronda++) {
-      await hasta(() => e().fase === 'festejo');
+      await hasta(() => e().fase === (ronda === 2 ? 'festejo' : 'puntos'));
       suma.push(Math.max(...e().sumaron));
-      await hasta(() => e().falta < 0);
-      e().guardarFoto(`data:foto-${ronda}`);
-      // Con una sola foto por ronda alcanza.
-      e().guardarFoto('data:otra');
       if (ronda === 2) break;
       // El mismo juego siempre: no hay nada para elegir, y ya se explicó.
-      expect(e().eleccion).toBeNull();
+      expect(e()).toMatchObject({ eleccion: null, foto: null });
       e().seguir();
       expect(largoDe(e().guion)).toBeLessThan(8);
       expect(texto(<Previa />).includes('vale doble')).toBe(ronda === 1);
       e().seguir();
     }
     expect(suma).toEqual([4, 4, 8]);
-    expect(e().fase).toBe('podio');
-    expect(e().fotos.map((f) => f.url)).toEqual(['data:foto-0', 'data:foto-1', 'data:foto-2']);
+    // El podio es el de toda la reunión, no el de la última ronda.
+    const { participantes, totales, puestos } = e();
+    const mejor = Math.max(...Object.values(totales));
+    expect(puestos.map((p) => p === 1)).toEqual(participantes.map((p) => totales[p.id] === mejor));
+    // El reloj de a un cuadro: si nadie saca la foto, sigue solo.
+    while (e().falta >= 0) e().pasar(1, 1 / 60);
+    e().guardarFoto('data:foto');
+    // Con una sola foto alcanza.
+    e().guardarFoto('data:otra');
+    expect(e()).toMatchObject({ fase: 'podio', foto: 'data:foto' });
     const html = renderToStaticMarkup(<Podio />);
-    expect(html).toContain('data:foto-2');
+    expect(html).toContain('data:foto');
     expect(html).toContain('Guardar la foto');
   }, 60_000);
 

@@ -5,6 +5,7 @@ import type { Obra } from '../../carreras/escena/obra';
 import { obtenerPersonaje } from '../../characters/registro';
 import { poseEscena } from '../../scenes/poses';
 import { vestir } from '../../ui/flujo';
+import { emotesDe } from '../emotes';
 import { nombreDe, useMinis } from '../estado';
 import { PATIO, QUIETUD, TARIMAS } from '../motor/patio';
 import type { Invitado, Patio } from '../motor/patio';
@@ -12,7 +13,8 @@ import { cuarto, pasoDe } from './ayudas';
 import { Camara, Decorado, Efectos, Uno } from './comunes';
 import type { Persona } from './comunes';
 import { animoDe, llorar, tirado } from './festejos';
-import { EMPUJA, SALTA, tropieza } from './poses';
+import { EMPUJA, SALTA, cae, cargando, tropieza } from './poses';
+import { Sueltos } from './sueltos';
 
 const adornos = (o: Obra): void => {
   // Guirnalda de luces contra la pared.
@@ -56,12 +58,23 @@ const podio = (o: Obra): void => {
 };
 
 /** Lo que hace según lo que está tocando; `null`, está quieto. */
-function moverse(c: Invitado, t: number): Omit<Persona, 'x' | 'z' | 'rumbo'> | null {
+function moverse(
+  c: Invitado,
+  personaje: string,
+  t: number,
+): Omit<Persona, 'x' | 'z' | 'rumbo'> | null {
+  if (c.loTiene)
+    // Acostado arriba del otro, pataleando.
+    return { pose: cae(t), vuelco: -1.45, rapidez: 30, aro: null };
+  if (c.vuela) return { pose: cae(t), vuelco: -1.45 - t * 9, rapidez: 30, aro: null };
   if (c.tumbado > 0)
     return c.tumbado > 26
       ? { pose: tropieza(t), rapidez: 34 }
       : { pose: poseEscena('ko', t), caida: 10 };
-  if (c.empuja > 0) return { pose: EMPUJA, rapidez: 40 };
+  if (c.empuja > 0 || c.lanzo > 0) return { pose: EMPUJA, rapidez: 40 };
+  if (c.tiene) return { pose: cargando(pasoDe(c, t)), rapidez: 24 };
+  const emote = c.emote && emotesDe(personaje)[c.emote.cual];
+  if (emote) return { pose: {}, emote: { id: emote.id, lleva: c.emote!.hace / 60 } };
   if (c.vy > 0.1 || c.vy < -3) return { pose: SALTA, rapidez: 26 };
   if (Math.hypot(c.vx, c.vz) > 0.35) return { pose: pasoDe(c, t) };
   return c.quieto < QUIETUD ? { pose: poseEscena('stand', t) } : null;
@@ -86,7 +99,7 @@ export function EscenaDeSala() {
             const c = useMinis.getState().patio.gente.find((x) => x.id === j.id);
             if (!c) return null;
             const base = { x: c.x, y: c.y, z: c.z, rumbo: c.rumbo };
-            const hace = moverse(c, t);
+            const hace = moverse(c, j.personaje, t);
             if (hace) return { ...base, ...hace };
             const que = !j.conectado ? 'sit' : Math.floor(t / 3 + i) % 4 ? 'stand' : 'wave';
             return {
@@ -98,6 +111,7 @@ export function EscenaDeSala() {
           }}
         />
       ))}
+      <Sueltos />
       <Efectos<Patio> donde={donde} />
       <Camara centro={[0, 1.5, -0.2]} medioX={6.6} medioZ={1.6} grados={14} />
     </>
@@ -132,7 +146,7 @@ export function EscenaDePodio() {
                 rumbo: c.rumbo,
                 ...(c.y > 0.2 ? { aro: null } : {}),
               };
-              const hace = moverse(c, t);
+              const hace = moverse(c, p.personaje, t);
               if (hace) return { ...base, ...hace };
               const animo = animoDe(puestos[i] ?? 1, Math.max(...puestos));
               if (animo === 'festeja') return { ...base, rumbo: 0, pose: {}, festeja: true };
@@ -143,6 +157,7 @@ export function EscenaDePodio() {
           />
         ) : null,
       )}
+      <Sueltos />
       <Efectos<Patio> donde={donde} />
       <Camara centro={[0, 1.35, -0.3]} medioX={4.7} medioZ={1.7} grados={13} />
       <Fotografo />

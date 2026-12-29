@@ -30,7 +30,7 @@ export function Escena() {
   const donde = useMinis(({ fase }) =>
     fase === 'sala' || fase === 'abriendo'
       ? 'sala'
-      : fase === 'previa' || fase === 'juego'
+      : fase === 'previa' || fase === 'juego' || fase === 'puntos'
         ? 'mini'
         : 'podio',
   );

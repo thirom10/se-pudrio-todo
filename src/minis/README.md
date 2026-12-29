@@ -34,9 +34,11 @@ la elige entre tres el que va último.
 - **El que queda afuera sigue jugando**: apunta y les tira bollos de papel a los demás (en el sumo, el bug, el piso y
   las trampas), o engaña una vez con un cartel de mentira en los reflejos.
 - **Caen cosas para agarrar** en el sumo, el bug y el piso: café, matafuegos y cinta.
-- **Al terminar cada ronda hay un podio** en 3D. Los de arriba hacen lo suyo y bailan; los demás lloran o quedan
-  tirados. Todos se pueden mover y empujar hasta que el contador llega a cero y se saca la foto, que queda con los
-  puntos y en el álbum del final.
+- **El podio, al final de todo**: los tres primeros en sus tarimas y los demás en el piso, con los puntos de toda la
+  reunión. Hay 35 segundos para hacer lío hasta que se saca la foto, que queda con la tabla.
+- **En el podio y en la sala** se agarra y se lanza a otro o lo que haya en el piso (sillas, cajas, una maceta, una
+  pelota). El agarrado zafa tocando rápido. En el celular hay un botón por emote, distintos para cada personaje
+  (`emotes.ts`); en la compu son los números, y L empuja.
 
 ## Probarlo en casa
 
