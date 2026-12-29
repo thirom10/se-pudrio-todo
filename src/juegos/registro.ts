@@ -2,7 +2,7 @@
  * Los juegos que se eligen al entrar. Para sumar uno: una entrada acá y su pantalla en `PANTALLAS`
  * (`src/ui/App.tsx`). Ver `src/juegos/README.md`.
  */
-export type IdJuego = 'peleas' | 'bardo' | 'carreras';
+export type IdJuego = 'peleas' | 'bardo' | 'carreras' | 'tanques';
 
 export interface FichaJuego {
   id: IdJuego;
@@ -30,6 +30,12 @@ export const JUEGOS: readonly FichaJuego[] = [
     nombre: 'Carreras',
     detalle: 'Karts y poderes, contra la CPU u online',
     codigo: 'una carrera',
+  },
+  {
+    id: 'tanques',
+    nombre: 'Tanques',
+    detalle: 'Balas que rebotan en un laberinto, online o contra la CPU',
+    codigo: 'una de tanques',
   },
 ];
 
