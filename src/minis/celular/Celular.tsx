@@ -14,6 +14,7 @@ import { Gesto } from './Gesto';
 import { Joystick } from './Joystick';
 import { Lienzo } from './Lienzo';
 import { Permiso } from './Permiso';
+import { Elegir, Secreto } from './Secreto';
 import { PadEntero } from './PadEntero';
 import { usePantallaCompleta } from './usePantallaCompleta';
 import { useDespierto } from './useDespierto';
@@ -213,6 +214,10 @@ function Adentro({ vista }: { vista: Vista }) {
         </div>
       )}
       {extra?.tipo === 'color' && <Buscar extra={extra} />}
+      {extra?.tipo === 'secreto' && <Secreto extra={extra} />}
+      {extra?.tipo === 'elegir' && (
+        <Elegir key={extra.turno} extra={extra} alElegir={(id) => enviar({ t: 'accion', id })} />
+      )}
       {mando?.gesto ? (
         <Gesto mando={mando} />
       ) : (

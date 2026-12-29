@@ -46,6 +46,24 @@
   width: 100%;
   gap: 1.4rem;
 }
+.gesto-rueda {
+  position: relative;
+  flex: none;
+  width: min(46vw, 34vh);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.3rem solid var(--color);
+}
+.gesto-rueda::before {
+  content: '';
+  position: absolute;
+  top: 44%;
+  left: -2%;
+  width: 104%;
+  height: 12%;
+  background: var(--color);
+}
 .gesto-lata {
   display: grid;
   place-items: center;
@@ -143,4 +161,84 @@
   .celular .gesto-agarre {
     width: min(40vw, 66vh);
   }
+}
+@media (orientation: landscape) {
+  /* Acostado, cada pulgar tiene su botón y el volante queda en el medio. */
+  .gesto-volante {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    place-items: center;
+  }
+  .gesto-volante .gesto-botones {
+    display: contents;
+  }
+  .gesto-volante .gesto-rueda {
+    grid-column: 2;
+    grid-row: 1;
+    width: 30vh;
+  }
+  .celular .gesto-volante .boton-a {
+    grid-column: 3;
+    grid-row: 1;
+    width: min(26vw, 62vh);
+  }
+  .celular .gesto-volante .boton-b {
+    grid-column: 1;
+    grid-row: 1;
+    width: min(20vw, 50vh);
+  }
+}
+
+/* ---------- El impostor ---------- */
+
+.celular .secreto {
+  flex: 1;
+  min-height: 7rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 0.6rem 1rem;
+  padding: 1rem;
+  background: #ffffff1a;
+  border: 3px dashed #ffffff59;
+  touch-action: none;
+}
+.celular .secreto.abierto {
+  background: #f2eee8;
+  border-color: #f2eee8;
+  color: #14121a;
+}
+.secreto strong {
+  font: 400 2.2rem/1.1 var(--letra);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.celular .secreto:not(.abierto) strong {
+  font:
+    700 1.2rem/1.3 system-ui,
+    sans-serif;
+  text-transform: none;
+}
+/* El botón de abajo es chico: lo que importa es la palabra. */
+.celular .secreto + .joystick {
+  flex: none;
+}
+.celular .secreto + .solo-boton .joystick-boton {
+  width: min(70vw, 18rem);
+  height: 4.2rem;
+  aspect-ratio: auto;
+  border-radius: 14px;
+  font-size: 1.5rem;
+}
+.elegir {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  align-content: center;
+  gap: 0.7rem;
+  padding: 0.6rem 1rem 1rem;
 }

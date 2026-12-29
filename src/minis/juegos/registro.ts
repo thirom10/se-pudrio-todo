@@ -2,9 +2,11 @@
 import type { Mini } from '../motor/tipos';
 import { bug } from './bug/motor';
 import { cafe } from './cafe/motor';
+import { carrera } from './carrera/motor';
 import { color } from './color/motor';
 import { dibujo } from './dibujo/motor';
 import { futbol } from './futbol/motor';
+import { impostor } from './impostor/motor';
 import { jefe } from './jefe/motor';
 import { lanzamiento } from './lanzamiento/motor';
 import { lata } from './lata/motor';
@@ -26,6 +28,8 @@ export const MINIS = [
   lata,
   lanzamiento,
   color,
+  carrera,
+  impostor,
 ] as const;
 export type IdMini =
   | 'sumo'
@@ -39,7 +43,9 @@ export type IdMini =
   | 'cafe'
   | 'lata'
   | 'lanzamiento'
-  | 'color';
+  | 'color'
+  | 'carrera'
+  | 'impostor';
 
 /** Sin el tipo de cada estado: el que lo usa lo pasa de vuelta tal cual lo recibió. */
 export const miniDe = (id: IdMini): Mini =>

@@ -4,8 +4,13 @@ import { QUIETO } from '../mando';
 import type { Entrada } from '../mando';
 import { CUENTA } from '../motor/tipos';
 import type { Mini, Partida } from '../motor/tipos';
+import { VUELTAS, carrera } from './carrera/motor';
+import { LARGO, MITAD, PISTA as CIRCUITO, costado, cercano } from './carrera/pista';
 import { ENTREGAS, PASILLO, cafe } from './cafe/motor';
 import { RONDAS, TIRA, color, pasando, pedido } from './color/motor';
+import { impostor } from './impostor/motor';
+import type { Impostor } from './impostor/motor';
+import { CATEGORIAS } from './impostor/palabras';
 import { FRANJA, PISTA, lanzamiento } from './lanzamiento/motor';
 import { MINIMO, lata } from './lata/motor';
 
@@ -194,5 +199,155 @@ describe('buscá el color', () => {
     while (p.gente[0]!.tardo === null)
       pasar(color, p, 1, (i) => ({ tocoA: i === 0 && bien() && medio() }));
     expect(p.puntos).toEqual([2, 0]);
+  });
+});
+
+describe('la carrera de sillas', () => {
+  it('acelera, frena y, si sigue frenando, va marcha atrás; parado no dobla', () => {
+    const p = empezar(carrera, 2);
+    const [c] = p.gente;
+    const { x, rumbo } = c!;
+    pasar(carrera, p, 30, (i) => ({ x: i === 0 ? 1 : 0 }));
+    expect(c!.rumbo).toBe(rumbo);
+    // Sale para la izquierda.
+    pasar(carrera, p, 60, (i) => ({ a: i === 0 }));
+    expect(c!.x).toBeLessThan(x - 1);
+    const rapido = c!.rapidez;
+    pasar(carrera, p, 20, (i) => ({ b: i === 0 }));
+    expect(c!.rapidez).toBeLessThan(rapido);
+    pasar(carrera, p, 60, (i) => ({ b: i === 0 }));
+    expect(c!.rapidez).toBeLessThan(-1);
+  });
+
+  it('a la derecha es la derecha del que maneja', () => {
+    const p = empezar(carrera, 2);
+    const c = p.gente[0]!;
+    // Mirando para arriba en la pantalla, la derecha es la derecha.
+    Object.assign(c, { x: 10.2, z: 0.5, rumbo: Math.PI, rapidez: 3, vz: -3, vx: 0 });
+    c.punto = cercano(c.x, c.z, 0, CIRCUITO.length >> 1);
+    pasar(carrera, p, 12, (i) => (i === 0 ? { x: 1, a: true } : {}));
+    expect(Math.sin(c.rumbo)).toBeGreaterThan(0.2);
+  });
+
+  it('nadie se sale de la pista ni gana sin dar las dos vueltas', () => {
+    const p = empezar(carrera, 4, 9);
+    while (p.fase !== 'fin') {
+      // Uno maneja a ciegas, a fondo y contra todo.
+      pasar(carrera, p, 1, (i) =>
+        i === 0 ? { a: true, x: Math.sin(p.tick / 23) } : carrera.pilotear(p, i),
+      );
+      for (const c of p.gente)
+        expect(Math.abs(costado(CIRCUITO[c.punto]!, c.x, c.z))).toBeLessThan(MITAD + 0.35);
+    }
+    const llegaron = p.gente.filter((c) => c.llego !== null);
+    expect(llegaron.length).toBeGreaterThan(0);
+    for (const c of llegaron) expect(c.hizo).toBeGreaterThanOrEqual(VUELTAS * LARGO);
+    expect(
+      p.puestos![p.gente.findIndex((c) => c.llego === Math.min(...llegaron.map((o) => o.llego!)))],
+    ).toBe(1);
+  });
+
+  it('ir para atrás por la largada no cuenta como una vuelta', () => {
+    const p = empezar(carrera, 2);
+    pasar(carrera, p, 60 * 20, (i) => ({ b: i === 0 }));
+    expect(p.gente[0]!.hizo).toBeLessThan(0);
+  });
+});
+
+describe('el impostor', () => {
+  const NOMBRES = ['Ana', 'Beto', 'Caro', 'Dani', 'Eli', 'Fede', 'Gabi', 'Hugo'];
+  const ver = (p: Impostor, i: number) => impostor.celular!(p, i, NOMBRES);
+  /** Hasta que se vota, tocando todos. */
+  const hastaVotar = (p: Impostor) => {
+    while (p.momento !== 'voto') pasar(impostor, p, 1, () => ({ tocoA: true }));
+  };
+  const votan = (p: Impostor, a: (i: number) => number) => {
+    p.gente.forEach((_, i) => impostor.alCelular!(p, i, { t: 'accion', id: `voto:${a(i)}` }));
+    while (p.momento === 'voto' || p.momento === 'votado') pasar(impostor, p, 1);
+  };
+  const malo = (p: Impostor) => p.gente.findIndex((c) => c.impostor);
+
+  it('la palabra la ve cada uno en su celular, y al impostor no le llega de ninguna forma', () => {
+    for (let semilla = 1; semilla < 30; semilla++) {
+      const p = empezar(impostor, 5, semilla * 91);
+      const m = malo(p);
+      const revisar = () =>
+        p.gente.forEach((_, i) => {
+          const dice = JSON.stringify(ver(p, i));
+          if (i === m) expect(dice).not.toContain(`"${p.palabra}"`);
+        });
+      revisar();
+      expect(ver(p, m).extra).toMatchObject({ tipo: 'secreto', palabra: null });
+      expect(ver(p, (m + 1) % 5).extra).toMatchObject({ palabra: p.palabra });
+      pasar(impostor, p, 1, () => ({ tocoA: true }));
+      expect(p.momento).toBe('pista');
+      revisar();
+      hastaVotar(p);
+      revisar();
+    }
+  });
+
+  it('hay uno hasta seis y dos desde siete', () => {
+    for (const n of [3, 6, 7, 8])
+      expect(impostor.crear(n, n * 5).gente.filter((c) => c.impostor)).toHaveLength(n < 7 ? 1 : 2);
+  });
+
+  it('habla solo el que le toca, y cada uno dos veces', () => {
+    const p = empezar(impostor, 4);
+    pasar(impostor, p, 1, () => ({ tocoA: true }));
+    expect([...p.hablan].sort()).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+    const habla = p.hablan[0]!;
+    pasar(impostor, p, 5, (i) => ({ tocoA: i !== habla }));
+    expect(p.va).toBe(0);
+    expect(ver(p, habla).titulo).toBe('¡Te toca!');
+    expect(ver(p, (habla + 1) % 4).titulo).toBe(`Habla ${NOMBRES[habla]}`);
+    pasar(impostor, p, 1, (i) => ({ tocoA: i === habla }));
+    expect(p.va).toBe(1);
+  });
+
+  it('si lo votan le queda una chance: si adivina gana, y si no ganan los demás', () => {
+    for (const adivina of [true, false]) {
+      const p = empezar(impostor, 4);
+      hastaVotar(p);
+      const m = malo(p);
+      votan(p, (i) => (i === m ? (m + 1) % 4 : m));
+      expect(p.momento).toBe('chance');
+      expect(p.opciones).toContain(p.palabra);
+      expect(new Set(p.opciones).size).toBe(6);
+      const k = p.opciones.findIndex((o) => (o === p.palabra) === adivina);
+      // Los demás no pueden contestar por él.
+      impostor.alCelular!(p, (m + 1) % 4, { t: 'accion', id: 'palabra:0' });
+      expect(p.eligio).toBeNull();
+      impostor.alCelular!(p, m, { t: 'accion', id: `palabra:${k}` });
+      while (p.fase !== 'fin') pasar(impostor, p, 1);
+      expect(p.puestos![m]).toBe(adivina ? 1 : 4);
+    }
+  });
+
+  it('si echan a un inocente sigue otra vuelta, sin él; y cuando quedan mano a mano gana el impostor', () => {
+    const p = empezar(impostor, 4);
+    const m = malo(p);
+    const [a, b] = [0, 1, 2, 3].filter((i) => i !== m) as [number, number];
+    hastaVotar(p);
+    // Ni a uno mismo ni a cualquiera.
+    impostor.alCelular!(p, a, { t: 'accion', id: `voto:${a}` });
+    impostor.alCelular!(p, a, { t: 'accion', id: 'voto:9' });
+    expect(p.gente[a]!.voto).toBeNull();
+    votan(p, (i) => (i === a ? b : a));
+    expect(p.gente[a]!.afuera).not.toBeNull();
+    expect(p.hablan).not.toContain(a);
+    hastaVotar(p);
+    votan(p, (i) => (i === b ? m : b));
+    expect(p.ganan).toBe('impostor');
+    while (p.fase !== 'fin') pasar(impostor, p, 1);
+    expect(p.puestos![m]).toBe(1);
+  });
+
+  it('empatando siempre, o sin que nadie toque nada, igual termina', () => {
+    const p = empezar(impostor, 3);
+    let ticks = 0;
+    while (p.fase !== 'fin' && ticks++ < 60 * 900) pasar(impostor, p, 1);
+    expect(p.fase).toBe('fin');
+    for (const { palabras } of CATEGORIAS) expect(new Set(palabras).size).toBe(12);
   });
 });

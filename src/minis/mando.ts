@@ -27,7 +27,7 @@ export interface Mando {
   a?: string;
   b?: string;
   /** Se maneja moviendo el celular (`celular/Gesto.tsx`). Al que no puede le queda lo de arriba. */
-  gesto?: 'inclinar' | 'agitar' | 'lanzar';
+  gesto?: 'inclinar' | 'volante' | 'agitar' | 'lanzar';
 }
 
 /** Lo que el celular tiene que prestar en algunos mini juegos, con el permiso de cada uno. */
@@ -37,6 +37,15 @@ export type Sensor = 'movimiento' | 'camara';
 export type Extra =
   | { tipo: 'lienzo'; turno: number; colores: readonly string[]; puedeCambiar: boolean }
   | { tipo: 'escribir'; turno: number }
+  /** La palabra del impostor, que ve solo su dueño; `null`, es el impostor. */
+  | { tipo: 'secreto'; palabra: string | null; categoria: string }
+  /** Elegir una. Se contesta con una acción con ese `id`. */
+  | {
+      tipo: 'elegir';
+      turno: number;
+      opciones: readonly { id: string; texto: string }[];
+      elegida: string | null;
+    }
   /**
    * Buscar un color con la cámara. `color` y `pasa` son números de `juegos/color/colores.ts`: el pedido (`null`,
    * todavía no se busca) y, para el que juega sin cámara, el que está pasando ahora. `van`, los que ya cazó.

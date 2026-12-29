@@ -2,6 +2,8 @@
 import type { Participante } from '../estado';
 import { NOMBRES } from '../juegos/futbol/motor';
 import type { Cafe } from '../juegos/cafe/motor';
+import { VUELTAS, vueltaDe } from '../juegos/carrera/motor';
+import type { Carrera } from '../juegos/carrera/motor';
 import type { Colores } from '../juegos/color/motor';
 import type { Dibujo } from '../juegos/dibujo/motor';
 import type { Futbol } from '../juegos/futbol/motor';
@@ -24,7 +26,8 @@ type Con<T> = Partida & { gente?: T[] };
 
 export function estaAfuera(mini: string, p: Partida, i: number): boolean {
   const c = (p as Con<Cuerpo>).gente?.[i];
-  if (mini === 'jefe' || mini === 'cafe') return (p as Jefe | Cafe).gente[i]!.llego !== null;
+  if (mini === 'jefe' || mini === 'cafe' || mini === 'carrera')
+    return (p as Jefe | Cafe | Carrera).gente[i]!.llego !== null;
   return c?.afuera != null;
 }
 
@@ -40,6 +43,10 @@ export function dato(mini: string, p: Partida, i: number): string {
   if (mini === 'cafe') {
     const c = (p as Cafe).gente[i]!;
     return c.llego !== null ? 'Llegó' : c.vuelve ? 'Vuelve' : `${Math.ceil(c.cafe * 100)} %`;
+  }
+  if (mini === 'carrera') {
+    const c = (p as Carrera).gente[i]!;
+    return c.llego !== null ? 'Llegó' : `Vuelta ${vueltaDe(c)}/${VUELTAS}`;
   }
   if (mini === 'lata') return '♥'.repeat((p as Latas).gente[i]!.vidas);
   if (mini === 'lanzamiento') {

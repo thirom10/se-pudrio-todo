@@ -86,7 +86,8 @@ export interface Mini<P extends Partida = Partida> {
   avanzar: (p: P, entradas: readonly Entrada[]) => void;
   /** Qué apretaría la CPU en el lugar de `i`. */
   pilotear: (p: P, i: number) => Entrada;
-  celular?: (p: P, i: number) => EnElCelular;
+  /** `nombres`, los de todos, en orden. */
+  celular?: (p: P, i: number, nombres?: readonly string[]) => EnElCelular;
   /** Lo que mandan los celulares que no son la palanca ni los botones (`dibujo`). */
   alCelular?: (p: P, i: number, m: DelCelular) => void;
 }

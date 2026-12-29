@@ -16,6 +16,7 @@ import { Sala } from './ui/Sala';
 import { Tablero } from './ui/Tablero';
 import { TODOS, miniDe } from './juegos/registro';
 import type { Dibujo } from './juegos/dibujo/motor';
+import type { Impostor } from './juegos/impostor/motor';
 import { dibujante } from './juegos/dibujo/motor';
 import { teclado } from './teclado';
 import { ESPERAS } from './estado';
@@ -73,9 +74,16 @@ function dedos(): void {
     const t = telefonos.find((x) => x.id === p.id);
     if (!t) return;
     if (mini === 'dibujo') return void dibujar(partida as Dibujo, i, t);
+    if (mini === 'impostor') return void sospechar(partida as Impostor, i, t);
     const que = miniDe(mini).pilotear(partida, i);
     t.c.mover({ x: que.x, y: que.y, a: que.tocoA || que.a, b: que.tocoB || que.b });
   });
+}
+/** Todos tocan enseguida y votan al de al lado. */
+function sospechar(s: Impostor, i: number, t: Telefono): void {
+  t.c.mover({ a: s.tick % 20 < 10 });
+  if (s.momento === 'voto' && s.gente[i]!.voto === null && s.tick % 20 === 0)
+    t.c.enviar({ t: 'accion', id: `voto:${(i + 1) % s.gente.length}` });
 }
 function dibujar(s: Dibujo, i: number, t: Telefono): void {
   if (s.mostrando > 0 || !s.palabra || s.tick % 40) return;
