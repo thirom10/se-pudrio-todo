@@ -11,6 +11,7 @@ import { useHayEscaner } from './useHayEscaner';
 import { Escribir } from './Escribir';
 import { Joystick } from './Joystick';
 import { Lienzo } from './Lienzo';
+import { PadEntero } from './PadEntero';
 import { usePantallaCompleta } from './usePantallaCompleta';
 import { useDespierto } from './useDespierto';
 import { useMando } from './useMando';
@@ -104,8 +105,8 @@ export function Puerta() {
       <h1>Se pudrió todo</h1>
       {(aviso || motivo) && <p role="alert">{aviso || motivo}</p>}
       <p>
-        Este celular es el joystick de los <strong>mini juegos</strong>. Abrí esta web en una compu,
-        entrá a Mini juegos y{' '}
+        Este celular es el <strong>joystick</strong>, para los mini juegos y para los demás. Abrí
+        esta web en una compu, elegí Mini juegos o Conectar un celular y{' '}
         {hayEscaner ? 'escaneá el QR que aparece' : 'apuntale con la cámara al QR que aparece'}, o
         escribí su código.
       </p>
@@ -130,7 +131,7 @@ export function Puerta() {
         </button>
       </form>
       <p className="celular-otros">
-        {enLaCompu.join(', ')}: se juegan en la compu.{' '}
+        {enLaCompu.join(', ')}: se ven en la compu y los manejás desde acá.{' '}
         <a href={linkCompleto(window.location.href)}>Abrir todo acá igual</a> (va lento y hace falta
         un joystick).
       </p>
@@ -144,7 +145,9 @@ function Adentro({ vista }: { vista: Vista }) {
   /** En la sala, si está caminando o mirando el menú. */
   const [camina, setCamina] = useState(false);
   const mando = vista.mando ?? (camina ? paseo : null);
-  const jugando = !!mando || !!extra;
+  const { pad } = vista;
+  // Con el joystick entero, Salir va solo en los menús: al lado de Pausa se tocaría sin querer.
+  const jugando = !!mando || !!extra || pad?.mueve === 'palanca';
   const { completa, alternar, enIphone } = usePantallaCompleta();
   return (
     <>
@@ -187,10 +190,11 @@ function Adentro({ vista }: { vista: Vista }) {
           <i style={{ transform: `scaleX(${aire / 10})` }} />
         </div>
       )}
+      {pad && <PadEntero key={pad.id} pad={pad} />}
       {mando && <Joystick mando={mando} />}
       {extra?.tipo === 'lienzo' && <Lienzo key={extra.turno} extra={extra} />}
       {extra?.tipo === 'escribir' && <Escribir key={extra.turno} />}
-      {!jugando && (
+      {!jugando && !pad && (
         <div className="celular-menu">
           {vista.elegir && <Perfil />}
           {paseo && (

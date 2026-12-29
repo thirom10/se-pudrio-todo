@@ -34,18 +34,29 @@ export const useMandos = create<Mandos>((set) => ({
   refrescar: () => set((s) => ({ lista: [...s.lista] })),
 }));
 
+export const avisarDeMando = (texto: string): void =>
+  useMandos.setState((s) => ({ aviso: { n: (s.aviso?.n ?? 0) + 1, texto } }));
+
 /** Mira qué hay conectado. Si en plena pelea se va uno, la pausa. */
 export function sincronizarMandos(ahora: readonly EstadoMando[] = mandosConectados()): void {
-  const { lista, aviso } = useMandos.getState();
-  if (ahora.length === lista.length && ahora.every((m, i) => m.id === lista[i]!.id)) return;
+  const { lista } = useMandos.getState();
+  const igual = (m: EstadoMando, i: number) =>
+    m.id === lista[i]!.id && m.celular === lista[i]!.celular;
+  if (ahora.length === lista.length && ahora.every(igual)) return;
   const seFue = ahora.length < lista.length;
   useMandos.setState({
-    lista: ahora.map(({ id, mapping, buttons, axes }) => ({ id, mapping, buttons, axes })),
-    aviso: {
-      n: (aviso?.n ?? 0) + 1,
-      texto: seFue ? 'Se desconectó el joystick' : 'Joystick conectado',
-    },
+    lista: ahora.map(({ id, mapping, buttons, axes, celular }) => ({
+      id,
+      mapping,
+      buttons,
+      axes,
+      celular,
+    })),
   });
+  // Los celulares avisan por su cuenta, con el nombre (`src/celulares/estado.ts`).
+  const enchufados = (todos: readonly EstadoMando[]) => todos.filter((m) => !m.celular).length;
+  const mas = enchufados(ahora) - enchufados(lista);
+  if (mas) avisarDeMando(mas < 0 ? 'Se desconectó el joystick' : 'Joystick conectado');
   const juego = useGameStore.getState();
   if (seFue && juego.flujo.pantalla === 'pelea' && !juego.pausado) juego.alternarPausa();
 }

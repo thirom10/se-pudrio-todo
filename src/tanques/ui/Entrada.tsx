@@ -1,6 +1,7 @@
 /** Antes de jugar: quién, contra cuántos y a cuántas rondas. */
 import { useEffect, useRef, useState } from 'react';
 import { sonarEfecto } from '../../audio/blips';
+import { OpcionDeCelular } from '../../celulares/PanelDeCelulares';
 import { useJuego } from '../../juegos/estado';
 import { Fila } from '../../ui/Fila';
 import { Opcion } from '../../ui/Opcion';
@@ -116,6 +117,7 @@ function Inicio({ ver }: { ver: (v: Vista) => void }) {
       <Opcion detalle="Teclado, joystick, radar y poderes" onClick={ir('ayuda')}>
         Cómo se juega
       </Opcion>
+      <OpcionDeCelular />
       <Opcion detalle="Radio y volumen" onClick={ir('musica')}>
         Música
       </Opcion>

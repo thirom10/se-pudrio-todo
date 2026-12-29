@@ -1,0 +1,72 @@
+/* «Conectar un celular»: tapa lo que haya abajo, sea un menú o la pausa. */
+
+.celulares-tapa {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #07080dd9;
+}
+.celulares-hoja {
+  width: min(46rem, 94vw);
+  max-width: none;
+  background: #0d0c12;
+}
+.celulares-hoja h2 {
+  margin: 0;
+  font: 400 clamp(1.5rem, 5vh, 2.4rem) / 1.1 var(--letra);
+  text-transform: uppercase;
+  color: var(--dorado);
+}
+.celulares-entrada {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  width: 100%;
+  text-align: left;
+}
+.celulares-entrada .minis-qr {
+  flex: none;
+  width: min(18rem, 44vw, 52vh);
+  height: auto;
+  border-radius: 10px;
+}
+.celulares-entrada > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: 0;
+}
+.celulares-entrada p {
+  margin: 0;
+}
+.celulares-entrada .online-codigo {
+  display: block;
+  font-size: clamp(2rem, 8vh, 3.4rem);
+}
+.celulares-hoja .sala-gente {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.celulares-hoja .sala-gente li {
+  display: flex;
+  flex-direction: column;
+  min-width: 6.5rem;
+  padding: 0.3rem 0.7rem;
+  border-left: 5px solid var(--acento);
+  background: #ffffff14;
+}
+.celulares-hoja .resultados-botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+@media (max-width: 640px) {
+  .celulares-entrada {
+    flex-direction: column;
+  }
+}

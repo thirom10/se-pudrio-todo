@@ -1,5 +1,6 @@
 /** La pausa contra la CPU y la tabla del final. */
 import type { CSSProperties } from 'react';
+import { BotonDeCelular } from '../../celulares/PanelDeCelulares';
 import { obtenerPersonaje } from '../../characters/registro';
 import { obtenerEscenario } from '../../stages/registro';
 import { Radio } from '../../ui/Radio';
@@ -34,6 +35,7 @@ export function PausaDeBardo() {
       <button className="secundario" onClick={volver}>
         Volver al menú
       </button>
+      <BotonDeCelular />
       <Radio />
       <Ayuda corta />
     </div>

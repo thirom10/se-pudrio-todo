@@ -6,6 +6,7 @@ import {
   mandosConectados,
   nombreDeBoton,
   nombresDe,
+  unoOElOtro,
 } from '../ui/mandos';
 import type { EstadoMando } from '../ui/mandos';
 import type { Mando } from './bits';
@@ -131,11 +132,11 @@ export function ayudaDeManejo(m: EstadoMando | undefined): [string, string, stri
   return [
     ['Avanzar y marcha atrás', 'W S o ↑ ↓', 'Stick o cruceta'],
     ['Doblar', 'A D o ← →', 'Stick o cruceta'],
-    ['Mover la cámara y apuntar', 'Mouse', 'Stick derecho'],
-    ['Disparar o usar el poder', 'Clic, Espacio o J', `${n.kickLight} o ${n.xray}`],
+    ['Mover la cámara y apuntar', 'Mouse', m?.celular ? 'Apuntar' : 'Stick derecho'],
+    ['Disparar o usar el poder', 'Clic, Espacio o J', unoOElOtro(n.kickLight, n.xray)],
     ['Volver la mira al frente', 'R', nombreDeBoton(m, R3)],
     ['Mirar para atrás', 'C o K', n.block],
-    ['Ver el mapa entero', 'M', 'Select'],
+    ['Ver el mapa entero', 'M', nombreDeBoton(m, SELECT)],
     ['Ya sin tanque, mirar a otro', 'Q', n.tag],
     ['Pausa', 'Esc', n.pausa],
   ];

@@ -8,7 +8,7 @@ import type { Ficha } from '../characters/ficha';
 import { SERVIDOR, VERSION } from '../online/config';
 import { ErrorDeSala } from '../online/sala';
 import { vestir } from '../ui/flujo';
-import { abrirMesa } from './conexion/mesa';
+import { tomarMesa } from './conexion/compartida';
 import type { Mesa } from './conexion/mesa';
 import { MAX_JUGADORES } from './conexion/mensajes';
 import type { DeCelular, Vista } from './conexion/mensajes';
@@ -485,7 +485,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
         jugadores: [],
       });
       try {
-        const nueva = await abrirMesa(SERVIDOR, VERSION, {
+        const nueva = await tomarMesa(SERVIDOR, VERSION, {
           alEntrar,
           alMensaje,
           alCambiar: (id, conectado) => cambiarJugador(id, { conectado, desde: performance.now() }),

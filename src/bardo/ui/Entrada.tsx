@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { sonarEfecto } from '../../audio/blips';
+import { OpcionDeCelular } from '../../celulares/PanelDeCelulares';
 import { obtenerPersonaje } from '../../characters/registro';
 import { useJuego } from '../../juegos/estado';
 import { Fila } from '../../ui/Fila';
@@ -111,6 +112,7 @@ function Inicio({ ver }: { ver: (v: Vista) => void }) {
         <Opcion detalle="Teclado, joystick y agarres" onClick={ir('ayuda')}>
           Cómo se pelea
         </Opcion>
+        <OpcionDeCelular />
         <Opcion detalle="Radio y volumen" onClick={ir('musica')}>
           Música
         </Opcion>

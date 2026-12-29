@@ -117,6 +117,7 @@ export function Joystick({ salir }: { salir: () => void }) {
       <div className="joystick">
         <p className="joystick-buscando">Enchufalo o conectalo por Bluetooth y apretá un botón.</p>
         <p className="nota">El navegador recién lo ve cuando le apretás algo.</p>
+        <p className="nota">¿No tenés? En el menú, Conectar un celular.</p>
       </div>
     );
 
@@ -159,15 +160,17 @@ export function Joystick({ salir }: { salir: () => void }) {
             Probalo acá: lo que aprietes se prende. {nombres.pausa} para salir.
           </p>
           <div className="eleccion">
-            <button
-              className="secundario"
-              onClick={() => {
-                setRepetido(false);
-                setPaso({});
-              }}
-            >
-              Configurar botones
-            </button>
+            {!mando.celular && (
+              <button
+                className="secundario"
+                onClick={() => {
+                  setRepetido(false);
+                  setPaso({});
+                }}
+              >
+                Configurar botones
+              </button>
+            )}
             {tienePropios(mando) && (
               <button
                 className="secundario"

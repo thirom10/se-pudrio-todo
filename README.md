@@ -115,7 +115,7 @@ Cómo está hecho: [src/tanques/README.md](src/tanques/README.md).
 Hasta ocho en una sola pantalla, con el celular de joystick: se escanea el QR y se entra desde el navegador, sin
 instalar nada. Hay ocho: sumo, bug caliente, viene el jefe, el piso se cae, fútbol, uno contra todos, reflejos y
 dibujar. Sin celulares se juega con el teclado contra la CPU. El que abre la web en un celular ve solo el
-joystick: los demás juegos son para la compu. Se prueba en casa con `npm run celulares`. Cómo está hecho: [src/minis/README.md](src/minis/README.md).
+joystick. Se prueba en casa con `npm run celulares`. Cómo está hecho: [src/minis/README.md](src/minis/README.md).
 
 ## Controles de las peleas
 
@@ -239,6 +239,19 @@ el teclado. Si se desconecta en plena pelea, el juego se pausa.
 
 Reconoce los de Xbox, PlayStation y Nintendo, y supone el orden más común en los USB genéricos. Si algún
 botón no cae donde tiene que caer, en **Controles → Joystick** se prueban y se configuran; se recuerda por modelo.
+
+### El celular de joystick
+
+Para jugar en la misma compu sin joystick: **Conectar un celular**, en cualquier menú o en la pausa, muestra un QR.
+El celular que lo escanea pasa a ser un joystick más, en los menús y en todos los juegos, y muestra los botones de lo
+que se está jugando. Se pasa de un juego a otro, mini juegos incluidos, sin volver a escanear.
+
+- **Peleas, 2 jugadores**: el primer celular es J1 y el segundo, J2. Con uno solo, el otro usa el teclado o un
+  joystick.
+- **En los demás juega uno por compu**: si conectan varios, manejan al mismo.
+- Si se corta el que está jugando, se pausa y le guarda el lugar.
+
+Cómo está hecho: [src/celulares/README.md](src/celulares/README.md).
 
 ### Reglas
 

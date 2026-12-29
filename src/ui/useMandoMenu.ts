@@ -17,10 +17,12 @@ export function siguienteFoco(actual: number, total: number, paso: 1 | -1): numb
 
 /** Dónde hay botones para recorrer: los paneles y el menú principal. */
 const MENUS = ':is(.panel, .menu-arcade)';
+/** Una hoja que tapa lo demás: mientras está, el joystick es de ella. */
+const ENCIMA = '[data-encima]';
 
 export function moverFoco(paso: 1 | -1): void {
   const lista = [
-    ...document.querySelectorAll<HTMLElement>(
+    ...(document.querySelector(ENCIMA) ?? document).querySelectorAll<HTMLElement>(
       `${MENUS} :is(button:not([disabled]), select, input:is([type='range'], [type='text']))`,
     ),
   ];
@@ -77,23 +79,24 @@ export function useMandoMenu(): void {
       const nuevo = (x: OrdenDeMenu) => nuevas.has(x);
       // Mientras se maneja, el joystick es del juego: acá solo se mira la pausa.
       const { enCurso } = useJuego.getState();
-      if (enCurso) {
+      const encima = !!document.querySelector(ENCIMA);
+      if (enCurso && !encima) {
         if (nuevo('pausa')) enCurso.pausar();
         return;
       }
       const { flujo, pausado, alternarPausa, alternarMovimientos } = useGameStore.getState();
-      if (flujo.pantalla === 'pelea' && nuevo('pausa')) return alternarPausa();
-      if (flujo.pantalla === 'pelea' && !pausado) {
+      if (flujo.pantalla === 'pelea' && nuevo('pausa') && !encima) return alternarPausa();
+      if (flujo.pantalla === 'pelea' && !pausado && !encima) {
         if (flujo.modo === 'practica' && nuevo('select')) alternarMovimientos();
         return;
       }
       // Los selectores tienen sus propios controles (`useSeleccion.ts`).
-      if (flujo.pantalla === 'seleccion' || flujo.pantalla === 'mapa') return;
+      if (!encima && (flujo.pantalla === 'seleccion' || flujo.pantalla === 'mapa')) return;
       if (nuevo('up') || (nuevo('left') && !moverVolumen(-1) && !cambiarFila(-1))) moverFoco(-1);
       if (nuevo('down') || (nuevo('right') && !moverVolumen(1) && !cambiarFila(1))) moverFoco(1);
       if (nuevo('elegir') || nuevo('pausa')) aceptar();
       // B vuelve, igual que Esc.
-      if (nuevo('volver') && flujo.pantalla === 'menu')
+      if (nuevo('volver') && (flujo.pantalla === 'menu' || encima))
         window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
     });
     return () => cancelAnimationFrame(frame);

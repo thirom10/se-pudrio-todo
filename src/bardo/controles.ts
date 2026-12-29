@@ -2,7 +2,7 @@
 import { KEYBOARD_MAP } from '../engine/input';
 import type { InputFrame } from '../engine/types';
 import { aBits } from '../online/entradas';
-import { apretado, leerMando, mandosConectados, nombresDe } from '../ui/mandos';
+import { apretado, leerMando, mandosConectados, nombreDeBoton, nombresDe } from '../ui/mandos';
 import type { EstadoMando } from '../ui/mandos';
 import { crearTeclado, escucharTeclado } from '../ui/teclado';
 import type { Mapa } from '../ui/teclado';
@@ -45,8 +45,8 @@ export function ayudaDePelea(m: EstadoMando | undefined): [string, string, strin
   const n = nombresDe(m);
   return [
     ['Moverse', 'W A S D', 'Stick o cruceta'],
-    ['Correr', 'Dos toques o Shift', 'Dos toques o L3'],
-    ['Saltar', 'Espacio', 'Stick derecho'],
+    ['Correr', 'Dos toques o Shift', `Dos toques o ${nombreDeBoton(m, L3)}`],
+    ['Saltar', 'Espacio', m?.celular ? nombreDeBoton(m, R3) : 'Stick derecho'],
     ['Puño y puño fuerte', 'J y K', `${n.punchLight} y ${n.punchHeavy}`],
     ['Patada y patada fuerte', 'U e I', `${n.kickLight} y ${n.kickHeavy}`],
     ['Cubrirse (de frente)', 'L', n.block],
