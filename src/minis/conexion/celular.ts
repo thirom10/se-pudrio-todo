@@ -57,6 +57,7 @@ export function entrarComoMando(
   /** Se pide en cada entrada: puede haber cambiado de nombre. */
   quien: () => { id: string; nombre: string; personaje: string },
   oido: OidoDeCelular,
+  directo = DIRECTO,
 ): Celular {
   let codigo = codigoInicial;
   let estado: EstadoDeCelular = 'entrando';
@@ -143,6 +144,7 @@ export function entrarComoMando(
         hola: () => JSON.stringify({ t: 'hola', version, ...quien() } satisfies DeCelular),
         alTexto: (t) => vale() && alTexto(t),
         alCortarse: () => vale() && reintentar(),
+        directo,
       });
       // Se fue mientras se abría.
       if (!vale()) {
@@ -217,6 +219,7 @@ function crearLinea(
     hola: () => string;
     alTexto: (crudo: unknown) => void;
     alCortarse: () => void;
+    directo: number;
   },
 ): Linea {
   let sala: SalaDeGrupo | null = null;
@@ -247,7 +250,7 @@ function crearLinea(
     conexion = null;
     sala.mandar({ que: 'texto', texto: con.hola() }, 1);
   };
-  const paciencia = setTimeout(irPorServidor, DIRECTO);
+  const paciencia = setTimeout(irPorServidor, con.directo);
 
   try {
     conexion = crearConexion(
