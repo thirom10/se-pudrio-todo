@@ -18,9 +18,23 @@ import { QUIETO } from './mando';
 import { teclado } from './teclado';
 import { puntosDe, sortear } from './motor/comun';
 import type { Partida, Suceso } from './motor/tipos';
-import { vistaDe } from './vistas';
+import { avanzarPatio, armarPodio, patioVacio, pilotearPodio, sincronizar } from './motor/patio';
+import type { Patio } from './motor/patio';
+import { armarGuion, largoDe } from './guion';
+import type { Toma } from './guion';
+import { tablaGeneral, vistaDe } from './vistas';
 
-export type Fase = 'abriendo' | 'sala' | 'previa' | 'juego' | 'puntos' | 'podio';
+/**
+ * `previa`: la cinemática, con el relator explicando. `festejo`: el podio en 3D, donde se pueden mover y empujar
+ * hasta que se saca la foto. `puntos`: la foto y la tabla. `podio`: lo mismo, al final de todo.
+ */
+export type Fase = 'abriendo' | 'sala' | 'previa' | 'juego' | 'festejo' | 'puntos' | 'podio';
+
+/** La foto con la que terminó cada ronda. */
+export interface Foto {
+  titulo: string;
+  url: string;
+}
 
 /** Uno con su celular. */
 export interface Jugador {
@@ -59,8 +73,13 @@ export const COLORES = [
 export const RONDAS = [3, 5, 8] as const;
 export const CPU = [0, 4, 6, 8] as const;
 
-/** Lo que se esperan como mucho las instrucciones y los puntos, y el festejo del final (s). */
-export const ESPERAS = { previa: 25, puntos: 9, festejo: 2.6 };
+/**
+ * Lo que se espera (s): después de la cinemática, con el festejo del que ganó, en el podio de cada ronda y en el
+ * último, y con los puntos a la vista.
+ */
+export const ESPERAS = { previa: 4, ganador: 3.6, festejo: 11, ultimo: 16, puntos: 8 };
+/** Entre cuántos mini juegos elige el que va último. */
+const OPCIONES = 3;
 /** El que juega con el teclado de esta compu, como si fuera un jugador más. */
 export const COMPU = 'compu';
 /** Con uno solo hace falta la CPU: si no se eligió cuántos, se completa hasta estos. */
@@ -93,6 +112,16 @@ interface EstadoDeMinis {
   /** Cambia con cada mini juego: la escena arranca de cero. */
   numero: number;
   listos: readonly string[];
+  /** La cinemática de este mini juego, y cuánto va (s). */
+  guion: readonly Toma[];
+  va: number;
+  /** Donde se camina en la sala y en el podio. */
+  patio: Patio;
+  /** Los puestos con los que se armó el podio, en el orden de `participantes`. */
+  puestos: readonly number[];
+  fotos: readonly Foto[];
+  /** Antes de la última ronda, el que va último elige a qué se juega. */
+  eleccion: { quien: string; opciones: readonly IdMini[] } | null;
   /** Lo que falta para seguir solo (s). */
   falta: number;
   pausado: boolean;
@@ -110,6 +139,9 @@ interface EstadoDeMinis {
   /** Lo que sigue en las instrucciones, los puntos y el podio. */
   seguir: () => void;
   volverALaSala: () => void;
+  /** La escena sacó la foto del podio. */
+  guardarFoto: (url: string) => void;
+  elegirUltima: (id: IdMini) => void;
   pausar: (si?: boolean) => void;
   /** Pasa el tiempo: `ticks` del motor y `dt` segundos de reloj. */
   pasar: (ticks: number, dt: number) => readonly Suceso[];
@@ -119,6 +151,8 @@ let mesa: Mesa | null = null;
 /** Si se cierra mientras se abre, la que llega tarde no se usa. */
 let apertura = 0;
 let correlativo = 0;
+/** Los que ya se explicaron en esta sala: la segunda vez, la cinemática es corta. */
+const explicados = new Set<IdMini>();
 const MAX_SUCESOS = 60;
 
 const DE_CERO = {
@@ -129,6 +163,11 @@ const DE_CERO = {
   fichas: [] as readonly Ficha[],
   partida: null,
   listos: [] as readonly string[],
+  guion: [] as readonly Toma[],
+  va: 0,
+  puestos: [] as readonly number[],
+  fotos: [] as readonly Foto[],
+  eleccion: null,
   falta: 0,
   pausado: false,
   sumaron: [] as readonly number[],
@@ -157,6 +196,10 @@ export function impedimento(s: Pick<EstadoDeMinis, 'jugadores' | 'cual'>): strin
     return `Para «${miniDe(s.cual).nombre}» hacen falta ${miniDe(s.cual).min} celulares`;
   return null;
 }
+
+/** La última ronda vale doble: hasta el final cualquiera puede ganar. */
+export const esLaUltima = (s: Pick<EstadoDeMinis, 'ronda' | 'lista'>): boolean =>
+  s.lista.length > 1 && s.ronda === s.lista.length - 1;
 
 /** Los mini juegos que tocan: sin repetir hasta que salieron todos los que se pueden. */
 export function armarLista(cual: Cual, rondas: number, gente: number, semilla: number): IdMini[] {
@@ -275,9 +318,12 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       if (!s.listos.includes(quien)) set({ listos: [...s.listos, quien] });
       return;
     }
+    if (que.startsWith('elige:') && s.eleccion?.quien === quien)
+      return s.elegirUltima(que.slice(6) as IdMini);
     if (jefeDe(s.jugadores) !== quien) return;
     const proximo = <T>(lista: readonly T[], actual: T): T =>
       lista[(lista.indexOf(actual) + 1) % lista.length]!;
+    if (que.startsWith('elige:')) return;
     if (s.pausado) {
       if (que === 'seguir') s.pausar(false);
       else if (que === 'sala') s.volverALaSala();
@@ -288,6 +334,19 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       else if (que === 'cpu') s.elegir({ cpu: proximo<number>(CPU, s.cpu) });
     } else if (que === 'seguir') s.seguir();
   };
+
+  /** Un cuadro más, con lo que pasó, para la escena. */
+  const anotar = (nuevos: readonly Suceso[]): void =>
+    set((e) => ({
+      cuadro: e.cuadro + 1,
+      ...(nuevos.length
+        ? {
+            sucesos: [...e.sucesos, ...nuevos.map((x) => ({ id: ++correlativo, s: x }))].slice(
+              -MAX_SUCESOS,
+            ),
+          }
+        : {}),
+    }));
 
   /** Arma el mini juego que toca y muestra las instrucciones; la escena ya se carga atrás. */
   const preparar = (ronda: number): void => {
@@ -300,6 +359,10 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       mini = armarLista('mezcla', 1, gente, azar())[0]!;
     const participantes = armarParticipantes(jugadores, s.cpu, mini);
     if (participantes.length < 2) return get().volverALaSala();
+    const yaSalio = explicados.has(mini);
+    explicados.add(mini);
+    const aviso = ronda > 0 && ronda === s.lista.length - 1 ? '¡Última ronda, vale doble!' : '';
+    const guion = armarGuion(miniDe(mini), participantes, yaSalio, aviso);
     set({
       jugadores,
       fase: 'previa',
@@ -311,7 +374,11 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       numero: s.numero + 1,
       cuadro: 0,
       listos: [],
-      falta: ESPERAS.previa,
+      guion,
+      va: 0,
+      falta: largoDe(guion) + ESPERAS.previa,
+      puestos: [],
+      eleccion: null,
       sumaron: [],
       sucesos: [],
       pausado: false,
@@ -337,12 +404,57 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     set({ jugadores: [...jugadores, compu] });
   };
 
+  /** Suma los puntos y arma el podio: el de la ronda o, si era la última, el de toda la reunión. */
   const puntuar = (): void => {
-    const { partida, participantes, totales } = get();
-    const sumaron = puntosDe(partida!.puestos!);
+    const s = get();
+    const { partida, participantes, totales } = s;
+    const ultima = esLaUltima(s);
+    const sumaron = puntosDe(partida!.puestos!).map((p) => p * (ultima ? 2 : 1));
     const nuevos = { ...totales };
     participantes.forEach((p, i) => (nuevos[p.id] = (nuevos[p.id] ?? 0) + sumaron[i]!));
-    set({ fase: 'puntos', sumaron, totales: nuevos, falta: ESPERAS.puntos });
+    const ids = participantes.map((p) => p.id);
+    const tabla = tablaGeneral(nuevos, ids);
+    const puestos = ultima
+      ? ids.map((id) => tabla.find((r) => r.id === id)!.puesto)
+      : partida!.puestos!;
+    set({
+      fase: 'festejo',
+      sumaron,
+      totales: nuevos,
+      puestos,
+      patio: armarPodio(ids, puestos, azar()),
+      sucesos: [],
+      falta: ultima ? ESPERAS.ultimo : ESPERAS.festejo,
+    });
+    mesa?.olvidarToques();
+    teclado.olvidarToques();
+  };
+
+  /** Con la foto sacada: la tabla y, si viene la última ronda, le toca elegir al que va último. */
+  const mostrarPuntos = (): void => {
+    const s = get();
+    if (esLaUltima(s)) return set({ fase: 'podio', falta: 0 });
+    set({ fase: 'puntos', falta: ESPERAS.puntos });
+    if (s.cual !== 'mezcla' || s.ronda + 1 !== s.lista.length - 1) return;
+    const gente = s.participantes.filter(
+      (p) => !p.cpu && s.jugadores.some((j) => j.id === p.id && j.conectado && !j.seFue),
+    );
+    const tabla = tablaGeneral(
+      s.totales,
+      gente.map((p) => p.id),
+    );
+    const ultimo = tabla.at(-1);
+    if (!ultimo || (gente.length > 1 && ultimo.puntos === tabla[0]!.puntos)) return;
+    const pueden = TODOS.filter(
+      (id) => miniDe(id).conCpu || celulares(s.jugadores) >= miniDe(id).min,
+    );
+    const sinSalir = pueden.filter((id) => !s.lista.slice(0, s.ronda + 1).includes(id));
+    const mazo = [...(sinSalir.length >= OPCIONES ? sinSalir : pueden)];
+    const opciones = Array.from(
+      { length: Math.min(OPCIONES, mazo.length) },
+      () => mazo.splice(Math.floor(Math.random() * mazo.length), 1)[0]!,
+    );
+    set({ eleccion: { quien: ultimo.id, opciones }, falta: ESPERAS.puntos + 6 });
   };
 
   return {
@@ -356,11 +468,20 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     conTeclado: false,
     cuadro: 0,
     numero: 0,
+    patio: patioVacio(),
     ...DE_CERO,
 
     abrir: async () => {
       const mia = ++apertura;
-      set({ ...DE_CERO, fase: 'abriendo', error: null, codigo: '', jugadores: [] });
+      explicados.clear();
+      set({
+        ...DE_CERO,
+        patio: patioVacio(),
+        fase: 'abriendo',
+        error: null,
+        codigo: '',
+        jugadores: [],
+      });
       try {
         const nueva = await abrirMesa(SERVIDOR, VERSION, {
           alEntrar,
@@ -396,7 +517,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       if (s.fase !== 'sala' || impedimento(s)) return;
       sentarALaCompu();
       const gente = celulares(s.jugadores);
-      set({ lista: armarLista(s.cual, s.rondas, gente, azar()), totales: {} });
+      set({ lista: armarLista(s.cual, s.rondas, gente, azar()), totales: {}, fotos: [] });
       preparar(0);
     },
     seguir: () => {
@@ -404,22 +525,41 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       if (s.fase === 'previa') {
         mesa?.olvidarToques();
         teclado.olvidarToques();
-        set({ fase: 'juego', falta: ESPERAS.festejo });
+        set({ fase: 'juego', falta: ESPERAS.ganador });
+      } else if (s.fase === 'festejo') {
+        // Apurado: la foto se saca ya.
+        set({ falta: Math.min(s.falta, 0.05) });
       } else if (s.fase === 'puntos') {
-        if (s.ronda + 1 < s.lista.length) preparar(s.ronda + 1);
-        else set({ fase: 'podio' });
+        preparar(s.ronda + 1);
       } else if (s.fase === 'podio') s.volverALaSala();
     },
     volverALaSala: () =>
       set((s) => ({
         ...DE_CERO,
+        patio: patioVacio(),
         fase: 'sala',
         // La próxima se vuelve a ver si hace falta el teclado.
         jugadores: s.jugadores.filter((j) => !j.seFue && j.id !== COMPU),
       })),
+    guardarFoto: (url) => {
+      const s = get();
+      if (s.fase !== 'festejo') return;
+      const titulo = esLaUltima(s) ? 'El final' : miniDe(s.mini!).nombre;
+      set({ fotos: [...s.fotos, { titulo, url }] });
+      mostrarPuntos();
+    },
+    elegirUltima: (id) => {
+      const s = get();
+      if (s.fase !== 'puntos' || !s.eleccion?.opciones.includes(id)) return;
+      set({
+        lista: s.lista.map((x, k) => (k === s.lista.length - 1 ? id : x)),
+        eleccion: null,
+        falta: 1.2,
+      });
+    },
     pausar: (si) =>
       set((s) => ({
-        pausado: ['previa', 'juego', 'puntos'].includes(s.fase) && (si ?? !s.pausado),
+        pausado: ['previa', 'juego', 'festejo', 'puntos'].includes(s.fase) && (si ?? !s.pausado),
       })),
     pasar: (ticks, dt) => {
       const s = get();
@@ -430,6 +570,41 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
         if (quedan.length < s.jugadores.length) set({ jugadores: quedan });
       }
       if (s.pausado) return nuevos;
+      const enPatio = s.fase === 'sala' || s.fase === 'festejo';
+      if (enPatio) {
+        // El patio cambia en el lugar, como las partidas.
+        const p = s.patio;
+        if (s.fase === 'sala')
+          sincronizar(
+            p,
+            s.jugadores.map((j) => j.id),
+          );
+        const ganador = Math.max(0, s.puestos.indexOf(1));
+        for (let k = 0; k < ticks; k++) {
+          avanzarPatio(
+            p,
+            p.gente.map((c, i) =>
+              c.id.startsWith('cpu-')
+                ? pilotearPodio(p, i, ganador)
+                : c.id === COMPU
+                  ? teclado.leer()
+                  : (mesa?.leer(c.id) ?? QUIETO),
+            ),
+          );
+          nuevos.push(...p.sucesos);
+        }
+        // En la sala, el menú no se vuelve a dibujar en cada cuadro porque alguien camine.
+        if (s.fase === 'sala') {
+          if (nuevos.length) anotar(nuevos);
+          return nuevos;
+        }
+        anotar(nuevos);
+        const falta = s.falta - dt;
+        set({ falta });
+        // La foto la saca la escena; si no puede (sin 3D), se sigue sin foto.
+        if (falta < -1.2) mostrarPuntos();
+        return nuevos;
+      }
       if (s.fase === 'juego' && s.partida && s.mini) {
         const m = miniDe(s.mini);
         const p = s.partida;
@@ -444,16 +619,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
           m.avanzar(p, entradas);
           nuevos.push(...p.sucesos);
         }
-        set((e) => ({
-          cuadro: e.cuadro + 1,
-          ...(nuevos.length
-            ? {
-                sucesos: [...e.sucesos, ...nuevos.map((x) => ({ id: ++correlativo, s: x }))].slice(
-                  -MAX_SUCESOS,
-                ),
-              }
-            : {}),
-        }));
+        anotar(nuevos);
         for (const x of nuevos) vibrar(x, s.participantes);
         if (p.fase === 'fin') {
           const falta = s.falta - dt;
@@ -474,7 +640,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
           conectados.length > 0 &&
           conectados.every((p) => s.listos.includes(p.id));
         if (falta <= 0 || todos) get().seguir();
-        else set({ falta });
+        else set({ falta, va: s.va + dt });
       }
       return nuevos;
     },

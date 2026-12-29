@@ -20,6 +20,10 @@ const SUENA: Readonly<Record<Suceso['que'], string>> = {
   senal: 'campanada',
   acierto: 'menu_elegir',
   turno: 'campanita',
+  tira: 'silbido',
+  bollo: 'chasquido',
+  agarra: 'chapita',
+  sopla: 'viento',
 };
 /** Más juntos que esto, no se distinguen y aturden. */
 const JUNTOS = 3;

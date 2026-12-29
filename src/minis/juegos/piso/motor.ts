@@ -2,13 +2,18 @@
 import { QUIETO } from '../../mando';
 import type { Entrada } from '../../mando';
 import {
+  CON_AIRE,
   DT,
   acotar,
   caminar,
   capricho,
   contar,
+  correr,
+  despedir,
   empezarTick,
   enRonda,
+  enfrente,
+  esforzarse,
   haciaPunto,
   jugado,
   mover,
@@ -20,7 +25,9 @@ import {
   terminar,
   volar,
 } from '../../motor/comun';
-import type { Cuerpo } from '../../motor/comun';
+import { conBollos } from '../../motor/bollos';
+import { conCosas } from '../../motor/cosas';
+import type { ConAire, Cuerpo } from '../../motor/comun';
 import { TICKS } from '../../motor/tipos';
 import type { Mini, Partida } from '../../motor/tipos';
 
@@ -30,6 +37,7 @@ export const FILAS = 6;
 export const LADO = 1.35;
 const VELOCIDAD = 3.5;
 const SALTO = 6.4;
+export const EMPUJON = { alcance: 1.3, fuerza: 7, tropieza: 20, cuesta: 0.45 };
 /** Parado en la misma, se gasta igual. */
 const QUIETUD = 40;
 /** Rota, tarda esto en caerse. */
@@ -43,7 +51,10 @@ export interface Baldosa {
   /** Ticks desde que tiembla; pasado `TIEMBLA`, ya no está. */
   tiembla: number;
 }
-export interface Saltarin extends Cuerpo {
+export interface Saltarin extends Cuerpo, ConAire {
+  /** Ticks sin manejar después de un empujón, y desde que empujó. */
+  tropieza: number;
+  empuja: number;
   en: number;
   parado: number;
 }
@@ -85,11 +96,24 @@ function avanzar(s: Piso, entradas: readonly Entrada[]): void {
     if (!juega) return;
     const e = entradas[i] ?? QUIETO;
     const enPiso = c.y === 0;
-    if (e.tocoA && enPiso) {
+    correr(c, false);
+    c.tropieza = Math.max(0, c.tropieza - 1);
+    c.empuja = Math.max(0, c.empuja - 1);
+    if (e.tocoB && c.tropieza === 0 && c.empuja === 0) {
+      const j = enfrente(s.gente, i, EMPUJON.alcance);
+      if (j !== null && esforzarse(c, EMPUJON.cuesta)) {
+        c.empuja = 16;
+        despedir(c, s.gente[j]!, EMPUJON.fuerza);
+        s.gente[j]!.tropieza = EMPUJON.tropieza;
+        contar(s, { que: 'golpe', quien: j, fuerza: 0.4 });
+      }
+    }
+    if (e.tocoA && enPiso && c.tropieza === 0) {
       c.vy = SALTO;
       contar(s, { que: 'salta', quien: i });
     }
-    caminar(c, e, VELOCIDAD, enPiso ? 14 : 5);
+    if (c.tropieza > 0) caminar(c, QUIETO, 0, 3.5);
+    else caminar(c, e, VELOCIDAD, enPiso ? 14 : 5);
     mover(c);
     volar(c);
   });
@@ -158,22 +182,30 @@ function pilotear(s: Piso, i: number): Entrada {
   const e = haciaPunto(yo, c.x, c.z);
   // Si en el camino hay un agujero, salta.
   const adelante = s.baldosas[baldosaEn(yo.x + e.x * 0.55, yo.z + e.y * 0.55)];
-  return { ...e, tocoA: yo.y === 0 && !firme(adelante) && capricho(s, i, 12) < 0.85 };
+  // Y si tiene a uno adelante, a veces lo empuja.
+  const empuja =
+    yo.aire > 0.6 && capricho(s, i + 30, 30) < 0.12 && enfrente(s.gente, i, 1.1) !== null;
+  return {
+    ...e,
+    tocoA: yo.y === 0 && !firme(adelante) && capricho(s, i, 12) < 0.85,
+    tocoB: empuja,
+  };
 }
 
-export const piso: Mini<Piso> = {
+const reglas: Mini<Piso> = {
   id: 'piso',
   nombre: 'El piso se cae',
   lema: 'Las baldosas se rompen al pisarlas. No te caigas.',
   como: [
     'Palanca: moverte',
     'SALTAR: pasa por arriba de un agujero',
+    'EMPUJAR: tiralo al agujero. Cuesta aire',
     'Cuanto más oscura la baldosa, menos aguanta',
   ],
   min: 2,
   max: 8,
   conCpu: true,
-  mando: { palanca: true, a: 'Saltar' },
+  mando: { palanca: true, a: 'Saltar', b: 'Empujar' },
   crear: (n, semilla) => {
     // Con más gente aguantan más, así dura parecido.
     const vida = 4 + Math.ceil(n * 0.75);
@@ -181,9 +213,25 @@ export const piso: Mini<Piso> = {
       ...partida(semilla),
       vida,
       baldosas: Array.from({ length: COLUMNAS * FILAS }, () => ({ vida, tiembla: 0 })),
-      gente: enRonda(n, 4.4, 2.6).map((c) => ({ ...c, en: -1, parado: 0 })),
+      gente: enRonda(n, 4.4, 2.6).map((c) => ({
+        ...c,
+        en: -1,
+        parado: 0,
+        tropieza: 0,
+        empuja: 0,
+        ...CON_AIRE,
+      })),
     };
   },
   avanzar,
   pilotear,
 };
+export const piso: Mini<Piso> = conBollos(
+  conCosas(reglas, (s, a) => {
+    // Solo sobre una baldosa que aguante un poco.
+    const buenas = s.baldosas.flatMap((b, i) => (b.vida >= 2 ? [i] : []));
+    const cual = buenas[Math.floor(a * buenas.length)];
+    return cual === undefined ? null : centroDe(cual);
+  }),
+  { x: (COLUMNAS * LADO) / 2, z: (FILAS * LADO) / 2 },
+);

@@ -10,8 +10,8 @@ import { poseEscena } from '../../../scenes/poses';
 import { Camara, Decorado, Efectos, Gente } from '../../escena/comunes';
 import { cuarto, partidaDe, pasoDe } from '../../escena/ayudas';
 import type { Leer } from '../../escena/comunes';
-import { DISIMULA, RETADO } from '../../escena/poses';
-import { PASILLO } from './motor';
+import { DISIMULA, EMPUJA, RETADO, tropieza } from '../../escena/poses';
+import { EMPUJON, PASILLO } from './motor';
 import type { Jefe } from './motor';
 
 const X = PASILLO.meta + 2.1;
@@ -48,8 +48,10 @@ const pasillo = (o: Obra) => {
 const leer: Leer<Jefe> = (s, i, t) => {
   const c = s.gente[i]!;
   const base = { x: c.x, z: c.z, rumbo: c.rumbo };
-  if (c.llego !== null) return { ...base, rumbo: 0, pose: poseEscena('win', t + i) };
+  if (c.llego !== null) return { ...base, rumbo: 0, pose: {}, festeja: true };
   if (c.reto > 0) return { ...base, pose: RETADO, destello: c.reto > 40 ? 1 : 0, rapidez: 20 };
+  if (c.patina > 0) return { ...base, pose: tropieza(t), rapidez: 34 };
+  if (c.espera > EMPUJON.espera - 14) return { ...base, pose: EMPUJA, rapidez: 40 };
   const quieto = Math.hypot(c.vx, c.vz) < 0.35;
   if (quieto && s.jefe.mira !== 'espaldas') return { ...base, pose: DISIMULA, rapidez: 24 };
   return { ...base, pose: pasoDe(c, t) };

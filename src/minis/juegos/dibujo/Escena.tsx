@@ -17,7 +17,8 @@ const lugar = (s: Dibujo, i: number) => ({ x: (i - (s.puntos.length - 1) / 2) * 
 const leer: Leer<Dibujo> = (s, i, t) => {
   const gana = s.fase === 'fin' && s.puestos![i] === 1;
   const dibuja = s.fase === 'juego' && i === dibujante(s);
-  const que = gana || s.acertaron.includes(i) ? 'win' : dibuja ? 'point' : 'stand';
+  if (gana) return { ...lugar(s, i), rumbo: 0, pose: {}, festeja: true };
+  const que = s.acertaron.includes(i) ? 'win' : dibuja ? 'point' : 'stand';
   return { ...lugar(s, i), rumbo: 0, pose: poseEscena(que, t + i * 0.3) };
 };
 

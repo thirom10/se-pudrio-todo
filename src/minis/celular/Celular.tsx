@@ -11,6 +11,7 @@ import { useHayEscaner } from './useHayEscaner';
 import { Escribir } from './Escribir';
 import { Joystick } from './Joystick';
 import { Lienzo } from './Lienzo';
+import { usePantallaCompleta } from './usePantallaCompleta';
 import { useDespierto } from './useDespierto';
 import { useMando } from './useMando';
 import './celular.css';
@@ -139,8 +140,12 @@ export function Puerta() {
 
 function Adentro({ vista }: { vista: Vista }) {
   const { enviar, salir } = useMando.getState();
-  const { mando, extra } = vista;
+  const { extra, paseo, aire } = vista;
+  /** En la sala, si está caminando o mirando el menú. */
+  const [camina, setCamina] = useState(false);
+  const mando = vista.mando ?? (camina ? paseo : null);
   const jugando = !!mando || !!extra;
+  const { completa, alternar, enIphone } = usePantallaCompleta();
   return (
     <>
       <header className="celular-arriba">
@@ -149,18 +154,56 @@ function Adentro({ vista }: { vista: Vista }) {
           <h1>{vista.titulo || (vista.nombre ?? '')}</h1>
           {vista.detalle && <p>{vista.detalle}</p>}
         </div>
+        {alternar && (
+          <button
+            className="celular-salir celular-completa"
+            aria-label={completa ? 'Salir de pantalla completa' : 'Pantalla completa'}
+            onClick={alternar}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d={
+                  completa
+                    ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'
+                    : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'
+                }
+              />
+            </svg>
+          </button>
+        )}
+        {jugando && !vista.mando && paseo && (
+          <button className="celular-salir" onClick={() => setCamina(false)}>
+            Menú
+          </button>
+        )}
         {!jugando && (
           <button className="celular-salir" onClick={salir}>
             Salir
           </button>
         )}
       </header>
+      {aire !== null && (
+        <div className={`celular-aire ${aire <= 3 ? 'poco' : ''}`} aria-label="Aire">
+          <i style={{ transform: `scaleX(${aire / 10})` }} />
+        </div>
+      )}
       {mando && <Joystick mando={mando} />}
       {extra?.tipo === 'lienzo' && <Lienzo key={extra.turno} extra={extra} />}
       {extra?.tipo === 'escribir' && <Escribir key={extra.turno} />}
       {!jugando && (
         <div className="celular-menu">
           {vista.elegir && <Perfil />}
+          {paseo && (
+            <button className="grande" onClick={() => setCamina(true)}>
+              Caminar por la sala
+            </button>
+          )}
+          {enIphone && (
+            <p className="celular-otros">
+              Para jugar en pantalla completa en el iPhone: Compartir, Agregar a inicio, y entrá
+              desde ese ícono.
+            </p>
+          )}
           <div className="celular-acciones">
             {vista.acciones.map((a) => (
               <button

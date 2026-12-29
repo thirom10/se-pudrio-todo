@@ -6,6 +6,7 @@ import type { Dibujo } from '../juegos/dibujo/motor';
 import type { Futbol } from '../juegos/futbol/motor';
 import { miniDe } from '../juegos/registro';
 import { AyudaDeTeclado } from './AyudaDeTeclado';
+import type { ConAire } from '../motor/comun';
 import { cartelDe, dato, estaAfuera, reloj } from './carteles';
 import { PanelDeDibujo } from './PanelDeDibujo';
 
@@ -17,6 +18,10 @@ export function Tablero() {
   const cortado = (p: Participante) => !p.cpu && !jugadores.find((j) => j.id === p.id)?.conectado;
   const yo = participantes.findIndex((p) => p.id === COMPU);
   const mio = yo < 0 ? null : (miniDe(mini).celular?.(partida, yo) ?? {});
+  // El que quedó afuera a veces sigue molestando: lo dice el mini juego.
+  const suyo = mio?.mando ?? (yo >= 0 && estaAfuera(mini, partida, yo) ? null : miniDe(mini).mando);
+  const gente = (partida as { gente?: Partial<ConAire>[]; malo?: number }).gente;
+  const malo = (partida as { malo?: number }).malo;
   return (
     <>
       <div className="minis-arriba">
@@ -29,6 +34,12 @@ export function Tablero() {
             >
               <strong>{p.nombre}</strong>
               <small>{cortado(p) ? 'Sin señal' : dato(mini, partida, i)}</small>
+              {gente?.[i]?.aire !== undefined && i !== malo && (
+                <i
+                  className={gente[i].agotado ? 'minis-aire agotado' : 'minis-aire'}
+                  style={{ transform: `scaleX(${gente[i].aire!.toFixed(2)})` }}
+                />
+              )}
             </li>
           ))}
         </ul>
@@ -37,10 +48,10 @@ export function Tablero() {
         )}
       </div>
       {mini === 'dibujo' && <PanelDeDibujo s={partida as Dibujo} participantes={participantes} />}
-      {mio && partida.fase !== 'fin' && !estaAfuera(mini, partida, yo) && (
+      {mio && partida.fase !== 'fin' && (suyo || mio.titulo) && (
         <div className="minis-teclado">
           {mio.titulo && <strong>{mio.titulo}</strong>}
-          <AyudaDeTeclado mando={mio.mando === undefined ? miniDe(mini).mando : mio.mando} />
+          <AyudaDeTeclado mando={suyo} />
         </div>
       )}
       <Cartel texto={cartelDe(mini, partida, participantes)} />

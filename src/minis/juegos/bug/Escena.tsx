@@ -6,8 +6,9 @@ import type { Obra } from '../../../carreras/escena/obra';
 import { poseEscena } from '../../../scenes/poses';
 import { Camara, Decorado, Efectos, Gente } from '../../escena/comunes';
 import { bocha, cuarto, partidaDe, pasoDe } from '../../escena/ayudas';
+import { Extras } from '../../escena/extras';
 import type { Leer } from '../../escena/comunes';
-import { conElBug } from '../../escena/poses';
+import { EMPUJA, conElBug, tropieza } from '../../escena/poses';
 import { MUEBLES, PISO } from './motor';
 import type { Bug } from './motor';
 
@@ -49,7 +50,9 @@ const leer: Leer<Bug> = (s, i, t) => {
         }
       : null;
   }
-  if (s.fase === 'fin') return { ...base, rumbo: 0, pose: poseEscena('win', t) };
+  if (s.fase === 'fin') return { ...base, rumbo: 0, pose: {}, festeja: true };
+  if (c.tropieza > 0) return { ...base, pose: tropieza(t), rapidez: 34 };
+  if (c.empuja > 0 && !tiene) return { ...base, pose: EMPUJA, rapidez: 40 };
   const paso = pasoDe(c, t);
   return { ...base, pose: tiene ? conElBug(paso, t) : paso, rapidez: 20 };
 };
@@ -109,6 +112,7 @@ export function EscenaDelBug() {
       <Gente leer={leer} />
       <Bicho cual={0} />
       <Bicho cual={1} />
+      <Extras cosas />
       <Efectos<Bug> donde={(s, i) => s.gente[i]!} />
       <Camara centro={[0, 0, 0]} medioX={PISO.x} medioZ={PISO.z} grados={52} />
     </>

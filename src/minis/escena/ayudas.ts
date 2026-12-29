@@ -5,8 +5,12 @@ import { unaVez } from '../../scenes/geometria';
 import { poseEscena } from '../../scenes/poses';
 import type { Pose } from '../../scenes/poses';
 import { useMinis } from '../estado';
+import type { Toma } from '../guion';
 import type { Cuerpo } from '../motor/comun';
 import type { Partida } from '../motor/tipos';
+
+/** Dónde está dibujado cada uno, para que la cinemática le ponga la cámara adelante. */
+export const posiciones: { x: number; y: number; z: number; rumbo: number }[] = [];
 
 export interface Encuadre {
   centro: readonly [number, number, number];
@@ -35,6 +39,49 @@ export function distanciaPara(e: Encuadre, fov: number, aspecto: number): number
   // Atrás tienen que entrar parados, con su nombre, y arriba van las placas.
   const atras = (baja + 2.5 * Math.cos(a)) / (t * 0.8) - cerca;
   return Math.max(porAncho, adelante, atras);
+}
+
+const suave = (k: number): number => k * k * (3 - 2 * k);
+/**
+ * Dónde va la cámara en la cinemática: `mira` y `desde`, y si cambia de golpe. `k`, cuánto va de la toma (0 a 1).
+ */
+export function tomaDeCamara(
+  toma: Toma,
+  k: number,
+  e: Encuadre,
+  d: number,
+): {
+  desde: readonly [number, number, number];
+  mira: readonly [number, number, number];
+  corte: boolean;
+} | null {
+  if (toma.plano === 'mapa') {
+    // Entra bajito desde un costado y sube dando la vuelta.
+    const v = suave(k);
+    const lado = -1.05 + v * 0.95;
+    const a = ((12 + (e.grados - 12) * v * 0.85) * Math.PI) / 180;
+    const lejos = d * (0.62 + v * 0.3);
+    const [cx, cy, cz] = e.centro;
+    return {
+      desde: [
+        cx + Math.sin(lado) * Math.cos(a) * lejos,
+        cy + 0.9 + Math.sin(a) * lejos,
+        cz + Math.cos(lado) * Math.cos(a) * lejos,
+      ],
+      mira: [cx, cy + 0.6, cz],
+      corte: false,
+    };
+  }
+  const p = toma.plano === 'cara' ? posiciones[toma.quien ?? -1] : undefined;
+  if (!p) return null;
+  // De frente, apenas de costado, y acercándose.
+  const a = p.rumbo + 0.3 - k * 0.25;
+  const lejos = 2 - k * 0.45;
+  return {
+    desde: [p.x + Math.sin(a) * lejos, p.y + 1.62, p.z + Math.cos(a) * lejos],
+    mira: [p.x, p.y + 1.5, p.z],
+    corte: true,
+  };
 }
 
 /** Camina según lo que avanzó: los pies no patinan. */

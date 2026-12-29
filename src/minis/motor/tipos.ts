@@ -1,5 +1,7 @@
 /** Lo que tiene que saber hacer un mini juego. Corre solo en la pantalla; el celular manda botones. */
 import type { DelCelular, Entrada, Extra, Mando } from '../mando';
+import type { Tribuna } from './bollos';
+import type { Cosas } from './cosas';
 
 export const TICKS = 60;
 /** Lo que dura el "3, 2, 1". */
@@ -24,7 +26,11 @@ export interface Suceso {
     | 'rompe'
     | 'senal'
     | 'acierto'
-    | 'turno';
+    | 'turno'
+    | 'tira'
+    | 'bollo'
+    | 'agarra'
+    | 'sopla';
   quien?: number;
   x?: number;
   z?: number;
@@ -45,6 +51,10 @@ export interface Partida {
   puestos: number[] | null;
   /** Lo que queda (ticks), si es por tiempo. */
   quedan: number | null;
+  /** Los que quedaron afuera, tirando bollos (`bollos.ts`). */
+  tribuna?: Tribuna;
+  /** Lo que hay para agarrar (`cosas.ts`). */
+  cosas?: Cosas;
 }
 
 /** Lo que cambia en el celular de uno mientras juega. Lo que falta sale de la ficha del mini juego. */

@@ -150,6 +150,68 @@ export function encerrar(c: Cuerpo, medioX: number, medioZ: number): void {
   if (z !== c.z) [c.z, c.vz] = [z, 0];
 }
 
+// ---------- El aire y los empujones ----------
+
+/** Para correr y empujar hace falta aire. Si se termina, hay que esperar a recuperarlo. */
+export interface ConAire {
+  /** De 0 a 1. */
+  aire: number;
+  agotado: boolean;
+}
+export const CON_AIRE: ConAire = Object.freeze({ aire: 1, agotado: false });
+const AIRE = { gasta: DT / 2.4, vuelve: DT / 4.2, listo: 0.4 };
+
+/** Un tick de aire. Devuelve si le da para correr. */
+export function correr(c: ConAire, quiere: boolean): boolean {
+  const corre = quiere && !c.agotado;
+  c.aire = acotar(c.aire + (corre ? -AIRE.gasta : AIRE.vuelve), 0, 1);
+  if (c.aire === 0) c.agotado = true;
+  else if (c.aire >= AIRE.listo) c.agotado = false;
+  return corre;
+}
+/** Un esfuerzo de golpe. `false`, no le da el aire. */
+export function esforzarse(c: ConAire, cuesta: number): boolean {
+  if (c.agotado || c.aire < cuesta * 0.6) return false;
+  c.aire = Math.max(0, c.aire - cuesta);
+  if (c.aire === 0) c.agotado = true;
+  return true;
+}
+
+/** El más cercano de los que tiene adelante, o `null`. */
+export function enfrente(
+  cuerpos: readonly Cuerpo[],
+  i: number,
+  alcance: number,
+  sirve: (j: number) => boolean = () => true,
+): number | null {
+  const c = cuerpos[i]!;
+  let cual: number | null = null;
+  let cerca = alcance;
+  cuerpos.forEach((o, j) => {
+    if (j === i || o.afuera !== null || Math.abs(o.y - c.y) > 1 || !sirve(j)) return;
+    const lejos = distancia(c, o);
+    // Pegados no importa tanto para dónde mira.
+    const mira = Math.sin(c.rumbo) * (o.x - c.x) + Math.cos(c.rumbo) * (o.z - c.z);
+    if (lejos >= cerca || (lejos > RADIO && mira < lejos * 0.25)) return;
+    [cual, cerca] = [j, lejos];
+  });
+  return cual;
+}
+/** Lo despide para el lado contrario al que lo empuja. */
+export function despedir(de: Cuerpo, a: Cuerpo, fuerza: number, sube = 0): void {
+  const lejos = distancia(de, a);
+  const [x, z] =
+    lejos > 1e-3
+      ? [(a.x - de.x) / lejos, (a.z - de.z) / lejos]
+      : [Math.sin(de.rumbo), Math.cos(de.rumbo)];
+  a.vx = x * fuerza;
+  a.vz = z * fuerza;
+  if (sube > 0) {
+    a.vy = sube;
+    a.y = Math.max(a.y, 0.01);
+  }
+}
+
 export const siguen = (cuerpos: readonly Cuerpo[]): number[] =>
   cuerpos.flatMap((c, i) => (c.afuera === null ? [i] : []));
 

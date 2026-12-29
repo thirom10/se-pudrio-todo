@@ -35,7 +35,8 @@ export function useLoop(): void {
           sonarEfecto(partida.tick >= CUENTA ? 'campanada' : 'menu_mover');
       }
       const jugando = fase === 'juego' && !pausado;
-      const nuevo = pausado ? 'bajo' : jugando ? 'tension' : 'normal';
+      // En la cinemática, la música baja para que se escuche al relator.
+      const nuevo = pausado || fase === 'previa' ? 'bajo' : jugando ? 'tension' : 'normal';
       if (nuevo !== clima) ponerClima((clima = nuevo) as typeof nuevo);
       // Jugando, un joystick enchufado en la compu solo pausa.
       if ((useJuego.getState().enCurso === enCurso) !== jugando)
@@ -51,7 +52,11 @@ export function useLoop(): void {
     });
     const jugandoAca = () => {
       const { fase, pausado, participantes } = estado();
-      return fase === 'juego' && !pausado && participantes.some((p) => p.id === COMPU);
+      return (
+        (fase === 'juego' || fase === 'festejo') &&
+        !pausado &&
+        participantes.some((p) => p.id === COMPU)
+      );
     };
     const suelta = (e: KeyboardEvent) => teclado.soltar(e.code);
     // Si se cambia de ventana con una tecla apretada, nunca llega que se soltó.
@@ -63,7 +68,7 @@ export function useLoop(): void {
       }
       if (e.code !== 'Escape' || e.repeat) return;
       // En la sala y en la tabla, Esc es del menú.
-      if (['previa', 'juego', 'puntos'].includes(estado().fase)) estado().pausar();
+      if (['previa', 'juego', 'festejo', 'puntos'].includes(estado().fase)) estado().pausar();
     };
     window.addEventListener('keydown', tecla);
     window.addEventListener('keyup', suelta);

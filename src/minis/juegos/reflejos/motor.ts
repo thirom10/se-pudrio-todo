@@ -51,6 +51,8 @@ export interface Reflejos extends Partida {
   cuando: number;
   /** Cuándo va la de mentira, y cuál es. */
   mentira: { cuando: number; texto: string } | null;
+  /** Los que ya mandaron su cartel de mentira desde afuera. */
+  bromas: boolean[];
   /** Lo que se lee grande. */
   cartel: string;
 }
@@ -91,6 +93,16 @@ function resolver(s: Reflejos): void {
   s.lleva = 0;
 }
 
+/** Los que quedaron afuera tienen un cartel de mentira cada uno, para usar cuando quieran. */
+function enganar(s: Reflejos, entradas: readonly Entrada[]): void {
+  const libre = !s.mentira || s.lleva > s.mentira.cuando + ENGANA + 20;
+  if (!libre || s.lleva < 40 || s.lleva > s.cuando - ENGANA - 25) return;
+  const i = s.gente.findIndex((c, k) => c.afuera !== null && !s.bromas[k] && entradas[k]?.tocoA);
+  if (i < 0) return;
+  s.bromas[i] = true;
+  s.mentira = { cuando: s.lleva, texto: MENTIRAS[Math.floor(sortear(s) * MENTIRAS.length)]! };
+}
+
 function avanzar(s: Reflejos, entradas: readonly Entrada[]): void {
   if (!empezarTick(s)) return;
   if (s.ronda === 0) otraRonda(s);
@@ -101,6 +113,7 @@ function avanzar(s: Reflejos, entradas: readonly Entrada[]): void {
     return;
   }
   if (s.momento === 'espera') {
+    enganar(s, entradas);
     const m = s.mentira;
     if (m && s.lleva === m.cuando) {
       s.cartel = m.texto;
@@ -138,7 +151,8 @@ function avanzar(s: Reflejos, entradas: readonly Entrada[]): void {
 
 function pilotear(s: Reflejos, i: number): Entrada {
   const c = s.gente[i]!;
-  if (c.afuera !== null || c.tardo !== null || c.apurado) return QUIETO;
+  if (c.afuera !== null) return { ...QUIETO, tocoA: capricho(s, i, 60) < 0.02 };
+  if (c.tardo !== null || c.apurado) return QUIETO;
   const suerte = capricho({ ...s, tick: s.ronda } as Reflejos, i, 1);
   const demora = 13 + Math.floor(suerte * 16);
   // De vez en cuando muerde el anzuelo.
@@ -153,7 +167,7 @@ export const reflejos: Mini<Reflejos> = {
   como: [
     'Mirá la pantalla grande y tocá el botón cuando diga ¡YA!',
     'Hay carteles de mentira: si tocás antes, quedás afuera',
-    'Gana el último que queda',
+    'El que queda afuera tiene un cartel de mentira para engañar a los demás',
   ],
   min: 2,
   max: 8,
@@ -166,6 +180,7 @@ export const reflejos: Mini<Reflejos> = {
       tardo: null,
       apurado: false,
     })),
+    bromas: Array.from({ length: n }, () => false),
     ronda: 0,
     momento: 'espera' as const,
     lleva: 0,
@@ -175,4 +190,14 @@ export const reflejos: Mini<Reflejos> = {
   }),
   avanzar,
   pilotear,
+  celular: (s, i) =>
+    s.gente[i]!.afuera === null || s.fase !== 'juego'
+      ? {}
+      : s.bromas[i]
+        ? { titulo: 'Quedaste afuera', detalle: 'Ya usaste tu cartel de mentira', mando: null }
+        : {
+            titulo: 'Afuera, pero no tanto',
+            detalle: 'Engañalos con un cartel de mentira: tenés uno',
+            mando: { palanca: false, a: 'Engañar' },
+          },
 };

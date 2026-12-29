@@ -5,10 +5,11 @@ import type { Obra } from '../../../carreras/escena/obra';
 import { poseEscena } from '../../../scenes/poses';
 import { Camara, Decorado, Efectos, Gente } from '../../escena/comunes';
 import { cuarto, partidaDe, pasoDe } from '../../escena/ayudas';
+import { Extras } from '../../escena/extras';
 import type { Leer } from '../../escena/comunes';
-import { SALTA } from '../../escena/poses';
+import { RETADO, SALTA } from '../../escena/poses';
 import { useMinis } from '../../estado';
-import { ARCHIVADOR, CABLE, SALON, pega } from './motor';
+import { ARCHIVADOR, CABLE, SALON, cargaPara, pega } from './motor';
 import type { Trampas } from './motor';
 
 const TARIMA = { y: 1.1, z: -SALON.z - 1.15 };
@@ -39,10 +40,9 @@ const leer: Leer<Trampas> = (s, i, t) => {
       z: TARIMA.z,
       rumbo: 0,
       aro: null,
-      pose: poseEscena(
-        s.fase === 'fin' && s.puestos![i] === 1 ? 'win' : tira ? 'point' : 'shout',
-        t,
-      ),
+      ...(s.fase === 'fin' && s.puestos![i] === 1
+        ? { rumbo: 0, pose: {}, festeja: true }
+        : { pose: poseEscena(tira ? 'point' : 'shout', t) }),
     };
   }
   const c = s.gente[i]!;
@@ -59,7 +59,10 @@ const leer: Leer<Trampas> = (s, i, t) => {
         }
       : null;
   }
-  if (s.fase === 'fin') return { ...base, rumbo: 0, pose: poseEscena('win', t) };
+  if (s.fase === 'fin')
+    return s.puestos![i] === 1
+      ? { ...base, rumbo: 0, pose: {}, festeja: true }
+      : { ...base, rumbo: 0, pose: RETADO };
   if (c.tumbado > 0)
     return { ...base, pose: poseEscena('ko', t), caida: 16, destello: c.tumbado > 26 ? 1 : 0 };
   const titila = c.aSalvo > 0 && c.aSalvo % 10 < 4;
@@ -80,7 +83,7 @@ function Mira() {
     g.position.set(c.x, 0.045, c.z);
     g.rotation.y = clock.elapsedTime * 1.5;
     // Cargando se achica: cuando está grande, puede tirar.
-    g.scale.setScalar(1 - (s.espera.archivador / ARCHIVADOR.espera) * 0.45);
+    g.scale.setScalar(1 - (s.espera.archivador / cargaPara(s.gente.length)) * 0.45);
   });
   return (
     <group ref={grupo}>
@@ -188,6 +191,7 @@ export function EscenaDeTrampas() {
       ))}
       <Cable />
       <Gente leer={leer} />
+      <Extras />
       <Efectos<Trampas>
         donde={(s, i) => (i === s.malo ? { x: 0, y: TARIMA.y, z: TARIMA.z } : s.gente[i]!)}
       />

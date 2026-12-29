@@ -33,6 +33,10 @@ export interface Vista {
   /** Para dibujar o escribir, en los mini juegos que lo usan. */
   extra: Extra | null;
   acciones: readonly Accion[];
+  /** El aire que le queda, de 0 a 10; `null`, no se usa. */
+  aire: number | null;
+  /** Mientras espera puede caminar por la sala con esto, en vez de ver el menú. */
+  paseo: Mando | null;
   /** Puede cambiar de nombre y de personaje. */
   elegir: boolean;
 }

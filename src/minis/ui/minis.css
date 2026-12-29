@@ -238,31 +238,217 @@
 
 /* ---------- Entre uno y otro ---------- */
 
-.minis-previa {
-  top: auto;
-  bottom: 4vh;
-  transform: translateX(-50%);
-  gap: 0.6rem;
+/* La cinemática: dos franjas de cine y el juego en el medio. */
+.minis-cine {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
 }
-.minis-previa h2 {
-  margin: 0;
-  font: 400 clamp(2rem, 8vh, 4rem) / 1 var(--letra);
-  text-transform: uppercase;
+.minis-cine button {
+  pointer-events: auto;
+}
+.minis-cine-arriba,
+.minis-cine-abajo {
+  background: #07080df0;
+  text-align: center;
+  animation: minis-franja 0.5s ease-out;
+}
+.minis-cine-arriba {
+  padding: 1.6vh 2vw;
+}
+.minis-cine-arriba small {
+  font-size: clamp(0.9rem, 2.2vh, 1.3rem);
+}
+.minis-cine-arriba small strong {
   color: var(--dorado);
 }
-.minis-previa p {
+.minis-cine-arriba h2 {
   margin: 0;
+  font: 400 clamp(2.4rem, 11vh, 6rem) / 1 var(--letra);
+  text-transform: uppercase;
+  color: var(--dorado);
+  transition: font-size 0.4s ease;
 }
-.minis-lema {
-  font-size: 1.25rem;
+.minis-cine-arriba h2.chico {
+  font-size: clamp(1.4rem, 5vh, 2.6rem);
+}
+.minis-cine-abajo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1vh;
+  padding: 1.8vh 4vw 2.2vh;
+}
+.minis-cine-texto {
+  min-height: 2.4em;
+  max-width: 60rem;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  font-size: clamp(1.15rem, 3.8vh, 2.1rem);
   font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+  animation: minis-aparece 0.25s ease-out;
 }
-.minis-como {
+.minis-cine-listos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem 1.4rem;
+}
+.minis-cine-cara {
+  position: absolute;
+  left: 6vw;
+  bottom: 31vh;
+  padding: 0.05em 0.5em 0.08em 0.35em;
+  border-left: 0.16em solid var(--acento);
+  background: #07080dd9;
+  font: 400 clamp(2.4rem, 10vh, 5.4rem) / 1.1 var(--letra);
+  text-transform: uppercase;
+  animation: minis-costado 0.22s ease-out;
+}
+@keyframes minis-franja {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes minis-aparece {
+  from {
+    opacity: 0;
+    transform: translateY(0.4em);
+  }
+}
+@keyframes minis-costado {
+  from {
+    opacity: 0;
+    transform: translateX(-3rem);
+  }
+}
+
+/* El podio, hasta la foto. */
+.minis-festejo {
+  position: absolute;
+  left: 50%;
+  bottom: 2.5vh;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 0.5rem 1.6rem 0.7rem;
+  background: #0b0d14cc;
+  text-align: center;
+  pointer-events: none;
+}
+.minis-festejo p {
   margin: 0;
-  padding: 0 0 0 1.2rem;
-  text-align: left;
-  font-size: 1.1rem;
-  line-height: 1.5;
+}
+.minis-festejo > p:first-child {
+  font: 400 clamp(1.2rem, 4vh, 2.2rem) / 1.1 var(--letra);
+  text-transform: uppercase;
+}
+.minis-festejo > p:first-child strong {
+  display: inline-block;
+  min-width: 1.3em;
+  font-size: 1.9em;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--dorado);
+}
+
+/* La foto, como recién revelada. */
+.minis-foto {
+  margin: 0;
+  padding: 0.7rem 0.7rem 0;
+  box-sizing: border-box;
+  background: #f7f3e8;
+  color: #14121a;
+  box-shadow: 0 14px 40px #000b;
+  transform: rotate(-2deg);
+  animation: minis-revela 0.7s ease-out;
+}
+.minis-foto img {
+  display: block;
+  width: 100%;
+}
+.minis-foto figcaption {
+  padding: 0.35rem 0 0.5rem;
+  text-align: center;
+  font: 400 clamp(1rem, 2.8vh, 1.6rem) / 1.1 var(--letra);
+}
+.minis-foto.chica {
+  width: 9.5rem;
+  padding: 0.3rem 0.3rem 0;
+  transform: none;
+  animation: none;
+}
+.minis-foto.chica figcaption {
+  font-size: 0.8rem;
+}
+.minis-foto.chica:nth-child(odd) {
+  transform: rotate(-2deg);
+}
+.minis-foto.chica:nth-child(even) {
+  transform: rotate(2deg);
+}
+@keyframes minis-revela {
+  from {
+    filter: brightness(6);
+    transform: rotate(3deg) scale(1.25);
+  }
+}
+.panel.minis-puntos,
+.panel.minis-podio {
+  max-width: 94vw;
+  max-height: 94vh;
+  overflow-y: auto;
+}
+.minis-puntos:has(.minis-foto) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(17rem, 1fr);
+  align-items: center;
+  gap: 2rem;
+  width: min(74rem, 94vw);
+}
+.minis-podio > .minis-foto {
+  width: min(38rem, 84vw, 78vh);
+}
+.minis-album {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem;
+  max-width: 62rem;
+}
+.minis-elige {
+  max-width: 26rem;
+}
+.minis-elige strong {
+  color: var(--acento);
+}
+.minis-opciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.minis-placas li {
+  position: relative;
+}
+.minis-aire {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #46d3c8;
+  transform-origin: left;
+}
+.minis-aire.agotado {
+  background: #ff5a48;
 }
 .minis-listos {
   display: flex;
@@ -301,8 +487,15 @@
     position: static;
   }
 }
+@media (max-width: 760px) {
+  .minis-puntos:has(.minis-foto) {
+    grid-template-columns: 1fr;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .minis-cartel {
+  .minis-cartel,
+  .minis-cine *,
+  .minis-foto {
     animation: none;
   }
 }

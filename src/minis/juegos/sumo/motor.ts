@@ -2,10 +2,12 @@
 import { QUIETO } from '../../mando';
 import type { Entrada } from '../../mando';
 import {
+  CON_AIRE,
   DT,
   caminar,
   capricho,
   contar,
+  correr,
   direccion,
   distancia,
   empezarTick,
@@ -20,7 +22,9 @@ import {
   terminar,
   volar,
 } from '../../motor/comun';
-import type { Cuerpo } from '../../motor/comun';
+import { conBollos } from '../../motor/bollos';
+import { conCosas } from '../../motor/cosas';
+import type { ConAire, Cuerpo } from '../../motor/comun';
 import { TICKS } from '../../motor/tipos';
 import type { Mini, Partida } from '../../motor/tipos';
 
@@ -32,7 +36,9 @@ const VELOCIDAD = 3.7;
 const AGARRE = 5.5;
 export const EMBESTIDA = { impulso: 8.5, dura: 14, espera: 66 };
 
-export interface Luchador extends Cuerpo {
+export interface Luchador extends Cuerpo, ConAire {
+  /** Plantado: casi no camina, pero tampoco lo mueven. */
+  aguanta: boolean;
   /** Ticks que le quedan de embestida, y hasta la próxima. */
   embiste: number;
   espera: number;
@@ -68,7 +74,8 @@ function avanzar(s: Sumo, entradas: readonly Entrada[]): void {
     const e = entradas[i] ?? QUIETO;
     c.espera = Math.max(0, c.espera - 1);
     c.mareo = Math.max(0, c.mareo - 1);
-    if (e.tocoA && c.espera === 0 && c.mareo === 0) {
+    c.aguanta = correr(c, e.b && c.embiste === 0 && c.mareo === 0);
+    if (e.tocoA && c.espera === 0 && c.mareo === 0 && !c.aguanta) {
       const d = direccion(e);
       const [x, z] =
         d.largo > 0 ? [d.x / d.largo, d.z / d.largo] : [Math.sin(c.rumbo), Math.cos(c.rumbo)];
@@ -80,6 +87,7 @@ function avanzar(s: Sumo, entradas: readonly Entrada[]): void {
       contar(s, { que: 'embiste', quien: i });
     }
     if (c.embiste > 0) c.embiste--;
+    else if (c.aguanta) caminar(c, e, VELOCIDAD * 0.25, 14);
     else caminar(c, e, VELOCIDAD, c.mareo > 0 ? 2.4 : AGARRE);
     mover(c);
     volar(c);
@@ -91,13 +99,16 @@ function avanzar(s: Sumo, entradas: readonly Entrada[]): void {
     const [a, b] = [s.gente[i] as Luchador, s.gente[j] as Luchador];
     // El que embiste empuja más y casi no rebota.
     const [ea, eb] = [a.embiste > 0, b.embiste > 0];
-    const [haciaB, haciaA] = ea === eb ? [0.8, 0.8] : ea ? [0.95, 0.35] : [0.35, 0.95];
+    let [haciaB, haciaA] = ea === eb ? [0.8, 0.8] : ea ? [0.95, 0.35] : [0.35, 0.95];
+    // Contra uno plantado, el que rebota es el otro.
+    if (b.aguanta) [haciaB, haciaA] = [0.12, 1.1];
+    if (a.aguanta) [haciaA, haciaB] = [0.12, b.aguanta ? 0.12 : 1.1];
     a.vx -= nx * venian * haciaA;
     a.vz -= nz * venian * haciaA;
     b.vx += nx * venian * haciaB;
     b.vz += nz * venian * haciaB;
-    if (ea) b.mareo = 16;
-    if (eb) a.mareo = 16;
+    if (ea) (b.aguanta ? a : b).mareo = 16;
+    if (eb) (a.aguanta ? b : a).mareo = 16;
     if (ea || eb) {
       a.embiste = b.embiste = 0;
       const fuerza = Math.min(1, venian / 9);
@@ -123,23 +134,27 @@ function pilotear(s: Sumo, i: number): Entrada {
   if (cerca === undefined) return QUIETO;
   const otro = s.gente[cerca]!;
   const e = haciaPunto(yo, otro.x, otro.z, 0.55 + capricho(s, i) * 0.45);
+  // Si le vienen encima, a veces se planta.
+  if (otro.embiste > 0 && distancia(yo, otro) < 2.4 && yo.aire > 0.3 && capricho(s, i, 40) < 0.45)
+    return { ...QUIETO, b: true };
   const alcanza = distancia(yo, otro) < 1.9 && yo.espera === 0;
   return { ...e, tocoA: alcanza && capricho(s, i, 9) < 0.12 };
 }
 
-export const sumo: Mini<Sumo> = {
+const reglas: Mini<Sumo> = {
   id: 'sumo',
   nombre: 'Sumo de escritorio',
   lema: 'Tiralos de la mesa. Gana el último que queda arriba.',
   como: [
     'Palanca: moverte',
     'EMBESTIR: empujón fuerte, pero después hay que esperar',
+    'AGUANTAR: te plantás y el que te choca rebota, mientras te dé el aire',
     'La mesa se va achicando',
   ],
   min: 2,
   max: 8,
   conCpu: true,
-  mando: { palanca: true, a: 'Embestir' },
+  mando: { palanca: true, a: 'Embestir', b: 'Aguantar' },
   crear: (n, semilla) => ({
     ...partida(semilla),
     mesa: 1,
@@ -148,8 +163,17 @@ export const sumo: Mini<Sumo> = {
       embiste: 0,
       espera: 0,
       mareo: 0,
+      ...CON_AIRE,
+      aguanta: false,
     })),
   }),
   avanzar,
   pilotear,
 };
+export const sumo: Mini<Sumo> = conBollos(
+  conCosas(reglas, (s, a, b) => ({
+    x: (a - 0.5) * MESA.x * s.mesa * 1.5,
+    z: (b - 0.5) * MESA.z * s.mesa * 1.5,
+  })),
+  MESA,
+);
