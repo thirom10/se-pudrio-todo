@@ -1,0 +1,172 @@
+/* El joystick entero. Anda parado, pero está pensado para el celular acostado, con los dos pulgares abajo y los
+   índices arriba. */
+
+.pad {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.2rem 0.7rem 0.7rem;
+}
+.pad,
+.pad * {
+  touch-action: none;
+}
+.celular .pad-boton {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0.2rem;
+  border-radius: 14px;
+  background: #f2eee8;
+  color: #14121a;
+  box-shadow: 0 5px 0 #8d8a86;
+  font: 400 clamp(0.95rem, 2.6vmax, 1.4rem) / 1.05 var(--letra);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.celular .pad-boton.fuerte {
+  background: var(--color);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--color) 55%, #000);
+}
+/* `apretado` lo pone el dedo; `puesto` es el que queda solo. */
+.celular .pad-boton.apretado,
+.celular .pad-boton.puesto {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #0006;
+}
+.celular .pad-boton.puesto {
+  outline: 3px solid #fff;
+}
+
+.pad-chico {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.celular .pad-chico .pad-boton {
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  background: #ffffff24;
+  color: inherit;
+  box-shadow: none;
+  font-size: 1rem;
+}
+.pad-hombros {
+  flex: 0 0 22%;
+  min-height: 3rem;
+  display: flex;
+  gap: 1.2rem;
+}
+.pad-izquierda,
+.pad-derecha {
+  flex: 1;
+  display: flex;
+  gap: 0.5rem;
+}
+.pad-izquierda .pad-boton,
+.pad-derecha .pad-boton {
+  flex: 1;
+}
+
+.pad-abajo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 0.6rem;
+}
+.pad-abajo > * {
+  flex: 1;
+  min-width: 0;
+}
+.pad-cara {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 0.7rem;
+}
+/* Los seis de las carreras: tres por renglón, el de arriba más bajo. */
+.pad-cara[data-cuantos='6'] {
+  flex: 1.35;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 0.8fr 1.2fr;
+}
+.pad-cara[data-cuantos='1'] {
+  grid-template-columns: 1fr;
+}
+/* «Derrapar» tiene que entrar entero en un tercio de la mitad de un celular parado. */
+.celular .pad-cara[data-cuantos='6'] .pad-boton {
+  font-size: clamp(0.72rem, 3.2vw, 1.3rem);
+}
+/* Los dos del menú: el de elegir, grande. */
+.pad-cara[data-cuantos='2'] {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1.7fr 1fr;
+}
+.pad-flechas {
+  display: grid;
+  grid-template: 'arriba arriba' 1fr 'izquierda derecha' 1fr 'abajo abajo' 1fr / 1fr 1fr;
+  gap: 0.5rem;
+}
+.pad-flechas .pad-boton:first-child {
+  grid-area: arriba;
+}
+.pad-flechas .pad-boton:last-child {
+  grid-area: abajo;
+}
+.celular .pad-flechas .pad-boton {
+  font-family: system-ui, sans-serif;
+  background: #ffffff2e;
+  color: inherit;
+  box-shadow: none;
+}
+.celular .pad-flechas .pad-boton.apretado {
+  background: var(--color);
+  color: #14121a;
+}
+
+/* Tanques: la segunda palanca, con su nombre. */
+.pad-mira {
+  position: relative;
+  display: flex;
+  border-radius: 16px;
+  background: #ffffff0d;
+}
+.pad-mira::before {
+  content: var(--que);
+  position: absolute;
+  inset: 0.5rem 0.6rem auto;
+  text-align: center;
+  font-size: 0.85rem;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+/* Acostado sobra ancho y falta alto: jugando, los chicos suben al renglón del título. */
+@media (orientation: landscape) {
+  .pad.con-palanca .pad-chico {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 0.35rem);
+    right: calc(env(safe-area-inset-right) + 4.6rem);
+  }
+}
+@media (orientation: portrait) {
+  .pad {
+    padding-bottom: 2.2rem;
+  }
+  .pad-hombros {
+    flex-basis: 15%;
+  }
+  /* Los botones, más cuadrados: si no, quedan como columnas. */
+  .pad-abajo {
+    flex: 0 1 46%;
+    margin-top: auto;
+  }
+  .pad-hombros {
+    margin-top: auto;
+  }
+  .pad-hombros + .pad-abajo {
+    margin-top: 0;
+  }
+}

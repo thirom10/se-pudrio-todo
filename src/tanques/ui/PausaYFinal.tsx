@@ -1,5 +1,6 @@
 /** La pausa contra la CPU y la tabla del final. */
 import type { CSSProperties } from 'react';
+import { BotonDeCelular } from '../../celulares/PanelDeCelulares';
 import { obtenerPersonaje } from '../../characters/registro';
 import { Radio } from '../../ui/Radio';
 import { useFlechas } from '../../ui/useFlechas';
@@ -34,6 +35,7 @@ export function PausaDeTanques() {
       <button className="secundario" onClick={volver}>
         Volver al menú
       </button>
+      <BotonDeCelular />
       <FilaDelMouse />
       <Radio />
       <Ayuda corta />

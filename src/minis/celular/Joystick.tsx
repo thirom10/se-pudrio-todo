@@ -18,7 +18,7 @@ export function Joystick({ mando }: { mando: Mando }) {
   useTeclado();
   return (
     <div className={`joystick ${mando.palanca ? '' : 'solo-boton'}`}>
-      {mando.palanca && <Palanca />}
+      {mando.palanca && <Palanca alMover={(x, y) => useMando.getState().mover({ x, y })} />}
       {botones.length > 0 && (
         <div className="joystick-botones">
           {botones.map((b) => (
@@ -30,10 +30,23 @@ export function Joystick({ mando }: { mando: Mando }) {
   );
 }
 
-function Palanca() {
+/** Menos que esto, y sin moverse, es un toque y no la palanca (ms y px). */
+const TOQUE = { dura: 220, corre: 10 };
+
+export function Palanca({
+  alMover,
+  alTocar,
+  nombre = 'Palanca',
+}: {
+  alMover: (x: number, y: number) => void;
+  alTocar?: () => void;
+  nombre?: string;
+}) {
   const base = useRef<HTMLDivElement>(null);
   const perilla = useRef<HTMLDivElement>(null);
   const dedo = useRef<{ id: number; x: number; y: number } | null>(null);
+  /** Dónde y cuándo se apoyó; `null` si ya se movió. */
+  const toque = useRef<{ x: number; y: number; t: number } | null>(null);
 
   const dibujar = (x: number, y: number) => {
     const { current: b } = base;
@@ -48,6 +61,8 @@ function Palanca() {
   const mover = (e: PointerEvent) => {
     const d = dedo.current;
     if (!d || e.pointerId !== d.id) return;
+    const t = toque.current;
+    if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) > TOQUE.corre) toque.current = null;
     let [x, y] = [e.clientX - d.x, e.clientY - d.y];
     const lejos = Math.hypot(x, y);
     if (lejos > RADIO) {
@@ -57,23 +72,25 @@ function Palanca() {
       d.y = e.clientY - y * k;
       [x, y] = [x * k, y * k];
     }
-    useMando.getState().mover({ x: x / RADIO, y: y / RADIO });
+    alMover(x / RADIO, y / RADIO);
     dibujar(x / RADIO, y / RADIO);
   };
   const soltar = (e: PointerEvent) => {
     if (dedo.current?.id !== e.pointerId) return;
     dedo.current = null;
-    useMando.getState().mover({ x: 0, y: 0 });
+    alMover(0, 0);
+    if (toque.current && e.timeStamp - toque.current.t < TOQUE.dura) alTocar?.();
     dibujar(0, 0);
   };
   return (
     <div
       className="palanca-zona"
-      aria-label="Palanca"
+      aria-label={nombre}
       onPointerDown={(e) => {
         if (dedo.current) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         dedo.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        toque.current = { x: e.clientX, y: e.clientY, t: e.timeStamp };
         dibujar(0, 0);
       }}
       onPointerMove={mover}

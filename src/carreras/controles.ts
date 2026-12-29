@@ -1,7 +1,14 @@
 /** Teclado y joystick para manejar. La lectura es pura; `engancharVolante` la conecta a la ventana. */
 import { acotar } from './motor/azar';
 import type { Volante } from './motor/tipos';
-import { apretado, botonesDe, leerMenu, mandosConectados, nombresDe } from '../ui/mandos';
+import {
+  apretado,
+  botonesDe,
+  leerMenu,
+  mandosConectados,
+  nombresDe,
+  unoOElOtro,
+} from '../ui/mandos';
 import type { EstadoMando } from '../ui/mandos';
 
 type Orden =
@@ -104,7 +111,7 @@ export const juntarVolantes = (todos: readonly Volante[]): Volante => ({
 export function ayudaDeManejo(m: EstadoMando | undefined): [string, string, string][] {
   const n = nombresDe(m);
   return [
-    ['Acelerar', 'W / ↑', `${n.kickLight} o ${n.xray}`],
+    ['Acelerar', 'W / ↑', unoOElOtro(n.kickLight, n.xray)],
     ['Frenar / marcha atrás', 'S / ↓', n.kickHeavy],
     ['Doblar', 'A D / ← →', 'Stick o cruceta'],
     ['Saltar, truco en el aire y derrapar (mantener)', 'Espacio', n.block],

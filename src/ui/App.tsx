@@ -5,6 +5,7 @@ import type { IdJuego } from '../juegos/registro';
 import { obtenerPersonaje } from '../characters/registro';
 import type { Ficha } from '../characters/ficha';
 import { escenarioDeUrl, obtenerEscenario } from '../stages/registro';
+import { PanelDeCelulares } from '../celulares/PanelDeCelulares';
 import { Arena } from '../scenes/Arena';
 import { fichasDeEquipos, useAdentro } from './fichas';
 import type { EquiposDeFichas } from './fichas';
@@ -168,6 +169,7 @@ export function App() {
       ) : (
         <JuegoDePeleas />
       )}
+      <PanelDeCelulares />
       <AvisoDeMando />
     </main>
   );

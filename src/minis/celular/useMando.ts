@@ -47,6 +47,8 @@ interface EstadoDeMando {
   salir: () => void;
   enviar: (m: DeCelular) => void;
   mover: Celular['mover'];
+  /** Lo que se toca en el joystick entero. */
+  tocarPad: (que: (pad: Celular['pad']) => void) => void;
   soltar: () => void;
   despertar: () => void;
   presentarse: (que: Partial<Pick<Perfil, 'nombre' | 'personaje'>>) => void;
@@ -96,6 +98,9 @@ export const useMando = create<EstadoDeMando>((set, get) => ({
   },
   enviar: (m) => celular?.enviar(m),
   mover: (que) => celular?.mover(que),
+  tocarPad: (que) => {
+    if (celular) que(celular.pad);
+  },
   soltar: () => celular?.soltarTodo(),
   despertar: () => celular?.despertar(),
   presentarse: (que) => {

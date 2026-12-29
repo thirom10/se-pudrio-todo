@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { sonarEfecto } from '../audio/blips';
 import { useRadio, APAGADA, dialDe } from '../audio/radio';
+import { OpcionDeCelular } from '../celulares/PanelDeCelulares';
 import { useJuego } from '../juegos/estado';
 import { Ayuda, AyudaDeADos } from './Ayuda';
 import { DETALLE_ESTILO, NOMBRE_DIFICULTAD, NOMBRE_ESTILO, otroEstilo } from './flujo';
@@ -149,6 +150,7 @@ function Inicio({ ir, foco }: { ir: (v: Vista) => void; foco: Vista }) {
       >
         Controles
       </Opcion>
+      <OpcionDeCelular />
       <Opcion
         detalle="Volver a elegir a qué jugar"
         onClick={() => {

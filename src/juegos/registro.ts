@@ -10,7 +10,7 @@ export interface FichaJuego {
   detalle: string;
   /** De qué es el código de una de sus salas, para avisarle al que lo puso en otro juego. */
   codigo: string;
-  /** Se juega desde el celular. Los demás necesitan teclado o joystick, y ahí ni se ofrecen. */
+  /** Está pensado para el celular. Los demás son para la compu, con el celular de joystick si hace falta. */
   enTelefono?: true;
 }
 

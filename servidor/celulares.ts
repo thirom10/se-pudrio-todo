@@ -1,5 +1,5 @@
 /**
- * Para probar los mini juegos en casa, sin publicar nada: prende el servidor de salas y el juego en la red
+ * Para probar los celulares en casa, en los mini juegos o de joystick en los demás, sin publicar nada: prende el servidor de salas y el juego en la red
  * de casa, así los celulares que estén en el mismo wifi pueden entrar. Es `npm run celulares`.
  */
 import { networkInterfaces } from 'node:os';
@@ -41,6 +41,9 @@ crearServidor({ origenes: [pagina, `http://localhost:${port}`] })
   .listen(PUERTO_SALAS, () => {
     console.log(`\n  Abrí esto en la compu:  ${pagina}/se-pudrio-todo/?juego=minis`);
     console.log('  Y escaneá el QR con celulares que estén en el mismo wifi.');
+    console.log(
+      `  Para usarlos en los demás juegos: ${pagina}/se-pudrio-todo/ y «Conectar un celular».`,
+    );
     console.log('  Si Windows pregunta por el firewall, permitilo en redes privadas.');
     const otras = direcciones.map((d) => d.ip).filter((d) => d !== ip);
     if (otras.length)
