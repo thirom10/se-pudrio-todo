@@ -190,10 +190,10 @@ function Adentro({ vista }: { vista: Vista }) {
           <i style={{ transform: `scaleX(${aire / 10})` }} />
         </div>
       )}
-      {pad && <PadEntero key={pad.id} pad={pad} />}
       {mando && <Joystick mando={mando} />}
       {extra?.tipo === 'lienzo' && <Lienzo key={extra.turno} extra={extra} />}
       {extra?.tipo === 'escribir' && <Escribir key={extra.turno} />}
+      {pad && <PadEntero key={pad.id} pad={pad} />}
       {!jugando && !pad && (
         <div className="celular-menu">
           {vista.elegir && <Perfil />}

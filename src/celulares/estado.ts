@@ -252,6 +252,17 @@ function tituloDe(i: number, s: Situacion, momento: Momento, nombre: string): st
   return `Sos J${jugador + 1}`;
 }
 
+/** Lo que el celular solo muestra en los mini juegos. */
+const SIN_MINIS = {
+  mando: null,
+  extra: null,
+  acciones: [],
+  emotes: [],
+  aire: null,
+  paseo: null,
+  elegir: false,
+};
+
 let momentoAntes: Momento | null = null;
 
 export function mandarVistas(): void {
@@ -271,12 +282,7 @@ export function mandarVistas(): void {
       nombre: c.nombre,
       personaje: '',
       color: c.color,
-      mando: null,
-      extra: null,
-      acciones: [],
-      aire: null,
-      paseo: null,
-      elegir: false,
+      ...SIN_MINIS,
       pad: PADS[momento],
     };
     const texto = `${vista.titulo} ${momento} ${c.color}`;
