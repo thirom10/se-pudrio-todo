@@ -81,12 +81,16 @@ tres, cinco o diez.
 | Acción | Teclado | Joystick |
 |---|---|---|
 | Avanzar y marcha atrás | W S / ↑ ↓ | stick o cruceta |
-| Girar | A D / ← → | stick o cruceta |
-| Disparar o usar el poder | Espacio / J | A, X o RT |
+| Doblar (en reversa, como un auto) | A D / ← → | stick o cruceta |
+| Mover la cámara y apuntar | mouse | stick derecho |
+| Disparar o usar el poder | clic / Espacio / J | A, X o RT |
+| Volver la mira al frente | R | R3 |
 | Mirar para atrás | C / K | RB |
 | Ver el mapa entero | M | Select |
 | Ya sin tanque, mirar a otro | Q | LT |
 
+- **La torreta** apunta a donde mira la cámara, vaya para donde vaya el tanque. El mouse se activa con un clic y Esc
+  lo suelta; en la pausa se elige qué tan rápido va. Sin mouse ni stick derecho, el cañón va siempre al frente.
 - **Las balas** rebotan cinco segundos y bajan al que tocan, también al que las tiró. Hay hasta cinco por vez.
 - **Los poderes** salen en cajas y se guardan veinte segundos: láser, misil teledirigido, ametralladora, granada
   y minas.

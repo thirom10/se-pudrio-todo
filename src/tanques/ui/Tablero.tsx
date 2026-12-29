@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { mandosConectados, nombresDe as botonesDe } from '../../ui/mandos';
 import { colorDe, crearLector, useTanques } from '../estado';
+import { mirada } from '../mirada';
 import { dondeSeVe, etiquetas } from '../escena/visto';
 import { MAX_BALAS } from '../motor/constantes';
 import { cuantosViven } from '../motor/partida';
@@ -11,6 +12,7 @@ import { loQueViene } from '../motor/radar';
 import type { Partida, Tanque } from '../motor/tipos';
 import { bajadaDe, cartelDe, cronicaDe } from './avisos';
 import { dibujarRadar, lugarDe } from './radar';
+import type { Vista } from './radar';
 
 /** Lee algo de la partida; solo vuelve a dibujar si cambió. */
 function useDe<T extends string | number | boolean | null>(leer: (s: Partida) => T, si: T): T {
@@ -40,6 +42,7 @@ export function Tablero() {
       <Cronica />
       <Mio i={mirando} />
       <Cartel />
+      <PedirMouse />
       <MapaEntero />
     </div>
   );
@@ -116,12 +119,17 @@ function useLienzo(dibujar: (g: CanvasRenderingContext2D, s: Partida) => void) {
   return lienzo;
 }
 
+function vistaDe(s: Partida, quien: number, entero: boolean): Vista {
+  const { x, z, rumbo: casco, torreta } = dondeSeVe(s.tanques[quien]!);
+  return { quien, x, z, rumbo: mirada.camara, casco, torreta, entero };
+}
+
 function Radar() {
   const mirando = useTanques((s) => s.mirando);
   const lugar = useDe((s) => lugarDe(s.lab, s.tanques[mirando]!.x, s.tanques[mirando]!.z), '');
   const lienzo = useLienzo((g, s) => {
     const { mirando: quien } = useTanques.getState();
-    dibujarRadar(g, s, { quien, ...dondeSeVe(s.tanques[quien]!), entero: false }, LADO);
+    dibujarRadar(g, s, vistaDe(s, quien, false), LADO);
   });
   return (
     <div className="tanques-radar">
@@ -139,7 +147,7 @@ function MapaEntero() {
 function Mapa() {
   const lienzo = useLienzo((g, s) => {
     const { mirando: quien } = useTanques.getState();
-    dibujarRadar(g, s, { quien, ...dondeSeVe(s.tanques[quien]!), entero: true }, LADO_MAPA);
+    dibujarRadar(g, s, vistaDe(s, quien, true), LADO_MAPA);
   });
   return (
     <canvas
@@ -163,7 +171,7 @@ function Peligros() {
     if (!t.vive || mirando !== yo) return;
     const medio = LADO_PELIGRO / 2;
     for (const p of loQueViene(s, t).slice(0, 4)) {
-      const de = Math.atan2(p.x - t.x, p.z - t.z) - t.rumbo - (atras ? Math.PI : 0);
+      const de = Math.atan2(p.x - t.x, p.z - t.z) - mirada.camara - (atras ? Math.PI : 0);
       g.save();
       g.translate(medio, medio);
       g.rotate(-de);
@@ -206,7 +214,8 @@ function Mio({ i }: { i: number }) {
   );
   const mandos = mandosConectados();
   const n = botonesDe(mandos[0]);
-  const boton = mandos.length ? n.kickLight : 'Espacio';
+  const capturado = useTanques((s) => s.capturado);
+  const boton = mandos.length ? n.kickLight : capturado ? 'Clic' : 'Espacio';
   if (!vivo)
     return (
       <div className="tanques-mio" style={pintado(i)}>
@@ -295,6 +304,17 @@ function Cronica() {
         <li key={l.id}>{l.texto}</li>
       ))}
     </ul>
+  );
+}
+
+/** El navegador da el mouse recién después de un clic. Con un joystick enchufado no hace falta. */
+function PedirMouse() {
+  const falta = useTanques((s) => !s.capturado && !s.pausado && !s.menu);
+  if (!falta || mandosConectados().length) return null;
+  return (
+    <p className="tanques-pedir">
+      <kbd>Clic</kbd> para apuntar con el mouse
+    </p>
   );
 }
 

@@ -17,6 +17,7 @@ import {
   TICKS_DEFINIDA,
   TICKS_DELATADO,
   TICKS_FIN,
+  TORRETA,
   VEL,
   maxCajas,
 } from './constantes';
@@ -51,9 +52,10 @@ export function crearPartida(
       x: 0,
       z: 0,
       rumbo: 0,
+      torreta: 0,
       vel: 0,
       giro: 0,
-      previo: { x: 0, z: 0, rumbo: 0 },
+      previo: { x: 0, z: 0, rumbo: 0, torreta: 0 },
       vive: true,
       apretaba: false,
       espera: 0,
@@ -109,7 +111,8 @@ function otraRonda(s: Partida): void {
   s.tanques.forEach((t, i) => {
     const { x, z, rumbo } = lugares[i]!;
     Object.assign(t, {
-      ...{ x, z, rumbo, vel: 0, giro: 0, previo: { x, z, rumbo } },
+      ...{ x, z, rumbo, torreta: rumbo, vel: 0, giro: 0 },
+      previo: { x, z, rumbo, torreta: rumbo },
       ...{ vive: true, apretaba: true, espera: 0, delatado: 0 },
       ...{ poder: null, usos: 0, queda: 0, granada: null },
       piloto: pilotoNuevo(),
@@ -132,7 +135,7 @@ export function avanzarPartida(s: Partida, bits: readonly number[]): void {
   s.tick++;
   s.faseTicks++;
   s.sucesos = [];
-  for (const t of s.tanques) t.previo = { x: t.x, z: t.z, rumbo: t.rumbo };
+  for (const t of s.tanques) t.previo = { x: t.x, z: t.z, rumbo: t.rumbo, torreta: t.torreta };
   if (s.fase === 'cuenta') {
     if (s.faseTicks < TICKS_CUENTA) return;
     pasarA(s, 'ronda');
@@ -158,11 +161,15 @@ export function avanzarPartida(s: Partida, bits: readonly number[]): void {
 const llevar = (v: number, a: number, paso: number) => v + acotar(a - v, -paso, paso);
 
 function manejar(s: Partida, t: Tanque, bits: number): void {
-  const { avanza, gira, dispara } = deBits(bits);
+  const { avanza, gira, dispara, mira } = deBits(bits);
   const giro = gira * GIRO;
   const frena = Math.abs(giro) < Math.abs(t.giro) || giro * t.giro < 0;
   t.giro = llevar(t.giro, giro, (frena ? FRENO_GIRO : ARRANQUE_GIRO) * DT);
   t.rumbo = vueltaCorta(t.rumbo + t.giro * DT);
+  const quiere = mira ?? t.rumbo;
+  const falta = vueltaCorta(quiere - t.torreta);
+  const paso = TORRETA * DT;
+  t.torreta = Math.abs(falta) <= paso ? quiere : vueltaCorta(t.torreta + Math.sign(falta) * paso);
   t.vel = llevar(t.vel, avanza * VEL * (avanza < 0 ? ATRAS : 1), ARRANQUE * DT);
   t.x += seno(t.rumbo) * t.vel * DT;
   t.z += coseno(t.rumbo) * t.vel * DT;

@@ -15,6 +15,7 @@ import { MAX_PERSONAS } from '../online/mensajes';
 import type { Persona } from '../online/mensajes';
 import { useSala } from '../online/useSala';
 import { Ayuda } from './Ayuda';
+import { FilaDelMouse } from './FilaDelMouse';
 import { Logo } from './Entrada';
 import { PERSONAJES, RELLENO, RONDAS } from './opciones';
 
@@ -313,6 +314,7 @@ export function MenuEnPartida() {
       <button className="secundario" onClick={() => irse(salir)}>
         {soyJefe ? 'Cerrar la sala' : 'Abandonar'}
       </button>
+      <FilaDelMouse />
       <Radio />
       <Ayuda corta />
     </div>

@@ -64,7 +64,8 @@ describe('las pantallas de los tanques', () => {
       expect(t).toContain(nombre);
       expect(t).toContain(ayuda);
     }
-    for (const x of ['Espacio', 'Mirar para atrás', 'radar', 'flecha roja']) expect(t).toContain(x);
+    for (const x of ['Espacio', 'Mouse', 'Clic', 'torreta', 'radar', 'flecha roja'])
+      expect(t).toContain(x);
     expect(texto(<Ayuda corta />)).not.toContain('radar');
   });
 
@@ -91,9 +92,18 @@ describe('las pantallas de los tanques', () => {
     expect(mirando).toContain('apurar la ronda');
   });
 
+  it('pide un clic para usar el mouse, hasta que el navegador lo da', () => {
+    e().jugarSolo(3);
+    expect(texto(<Tablero />)).toContain('para apuntar con el mouse');
+    e().mirar({ capturado: true });
+    expect(texto(<Tablero />)).not.toContain('para apuntar con el mouse');
+    e().mirar({ capturado: false });
+  });
+
   it('la pausa y la tabla del final', () => {
     e().jugarSolo(3);
     expect(texto(<PausaDeTanques />)).toContain('Seguir');
+    expect(texto(<PausaDeTanques />)).toMatch(/Mouse.*Normal/);
     const s = e().partida!;
     Object.assign(s.tanques[e().yo]!, { ganadas: 3, bajas: 4 });
     Object.assign(s, { fase: 'fin', ganador: e().yo });
@@ -265,7 +275,7 @@ describe('el radar', () => {
   const ver = (s: Partida, entero = false) => {
     const { g, pintado } = lienzo();
     const { x, z, rumbo } = s.tanques[0]!;
-    dibujarRadar(g, s, { quien: 0, x, z, rumbo, entero }, 200);
+    dibujarRadar(g, s, { quien: 0, x, z, rumbo, casco: rumbo, torreta: rumbo, entero }, 200);
     return pintado;
   };
 

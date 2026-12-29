@@ -15,9 +15,9 @@ import { ALTO_DE_TIRO } from './modeloTanque';
 import { dondeSeVe } from './visto';
 
 const CADA = 0.85;
-const CUANTOS = 34;
+const CUANTOS = 46;
 /** Después de rebotar se ve hasta acá nomás: que haya que calcular. */
-const REBOTE = 9;
+const REBOTE = 13;
 const PUNTO = new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 });
 const pieza = new Object3D();
 
@@ -30,9 +30,9 @@ export function MiraDeTiro() {
     const t = s.tanques[yo]!;
     m.count = 0;
     if (!t.vive || mirando !== yo || atras || s.fase !== 'ronda' || t.poder === 'minas') return;
-    const { x, z, rumbo } = dondeSeVe(t);
+    const { x, z, torreta } = dondeSeVe(t);
     const largo = CADA * CUANTOS;
-    const camino = trazar(s.lab, { x, z }, Math.sin(rumbo), Math.cos(rumbo), {
+    const camino = trazar(s.lab, { x, z }, Math.sin(torreta), Math.cos(torreta), {
       ...{ largo, rebotes: 1 },
       radio: t.poder ? (t.poder === 'laser' ? 0 : TIROS[t.poder].radio) : TIROS.bala.radio,
     });

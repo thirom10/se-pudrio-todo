@@ -15,18 +15,26 @@ export interface Vista {
   quien: number;
   x: number;
   z: number;
+  /** Para dónde mira la cámara: queda arriba. */
   rumbo: number;
+  /** Para dónde está el tanque y para dónde apunta. */
+  casco: number;
+  torreta: number;
   /** El mapa entero en vez de lo de alrededor. */
   entero: boolean;
 }
 
 /** Metros que entran del medio al borde del radar. */
-export const ALCANCE = 17;
+export const ALCANCE = 25;
 
 type Lienzo = CanvasRenderingContext2D;
 
 /** De un lugar del laberinto a la pantalla. A la izquierda del tanque está +x: por eso el signo. */
-export function proyectar(v: Vista, lab: Laberinto, lado: number) {
+export function proyectar(
+  v: Pick<Vista, 'x' | 'z' | 'rumbo' | 'entero'>,
+  lab: Laberinto,
+  lado: number,
+) {
   const medio = lado / 2;
   if (v.entero) {
     const k = (lado * 0.94) / Math.max(lab.ancho, lab.largo);
@@ -118,9 +126,17 @@ export function dibujarRadar(g: Lienzo, s: Partida, v: Vista, lado: number): voi
     const propio = t === yo;
     const [x, y] = a(propio ? v.x : t.x, propio ? v.z : t.z);
     const m = Math.max(5, k * (v.entero ? 1.5 : 1));
+    // El cañón, para saber a dónde apunta.
+    const hacia = rumbo(propio ? v.torreta : t.torreta);
+    g.strokeStyle = propio ? '#ffffff' : colorDe(t.n);
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.sin(hacia) * m * 2.3, y - Math.cos(hacia) * m * 2.3);
+    g.stroke();
     g.save();
     g.translate(x, y);
-    g.rotate(rumbo(propio ? v.rumbo : t.rumbo));
+    g.rotate(rumbo(propio ? v.casco : t.rumbo));
     g.fillStyle = colorDe(t.n);
     g.strokeStyle = propio ? '#ffffff' : '#0b0d14';
     g.lineWidth = 2;

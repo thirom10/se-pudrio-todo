@@ -1,10 +1,25 @@
 /** Teclado y joystick para los tanques. La lectura es pura; `engancharControles` la conecta a la ventana. */
-import { apretado, botonesDe, leerMenu, mandosConectados, nombresDe } from '../ui/mandos';
+import {
+  apretado,
+  botonesDe,
+  leerMenu,
+  mandosConectados,
+  nombreDeBoton,
+  nombresDe,
+} from '../ui/mandos';
 import type { EstadoMando } from '../ui/mandos';
 import type { Mando } from './bits';
 
 type Orden =
-  'avanza' | 'retrocede' | 'izquierda' | 'derecha' | 'dispara' | 'atras' | 'cambia' | 'mapa';
+  | 'avanza'
+  | 'retrocede'
+  | 'izquierda'
+  | 'derecha'
+  | 'dispara'
+  | 'atras'
+  | 'cambia'
+  | 'mapa'
+  | 'centra';
 
 export const TECLAS: Readonly<Record<string, Orden>> = {
   KeyW: 'avanza',
@@ -21,13 +36,19 @@ export const TECLAS: Readonly<Record<string, Orden>> = {
   KeyK: 'atras',
   KeyQ: 'cambia',
   KeyM: 'mapa',
+  KeyR: 'centra',
 };
 
 /** Lo que se maneja y, aparte, lo que solo cambia lo que uno ve. */
-export interface Pedido extends Mando {
+export interface Pedido extends Omit<Mando, 'mira'> {
   atras: boolean;
   cambia: boolean;
   mapa: boolean;
+  /** Que la cámara y la torreta vuelvan al frente del tanque. */
+  centra: boolean;
+  /** Cuánto pide mover la mirada el stick derecho, de -1 a 1: a la izquierda y para arriba. */
+  ojeaX: number;
+  ojeaY: number;
 }
 
 export function pedidoDeTeclas(teclas: Iterable<string>): Pedido {
@@ -41,20 +62,28 @@ export function pedidoDeTeclas(teclas: Iterable<string>): Pedido {
     atras: pide.has('atras'),
     cambia: pide.has('cambia'),
     mapa: pide.has('mapa'),
+    centra: pide.has('centra'),
+    ojeaX: 0,
+    ojeaY: 0,
   };
 }
 
 const MUERTA = 0.18;
 const SELECT = 8;
+const R3 = 11;
 
 /** Lo que pide el stick en un eje: nada cerca del medio, y desde ahí de a poco. */
 const eje = (v = 0): number =>
   Math.abs(v) < MUERTA ? 0 : Math.max(-1, Math.min(1, ((v - Math.sign(v) * MUERTA) / 0.8) * 1.05));
 
+/** Cerca del medio, más suave, para apuntar fino. Y al revés que el eje: a la izquierda y para arriba suma. */
+const fino = (v: number): number => v * -Math.abs(v) || 0;
+
 /** Con los botones de las peleas, así lo configurado en Controles vale también acá. */
 export function pedidoDeMando(m: EstadoMando): Pedido {
   const b = botonesDe(m);
   const cruz = leerMenu(m);
+  const comun = m.mapping === undefined || m.mapping === 'standard';
   const [x, y] = [eje(m.axes[0]), eje(m.axes[1])];
   const uno = (a: 'up' | 'left', c: 'down' | 'right') =>
     (cruz.has(a) ? 1 : 0) - (cruz.has(c) ? 1 : 0);
@@ -66,6 +95,10 @@ export function pedidoDeMando(m: EstadoMando): Pedido {
     atras: apretado(m, b.block),
     cambia: apretado(m, b.tag),
     mapa: apretado(m, SELECT),
+    centra: apretado(m, R3),
+    // En los genéricos no se sabe cuáles son los ejes del stick derecho.
+    ojeaX: comun ? fino(eje(m.axes[2])) : 0,
+    ojeaY: comun ? fino(eje(m.axes[3])) : 0,
   };
 }
 
@@ -79,15 +112,28 @@ export const juntar = (todos: readonly Pedido[]): Pedido => ({
   atras: todos.some((p) => p.atras),
   cambia: todos.some((p) => p.cambia),
   mapa: todos.some((p) => p.mapa),
+  centra: todos.some((p) => p.centra),
+  ojeaX: todos.reduce((v, p) => masFuerte(v, p.ojeaX), 0),
+  ojeaY: todos.reduce((v, p) => masFuerte(v, p.ojeaY), 0),
 });
+
+/** Desde cuánto para atrás cuenta como reversa: menos que esto es el stick apenas torcido. */
+const REVERSA = 0.25;
+
+/** En reversa se dobla como en un auto: apretando para la izquierda, la cola va para la izquierda. */
+export const comoUnAuto = (p: Pedido): Pedido =>
+  // `|| 0`: sin doblar, que no quede un cero negativo.
+  p.avanza <= -REVERSA ? { ...p, gira: -p.gira || 0 } : p;
 
 /** Qué hace cada tecla y cada botón, para la ayuda. */
 export function ayudaDeManejo(m: EstadoMando | undefined): [string, string, string][] {
   const n = nombresDe(m);
   return [
     ['Avanzar y marcha atrás', 'W S o ↑ ↓', 'Stick o cruceta'],
-    ['Girar', 'A D o ← →', 'Stick o cruceta'],
-    ['Disparar o usar el poder', 'Espacio o J', `${n.kickLight} o ${n.xray}`],
+    ['Doblar', 'A D o ← →', 'Stick o cruceta'],
+    ['Mover la cámara y apuntar', 'Mouse', 'Stick derecho'],
+    ['Disparar o usar el poder', 'Clic, Espacio o J', `${n.kickLight} o ${n.xray}`],
+    ['Volver la mira al frente', 'R', nombreDeBoton(m, R3)],
     ['Mirar para atrás', 'C o K', n.block],
     ['Ver el mapa entero', 'M', 'Select'],
     ['Ya sin tanque, mirar a otro', 'Q', n.tag],
@@ -126,7 +172,7 @@ export function engancharControles(jugando: () => boolean, ventana: Window = win
     leer: () => {
       const teclas = pedidoDeTeclas([...apretadas, ...nuevas]);
       nuevas.clear();
-      return juntar([teclas, ...mandosConectados().map(pedidoDeMando)]);
+      return comoUnAuto(juntar([teclas, ...mandosConectados().map(pedidoDeMando)]));
     },
     soltar: () => {
       ventana.removeEventListener('keydown', abajo);

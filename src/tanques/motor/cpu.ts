@@ -5,7 +5,7 @@
 import { acotar, sortear, vueltaCorta } from '../../carreras/motor/azar';
 import { angulo, coseno, seno } from '../../carreras/motor/cuentas';
 import { SUELTO, aBits } from '../bits';
-import { BALA, CELDA, GIRO, MINA, RADIO } from './constantes';
+import { BALA, CELDA, DT, GIRO, MINA, RADIO } from './constantes';
 import { rayoCirculo, seVen, trazar } from './choques';
 import { celdaDe, centroDe, pasosDesde, vecinas } from './laberinto';
 import { TIROS } from './poderes';
@@ -20,17 +20,19 @@ interface Mania {
   rebotes: number;
   /** Con cuánta anticipación se corre de un tiro (m). */
   esquiva: number;
+  /** Lo rápido que lleva la torreta a donde quiere (rad/s). */
+  mano: number;
 }
 const MANIAS: Readonly<Record<Dificultad, Mania>> = {
-  facil: { reaccion: 50, pulso: 0.2, rebotes: 0, esquiva: 3 },
-  normal: { reaccion: 26, pulso: 0.1, rebotes: 24, esquiva: 7 },
-  dificil: { reaccion: 12, pulso: 0.035, rebotes: 10, esquiva: 12 },
+  facil: { reaccion: 50, pulso: 0.2, rebotes: 0, esquiva: 4, mano: 1.8 },
+  normal: { reaccion: 26, pulso: 0.1, rebotes: 24, esquiva: 10, mano: 2.7 },
+  dificil: { reaccion: 12, pulso: 0.035, rebotes: 10, esquiva: 14, mano: 3.8 },
 };
 
 /** Hasta dónde se anima a tirar (m). */
-const ALCANCE = 34;
+const ALCANCE = 44;
 /** Más cerca que esto deja de avanzar. */
-const DISTANCIA = 9;
+const DISTANCIA = 12;
 
 export function pilotear(s: Partida, n: number): number {
   const t = s.tanques[n]!;
@@ -42,11 +44,17 @@ export function pilotear(s: Partida, n: number): number {
   if (turno % 40 === 0) p.pulso = (sortear(s) * 2 - 1) * m.pulso;
 
   // Ganada la ronda, solo le queda cuidarse de lo que quedó rebotando.
-  const anticipa = s.fase === 'definida' ? 14 : m.esquiva;
+  const anticipa = s.fase === 'definida' ? 16 : m.esquiva;
   if (turno % (s.fase === 'definida' ? 3 : 6) === 0) mirarSiViene(s, t, anticipa);
+  const rival = elegirRival(s, t);
   if (p.escapa > 0) {
     p.escapa--;
-    return ir(t, p.escapaX, p.escapaZ, true);
+    // Se corre sin dejar de apuntarle al que tiene a la vista.
+    const mira =
+      rival && seVen(s.lab, t, rival, BALA.radio)
+        ? llevarMano(t, angulo(rival.x - t.x, rival.z - t.z) + p.pulso, m)
+        : null;
+    return ir(t, p.escapaX, p.escapaZ, true, mira);
   }
 
   // Con una granada en el aire, la hace estallar cuando pasa cerca de otro.
@@ -54,10 +62,9 @@ export function pilotear(s: Partida, n: number): number {
     const g = s.tiros.find((x) => x.id === t.granada);
     const cerca = (q: Tanque) => g && (q.x - g.x) ** 2 + (q.z - g.z) ** 2 < 16;
     if (!t.apretaba && s.tanques.some((q) => q !== t && q.vive && cerca(q)) && !cerca(t))
-      return aBits({ avanza: 0, gira: 0, dispara: true });
+      return aBits({ avanza: 0, gira: 0, dispara: true, mira: null });
   }
 
-  const rival = elegirRival(s, t);
   if (!rival) return SUELTO;
   const lejos = Math.sqrt((rival.x - t.x) ** 2 + (rival.z - t.z) ** 2);
   const loVe = lejos < ALCANCE && seVen(s.lab, t, rival, BALA.radio);
@@ -71,7 +78,9 @@ export function pilotear(s: Partida, n: number): number {
       rival.z + coseno(rival.rumbo) * rival.vel * demora * 0.7 - t.z,
     );
     const falta = vueltaCorta(quiere + p.pulso - t.rumbo);
-    const enMira = Math.abs(falta) < Math.max(0.03, Math.min(0.25, (RADIO * 0.8) / lejos));
+    const enMira =
+      Math.abs(vueltaCorta(quiere + p.pulso - t.torreta)) <
+      Math.max(0.03, Math.min(0.25, (RADIO * 0.8) / lejos));
     const tira = enMira && p.visto > m.reaccion && puedeTirar(s, t);
     const avanza =
       t.poder === 'minas' ? -1 : lejos > DISTANCIA ? 0.7 : lejos < DISTANCIA * 0.6 ? -0.8 : 0;
@@ -79,24 +88,30 @@ export function pilotear(s: Partida, n: number): number {
       avanza: Math.abs(falta) < 0.7 ? avanza : 0,
       gira: girarHacia(falta),
       dispara: tira && suelta(t),
+      mira: llevarMano(t, quiere + p.pulso, m),
     });
   }
 
   if (m.rebotes && turno % m.rebotes === 0) p.mira = buscarRebote(s, t, m);
   if (p.mira !== null) {
-    const falta = vueltaCorta(p.mira - t.rumbo);
-    const listo = Math.abs(falta) < 0.03;
+    const a = p.mira;
+    const listo = Math.abs(vueltaCorta(a - t.torreta)) < 0.02;
     if (listo) p.mira = null;
-    return aBits({ avanza: 0, gira: girarHacia(falta), dispara: listo && suelta(t) });
+    return aBits({
+      avanza: 0,
+      gira: girarHacia(vueltaCorta(a - t.rumbo)),
+      dispara: listo && suelta(t),
+      mira: llevarMano(t, a, m),
+    });
   }
   // Una mina en el camino del que viene atrás.
-  const deja = t.poder === 'minas' && turno % 90 === 0 && lejos < 16;
+  const deja = t.poder === 'minas' && turno % 90 === 0 && lejos < 22;
 
   const destino = elegirDestino(s, t, rival);
   const bits = ir(t, destino.x, destino.z, false);
   if (p.reversa > 0) {
     p.reversa--;
-    return aBits({ avanza: -1, gira: n % 2 ? 0.6 : -0.6, dispara: false });
+    return aBits({ avanza: -1, gira: n % 2 ? 0.6 : -0.6, dispara: false, mira: null });
   }
   p.trabado = Math.abs(t.x - t.previo.x) + Math.abs(t.z - t.previo.z) < 0.01 ? p.trabado + 1 : 0;
   // Dos frente a frente en un pasillo se quedarían empujando para siempre.
@@ -110,7 +125,11 @@ const suelta = (t: Tanque): boolean => t.poder === 'rafaga' || !t.poder || !t.ap
 /** Más despacio cuanto menos falta, para no pasarse. */
 const girarHacia = (falta: number): number => acotar((falta * 7) / GIRO, -1, 1);
 
-function ir(t: Tanque, x: number, z: number, apurado: boolean): number {
+/** A dónde pide la torreta en este tick: va de a poco, como una mano. */
+const llevarMano = (t: Tanque, a: number, m: Mania): number =>
+  t.torreta + acotar(vueltaCorta(a - t.torreta), -m.mano * DT, m.mano * DT);
+
+function ir(t: Tanque, x: number, z: number, apurado: boolean, mira: number | null = null): number {
   const falta = vueltaCorta(angulo(x - t.x, z - t.z) - t.rumbo);
   // Para esquivar da lo mismo salir para atrás.
   if (apurado && Math.abs(falta) > Math.PI / 2)
@@ -118,9 +137,10 @@ function ir(t: Tanque, x: number, z: number, apurado: boolean): number {
       avanza: -1,
       gira: girarHacia(vueltaCorta(falta - Math.PI)),
       dispara: false,
+      mira,
     });
   const avanza = Math.abs(falta) < 0.35 ? 1 : Math.abs(falta) < 0.9 ? 0.45 : 0;
-  return aBits({ avanza, gira: girarHacia(falta), dispara: false });
+  return aBits({ avanza, gira: girarHacia(falta), dispara: false, mira });
 }
 
 /** El más cercano por los pasillos. */
@@ -184,7 +204,7 @@ function aQuien(
 /** Que el tiro no le vuelva encima. */
 function puedeTirar(s: Partida, t: Tanque): boolean {
   if (t.poder === 'misil' || t.poder === 'minas') return true;
-  return aQuien(s, t, t.rumbo, 40, 2) !== t;
+  return aQuien(s, t, t.torreta, 46, 2) !== t;
 }
 
 const PRUEBAS = 20;
@@ -196,7 +216,7 @@ function buscarRebote(s: Partida, t: Tanque, m: Mania): number | null {
   const corrido = sortear(s) * Math.PI * 2;
   for (let i = 0; i < PRUEBAS; i++) {
     const rumbo = vueltaCorta(corrido + (i / PRUEBAS) * Math.PI * 2);
-    const quien = aQuien(s, t, rumbo, 30, 2);
+    const quien = aQuien(s, t, rumbo, 40, 2);
     if (quien && quien !== t) return vueltaCorta(rumbo + p(m, s));
   }
   return null;

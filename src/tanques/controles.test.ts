@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EstadoMando } from '../ui/mandos';
 import {
+  comoUnAuto,
   ayudaDeManejo,
   engancharControles,
   juntar,
@@ -8,7 +9,17 @@ import {
   pedidoDeTeclas,
 } from './controles';
 
-const NADA = { avanza: 0, gira: 0, dispara: false, atras: false, cambia: false, mapa: false };
+const NADA = {
+  avanza: 0,
+  gira: 0,
+  dispara: false,
+  atras: false,
+  cambia: false,
+  mapa: false,
+  centra: false,
+  ojeaX: 0,
+  ojeaY: 0,
+};
 const mando = (apretados: number[] = [], ejes: number[] = [0, 0, 0, 0]): EstadoMando => ({
   buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: apretados.includes(i) })),
   axes: ejes,
@@ -44,6 +55,22 @@ describe('el teclado', () => {
     expect(pedidoDeTeclas(['KeyW', 'KeyS', 'KeyP'])).toEqual(NADA);
   });
 
+  it('en reversa se dobla como en un auto', () => {
+    const { w, pasa } = ventana();
+    const c = engancharControles(() => true, w);
+    pasa('keydown', 'KeyA');
+    expect(c.leer()).toMatchObject({ avanza: 0, gira: 1 });
+    pasa('keydown', 'KeyS');
+    expect(c.leer()).toMatchObject({ avanza: -1, gira: -1 });
+    pasa('keyup', 'KeyS');
+    pasa('keydown', 'KeyW');
+    expect(c.leer()).toMatchObject({ avanza: 1, gira: 1 });
+    c.soltar();
+    // El stick apenas torcido para atrás no da vuelta el giro.
+    expect(comoUnAuto(pedidoDeMando(mando([], [-1, 0.3, 0, 0]))).gira).toBeGreaterThan(0.9);
+    expect(comoUnAuto(pedidoDeMando(mando([], [-1, 0.9, 0, 0]))).gira).toBeLessThan(-0.9);
+  });
+
   it('un toque más corto que un tick sale igual, una sola vez; al perder la ventana se suelta todo', () => {
     const { w, pasa, oyentes } = ventana();
     const c = engancharControles(() => true, w);
@@ -77,6 +104,16 @@ describe('el joystick', () => {
     expect(suave).toBeLessThan(0.7);
     expect(pedidoDeMando(mando([12]))).toMatchObject({ avanza: 1, gira: 0 });
     expect(pedidoDeMando(mando([15]))).toMatchObject({ avanza: 0, gira: -1 });
+  });
+
+  it('el stick derecho mueve la mirada, más suave cerca del medio, y R3 la vuelve al frente', () => {
+    const p = pedidoDeMando(mando([], [0, 0, 1, -0.5]));
+    expect(p).toMatchObject({ avanza: 0, gira: 0, ojeaX: -1 });
+    expect(p.ojeaY).toBeGreaterThan(0.1);
+    expect(p.ojeaY).toBeLessThan(0.3);
+    expect(pedidoDeMando(mando([11])).centra).toBe(true);
+    // En uno genérico esos ejes pueden ser cualquier cosa.
+    expect(pedidoDeMando({ ...mando([], [0, 0, 1, 1]), mapping: '' }).ojeaX).toBe(0);
   });
 
   it('dispara con A, X o el gatillo, y RB mira para atrás', () => {

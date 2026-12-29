@@ -7,6 +7,7 @@ export interface Visto {
   x: number;
   z: number;
   rumbo: number;
+  torreta: number;
 }
 
 export function dondeSeVe(t: Tanque): Visto {
@@ -18,6 +19,7 @@ export function dondeSeVe(t: Tanque): Visto {
     x: m(p.x, t.x) + (c?.x ?? 0),
     z: m(p.z, t.z) + (c?.z ?? 0),
     rumbo: p.rumbo + vueltaCorta(t.rumbo - p.rumbo) * alfa + (c?.rumbo ?? 0),
+    torreta: p.torreta + vueltaCorta(t.torreta - p.torreta) * alfa,
   };
 }
 /** Los carteles con el nombre de cada uno, que la escena corre de lugar en cada cuadro. */

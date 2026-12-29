@@ -32,13 +32,20 @@ export interface Tanque {
   readonly humano: boolean;
   x: number;
   z: number;
-  /** Para dónde apunta (radianes; 0 es +z y crece hacia la izquierda). */
+  /** Para dónde mira el tanque (radianes; 0 es +z y crece hacia la izquierda). */
   rumbo: number;
+  /** Para dónde apunta el cañón, en el laberinto y no respecto del tanque. */
+  torreta: number;
   /** Metros por segundo, negativa para atrás, y radianes por segundo. */
   vel: number;
   giro: number;
   /** Dónde estaba en el tick anterior, para dibujar entre medio. Se reemplaza entero. */
-  previo: { readonly x: number; readonly z: number; readonly rumbo: number };
+  previo: {
+    readonly x: number;
+    readonly z: number;
+    readonly rumbo: number;
+    readonly torreta: number;
+  };
   vive: boolean;
   /** Tenía apretado el disparo en el tick anterior. */
   apretaba: boolean;
