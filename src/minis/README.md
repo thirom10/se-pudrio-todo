@@ -5,7 +5,8 @@ jugamos?** o con `?juego=minis`: aparece un QR, los celulares lo escanean y se a
 sin instalar nada. El primero que entra maneja el menú desde su celular; también se puede desde la compu.
 
 **Sin celulares se puede jugar igual**: con Empezar entra uno con el teclado (WASD o flechas, Espacio y K) contra la
-CPU. Con celulares, la fila Teclado suma a uno en la compu. Lo único que pide celulares sí o sí es el dibujo.
+CPU. Con celulares, la fila Teclado suma a uno en la compu. Los únicos que piden celulares sí o sí son el dibujo (dos) y
+el impostor (tres).
 
 **El que abre la web en un celular** (`src/telefono.ts`) no ve el juego entero, que ahí va lento y pide teclado: ve
 la misma página del joystick, para escanear el QR desde ahí (en Chrome de Android) o escribir el código. Con
@@ -25,8 +26,10 @@ la misma página del joystick, para escanear el QR desde ahí (en Chrome de Andr
 | Sacudí la lata | agitarla y pasarla antes de que explote | **agitar** el celular, pasar |
 | Lanzamiento de teclado | tres tiros, vale el mejor | **el gesto de tirar**, con el dedo apoyado |
 | Buscá el color | encontrar en casa algo del color que se pide | **la cámara** |
+| Carrera de sillas | dos vueltas a la oficina en silla | **inclinar** para doblar, acelerar, frenar |
+| El impostor | todos saben la palabra menos uno; se habla y se vota | el celular, y la voz |
 
-Se juegan 3, 5 u 8 rondas, mezclados o siempre el mismo, y se completa con la CPU si faltan (menos el dibujo).
+Se juegan 3, 5 u 8 rondas, mezclados o siempre el mismo, y se completa con la CPU si faltan (menos el dibujo y el impostor).
 En cada ronda se suma un punto por cada uno que quedó atrás, y uno más el que gana. La última vale doble y, mezclados,
 la elige entre tres el que va último.
 
@@ -69,7 +72,8 @@ la conexión no es privada: hay que tocar Avanzado (o Mostrar detalles) y seguir
   el iPhone pregunta en cada visita. Al terminar el mini juego se apagan los dos.
 - **El que no quiere o no puede juega igual**: con la palanca y los botones, o cazando los colores que van pasando.
   Así juegan también el teclado y la CPU.
-- **Moviendo el celular viaja lo mismo que con el joystick** (`celular/Gesto.tsx`): inclinar es la palanca, un sacudón es
+- **Moviendo el celular viaja lo mismo que con el joystick** (`celular/Gesto.tsx`): inclinar es la palanca (en la carrera, el
+  volante), un sacudón es
   un toque de A, y el gesto de tirar es un toque de B con la fuerza en `x`. El mini juego no se entera de la diferencia.
 - **Con cuidado**: para tirar hay que tener el pulgar apoyado, si no el gesto no vale, y con un movimiento corto ya se
   llega a la fuerza máxima.

@@ -5,7 +5,7 @@ import { MAX_FOTO, leerDeCelular } from '../conexion/mensajes';
 import { Buscar } from './Buscar';
 import { apagarCamara, prenderCamara, prepararCamara, useCamara } from './camara';
 import { Gesto } from './Gesto';
-import { SinGravedad, Sacudones, Tiro, inclinacion } from './gestos';
+import { SinGravedad, Sacudones, Tiro, inclinacion, volante } from './gestos';
 import type { Medida } from './gestos';
 import {
   alMoverse,
@@ -15,6 +15,7 @@ import {
   useMovimiento,
 } from './movimiento';
 import { Permiso } from './Permiso';
+import { Elegir, Secreto } from './Secreto';
 
 const G = 9.81;
 const rad = (g: number) => (g * Math.PI) / 180;
@@ -45,6 +46,27 @@ describe('lo que se hace con el celular', () => {
     expect(inclinacion(abajo, 90).x).toBeGreaterThan(0.4);
     expect(inclinacion(abajo, 90).y).toBeCloseTo(0);
     expect(inclinacion(abajo, 270).x).toBeLessThan(-0.4);
+  });
+
+  it('el volante: bajando un lado dobla para ahí, con el celular parado o acostado', () => {
+    // Parado y de costado (90): arriba queda su lado derecho. Girarlo como un volante baja su parte de abajo.
+    const parado = (g: number): Medida => ({
+      x: G * Math.cos(rad(g)) * 0.98,
+      y: G * Math.sin(rad(g)) * 0.98,
+      z: G * 0.2,
+    });
+    for (const [como, iphone] of [
+      [(m: Medida) => m, false],
+      [alReves, true],
+    ] as const) {
+      expect(volante(como(parado(0)), 90, iphone)).toBeCloseTo(0);
+      expect(volante(como(parado(20)), 90, iphone)).toBeGreaterThan(0.5);
+      expect(volante(como(parado(-20)), 90, iphone)).toBeLessThan(-0.5);
+      expect(volante(como(puesto(20)), 0, iphone)).toBeGreaterThan(0.5);
+      expect(volante(como(puesto(-20)), 0, iphone)).toBeLessThan(-0.5);
+      // Casi derecho es derecho.
+      expect(volante(como(puesto(2)), 0, iphone)).toBeCloseTo(0);
+    }
   });
 
   /** Pasa una sacudida de `fuerza` m/s² y `veces` por segundo durante un segundo, a 60 medidas. */
@@ -260,5 +282,30 @@ describe('reconocer un color', () => {
     ])
       expect(leer(mala)).toEqual({ t: 'hallazgo', ronda: 1, foto: '' });
     expect(leerDeCelular('{"t":"hallazgo","ronda":"x"}')).toBeNull();
+  });
+});
+
+describe('el secreto del impostor', () => {
+  it('está tapado hasta que se aprieta, y el voto elegido se nota', () => {
+    const tapado = renderToStaticMarkup(
+      <Secreto extra={{ tipo: 'secreto', palabra: 'carpincho', categoria: 'Animales' }} />,
+    );
+    expect(tapado).not.toContain('carpincho');
+    expect(tapado).toContain('Mantené apretado');
+    const votos = renderToStaticMarkup(
+      <Elegir
+        alElegir={() => {}}
+        extra={{
+          tipo: 'elegir',
+          turno: 1,
+          opciones: [
+            { id: 'voto:0', texto: 'Ana' },
+            { id: 'voto:2', texto: 'Caro' },
+          ],
+          elegida: 'voto:2',
+        }}
+      />,
+    );
+    expect(votos).toMatch(/aria-checked="true"[^>]*>Caro/);
   });
 });

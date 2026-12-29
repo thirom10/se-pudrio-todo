@@ -15,6 +15,7 @@ const acotar = (v: number, min: number, max: number): number => Math.max(min, Ma
 
 /** Hasta acá cuenta la inclinación: con unos 27 grados la palanca está a fondo. */
 const TOPE = 0.45;
+const MUERTO = 0.1;
 
 /**
  * Cuánto se inclinó respecto de tenerlo plano con la pantalla para arriba, como una palanca: `x` a la derecha,
@@ -33,6 +34,21 @@ export function inclinacion(m: Medida, giro = 0): { x: number; y: number } {
   const l = Math.hypot(rx, ry);
   const k = l > 1 ? 1 / l : 1;
   return { x: rx * k, y: ry * k };
+}
+
+/**
+ * Cuánto se bajó un lado del celular: de -1 a 1, positivo a la derecha. Sirve igual como volante, con el celular
+ * parado, que acostado en la mano. `enIphone` da vuelta el signo cuando, por estar parado, no se nota solo.
+ */
+export function volante(m: Medida, giro = 0, enIphone = false): number {
+  const g = largo(m);
+  if (g < 1) return 0;
+  const s = Math.abs(m.z) > g * 0.35 ? Math.sign(m.z) : enIphone ? -1 : 1;
+  const a = (giro * Math.PI) / 180;
+  const v = ((-m.x * Math.cos(a) + m.y * Math.sin(a)) * s) / g / TOPE;
+  // Un pedacito muerto en el medio: nadie lo tiene perfectamente derecho.
+  const sin = Math.abs(v) < MUERTO ? 0 : (v - Math.sign(v) * MUERTO) / (1 - MUERTO);
+  return acotar(sin, -1, 1);
 }
 
 /** Separa el movimiento de la gravedad: lo que cambia despacio es la gravedad. */

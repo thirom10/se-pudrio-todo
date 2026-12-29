@@ -102,7 +102,11 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
         detalle = '',
         mando = mini.mando,
         extra = null,
-      } = mini.celular?.(p, i) ?? {};
+      } = mini.celular?.(
+        p,
+        i,
+        s.participantes.map((x) => x.nombre),
+      ) ?? {};
       const sensor = mini.sensor ?? null;
       return vista({
         titulo,

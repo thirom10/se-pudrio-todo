@@ -2,9 +2,11 @@
 import type { ComponentType } from 'react';
 import { EscenaDelBug } from '../juegos/bug/Escena';
 import { EscenaDeCafe } from '../juegos/cafe/Escena';
+import { EscenaDeCarrera } from '../juegos/carrera/Escena';
 import { EscenaDeColor } from '../juegos/color/Escena';
 import { EscenaDeDibujo } from '../juegos/dibujo/Escena';
 import { EscenaDeFutbol } from '../juegos/futbol/Escena';
+import { EscenaDelImpostor } from '../juegos/impostor/Escena';
 import { EscenaDelJefe } from '../juegos/jefe/Escena';
 import { EscenaDeLanzamiento } from '../juegos/lanzamiento/Escena';
 import { EscenaDeLata } from '../juegos/lata/Escena';
@@ -30,6 +32,8 @@ const ESCENAS: Readonly<Record<IdMini, ComponentType>> = {
   lata: EscenaDeLata,
   lanzamiento: EscenaDeLanzamiento,
   color: EscenaDeColor,
+  carrera: EscenaDeCarrera,
+  impostor: EscenaDelImpostor,
 };
 
 export function Escena() {

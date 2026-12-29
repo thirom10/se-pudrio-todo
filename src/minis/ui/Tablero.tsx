@@ -5,12 +5,14 @@ import type { Participante } from '../estado';
 import type { Colores } from '../juegos/color/motor';
 import type { Dibujo } from '../juegos/dibujo/motor';
 import type { Futbol } from '../juegos/futbol/motor';
+import type { Impostor } from '../juegos/impostor/motor';
 import { miniDe } from '../juegos/registro';
 import { AyudaDeTeclado } from './AyudaDeTeclado';
 import type { ConAire } from '../motor/comun';
 import { cartelDe, dato, estaAfuera, reloj } from './carteles';
 import { PanelDeColor } from './PanelDeColor';
 import { PanelDeDibujo } from './PanelDeDibujo';
+import { PanelDeImpostor } from './PanelDeImpostor';
 
 export function Tablero() {
   const { mini, partida, participantes, jugadores } = useMinis();
@@ -50,6 +52,9 @@ export function Tablero() {
         )}
       </div>
       {mini === 'dibujo' && <PanelDeDibujo s={partida as Dibujo} participantes={participantes} />}
+      {mini === 'impostor' && (
+        <PanelDeImpostor s={partida as Impostor} participantes={participantes} />
+      )}
       {mini === 'color' && <PanelDeColor s={partida as Colores} participantes={participantes} />}
       {mio && partida.fase !== 'fin' && (suyo || mio.titulo) && (
         <div className="minis-teclado">

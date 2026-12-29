@@ -4,12 +4,29 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Mando } from '../mando';
-import { SinGravedad, Sacudones, Tiro, inclinacion } from './gestos';
+import { SinGravedad, Sacudones, Tiro, inclinacion, volante } from './gestos';
 import { Boton, Joystick } from './Joystick';
 import { alMoverse, pedirMovimiento, useMovimiento } from './movimiento';
 import { useMando } from './useMando';
 
+/** Que la pantalla no se dé vuelta al inclinarlo. Los navegadores lo dejan solo en pantalla completa, y el iPhone no. */
+function useSinGirar(): void {
+  useEffect(() => {
+    const o = globalThis.screen?.orientation as
+      (ScreenOrientation & { lock?: (como: string) => Promise<void> }) | undefined;
+    o?.lock?.(o.type).catch(() => {});
+    return () => {
+      try {
+        o?.unlock?.();
+      } catch {
+        // No estaba trabada.
+      }
+    };
+  }, []);
+}
+
 export function Gesto({ mando }: { mando: Mando }) {
+  useSinGirar();
   const estado = useMovimiento((s) => s.estado);
   if (estado !== 'anda' || !mando.gesto)
     return (
@@ -23,6 +40,7 @@ export function Gesto({ mando }: { mando: Mando }) {
       </>
     );
   if (mando.gesto === 'inclinar') return <Inclinar mando={mando} />;
+  if (mando.gesto === 'volante') return <Volante mando={mando} />;
   if (mando.gesto === 'agitar') return <Agitar mando={mando} />;
   return <Lanzar />;
 }
@@ -61,6 +79,37 @@ function Inclinar({ mando }: { mando: Mando }) {
       <div className="gesto-bandeja" aria-label="La bandeja">
         <div ref={burbuja} />
       </div>
+      <Botones mando={mando} />
+    </div>
+  );
+}
+
+const enIphone = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  // El iPad dice que es una Mac, pero las Mac no se tocan.
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+/** Se dobla bajando un lado; los botones quedan bajo los pulgares, uno de cada lado. */
+function Volante({ mando }: { mando: Mando }) {
+  const rueda = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const iphone = enIphone();
+    let [x, mandado] = [0, 0];
+    const dejar = alMoverse((m, ahora) => {
+      x += (volante(m, globalThis.screen?.orientation?.angle ?? 0, iphone) - x) * 0.4;
+      if (rueda.current) rueda.current.style.transform = `rotate(${x * 70}deg)`;
+      if (ahora - mandado < 30) return;
+      mandado = ahora;
+      mover({ x });
+    });
+    return () => {
+      dejar();
+      soltar();
+    };
+  }, []);
+  return (
+    <div className="gesto gesto-volante">
+      <div ref={rueda} className="gesto-rueda" aria-label="El volante" />
       <Botones mando={mando} />
     </div>
   );
