@@ -5,6 +5,7 @@
 import { obtenerPersonaje } from '../../characters/registro';
 import { limpiarNombre } from '../../online/mensajesDeGrupo';
 import { obtenerEscenario } from '../../stages/registro';
+import { TIEMPOS } from '../estado';
 import { MAX_PELEADORES } from '../motor/constantes';
 
 /** Los que entran en una sala: es lo que aguanta el servidor. */
@@ -32,11 +33,20 @@ export type Mensaje =
       t: 'sala';
       escenario: string;
       hasta: number;
+      /** Cuánto dura como mucho (s); 0, sin límite. */
+      tiempo: number;
       peleando: boolean;
       gente: readonly Persona[];
     }
   /** Del jefe: empieza la pelea número `n`. */
-  | { t: 'arranca'; n: number; escenario: string; semilla: number; puestos: readonly Puesto[] }
+  | {
+      t: 'arranca';
+      n: number;
+      escenario: string;
+      tiempo: number;
+      semilla: number;
+      puestos: readonly Puesto[];
+    }
   /** Ya tengo la escena armada. */
   | { t: 'listo'; n: number }
   | { t: 'huella'; n: number; tick: number; valor: number }
@@ -48,6 +58,7 @@ const entero = (x: unknown, max = Number.MAX_SAFE_INTEGER): x is number =>
 const personaje = (x: unknown): x is string =>
   typeof x === 'string' && obtenerPersonaje(x)?.jugable !== false && !!obtenerPersonaje(x);
 const escenario = (x: unknown): x is string => typeof x === 'string' && !!obtenerEscenario(x);
+const tiempo = (x: unknown): x is number => (TIEMPOS as readonly unknown[]).includes(x);
 const lugar = (x: unknown): x is number => entero(x, MAX_PERSONAS) && x > 0;
 const distintos = (lista: readonly unknown[]) => new Set(lista).size === lista.length;
 const lista = (x: unknown) => (Array.isArray(x) ? x : []) as Record<string, unknown>[];
@@ -77,6 +88,7 @@ export function leerMensaje(texto: unknown): Mensaje | null {
       const gente = lista(m.gente);
       return escenario(m.escenario) &&
         entero(m.hasta, MAX_PERSONAS) &&
+        tiempo(m.tiempo) &&
         typeof m.peleando === 'boolean' &&
         gente.length > 0 &&
         gente.length <= MAX_PERSONAS &&
@@ -86,6 +98,7 @@ export function leerMensaje(texto: unknown): Mensaje | null {
             t: 'sala',
             escenario: m.escenario,
             hasta: m.hasta,
+            tiempo: m.tiempo,
             peleando: m.peleando,
             gente: gente.map((p) => ({
               lugar: p.lugar as number,
@@ -101,6 +114,7 @@ export function leerMensaje(texto: unknown): Mensaje | null {
       return entero(m.n) &&
         entero(m.semilla) &&
         escenario(m.escenario) &&
+        tiempo(m.tiempo) &&
         puestos.length >= 2 &&
         puestos.length <= MAX_PERSONAS &&
         puestos.every((p) => p && personaje(p.id) && (p.lugar === null || lugar(p.lugar))) &&
@@ -110,6 +124,7 @@ export function leerMensaje(texto: unknown): Mensaje | null {
             t: 'arranca',
             n: m.n,
             escenario: m.escenario,
+            tiempo: m.tiempo,
             semilla: m.semilla,
             puestos: puestos.map((p) => ({
               id: p.id as string,

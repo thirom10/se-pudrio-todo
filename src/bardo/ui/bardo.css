@@ -47,6 +47,19 @@
   background: var(--acento);
 }
 
+.bardo-etiqueta.rojo i {
+  border-color: #ff4d2e;
+}
+.bardo-etiqueta.rojo b {
+  background: #ff4d2e;
+  animation: bardo-late 0.5s infinite alternate;
+}
+@keyframes bardo-late {
+  to {
+    opacity: 0.45;
+  }
+}
+
 /* ---------- La vida de todos ---------- */
 
 .bardo-todos {
@@ -72,6 +85,10 @@
 }
 .bardo-todos li.yo {
   background: linear-gradient(90deg, color-mix(in srgb, var(--acento) 55%, #07080d), #07080d40);
+}
+.bardo-todos li.rojo .bardo-vidita b,
+.bardo .bardo-rival.rojo .bardo-vidita b {
+  background: linear-gradient(#ffb3a0, #ff4d2e);
 }
 .bardo-todos li.afuera {
   opacity: 0.5;
@@ -182,11 +199,23 @@
   inset: 0 auto 0 0;
   background: linear-gradient(#fff3a8, #ffc83a 45%, #ef9a00);
 }
+/* Lo que se puede recuperar si lo dejan en paz. */
+.bardo-vida .techo {
+  background: repeating-linear-gradient(60deg, #6b6f7d 0 5px, #4c505d 5px 10px);
+  transition: width 0.4s;
+}
+/* De acá para abajo, lo baja un golpe fuerte. */
+.bardo-raya {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: #000000b3;
+}
 .bardo-vida .rastro {
   background: #e02a1a;
   transition: width 0.5s 0.25s ease-out;
 }
-.bardo-vida.critica i:last-child {
+.bardo-vida.critica i:last-of-type {
   background: linear-gradient(#ffb3a0, #ff4d2e 45%, #e02a1a);
 }
 .bardo-furia {
@@ -224,6 +253,10 @@
   gap: 0.15rem;
   width: clamp(7rem, 14vw, 11rem);
   text-align: right;
+}
+.bardo-rival.rojo small {
+  color: #ff9d85;
+  opacity: 1;
 }
 .bardo-rival small {
   opacity: 0.8;
@@ -293,6 +326,14 @@
   max-width: 36rem;
   line-height: 1.4;
 }
+.bardo-manejo ul {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 36rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  line-height: 1.4;
+}
 .bardo-manejo b {
   color: var(--dorado);
 }
@@ -317,7 +358,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bardo-cronica li {
+  .bardo-cronica li,
+  .bardo-etiqueta.rojo b {
     animation: none;
   }
 }

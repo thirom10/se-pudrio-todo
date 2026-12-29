@@ -19,6 +19,7 @@ import { CosasTirables } from './CosasTirables';
 import { Efectos } from './Efectos';
 import { CartelesDeOficina, Gente } from './Gente';
 import { Marcas } from './Marcas';
+import { Peligros } from './Peligros';
 import { PeleadorEnEscena } from './PeleadorEnEscena';
 import { etiquetas } from './etiquetas';
 import { anotarSuceso, crearLector, pisoDeBardo, suavizar } from './visto';
@@ -95,6 +96,7 @@ function Pelea({ escenario }: { escenario: FichaEscenario }) {
         <PeleadorEnEscena key={i} i={i} ficha={f} vistos={vistos} />
       ))}
       <CosasTirables escenario={escenario} vistos={vistos} />
+      <Peligros escenario={escenario} />
       <Marcas vistos={vistos} color={mia?.colores.acento ?? '#ffc83a'} />
       <Efectos escenario={escenario} vistos={vistos} />
       <CamaraDePelea escenario={escenario} />

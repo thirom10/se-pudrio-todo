@@ -6,7 +6,7 @@ import { cloneFighter, createFighter } from '../../engine/fighter';
 import type { Fighter } from '../../engine/fighter';
 import type { FighterDefinition } from '../../engine/types';
 import { cosaDe } from './cosas';
-import type { Agarre, Mancha, Peleador, Pelea, Vuelo } from './tipos';
+import type { Agarre, Mancha, Peleador, Pelea, Peligro, Vuelo } from './tipos';
 
 const copiarPeleador = (p: Peleador): Peleador => ({
   ...p,
@@ -24,6 +24,7 @@ export function copiarPelea(de: Pelea, a: Pelea): void {
     peleadores: de.peleadores.map(copiarPeleador),
     cosas: de.cosas.map((c) => ({ ...c })),
     manchas: de.manchas.map((m) => ({ ...m })),
+    peligros: de.peligros.map((p) => ({ ...p })),
   });
 }
 
@@ -36,6 +37,8 @@ export const aTexto = (s: Pelea): string =>
       ...p,
       def: undefined,
       furioso: undefined,
+      armado: undefined,
+      armadoFurioso: undefined,
       f: { ...p.f, consumed: [...p.f.consumed] },
     })),
   });
@@ -97,6 +100,7 @@ const FORMAS: Readonly<Record<string, unknown>> = {
   ganador: 0,
   cosas: [cosaDe({ id: '', x: 0 })],
   manchas: [{ id: '', x: 0, z: 0, ticksLeft: 0, immune: [0] } satisfies Mancha],
+  peligros: [{ id: '', x: 0, z: 0, ticks: 0 } satisfies Peligro],
   holder: 0,
   owner: 0,
   hazard: '',
@@ -176,6 +180,8 @@ export function deTexto(s: Pelea, texto: string): boolean {
       ...p,
       def: s.peleadores[i]!.def,
       furioso: s.peleadores[i]!.furioso,
+      armado: s.peleadores[i]!.armado,
+      armadoFurioso: s.peleadores[i]!.armadoFurioso,
       f: { ...p.f, consumed: new Set(p.f.consumed) },
     })),
   });

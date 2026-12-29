@@ -30,6 +30,9 @@ const RAPIDEZ: Readonly<Partial<Record<Peleador['f']['state'], number>>> = {
   knockdown: 9,
 };
 
+/** La última pose de cada uno, para dejarla quieta un instante cuando un golpe pesa. */
+const poses = new WeakMap<Visto, Lectura['pose']>();
+
 function leer(i: number, ficha: Ficha, v: Visto | undefined, t: number): Lectura {
   const { pelea } = useBardo.getState();
   const p = pelea?.peleadores[i];
@@ -38,7 +41,19 @@ function leer(i: number, ficha: Ficha, v: Visto | undefined, t: number): Lectura
   const { f } = p;
   const s = fighterSnapshot(f, fichaDe(p));
   const festeja = pelea.fase === 'fin' && pelea.ganador === i;
-  const temblor = v.golpe > 0 ? Math.sin(t * 110) * 0.045 * v.golpe : 0;
+  // Clavado en el golpe: la misma pose, temblando.
+  const clavado = v.pausa > 0 ? poses.get(v) : undefined;
+  const temblor = v.golpe > 0 ? Math.sin(t * 110) * (clavado ? 0.09 : 0.045) * v.golpe : 0;
+  const pose =
+    clavado ??
+    (festeja
+      ? poseEscena('win', t)
+      : p.gente > 0 && f.state === 'hit'
+        ? GESTOS.sujeto
+        : v.gesto && f.state !== 'hit' && f.state !== 'knockdown'
+          ? GESTOS[v.gesto.pose]
+          : poseDe(s, ficha, t, v.zona));
+  poses.set(v, pose);
   const queda = TICKS_TIRADO - f.stateTicks;
   return {
     x: v.x + temblor * Math.cos(v.rumbo),
@@ -46,11 +61,7 @@ function leer(i: number, ficha: Ficha, v: Visto | undefined, t: number): Lectura
     z: v.z - temblor * Math.sin(v.rumbo),
     facing: 1,
     rumbo: festeja ? 0 : v.rumbo,
-    pose: festeja
-      ? poseEscena('win', t)
-      : v.gesto && f.state !== 'hit' && f.state !== 'knockdown'
-        ? GESTOS[v.gesto.pose]
-        : poseDe(s, ficha, t, v.zona),
+    pose,
     // La furia se nota: late en rojo.
     destello: Math.max(v.golpe * 0.9, p.furia > 0 ? 0.32 + 0.2 * Math.sin(t * 9) : 0),
     estela: extremidad(s, ficha),

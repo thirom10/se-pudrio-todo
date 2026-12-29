@@ -12,7 +12,7 @@ import { useBardo } from '../estado';
 import { useSala, vaDirectoAOnline } from '../online/useSala';
 import { Ayuda } from './Ayuda';
 import { PuertaOnline } from './Online';
-import { CUANTOS, ESCENARIOS, PERSONAJES } from './opciones';
+import { CUANTOS, CUANTO_DURA, ESCENARIOS, PERSONAJES } from './opciones';
 
 type Vista = 'inicio' | 'online' | 'ayuda' | 'musica';
 const nada = () => {};
@@ -64,7 +64,7 @@ function Volver({ onClick }: { onClick: () => void }) {
 }
 
 function Inicio({ ver }: { ver: (v: Vista) => void }) {
-  const { personaje, escenario, cuantos, elegir, pelearSolo } = useBardo();
+  const { personaje, escenario, cuantos, tiempo, elegir, pelearSolo } = useBardo();
   const ir = (v: Vista) => () => {
     sonarEfecto('menu_elegir');
     ver(v);
@@ -92,6 +92,12 @@ function Inicio({ ver }: { ver: (v: Vista) => void }) {
           valor={String(cuantos)}
           opciones={CUANTOS}
           alElegir={(v) => elegir({ cuantos: Number(v) })}
+        />
+        <Fila
+          nombre="Tiempo"
+          valor={String(tiempo)}
+          opciones={CUANTO_DURA}
+          alElegir={(v) => elegir({ tiempo: Number(v) })}
         />
         <Opcion
           detalle="Para practicar, contra la CPU"

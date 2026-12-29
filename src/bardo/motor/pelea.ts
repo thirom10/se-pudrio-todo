@@ -27,12 +27,29 @@ import {
 import type { ArenaBounds } from '../../engine/fighter';
 import { addMeter } from '../../engine/meter';
 import { NEUTRAL_INPUT } from '../../engine/types';
-import type { DepthArena, EngineEvent, FighterDefinition, PropSpawn } from '../../engine/types';
+import type {
+  AttackData,
+  DepthArena,
+  EngineEvent,
+  FighterDefinition,
+  PropSpawn,
+} from '../../engine/types';
 import { coseno as cos, seno as sen } from '../../carreras/motor/cuentas';
 import { CPU } from '../bits';
 import { agarrar, revisarAgarres, sostener, volar } from './agarres';
 import {
   BARREN,
+  BARRA_POR_CONTRA,
+  CONTRAGOLPE,
+  DANIO_ARMADO,
+  LARGO_ARMADO,
+  TICKS_AGARRADO_POR_LA_GENTE,
+  TICKS_DE_AIRE,
+  TICKS_DE_CONTRA,
+  TICKS_ENTRE_COSAS,
+  TICKS_POR_PUNTO,
+  TIRON,
+  VENTANA_DE_CONTRA,
   BARRA_POR_BAJAR,
   DEFENSA_DE_FURIA,
   EMPUJON_DE_GENTE,
@@ -46,7 +63,6 @@ import {
   TICKS,
   TICKS_CUENTA,
   TICKS_DE_FURIA,
-  TICKS_DE_GENTE,
   TICKS_DEL_GRITO,
   TICKS_FIN,
   TICKS_TIRADO,
@@ -54,6 +70,9 @@ import {
 } from './constantes';
 import {
   cosaDe,
+  gastar,
+  reponer,
+  sacarle,
   gastarMuebles,
   moverCosas,
   pegarleAlMueble,
@@ -63,8 +82,18 @@ import {
 } from './cosas';
 import type { Machucon } from './cosas';
 import { pilotear } from './cpu';
-import { anotarDanio, avisar, fichaDe, lastimar, voltear } from './golpes';
-import { mover } from './mover';
+import {
+  anotarDanio,
+  avisar,
+  cobrar,
+  fichaDe,
+  fichaDeGolpe,
+  lastimar,
+  pegaArmado,
+  voltear,
+} from './golpes';
+import { NUNCA, mover } from './mover';
+import { peligrar } from './peligros';
 import { coseno, cuantosViven, distancia, mirada, mirarA, vive } from './sentidos';
 import type { Peleador, Pelea } from './tipos';
 
@@ -79,6 +108,7 @@ export interface OpcionesDePelea {
   readonly conGente?: boolean;
   readonly cosas?: readonly PropSpawn[];
   readonly semilla: number;
+  /** 0, sin límite. */
   readonly segundos?: number;
 }
 
@@ -92,11 +122,30 @@ const enfurecer = (def: FighterDefinition): FighterDefinition => ({
   },
 });
 
+/** Con algo en la mano: los puños llegan más lejos, duelen más y rematan. */
+const armar = (def: FighterDefinition): FighterDefinition => {
+  const mejor = (a: AttackData): AttackData => ({
+    ...a,
+    damage: Math.round(a.damage * DANIO_ARMADO),
+    pushback: a.pushback + 0.3,
+    heavy: true,
+    hitboxes: a.hitboxes.map((h) => ({ ...h, box: { ...h.box, w: h.box.w + LARGO_ARMADO } })),
+  });
+  return {
+    ...def,
+    attacks: {
+      ...def.attacks,
+      punch_light: mejor(def.attacks.punch_light),
+      punch_heavy: { ...mejor(def.attacks.punch_heavy), knockdown: true },
+    },
+  };
+};
+
 const CUADRO = { halfWidth: 0, gravity: GRAVITY } as const;
 
 export function crearPelea(quienes: readonly Participante[], o: OpcionesDePelea): Pelea {
   const { arena } = o;
-  const medio = { x: (arena.xMin + arena.xMax) / 2, z: (arena.zMin + arena.zMax) / 2 };
+  const medio = medioDe(arena);
   const limites: ArenaBounds = { ...CUADRO, depth: arena };
   return {
     tick: 0,
@@ -112,6 +161,8 @@ export function crearPelea(quienes: readonly Participante[], o: OpcionesDePelea)
         id,
         def,
         furioso: enfurecer(def),
+        armado: armar(def),
+        armadoFurioso: armar(enfurecer(def)),
         humano,
         f,
         antes: 0,
@@ -129,12 +180,22 @@ export function crearPelea(quienes: readonly Participante[], o: OpcionesDePelea)
         bajados: 0,
         hecho: 0,
         piloto: { plan: 'ir', hasta: 0, lado: 1, calma: 0 },
+        techo: f.maxHealth,
+        entero: 0,
+        guardia: NUNCA,
+        cubierto: NUNCA,
+        gente: 0,
       };
     }),
     arena,
     conGente: o.conGente ?? false,
     cosas: (o.cosas ?? []).map(cosaDe),
     manchas: [],
+    peligros: [],
+    proximaCosa: TICKS_ENTRE_COSAS,
+    proximaTanda: 0,
+    proximoRegalo: 0,
+    cambio: 0,
     serie: 0,
     azar: o.semilla | 0,
     ganador: null,
@@ -184,6 +245,7 @@ export function avanzarPelea(s: Pelea, bits: readonly number[]): void {
 
   s.peleadores.forEach((p, i) => {
     if (seFue(p)) return;
+    soltarseDeLaGente(s, i, botones[i]!);
     mover(s, i, botones[i]!, limites);
     chocar(s, i, machucones);
     if (p.f.specialSignal) avisar(s, { tipo: 'especial', de: i });
@@ -205,8 +267,11 @@ export function avanzarPelea(s: Pelea, bits: readonly number[]): void {
   soltarCosas(s);
   separar(s);
   gastarMuebles(s, machucones);
+  if (s.fase === 'pelea') reponer(s);
+  peligrar(s);
 
   s.peleadores.forEach((p, i) => {
+    reponerse(p);
     p.antes = botones[i]!;
     if (p.furia > 0) p.furia -= 1;
     if (p.ultimo) p.ultimo.ticks += 1;
@@ -214,7 +279,19 @@ export function avanzarPelea(s: Pelea, bits: readonly number[]): void {
   cerrar(s);
 }
 
+/** Si lo dejan en paz un rato recupera algo, pero nunca lo que ya perdió para siempre. */
+function reponerse(p: Peleador): void {
+  const { f } = p;
+  if (!vive(p)) return;
+  p.entero += 1;
+  if (p.entero <= TICKS_DE_AIRE || p.entero % TICKS_POR_PUNTO !== 0) return;
+  if (f.health < p.techo) f.health += 1;
+}
+
 /* ---------- Los golpes ---------- */
+
+/** Vida prestada mientras el motor de a dos resuelve: quién cae lo decide `cobrar`. */
+const COLCHON = 10_000;
 
 /** El golpe que está tirando `yo`, contra todos los que alcance. */
 function pegar(s: Pelea, yo: number): void {
@@ -242,22 +319,32 @@ function pegar(s: Pelea, yo: number): void {
     // De espaldas no se cubre nadie.
     const deEspaldas = canBlock(o.f) && coseno(o.f, f, mirada(o.f)) < 0;
     const guardia = o.f.state;
+    const vida = o.f.health;
+    const antes = { ...o.f.guard };
+    o.f.health += COLCHON;
     if (deEspaldas) o.f.state = 'idle';
     o.f.cornered = isCornered(s.arena, o.f, f);
     resolveAttack(
       f,
       1,
-      fichaDe(p),
+      fichaDeGolpe(p),
       o.f,
       fichaDe(o),
       { tick: s.tick, round: 1, defenderInput: NEUTRAL_INPUT, guardPressure: 1 },
       eventos,
     );
     o.f.cornered = false;
+    o.f.health = vida;
     if (deEspaldas && o.f.state === 'idle') o.f.state = guardia;
     if (f.holding !== null) return agarrar(s, yo, j);
     if (f.consumed.size === 0) continue;
-    contar(s, yo, j, eventos);
+    if (eventos.some((e) => e.type === 'block') && o.guardia <= VENTANA_DE_CONTRA) {
+      Object.assign(o.f.guard, antes);
+      return devolver(s, j, yo);
+    }
+    const remata =
+      ataque.heavy || f.attackSlot === 'special' || f.attackSlot === null || p.furia > 0;
+    contar(s, yo, j, eventos, remata || pegaArmado(p));
     // Entre uno o entre varios, a la larga cae: nadie se queda parado comiendo golpes para siempre.
     if (o.f.state === 'hit' && o.f.comboCount >= MAX_COMBO) voltear(o.f, 0.12);
     if (!barre) return;
@@ -276,12 +363,38 @@ function pegar(s: Pelea, yo: number): void {
   f.vx = primero.vx;
 }
 
-/** Pasa lo que dijo el motor de a dos a lo de todos. */
-function contar(s: Pelea, de: number, a: number, eventos: readonly EngineEvent[]): void {
+/** Se cubrió justo: el que pegaba queda grogui, y si tenía algo en la mano, se lo saca. */
+function devolver(s: Pelea, yo: number, a: number): void {
+  const [p, otro] = [s.peleadores[yo]!, s.peleadores[a]!];
+  sacarle(s, a, yo);
+  p.guardia = NUNCA;
+  p.f.blockstun = 0;
+  p.f.vx = 0;
+  p.f.meter = addMeter(p.f.meter, BARRA_POR_CONTRA);
+  interruptAttack(otro.f);
+  mirarA(otro.f, p.f);
+  const danio = lastimar(s, yo, a, CONTRAGOLPE);
+  otro.f.state = 'hit';
+  otro.f.stateTicks = 0;
+  otro.f.hitstun = TICKS_DE_CONTRA;
+  otro.f.vx = -otro.f.facing * 0.07;
+  avisar(s, { tipo: 'contra', de: yo, a, danio });
+}
+
+/** Pasa lo que dijo el motor de a dos a lo de todos. Cubrirse cuesta vida, pero nunca la última. */
+function contar(
+  s: Pelea,
+  de: number,
+  a: number,
+  eventos: readonly EngineEvent[],
+  remata: boolean,
+): void {
   for (const ev of eventos) {
     if (ev.type !== 'hit' && ev.type !== 'block' && ev.type !== 'guard_break') continue;
-    const danio = ev.damage ?? 0;
-    anotarDanio(s, de, a, danio);
+    const { f } = s.peleadores[a]!;
+    const danio = cobrar(s, de, a, ev.damage ?? 0, remata && ev.type !== 'block');
+    if (!vive(s.peleadores[a]!)) f.vy = 0.12;
+    if (pegaArmado(s.peleadores[de]!)) gastar(s, de);
     avisar(s, {
       tipo: ev.type === 'hit' ? 'golpe' : ev.type === 'block' ? 'bloqueo' : 'guardia_rota',
       de,
@@ -326,16 +439,20 @@ function chocar(s: Pelea, yo: number, machucones: Machucon[]): void {
   if (contra === null) return;
   const autor = vuelo?.de ?? (p.ultimo && p.ultimo.ticks < TICKS * 2 ? p.ultimo.quien : yo);
   if (contra.id === null && s.conGente) {
-    // La gente lo ataja y lo manda de vuelta, medio grogui.
+    // La gente lo ataja, lo tiene un ratito servido y lo manda de vuelta.
     p.vuelo = null;
     if (!vive(p)) return;
     f.y = 0;
     f.vy = 0;
+    f.vx = 0;
     f.state = 'hit';
     f.stateTicks = 0;
-    f.hitstun = TICKS_DE_GENTE;
-    f.vx = (contra.vx > 0 ? -1 : 1) * EMPUJON_DE_GENTE;
+    f.hitstun = TICKS_AGARRADO_POR_LA_GENTE;
     f.crashed = true;
+    f.comboCount = 0;
+    // Lo dan vuelta, de frente a la pelea.
+    mirarA(f, medioDe(s.arena));
+    p.gente = TICKS_AGARRADO_POR_LA_GENTE;
     avisar(s, { tipo: 'gente', de: autor, a: yo });
     return;
   }
@@ -348,10 +465,33 @@ function chocar(s: Pelea, yo: number, machucones: Machucon[]): void {
     });
   const conFuria = vuelo && s.peleadores[vuelo.de]!.furia > 0;
   const danio = vuelo
-    ? lastimar(s, autor, yo, conFuria ? PORRAZO_CON_FURIA : PORRAZO)
+    ? lastimar(s, autor, yo, conFuria ? PORRAZO_CON_FURIA : PORRAZO, true)
     : raspar(s, autor, yo);
   if (f.state === 'hit') f.hitstun += CRASH_HITSTUN;
   avisar(s, { tipo: 'choque', de: autor, a: yo, danio, que: contra.name });
+}
+
+const medioDe = (a: DepthArena) => ({ x: (a.xMin + a.xMax) / 2, z: (a.zMin + a.zMax) / 2 });
+
+/** Lo tiene la gente: tironeando se suelta antes, y al final lo empujan al medio. */
+function soltarseDeLaGente(s: Pelea, yo: number, bits: number): void {
+  const p = s.peleadores[yo]!;
+  const { f } = p;
+  if (p.gente === 0) return;
+  if (f.state !== 'hit') {
+    p.gente = 0;
+    return;
+  }
+  const nuevos = bits & ~p.antes & ~CPU;
+  p.gente = Math.max(0, p.gente - 1 - (nuevos ? TIRON : 0));
+  if (p.gente > 0) {
+    f.vx = 0;
+    f.hitstun = Math.max(f.hitstun, 2);
+    return;
+  }
+  mirarA(f, medioDe(s.arena));
+  f.hitstun = 10;
+  f.vx = f.facing * EMPUJON_DE_GENTE;
 }
 
 /** Un golpe común lo llevó hasta ahí: duele un poco, pero no baja a nadie. */
@@ -404,7 +544,7 @@ function cerrar(s: Pelea): void {
     avisar(s, { tipo: 'eliminado', de: autor ?? i, a: i });
   });
   if (s.fase !== 'pelea') return;
-  const porTiempo = s.faseTicks >= s.limite;
+  const porTiempo = s.limite > 0 && s.faseTicks >= s.limite;
   if (quedan > 1 && !porTiempo) return;
   if (quedan > 1) ordenarPorVida(s);
   const ganador = s.peleadores.findIndex((p) => vive(p) && (p.puesto === null || p.puesto === 1));
