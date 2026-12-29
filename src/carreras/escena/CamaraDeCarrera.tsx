@@ -8,6 +8,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { miKart, useCarreras } from '../estado';
 import { vueltaCorta } from '../motor/azar';
 import { TICKS_LARGADA, VEL_MAX } from '../motor/constantes';
+import { finDe } from '../motor/kart';
 import { alturaEn } from '../motor/pista';
 import { entre } from './entre';
 
@@ -48,6 +49,7 @@ export function CamaraDeCarrera() {
       if (s.tipo === 'aterriza' && s.aire > 24) temblor.current = Math.max(temblor.current, 0.16);
     }
 
+    const fin = finDe(k);
     const rapidez = Math.max(0, k.vel) / VEL_MAX;
     let a = rumbo.current;
     let lejos = ATRAS + rapidez * 0.5 + (k.turbo > 0 ? 0.5 : 0);
@@ -59,8 +61,8 @@ export function CamaraDeCarrera() {
       a += falta * 2.6;
       lejos += falta * 4.5;
       sube += falta * 3;
-    } else if (k.llegada !== null) {
-      const t = (c.tick - k.llegada) / 60;
+    } else if (fin !== null) {
+      const t = (c.tick - fin) / 60;
       a += Math.min(Math.PI, t * 1.4) + Math.max(0, t - Math.PI / 1.4) * 0.25;
       lejos = ATRAS + 0.6;
       sube = 1.9;
@@ -70,7 +72,7 @@ export function CamaraDeCarrera() {
     const piso = alturaEn(c.pista, k.s - lejos, k.d);
     destino.current.y = Math.max(destino.current.y, piso + 1.1);
     camera.position.copy(destino.current);
-    const adelante = k.llegada !== null || c.fase === 'largada' ? 0.6 : 3.4;
+    const adelante = fin !== null || c.fase === 'largada' ? 0.6 : 3.4;
     mira.current.set(
       p.x + Math.sin(rumbo.current) * adelante,
       alto.current + 1.05,
@@ -84,7 +86,7 @@ export function CamaraDeCarrera() {
     }
     camera.lookAt(mira.current);
     if (camera instanceof PerspectiveCamera) {
-      const fov = FOV + rapidez * 5 + (k.turbo > 0 ? 9 : 0);
+      const fov = FOV + rapidez * 5 + (k.turbo > 0 ? 5 + k.nivel * 4 : 0);
       const nuevo = camera.fov + (fov - camera.fov) * (1 - Math.exp(-dt * 5));
       if (Math.abs(nuevo - camera.fov) > 0.005) {
         camera.fov = nuevo;

@@ -49,8 +49,9 @@ Cómo está hecho: [src/bardo/README.md](src/bardo/README.md).
 
 ## Carreras
 
-Se elige corredor, pista y rivales, y son tres vueltas contra los demás personajes. Los mejores tiempos
-quedan guardados en el navegador.
+Se elige corredor, pista, modo y rivales. En **Carrera** son tres vueltas contra los demás personajes; en
+**Eliminación**, en cada vuelta queda afuera el último; y **Contra el reloj** es solo, contra el fantasma de tu
+mejor vuelta. Los mejores tiempos y el fantasma quedan guardados en el navegador.
 
 | Acción | Teclado | Joystick |
 |---|---|---|
@@ -60,12 +61,16 @@ quedan guardados en el navegador.
 | Saltar; doblando y manteniendo, derrapar | Espacio | RB |
 | Turbo del derrape | K / X | LB |
 | Usar el poder | J / Z | X |
+| Tirarlo para atrás | L / C | Y, o X con el stick para abajo |
 | Pausa | Esc | Start |
 
 - **Derrape**: mientras derrapás se llena una barra. Tocá el turbo cuando está en rojo y salís empujado, hasta
   tres veces seguidas sin soltar. Si se llena del todo, se ahoga.
 - **Largada**: acelerá justo antes del verde para salir con turbo. Si acelerás desde el principio, se ahoga.
-- **Saltos**: los vuelos largos devuelven un turbo al caer.
+- **Trucos**: en una rampa, saltá de nuevo en el aire. Si llegás a terminarlo, caés con un turbo grande.
+- **Rebufo**: andá pegado atrás de otro y salís empujado. Las flechas del piso también dan turbo.
+- **Niveles**: un turbo arriba de otro te lleva más rápido, hasta ×3. Se pierde al chocar fuerte o frenar.
+- **Defensa**: la birra en el piso o un barril para atrás frenan al bug que te persigue.
 - **Empanadas**: cada una te hace un poco más rápido, y con diez los poderes salen recargados. Un golpe te saca tres.
 - **Poderes**: hotfix, bug, barril, birra derramada, firewall y lag. A los de atrás les tocan los mejores.
 

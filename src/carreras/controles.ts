@@ -4,9 +4,10 @@ import type { Volante } from './motor/tipos';
 import { apretado, botonesDe, leerMenu, mandosConectados, nombresDe } from '../ui/mandos';
 import type { EstadoMando } from '../ui/mandos';
 
-type Orden = 'acelera' | 'frena' | 'izquierda' | 'derecha' | 'derrapa' | 'turbo' | 'poder';
+type Orden =
+  'acelera' | 'frena' | 'izquierda' | 'derecha' | 'derrapa' | 'turbo' | 'poder' | 'atras';
 
-/** Con WASD, los botones van en J, K y espacio; con las flechas, en Z, X y espacio. */
+/** Con WASD, los botones van en J, K, L y espacio; con las flechas, en Z, X, C y espacio. */
 export const TECLAS: Readonly<Record<string, Orden>> = {
   KeyW: 'acelera',
   ArrowUp: 'acelera',
@@ -21,6 +22,8 @@ export const TECLAS: Readonly<Record<string, Orden>> = {
   KeyX: 'turbo',
   KeyJ: 'poder',
   KeyZ: 'poder',
+  KeyL: 'atras',
+  KeyC: 'atras',
 };
 
 export function volanteDeTeclas(teclas: Iterable<string>): Volante {
@@ -32,7 +35,8 @@ export function volanteDeTeclas(teclas: Iterable<string>): Volante {
     giro: (pide.has('izquierda') ? 1 : 0) - (pide.has('derecha') ? 1 : 0),
     derrapa: pide.has('derrapa'),
     turbo: pide.has('turbo'),
-    poder: pide.has('poder'),
+    poder: pide.has('poder') || pide.has('atras'),
+    atras: pide.has('atras'),
   };
 }
 
@@ -62,13 +66,16 @@ const frenaConLT = (m: EstadoMando): boolean => {
 
 /**
  * El joystick usa los botones de las peleas, así lo configurado en Controles vale también acá:
- * patada acelera, patada fuerte frena, bloquear derrapa, agarrar es el turbo y puño, el poder.
+ * patada acelera, patada fuerte frena, bloquear derrapa, agarrar es el turbo, puño, el poder, y puño
+ * fuerte, el poder para atrás (también con el stick para abajo).
  */
 export function volanteDeMando(m: EstadoMando): Volante {
   const b = botonesDe(m);
   const cruz = leerMenu(m);
   const x = m.axes[0] ?? 0;
   const stick = Math.abs(x) < MUERTA ? 0 : (x - Math.sign(x) * MUERTA) / (1 - MUERTA);
+  const fuerte = apretado(m, b.punchHeavy);
+  const poder = apretado(m, b.punchLight) || fuerte;
   const lados = (cruz.has('left') ? 1 : 0) - (cruz.has('right') ? 1 : 0);
   return {
     acelera: apretado(m, b.kickLight) || apretado(m, b.xray),
@@ -77,7 +84,8 @@ export function volanteDeMando(m: EstadoMando): Volante {
     giro: stick ? acotar(-stick * 1.05, -1, 1) : lados,
     derrapa: apretado(m, b.block),
     turbo: apretado(m, b.grab),
-    poder: apretado(m, b.punchLight) || apretado(m, b.punchHeavy),
+    poder,
+    atras: fuerte || (poder && (m.axes[1] ?? 0) > 0.6),
   };
 }
 
@@ -89,6 +97,7 @@ export const juntarVolantes = (todos: readonly Volante[]): Volante => ({
   derrapa: todos.some((v) => v.derrapa),
   turbo: todos.some((v) => v.turbo),
   poder: todos.some((v) => v.poder),
+  atras: todos.some((v) => v.atras),
 });
 
 /** Qué hace cada tecla y cada botón, para la ayuda. */
@@ -98,9 +107,10 @@ export function ayudaDeManejo(m: EstadoMando | undefined): [string, string, stri
     ['Acelerar', 'W / ↑', `${n.kickLight} o ${n.xray}`],
     ['Frenar / marcha atrás', 'S / ↓', n.kickHeavy],
     ['Doblar', 'A D / ← →', 'Stick o cruceta'],
-    ['Saltar y derrapar (mantener)', 'Espacio', n.block],
+    ['Saltar, truco en el aire y derrapar (mantener)', 'Espacio', n.block],
     ['Turbo del derrape', 'K / X', n.grab],
     ['Usar el poder', 'J / Z', n.punchLight],
+    ['Tirarlo para atrás', 'L / C', n.punchHeavy],
     ['Pausa', 'Esc', n.pausa],
   ];
 }

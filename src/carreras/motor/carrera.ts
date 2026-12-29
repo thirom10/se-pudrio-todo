@@ -7,31 +7,39 @@ import {
   LARGADA_PASADA,
   MAX_EMPANADAS,
   RADIO_KART,
+  REBUFO_ANCHO,
+  REBUFO_DESDE,
+  REBUFO_HASTA,
+  REBUFO_VEL,
   TICKS,
   TICKS_LARGADA,
+  TICKS_REBUFO,
   TICKS_RULETA,
+  TURBO_REBUFO,
   VUELVE_CAJA,
   VUELVE_EMPANADA,
 } from './constantes';
 import { acotar } from './azar';
 import { coseno, cuadrado, hipotenusa, seno } from './cuentas';
 import { MANEJO, manejar } from './cpu';
-import { crearKart, darTurbo, moverKart } from './kart';
+import { adentro, compite, crearKart, darTurbo, moverKart } from './kart';
+import { distancia } from './pista';
 import { mojar, moverTiros, sortearPoder, usarPoder } from './poderes';
-import type { Carrera, Corredor, Dificultad, Kart, Pista, Volante } from './tipos';
+import type { Carrera, Corredor, Dificultad, Kart, Modo, Pista, Volante } from './tipos';
 import { VOLANTE_SUELTO } from './tipos';
 
 export interface Opciones {
   vueltas?: number;
   dificultad?: Dificultad;
   semilla?: number;
+  modo?: Modo;
 }
 
 /** `corredores` va en el orden de la grilla: el primero larga adelante. */
 export function crearCarrera(
   pista: Pista,
   corredores: readonly Corredor[],
-  { vueltas = 3, dificultad = 'normal', semilla = 1 }: Opciones = {},
+  { vueltas = 3, dificultad = 'normal', semilla = 1, modo = 'carrera' }: Opciones = {},
 ): Carrera {
   const karts = corredores.map((c, n) =>
     // De a dos por fila y corridos, con la fila de la derecha un poco más atrás.
@@ -41,11 +49,15 @@ export function crearCarrera(
     tick: 0,
     fase: 'largada',
     pista,
-    vueltas,
+    // Se va uno por vuelta, hasta que queda el que gana.
+    vueltas: modo === 'eliminacion' ? Math.max(1, corredores.length - 1) : vueltas,
     dificultad,
+    modo,
+    corte: 1,
     karts,
     orden: karts.map((k) => k.n),
-    cajas: pista.cajas.map((c) => ({ ...c, vuelve: 0 })),
+    // Contra el reloj no hay poderes: la vuelta sale del manejo.
+    cajas: modo === 'contrarreloj' ? [] : pista.cajas.map((c) => ({ ...c, vuelve: 0 })),
     empanadas: pista.empanadas.map((e) => ({ ...e, vuelve: 0 })),
     tiros: [],
     charcos: [],
@@ -79,19 +91,22 @@ export function avanzarCarrera(c: Carrera, volantes: Volantes): void {
   if (c.fase === 'largada') return largar(c, volantes);
 
   for (const k of c.karts) {
+    if (!adentro(k)) continue;
     // El que ya llegó sigue solo, paseando.
     const propio = k.humano && k.llegada === null && volantes[k.n] !== 'cpu';
     const v = propio ? deLaPersona(volantes, k) : manejar(c, k);
     const apretoPoder = v.poder && !k.antes.poder;
     moverKart(k, v, c.pista, c.sucesos, propio ? 1 : ayudaDe(c, k));
-    if (apretoPoder && k.trompo === 0 && k.llegada === null) usarPoder(c, k);
+    if (apretoPoder && k.trompo === 0 && k.llegada === null) usarPoder(c, k, v.atras);
   }
+  for (const k of c.karts) rebufar(c, k);
   chocarEntreEllos(c);
   juntar(c);
   moverTiros(c);
   mojar(c);
-  for (const k of c.karts) contarVuelta(c, k);
+  for (const k of c.karts) if (adentro(k)) contarVuelta(c, k);
   ordenar(c);
+  if (c.modo === 'eliminacion') eliminar(c);
 }
 
 function largar(c: Carrera, volantes: Volantes): void {
@@ -121,16 +136,35 @@ function largar(c: Carrera, volantes: Volantes): void {
 /** La CPU corre según la dificultad, y afloja o aprieta un poco para no perderse de vista. */
 function ayudaDe(c: Carrera, k: Kart): number {
   const base = MANEJO[c.dificultad].tope;
-  const personas = c.karts.filter((o) => o.humano && o.llegada === null);
+  const personas = c.karts.filter((o) => o.humano && compite(o));
   if (k.humano || personas.length === 0) return base;
   const adelanto = k.avance - Math.max(...personas.map((o) => o.avance));
   return base * (1 - acotar((adelanto - 15) / 900, -0.045, 0.07));
+}
+
+/** Pegado atrás de otro se corta el viento: a la larga sale un empujón. */
+function rebufar(c: Carrera, k: Kart): void {
+  const puede = compite(k) && k.enPiso && k.trompo === 0 && !k.afuera && k.vel > REBUFO_VEL;
+  const tapado =
+    puede &&
+    c.karts.some((o) => {
+      if (o === k || !adentro(o) || o.vel < REBUFO_VEL || Math.abs(o.d - k.d) > REBUFO_ANCHO)
+        return false;
+      const lejos = distancia(c.pista, k.s, o.s);
+      return lejos > REBUFO_DESDE && lejos < REBUFO_HASTA;
+    });
+  // Correrse un instante no lo pierde todo.
+  k.rebufo = tapado ? k.rebufo + 1 : Math.max(0, k.rebufo - 3);
+  if (k.rebufo < TICKS_REBUFO) return;
+  k.rebufo = 0;
+  darTurbo(k, TURBO_REBUFO, 'rebufo', c.sucesos);
 }
 
 function chocarEntreEllos(c: Carrera): void {
   for (let i = 0; i < c.karts.length; i++)
     for (let j = i + 1; j < c.karts.length; j++) {
       const [a, b] = [c.karts[i]!, c.karts[j]!];
+      if (!adentro(a) || !adentro(b)) continue;
       const [dx, dz] = [b.x - a.x, b.z - a.z];
       const lejos = hipotenusa(dx, dz);
       if (lejos >= RADIO_KART * 2 || lejos < 1e-6 || Math.abs(a.y - b.y) > 1.2) continue;
@@ -156,6 +190,7 @@ function chocarEntreEllos(c: Carrera): void {
 
 function juntar(c: Carrera): void {
   for (const k of c.karts) {
+    if (!adentro(k)) continue;
     if (k.ruleta > 0 && --k.ruleta === 0) {
       k.poder = sortearPoder(c, k);
       c.sucesos.push({ tipo: 'poder', kart: k.n, poder: k.poder });
@@ -202,9 +237,30 @@ function contarVuelta(c: Carrera, k: Kart): void {
   });
 }
 
+/** Cuando todos menos uno pasaron la vuelta que toca, ese queda afuera. */
+function eliminar(c: Carrera): void {
+  for (;;) {
+    const quedan = c.orden.map((n) => c.karts[n]!).filter(adentro);
+    if (quedan.length < 2) return;
+    const pasaron = quedan.filter((k) => k.record >= c.corte * c.pista.largo).length;
+    if (pasaron < quedan.length - 1) return;
+    const k = quedan.at(-1)!;
+    c.corte += 1;
+    k.fuera = c.tick;
+    k.poder = null;
+    k.ruleta = 0;
+    k.turbo = 0;
+    k.nivel = 0;
+    c.sucesos.push({ tipo: 'eliminado', kart: k.n, quedan: quedan.length - 1 });
+  }
+}
+
 function ordenar(c: Carrera): void {
   c.orden.sort((i, j) => {
     const [a, b] = [c.karts[i]!, c.karts[j]!];
+    // Los eliminados van al fondo: el último en salir, más arriba.
+    if (a.fuera !== null || b.fuera !== null)
+      return (b.fuera ?? Infinity) - (a.fuera ?? Infinity) || b.avance - a.avance;
     if (a.llegada !== null || b.llegada !== null)
       return (a.llegada ?? Infinity) - (b.llegada ?? Infinity) || b.avance - a.avance;
     return b.avance - a.avance || a.n - b.n;
@@ -216,7 +272,7 @@ function ordenar(c: Carrera): void {
 
 /** Todos los que faltan llegaron o ya no hace falta esperarlos. */
 export const terminaronLasPersonas = (c: Carrera): boolean =>
-  c.karts.every((k) => !k.humano || k.llegada !== null);
+  c.karts.every((k) => !k.humano || !compite(k));
 
 /** Segundos de una cantidad de ticks, como `1:23.45`. */
 export function formatoTiempo(ticks: number): string {

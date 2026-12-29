@@ -7,7 +7,8 @@ import { sortear } from '../motor/azar';
 import { crearCarrera } from '../motor/carrera';
 import { aTexto, huellaDe } from '../motor/copiar';
 import { manejar } from '../motor/cpu';
-import type { Carrera, MemoriaCpu, Suceso } from '../motor/tipos';
+import { finDe } from '../motor/kart';
+import type { Carrera, MemoriaCpu, Modo, Suceso } from '../motor/tipos';
 import { pistas, trazadoDe } from '../pistas/registro';
 import { CADA_HUELLA, MAX_ADELANTO } from '../../online/enVivo/corrida';
 import { crearInvitado, crearJefe } from './corrida';
@@ -43,14 +44,17 @@ interface Compu {
 }
 
 /** Varias compus corriendo, con un reloj de mentira. `redes[i]` es la del invitado `i + 1`. */
-function armar(redes: readonly CalidadDeRed[], { semilla = 5, pista = 0, hz = [60] } = {}) {
+function armar(
+  redes: readonly CalidadDeRed[],
+  { semilla = 5, pista = 0, hz = [60], modo = 'carrera' as Modo } = {},
+) {
   const cuantos = redes.length + 1;
   const grilla = armarGrilla(personajes[0]!.id, semilla).map((c, i) => ({
     ...c,
     humano: i < cuantos,
   }));
   const nueva = () =>
-    crearCarrera(trazadoDe(pistas[pista]!), grilla, { semilla, dificultad: 'dificil' });
+    crearCarrera(trazadoDe(pistas[pista]!), grilla, { semilla, dificultad: 'dificil', modo });
   const datos = (): DatosDeCorrida => ({
     vista: nueva(),
     firme: nueva(),
@@ -98,8 +102,7 @@ function armar(redes: readonly CalidadDeRed[], { semilla = 5, pista = 0, hz = [6
       }
     }
   };
-  const llegaron = (c: Corrida) =>
-    c.linea.firme.karts.every((k) => !k.humano || k.llegada !== null);
+  const llegaron = (c: Corrida) => c.linea.firme.karts.every((k) => !k.humano || finDe(k) !== null);
   const hastaElFinal = (quienes: readonly Corrida[] = [jefe, ...invitados]) => {
     while (!quienes.every(llegaron) && reloj < 400_000) pasar(500);
     expect(quienes.every(llegaron)).toBe(true);
@@ -141,6 +144,21 @@ describe('una carrera entre varias compus', () => {
     },
     30_000,
   );
+
+  it('en una eliminación todos ven salir a los mismos y en el mismo momento', () => {
+    const { jefe, invitados, compus, hastaElFinal } = armar([BUENA, MALA], { modo: 'eliminacion' });
+    jefe.arrancar();
+    hastaElFinal();
+    mismasHuellas(compus);
+    const salidas = (c: Corrida) => c.linea.firme.karts.map((k) => k.fuera);
+    expect(salidas(jefe).filter((f) => f !== null).length).toBeGreaterThan(1);
+    for (const i of invitados)
+      salidas(i).forEach((f, n) => {
+        const suya = salidas(jefe)[n]!;
+        // Uno puede ir unos ticks más adelante y haber visto salir a otro más.
+        if (f !== null && suya !== null) expect(f).toBe(suya);
+      });
+  }, 30_000);
 
   it('lo que aprieta cada uno llega a tiempo, y su kart casi no se corrige', () => {
     const { jefe, invitados, compus, pasar } = armar([BUENA, MALA, LEJOS]);
@@ -262,7 +280,7 @@ describe('una carrera entre varias compus', () => {
     (jefe as Jefe).recibir(new Uint8Array(20), 7);
     expect(aTexto(jefe.linea.firme)).toBe(antes);
     expect(jefe.linea.anotado(1, 4_000_000)).toBeUndefined();
-    expect(SUELTO).toBe(31 << 5);
+    expect(SUELTO).toBe(31 << 6);
   });
 });
 

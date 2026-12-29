@@ -6,7 +6,7 @@ import type { Group, Mesh } from 'three';
 import type { Ficha } from '../../characters/ficha';
 import { unaVez } from '../../scenes/geometria';
 import { useCarreras } from '../estado';
-import { DT } from '../motor/constantes';
+import { DT, TICKS_DE_TRUCO } from '../motor/constantes';
 import { alturaEn } from '../motor/pista';
 import type { Kart } from '../motor/tipos';
 import { MATE } from './mate';
@@ -16,10 +16,10 @@ import { ASIENTO, ESCAPES, RUEDAS, carroceria, rueda } from './modeloKart';
 import { pilotoDe, useHorno } from './pilotos';
 import type { PoseDePiloto } from './pilotos';
 
-const FUEGO = {
-  normal: new MeshBasicMaterial({ color: '#ff9a2e' }),
-  largo: new MeshBasicMaterial({ color: '#5cc8ff' }),
-};
+/** Uno por nivel de turbo. */
+const FUEGO = ['#ff9a2e', '#ff9a2e', '#5cc8ff', '#d06bff'].map(
+  (color) => new MeshBasicMaterial({ color }),
+);
 const llama = () =>
   unaVez('kart-llama', () => new ConeGeometry(0.13, 0.7, 8).rotateX(-Math.PI / 2));
 const burbuja = () => unaVez('kart-firewall', () => new IcosahedronGeometry(1.45, 1));
@@ -52,7 +52,7 @@ export function KartEnPista({ ficha, n }: { ficha: Ficha; n: number }) {
     raiz.current.position.set(p.x, p.y, p.z);
     // Apenas empieza el trompo gira rápido y termina derecho.
     const giros = k.trompo > 0 ? (k.trompo / 12) ** 1.15 : 0;
-    raiz.current.rotation.y = p.rumbo + p.desvio + giros;
+    raiz.current.rotation.y = p.rumbo + p.desvio + giros + vueltaDeTruco(k);
 
     const lado = -k.giro * 0.05 * Math.min(1, Math.abs(k.vel) / 12) - k.derrape * 0.07;
     s.lado += (lado - s.lado) * suave(9);
@@ -93,10 +93,11 @@ export function KartEnPista({ ficha, n }: { ficha: Ficha; n: number }) {
       const con = k.turbo > 0;
       llamas.current.visible = con;
       if (con) {
-        const largo = 0.75 + Math.sin(t * 47 + n) * 0.25 + Math.min(0.9, k.turbo / 90);
+        const largo =
+          0.75 + Math.sin(t * 47 + n) * 0.25 + Math.min(0.6, k.turbo / 120) + k.nivel * 0.2;
         for (const m of llamas.current.children) {
           m.scale.set(1, 1, largo);
-          (m as Mesh).material = k.turbo > 80 ? FUEGO.largo : FUEGO.normal;
+          (m as Mesh).material = FUEGO[k.nivel]!;
         }
       }
     }
@@ -106,7 +107,8 @@ export function KartEnPista({ ficha, n }: { ficha: Ficha; n: number }) {
       escudo.current.rotation.y = t * 1.4;
     }
     // Recién golpeado, titila mientras no le pueden pegar.
-    raiz.current.visible = !(k.intocable > 0 && k.trompo === 0) || Math.floor(t * 14) % 3 !== 0;
+    raiz.current.visible =
+      k.fuera === null && (!(k.intocable > 0 && k.trompo === 0) || Math.floor(t * 14) % 3 !== 0);
     if (sombra.current) {
       const piso = alturaEn(carrera.pista, k.s, k.d);
       const alto = Math.max(0, p.y - piso);
@@ -149,7 +151,7 @@ export function KartEnPista({ ficha, n }: { ficha: Ficha; n: number }) {
               key={e[0]}
               position={[e[0], e[1], e[2] - 0.35]}
               geometry={llama()}
-              material={FUEGO.normal}
+              material={FUEGO[1]}
             />
           ))}
         </group>
@@ -170,6 +172,13 @@ export function KartEnPista({ ficha, n }: { ficha: Ficha; n: number }) {
       </mesh>
     </group>
   );
+}
+
+/** El truco es una vuelta entera en el aire, que arranca rápido y termina suave. */
+function vueltaDeTruco(k: Kart): number {
+  if (!k.truco || k.enPiso) return 0;
+  const falta = 1 - Math.min(1, k.truco / TICKS_DE_TRUCO);
+  return (k.n % 2 ? -1 : 1) * 2 * Math.PI * (1 - falta * falta);
 }
 
 /** Cuánto sube o baja la trompa según el piso que está pisando. */

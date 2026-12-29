@@ -35,6 +35,13 @@ export const ESCRITORIO: DatosPista = {
     { tipo: 'lomo', en: 745 },
     { tipo: 'lomo', en: 757 },
   ],
+  flechas: [
+    { en: 20, d: -3 },
+    { en: 441, d: 0 },
+    // Justo antes de la rampa larga: el salto que da es para lucirse.
+    { en: 638, d: -2 },
+    { en: 945, d: 3 },
+  ],
   cajas: [40, 235, 430, 705, 920],
   empanadas: [
     { en: 84, cuantas: 5, d: 3 },

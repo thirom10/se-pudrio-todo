@@ -19,6 +19,29 @@ export const KARTS: Readonly<Record<string, readonly Capa[]>> = {
     ruido({ filtro: 'bandpass', de: 500, a: 3000, q: 0.9, dura: 0.5, vol: 0.4 }),
     tono({ tipo: 'sawtooth', de: 130, a: 420, dura: 0.4, vol: 0.12 }),
   ],
+  // Cada nivel de turbo suena más agudo.
+  kart_turbo2: [
+    ruido({ filtro: 'bandpass', de: 700, a: 3800, q: 0.9, dura: 0.55, vol: 0.42 }),
+    tono({ tipo: 'sawtooth', de: 175, a: 560, dura: 0.42, vol: 0.13 }),
+  ],
+  kart_turbo3: [
+    ruido({ filtro: 'bandpass', de: 900, a: 4800, q: 0.9, dura: 0.65, vol: 0.45 }),
+    tono({ tipo: 'sawtooth', de: 235, a: 750, dura: 0.5, vol: 0.14 }),
+    tono({ tipo: 'square', de: 470, a: 1500, dura: 0.3, vol: 0.04 }),
+  ],
+  kart_rebufo: [
+    ruido({ filtro: 'bandpass', de: 300, a: 2200, q: 1.6, dura: 0.6, vol: 0.5 }),
+    tono({ de: 220, a: 520, dura: 0.35, vol: 0.12 }),
+  ],
+  kart_truco: [660, 880, 1175].map((de, i) =>
+    tono({ tipo: 'triangle', de, dura: 0.08, vol: 0.14, en: i * 0.05 }),
+  ),
+  kart_fuera: [
+    ...[392, 330, 262].map((de, i) =>
+      tono({ tipo: 'square', de, dura: 0.16, vol: 0.09, en: i * 0.15 }),
+    ),
+    ruido({ filtro: 'lowpass', de: 2400, a: 200, dura: 0.35, vol: 0.5 }),
+  ],
   kart_ahogado: [0, 0.09, 0.2].flatMap((en, i) => [
     tono({ tipo: 'square', de: 120 - i * 22, a: 50, dura: 0.08, vol: 0.16, en }),
     ruido({ filtro: 'lowpass', de: 900, a: 200, dura: 0.09, vol: 0.4, en }),
