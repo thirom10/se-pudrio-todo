@@ -256,6 +256,7 @@ function tituloDe(i: number, s: Situacion, momento: Momento, nombre: string): st
 const SIN_MINIS = {
   mando: null,
   extra: null,
+  sensor: null,
   acciones: [],
   emotes: [],
   aire: null,
