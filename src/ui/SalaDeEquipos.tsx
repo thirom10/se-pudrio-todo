@@ -79,7 +79,7 @@ export function SalaDeEquipos({ linkDe }: { linkDe: (codigo: string) => string }
             ? 'Pueden ser desparejos: 2 contra 1, 3 contra 2, como quieran.'
             : 'Empieza el que armó la sala.'}{' '}
         Pelea uno por lado, en este orden, y con <kbd>Q</kbd> (o LT en el joystick) le pasa la pelea
-        al que sigue.
+        al que sigue. Los rounds y el tiempo los elige el que armó la sala, junto con el mapa.
       </p>
     </>
   );

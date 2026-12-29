@@ -6,6 +6,8 @@ import { NEUTRAL_INPUT } from '../engine/types';
 import type { EngineEvent, InputFrame, InputSource, MatchOptions } from '../engine/types';
 import type { Ficha } from '../characters/ficha';
 import type { Estilo } from './flujo';
+import { OPCIONES_DE_SIEMPRE, reglasDelMotor } from './opciones';
+import type { OpcionesDePelea } from './opciones';
 import { textoXray } from '../scenes/guion/xray';
 import { arena3dDe, propsParaMotor, type FichaEscenario } from '../stages/fichaEscenario';
 
@@ -37,12 +39,14 @@ export function crearMuneco(modo: ModoMuneco): InputSource {
 
 /**
  * Opciones de `createMatch` para el escenario. ÚNICO lugar donde se arman, incluidos los
- * objetos tirables del escenario.
+ * objetos tirables del escenario. `peleadores`, entre los dos equipos: con más gente, dura más.
  */
 export function opcionesDePartida(
   escenario: FichaEscenario,
   practica: boolean,
   estilo: Estilo = 'clasica',
+  opciones: OpcionesDePelea = OPCIONES_DE_SIEMPRE,
+  peleadores = 2,
 ): MatchOptions {
   const en3d = estilo === '3d';
   const { xMin, xMax } = escenario.limites;
@@ -51,7 +55,7 @@ export function opcionesDePartida(
     startDistance: escenario.spawnP2.x - escenario.spawnP1.x,
     props: propsParaMotor(escenario, [], en3d),
     ...(en3d ? { depth: arena3dDe(escenario) } : {}),
-    ...(practica ? { practice: true, initialMeter: 1 } : {}),
+    ...(practica ? { practice: true, initialMeter: 1 } : reglasDelMotor(opciones, peleadores)),
   };
 }
 

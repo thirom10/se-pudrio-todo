@@ -7,6 +7,8 @@ import { obtenerPersonaje } from '../characters/registro';
 import { obtenerEscenario } from '../stages/registro';
 import { esEstilo } from '../ui/flujo';
 import type { Estilo } from '../ui/flujo';
+import { leerOpciones } from '../ui/opciones';
+import type { OpcionesDePelea } from '../ui/opciones';
 import { MAX_POR_EQUIPO } from './equipos';
 import type { Equipos } from './equipos';
 
@@ -52,11 +54,24 @@ export type MensajeDeGrupo =
   | { t: 'sala'; jugadores: readonly Jugador[] }
   /** Los equipos ya están: a elegir personaje. */
   | { t: 'puestos'; puestos: Equipos<Puesto> }
-  | { t: 'mapas'; personajes: Equipos<string>; escenario: string; estilo: Estilo }
-  | { t: 'mapa'; escenario: string; estilo: Estilo }
+  | {
+      t: 'mapas';
+      personajes: Equipos<string>;
+      escenario: string;
+      estilo: Estilo;
+      opciones: OpcionesDePelea;
+    }
+  | { t: 'mapa'; escenario: string; estilo: Estilo; opciones: OpcionesDePelea }
   /** Del mapa, otra vez a los personajes. */
   | { t: 'personajes' }
-  | { t: 'pelea'; n: number; personajes: Equipos<string>; escenario: string; estilo: Estilo }
+  | {
+      t: 'pelea';
+      n: number;
+      personajes: Equipos<string>;
+      escenario: string;
+      estilo: Estilo;
+      opciones: OpcionesDePelea;
+    }
   /** Lo que se votó. Con `sala`, se vuelve a los equipos desde donde se esté; `aviso` dice por qué. */
   | { t: 'sigue'; que: VotoDeGrupo; aviso: string }
   /** Alguna compu calculó distinto en ese tick. */
@@ -134,6 +149,7 @@ export function leerMensajeDeGrupo(crudo: unknown): MensajeDeGrupo | null {
     return null;
   }
   if (!objeto(m)) return null;
+  const opciones = leerOpciones(m.opciones);
   switch (m.t) {
     case 'hola':
       return typeof m.version === 'string'
@@ -166,20 +182,20 @@ export function leerMensajeDeGrupo(crudo: unknown): MensajeDeGrupo | null {
     }
     case 'mapas': {
       const personajes = equipos(m.personajes, unPersonaje);
-      return personajes && mapa(m.escenario) && esEstilo(m.estilo)
-        ? { t: 'mapas', personajes, escenario: m.escenario, estilo: m.estilo }
+      return personajes && mapa(m.escenario) && esEstilo(m.estilo) && opciones
+        ? { t: 'mapas', personajes, escenario: m.escenario, estilo: m.estilo, opciones }
         : null;
     }
     case 'mapa':
-      return mapa(m.escenario) && esEstilo(m.estilo)
-        ? { t: 'mapa', escenario: m.escenario, estilo: m.estilo }
+      return mapa(m.escenario) && esEstilo(m.estilo) && opciones
+        ? { t: 'mapa', escenario: m.escenario, estilo: m.estilo, opciones }
         : null;
     case 'personajes':
       return { t: 'personajes' };
     case 'pelea': {
       const personajes = equipos(m.personajes, unPersonaje);
-      return personajes && entero(m.n) && mapa(m.escenario) && esEstilo(m.estilo)
-        ? { t: 'pelea', n: m.n, personajes, escenario: m.escenario, estilo: m.estilo }
+      return personajes && entero(m.n) && mapa(m.escenario) && esEstilo(m.estilo) && opciones
+        ? { t: 'pelea', n: m.n, personajes, escenario: m.escenario, estilo: m.estilo, opciones }
         : null;
     }
     case 'sigue':

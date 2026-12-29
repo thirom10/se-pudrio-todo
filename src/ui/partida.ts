@@ -55,7 +55,7 @@ export function crearPartida(match: MatchState, practica = false): Partida {
   return {
     match,
     espera: ESPERA_ROUND,
-    // Con compañeros hay un solo round: se anuncia cuántos son.
+    // Con compañeros, primero se anuncia cuántos son.
     cartel: a! + b! > 2 ? `${a} CONTRA ${b}` : `ROUND ${match.round}`,
     cartelTicks: ESPERA_ROUND,
     final: -1,

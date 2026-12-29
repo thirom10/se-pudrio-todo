@@ -3,6 +3,9 @@
  * la victoria a la revancha (pelea sin intro) o a elegir personaje.
  * Una acción que no corresponde a la pantalla actual devuelve el mismo estado.
  */
+import { mismasOpciones, OPCIONES_DE_SIEMPRE } from './opciones';
+import type { OpcionesDePelea } from './opciones';
+
 export type Pantalla = 'menu' | 'seleccion' | 'mapa' | 'intro' | 'pelea' | 'victoria';
 /**
  * `versus` contra la CPU; `dos` jugadores en la misma compu; `online`, cada uno en la suya; `practica`
@@ -54,6 +57,8 @@ export interface EstadoFlujo {
   escenario: string;
   /** Clásica o 3D; se conserva igual. Online la elige el que manda en la sala. */
   estilo: Estilo;
+  /** Rounds y tiempo; se conservan y viajan igual que `estilo`. */
+  opciones: OpcionesDePelea;
 }
 
 export type Accion =
@@ -67,6 +72,7 @@ export type Accion =
   | { tipo: 'dificultad'; valor: Dificultad }
   | { tipo: 'escenario'; id: string }
   | { tipo: 'estilo'; valor: Estilo }
+  | { tipo: 'opciones'; valor: OpcionesDePelea }
   /** Los personajes ya están: falta el mapa. */
   | { tipo: 'verMapas'; p1: string; p2: string; equipos?: EstadoFlujo['equipos'] }
   /** Arranca la pelea, en `escenario`. */
@@ -91,6 +97,7 @@ export const ESTADO_INICIAL: EstadoFlujo = Object.freeze({
   dificultad: 'normal',
   escenario: 'oficina',
   estilo: 'clasica',
+  opciones: OPCIONES_DE_SIEMPRE,
 }) as EstadoFlujo;
 
 /** Por equipos, `p1` y `p2` son los que están adentro; si no, los de siempre. */
@@ -138,6 +145,11 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
       return ['menu', 'seleccion', 'mapa'].includes(estado.pantalla) &&
         estado.estilo !== accion.valor
         ? { ...estado, estilo: accion.valor }
+        : estado;
+    case 'opciones':
+      return ['menu', 'seleccion', 'mapa'].includes(estado.pantalla) &&
+        !mismasOpciones(estado.opciones, accion.valor)
+        ? { ...estado, opciones: accion.valor }
         : estado;
     case 'verMapas':
       return estado.pantalla === 'seleccion'
@@ -196,6 +208,7 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
             dificultad: estado.dificultad,
             escenario: estado.escenario,
             estilo: estado.estilo,
+            opciones: estado.opciones,
           }
         : estado;
     case 'volver':
@@ -204,13 +217,15 @@ export function siguiente(estado: EstadoFlujo, accion: Accion): EstadoFlujo {
         return { ...estado, pantalla: 'seleccion', p1: null, p2: null, equipos: null };
       return estado.dificultad === ESTADO_INICIAL.dificultad &&
         estado.escenario === ESTADO_INICIAL.escenario &&
-        estado.estilo === ESTADO_INICIAL.estilo
+        estado.estilo === ESTADO_INICIAL.estilo &&
+        mismasOpciones(estado.opciones, ESTADO_INICIAL.opciones)
         ? ESTADO_INICIAL
         : {
             ...ESTADO_INICIAL,
             dificultad: estado.dificultad,
             escenario: estado.escenario,
             estilo: estado.estilo,
+            opciones: estado.opciones,
           };
   }
 }

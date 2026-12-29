@@ -12,6 +12,7 @@ import {
   porcentajeBarra,
   porcentajeVida,
   segundosRestantes,
+  sinReloj,
 } from './hud';
 import type { EquiposDeFichas } from './fichas';
 import { Banco, MiTurno } from './HudEquipos';
@@ -164,7 +165,9 @@ export function Hud({
           </div>
         ) : (
           // S1: durante el X-ray el reloj del round queda congelado (y se ve).
-          <div className={`reloj ${cin ? 'congelado' : ''}`}>{segundosRestantes(m)}</div>
+          <div className={`reloj ${cin ? 'congelado' : ''}`}>
+            {sinReloj(m) ? <span aria-label="Sin límite de tiempo">∞</span> : segundosRestantes(m)}
+          </div>
         )}
         <Lado ficha={p2} jugador={2} equipos={equipos} />
       </div>

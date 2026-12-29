@@ -63,6 +63,8 @@ export const HIGH_THRESHOLD = 0.9;
 /** Round de 99 segundos (S11). */
 export const ROUND_SECONDS = 99;
 export const ROUND_TICKS = secondsToTicks(ROUND_SECONDS);
+/** `roundTicksLimit` de un round sin reloj. Un entero, y no `Infinity`, para que viaje en JSON. */
+export const NO_TIME_LIMIT = Number.MAX_SAFE_INTEGER;
 /** Ticks de pausa tras el `round_end` antes de resetear el round siguiente. */
 export const ROUND_TRANSITION_TICKS = 40;
 

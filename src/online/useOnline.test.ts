@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useGameStore } from '../ui/store';
+import { OPCIONES_DE_SIEMPRE as SIEMPRE } from '../ui/opciones';
 import { useSeleccion } from '../ui/useSeleccion';
 import { VERSION } from './config';
 import type { OidoDeConexion } from './conexion';
@@ -65,8 +66,15 @@ async function pelear(yo: 1 | 2) {
     despachar({ tipo: 'verMapas', p1: 'juan', p2: 'mateo' });
     despachar({ tipo: 'elegir', p1: 'juan', p2: 'mateo' });
   } else {
-    llega({ t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'oficina', estilo: 'clasica' });
-    llega({ t: 'pelea', n: 1, escenario: 'escuela', estilo: 'clasica' });
+    llega({
+      t: 'mapas',
+      p1: 'juan',
+      p2: 'mateo',
+      escenario: 'oficina',
+      estilo: 'clasica',
+      opciones: SIEMPRE,
+    });
+    llega({ t: 'pelea', n: 1, escenario: 'escuela', estilo: 'clasica', opciones: SIEMPRE });
   }
   despachar({ tipo: 'introTerminada' });
   sacar();
@@ -88,9 +96,16 @@ describe('sala online', () => {
     despachar({ tipo: 'escenario', id: 'escuela' });
     despachar({ tipo: 'elegir', p1: 'juan', p2: 'mateo' });
     expect(sacar()).toEqual([
-      { t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'oficina', estilo: 'clasica' },
-      { t: 'mapa', escenario: 'escuela', estilo: 'clasica' },
-      { t: 'pelea', n: 1, escenario: 'escuela', estilo: 'clasica' },
+      {
+        t: 'mapas',
+        p1: 'juan',
+        p2: 'mateo',
+        escenario: 'oficina',
+        estilo: 'clasica',
+        opciones: SIEMPRE,
+      },
+      { t: 'mapa', escenario: 'escuela', estilo: 'clasica', opciones: SIEMPRE },
+      { t: 'pelea', n: 1, escenario: 'escuela', estilo: 'clasica', opciones: SIEMPRE },
     ]);
     expect(flujo().pantalla).toBe('intro');
   });
@@ -99,7 +114,14 @@ describe('sala online', () => {
     await conectar(2);
     despachar({ tipo: 'verMapas', p1: 'juan', p2: 'mateo' });
     expect(flujo().pantalla).toBe('seleccion');
-    llega({ t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'escuela', estilo: 'clasica' });
+    llega({
+      t: 'mapas',
+      p1: 'juan',
+      p2: 'mateo',
+      escenario: 'escuela',
+      estilo: 'clasica',
+      opciones: SIEMPRE,
+    });
     expect(flujo()).toMatchObject({ pantalla: 'mapa', p2: 'mateo', escenario: 'escuela' });
     despachar({ tipo: 'escenario', id: 'oficina' });
     despachar({ tipo: 'elegir', p1: 'juan', p2: 'mateo' });
@@ -122,15 +144,77 @@ describe('sala online', () => {
     useGameStore.getState().reiniciar();
     sacar();
     await conectar(2);
-    llega({ t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'oficina', estilo: 'clasica' });
-    llega({ t: 'mapa', escenario: 'oficina', estilo: '3d' });
+    llega({
+      t: 'mapas',
+      p1: 'juan',
+      p2: 'mateo',
+      escenario: 'oficina',
+      estilo: 'clasica',
+      opciones: SIEMPRE,
+    });
+    llega({ t: 'mapa', escenario: 'oficina', estilo: '3d', opciones: SIEMPRE });
     expect(flujo()).toMatchObject({ pantalla: 'mapa', estilo: '3d' });
     // J2 no la puede cambiar, y un mensaje raro no cuenta.
     despachar({ tipo: 'estilo', valor: 'clasica' });
-    llega({ t: 'mapa', escenario: 'escuela', estilo: '4d' } as unknown as Mensaje);
+    llega({
+      t: 'mapa',
+      escenario: 'escuela',
+      estilo: '4d',
+      opciones: SIEMPRE,
+    } as unknown as Mensaje);
     expect(flujo()).toMatchObject({ escenario: 'oficina', estilo: '3d' });
-    llega({ t: 'pelea', n: 1, escenario: 'oficina', estilo: '3d' });
+    llega({ t: 'pelea', n: 1, escenario: 'oficina', estilo: '3d', opciones: SIEMPRE });
     expect(flujo()).toMatchObject({ pantalla: 'intro', estilo: '3d' });
+  });
+
+  it('los rounds y el tiempo los elige J1, y J2 pelea con esos', async () => {
+    const mias = { rounds: 'cinco', tiempo: 'libre' } as const;
+    await conectar(1);
+    // Antes del mapa no hace falta avisar: van con `mapas`.
+    despachar({ tipo: 'opciones', valor: { ...SIEMPRE, rounds: 'cinco' } });
+    despachar({ tipo: 'verMapas', p1: 'juan', p2: 'mateo' });
+    despachar({ tipo: 'opciones', valor: mias });
+    despachar({ tipo: 'elegir', p1: 'juan', p2: 'mateo' });
+    expect(sacar()).toMatchObject([
+      { t: 'mapas', opciones: { rounds: 'cinco', tiempo: 'normal' } },
+      { t: 'mapa', escenario: 'oficina', opciones: mias },
+      { t: 'pelea', n: 1, opciones: mias },
+    ]);
+    useOnline.getState().salir();
+    useGameStore.getState().reiniciar();
+    sacar();
+    await conectar(2);
+    llega({
+      t: 'mapas',
+      p1: 'juan',
+      p2: 'mateo',
+      escenario: 'oficina',
+      estilo: 'clasica',
+      opciones: SIEMPRE,
+    });
+    llega({ t: 'mapa', escenario: 'oficina', estilo: 'clasica', opciones: mias });
+    expect(flujo().opciones).toEqual(mias);
+    // J2 no las puede cambiar, y algo que no existe no cuenta.
+    despachar({ tipo: 'opciones', valor: SIEMPRE });
+    llega({
+      t: 'mapa',
+      escenario: 'escuela',
+      estilo: 'clasica',
+      opciones: { rounds: 'mil', tiempo: 'libre' },
+    } as unknown as Mensaje);
+    expect(flujo()).toMatchObject({ escenario: 'oficina', opciones: mias });
+    // Y aunque se pierda de vista el último cambio, vale lo que dice la orden de pelear.
+    llega({
+      t: 'pelea',
+      n: 1,
+      escenario: 'oficina',
+      estilo: 'clasica',
+      opciones: { rounds: 'uno', tiempo: 'libre' },
+    });
+    expect(flujo()).toMatchObject({
+      pantalla: 'intro',
+      opciones: { rounds: 'uno', tiempo: 'libre' },
+    });
   });
 
   it('cada uno mueve lo suyo en el selector y ve lo del otro', async () => {
@@ -153,8 +237,15 @@ describe('sala online', () => {
 
   it('si uno saltea la entrada, se saltea para los dos', async () => {
     await conectar(2);
-    llega({ t: 'mapas', p1: 'juan', p2: 'mateo', escenario: 'oficina', estilo: 'clasica' });
-    llega({ t: 'pelea', n: 1, escenario: 'oficina', estilo: 'clasica' });
+    llega({
+      t: 'mapas',
+      p1: 'juan',
+      p2: 'mateo',
+      escenario: 'oficina',
+      estilo: 'clasica',
+      opciones: SIEMPRE,
+    });
+    llega({ t: 'pelea', n: 1, escenario: 'oficina', estilo: 'clasica', opciones: SIEMPRE });
     expect(flujo().pantalla).toBe('intro');
     llega({ t: 'listo', n: 1 });
     expect(flujo().pantalla).toBe('pelea');
@@ -229,7 +320,7 @@ describe('sala online', () => {
     anotarHuellas([{ tick: 120, valor: 9 }]);
     const r = useOnline.getState().desfase!;
     expect(r).toMatchObject({ p1: 'juan', p2: 'mateo', desfase: { tick: 120, mia: 9, suya: 8 } });
-    expect(r.estilo).toBe('clasica');
+    expect(r).toMatchObject({ estilo: 'clasica', opciones: SIEMPRE });
     const una = reproducir(r, [120, 180]);
     expect(una.huellas).toHaveLength(2);
     expect(reproducir(r, [120, 180]).huellas).toEqual(una.huellas);
