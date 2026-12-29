@@ -1,0 +1,119 @@
+/** Antes de jugar: quién, contra cuántos y a cuántas rondas. */
+import { useEffect, useRef, useState } from 'react';
+import { sonarEfecto } from '../../audio/blips';
+import { useJuego } from '../../juegos/estado';
+import { Fila } from '../../ui/Fila';
+import { Opcion } from '../../ui/Opcion';
+import { Radio } from '../../ui/Radio';
+import { useFlechas } from '../../ui/useFlechas';
+import { useTanques } from '../estado';
+import { useSala, vaDirectoAOnline } from '../online/useSala';
+import { Ayuda } from './Ayuda';
+import { PuertaOnline } from './Online';
+import { CUANTOS, DIFICULTADES, PERSONAJES, RONDAS } from './opciones';
+
+type Vista = 'inicio' | 'online' | 'ayuda' | 'musica';
+const nada = () => {};
+
+export function Entrada() {
+  const [vista, setVista] = useState<Vista>(() => (vaDirectoAOnline() ? 'online' : 'inicio'));
+  const volver = () => {
+    if (vista === 'inicio') useJuego.getState().salir();
+    else {
+      if (vista === 'online') useSala.setState({ aviso: null });
+      setVista('inicio');
+    }
+  };
+  // La puerta del online escucha Esc por su cuenta.
+  useFlechas(vista === 'online' ? nada : volver);
+  if (vista === 'online') return <PuertaOnline volver={volver} />;
+  const titulo = vista === 'ayuda' ? 'Cómo se juega' : 'Música';
+  return (
+    <div className="menu-arcade garage">
+      <Logo chico={vista !== 'inicio'} />
+      {vista === 'inicio' ? (
+        <Inicio ver={setVista} />
+      ) : (
+        <section className="menu-hoja tanques-hoja" aria-label={titulo}>
+          <h2>{titulo}</h2>
+          {vista === 'ayuda' ? <Ayuda /> : <Radio />}
+          <Volver onClick={volver} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+export const Logo = ({ chico = false }: { chico?: boolean }) => (
+  <h1 className={`logo ${chico ? 'chico' : 'mediano'}`}>
+    <span>Tanques</span> <span>al laberinto</span>
+  </h1>
+);
+
+/** Toma el foco sin arrastrar la hoja: se abre desde el título. */
+function Volver({ onClick }: { onClick: () => void }) {
+  const boton = useRef<HTMLButtonElement>(null);
+  useEffect(() => boton.current?.focus({ preventScroll: true }), []);
+  return (
+    <button ref={boton} className="secundario" onClick={onClick}>
+      Volver <kbd>Esc</kbd>
+    </button>
+  );
+}
+
+function Inicio({ ver }: { ver: (v: Vista) => void }) {
+  const { personaje, cuantos, meta, dificultad, elegir, jugarSolo } = useTanques();
+  const ir = (v: Vista) => () => {
+    sonarEfecto('menu_elegir');
+    ver(v);
+  };
+  return (
+    <nav className="menu-lista" aria-label="Tanques">
+      <Opcion foco detalle="Hasta ocho, cada uno en su compu" onClick={ir('online')}>
+        Online
+      </Opcion>
+      <Fila
+        nombre="Quién"
+        valor={personaje}
+        opciones={PERSONAJES}
+        alElegir={(v) => elegir({ personaje: v })}
+      />
+      <Fila
+        nombre="Contra"
+        valor={String(cuantos)}
+        opciones={CUANTOS}
+        alElegir={(v) => elegir({ cuantos: Number(v) })}
+      />
+      <Fila
+        nombre="CPU"
+        valor={dificultad}
+        opciones={DIFICULTADES}
+        alElegir={(v) => elegir({ dificultad: v })}
+      />
+      <Fila
+        nombre="Gana"
+        valor={String(meta)}
+        opciones={RONDAS}
+        alElegir={(v) => elegir({ meta: Number(v) })}
+      />
+      <Opcion
+        detalle="Para practicar, contra la CPU"
+        onClick={() => {
+          sonarEfecto('menu_elegir');
+          jugarSolo();
+        }}
+      >
+        Jugar contra la CPU
+      </Opcion>
+      <Opcion detalle="Teclado, joystick, radar y poderes" onClick={ir('ayuda')}>
+        Cómo se juega
+      </Opcion>
+      <Opcion detalle="Radio y volumen" onClick={ir('musica')}>
+        Música
+      </Opcion>
+      <Opcion detalle="Volver a elegir a qué jugar" onClick={() => useJuego.getState().salir()}>
+        Cambiar de juego
+      </Opcion>
+    </nav>
+  );
+}

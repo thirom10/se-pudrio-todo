@@ -64,7 +64,7 @@ De dos a seis en una sala, con uno peleando por lado y los demás esperando el r
 - **El servidor de salas** tiene que saber de grupos. Con uno viejo, la sala por equipos avisa que hay que
   actualizarlo y la pelea de a dos anda igual.
 
-## Carreras y todos contra todos
+## Carreras, todos contra todos y tanques
 
 No usan este rollback: con seis u ocho, esperar al más lento frenaría a todos. Cada uno juega sin esperar y el
 que armó la sala confirma. Está en `src/online/enVivo` y lo explica

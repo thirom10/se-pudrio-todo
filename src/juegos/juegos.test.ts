@@ -5,8 +5,8 @@ import { JUEGOS, avisoDeOtroJuego, esJuego, juegoDeUrl } from './registro';
 describe('a qué se juega', () => {
   afterEach(() => useJuego.setState({ actual: null, ultimo: null, enCurso: null }));
 
-  it('están las peleas, el todos contra todos y las carreras', () => {
-    expect(JUEGOS.map((j) => j.id)).toEqual(['peleas', 'bardo', 'carreras']);
+  it('están las peleas, el todos contra todos, las carreras y los tanques', () => {
+    expect(JUEGOS.map((j) => j.id)).toEqual(['peleas', 'bardo', 'carreras', 'tanques']);
     expect(esJuego('carreras')).toBe(true);
     expect(esJuego('bolitas')).toBe(false);
     expect(esJuego(null)).toBe(false);
@@ -17,6 +17,7 @@ describe('a qué se juega', () => {
     ['?juego=carreras', 'carreras'],
     ['?juego=peleas', 'peleas'],
     ['?juego=bardo&sala=BCDFG', 'bardo'],
+    ['?juego=tanques', 'tanques'],
     ['?juego=bolitas', null],
     ['?sala=ABCD', 'peleas'],
     ['?escenario=escuela', 'peleas'],
