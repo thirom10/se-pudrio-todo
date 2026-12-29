@@ -5,7 +5,7 @@ karts y tanques en un laberinto, con los mismos personajes.
 
 - [Plan del proyecto](docs/PLAN.md)
 - [Guía de arte para Blender](docs/ARTE.md)
-- Prototipo jugable: https://thirom10.github.io/club-de-peleas-de-kaca-kum-klan/
+- Prototipo jugable: [https://thirom10.github.io/club-de-peleas-de-kaca-kum-klan/](https://thirom10.github.io/se-pudrio-todo/)
 
 ## Jugar en local
 
