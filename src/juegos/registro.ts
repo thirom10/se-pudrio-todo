@@ -2,7 +2,7 @@
  * Los juegos que se eligen al entrar. Para sumar uno: una entrada acá y su pantalla en `PANTALLAS`
  * (`src/ui/App.tsx`). Ver `src/juegos/README.md`.
  */
-export type IdJuego = 'peleas' | 'bardo' | 'carreras' | 'tanques';
+export type IdJuego = 'peleas' | 'bardo' | 'carreras' | 'tanques' | 'minis';
 
 export interface FichaJuego {
   id: IdJuego;
@@ -36,6 +36,12 @@ export const JUEGOS: readonly FichaJuego[] = [
     nombre: 'Tanques',
     detalle: 'Balas que rebotan en un laberinto, online o contra la CPU',
     codigo: 'una de tanques',
+  },
+  {
+    id: 'minis',
+    nombre: 'Mini juegos',
+    detalle: 'Hasta ocho en una pantalla, con el celular de joystick',
+    codigo: 'los mini juegos',
   },
 ];
 

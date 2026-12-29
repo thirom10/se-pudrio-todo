@@ -11,11 +11,13 @@ import { Opcion } from '../../ui/Opcion';
 import { Radio } from '../../ui/Radio';
 import { useFlechas } from '../../ui/useFlechas';
 import { useCarreras } from '../estado';
+import { compite } from '../motor/kart';
 import { MAX_PERSONAS } from '../online/mensajes';
 import type { Cpu } from '../online/mensajes';
 import { useSala } from '../online/useSala';
 import { obtenerPista, pistas } from '../pistas/registro';
 import { AyudaDeManejo } from './AyudaDeManejo';
+import { MODOS } from './modos';
 import { Fila } from '../../ui/Fila';
 import { PlacaDeCorredor, PlacaDePista } from './Placas';
 
@@ -141,11 +143,15 @@ const CPUS: readonly (readonly [Cpu, string])[] = [
   ['dificil', `CPU ${NOMBRE_DIFICULTAD.dificil.toLowerCase()}`],
   ['sin', 'Nadie'],
 ];
+/** Contra el reloj se corre solo. */
+const MODOS_ONLINE = MODOS.flatMap(([id, nombre]) =>
+  id === 'contrarreloj' ? [] : [[id, nombre] as const],
+);
 const PISTAS = pistas.map((p) => [p.id, p.nombre] as const);
 
 /** Adentro de la sala, antes de largar. */
 export function SalaDeCarreras() {
-  const { yo, gente, pista, cpu, corriendo, cortado, elegir, largar, salir } = useSala();
+  const { yo, gente, pista, cpu, modo, corriendo, cortado, elegir, largar, salir } = useSala();
   const [ayuda, setAyuda] = useState(false);
   // Esc no hace nada: si se le escapa al que la creó, los echa a todos.
   useFlechas(nada);
@@ -186,6 +192,12 @@ export function SalaDeCarreras() {
               alElegir={(v) => elegir({ pista: v })}
             />
             <Fila
+              nombre="Modo"
+              valor={modo}
+              opciones={MODOS_ONLINE}
+              alElegir={(v) => elegir({ modo: v })}
+            />
+            <Fila
               nombre="Relleno"
               valor={cpu}
               opciones={CPUS}
@@ -223,7 +235,7 @@ export function SalaDeCarreras() {
             ? 'Se cortó la conexión. Reconectando…'
             : corriendo
               ? 'Están corriendo: entrás en la próxima.'
-              : `${nombre(gente.find((p) => p.lugar === JEFE)?.corredor)} elige la pista y larga: ${obtenerPista(pista)?.nombre ?? ''}, relleno: ${CPUS.find(([id]) => id === cpu)![1].toLowerCase()}.`}
+              : `${nombre(gente.find((p) => p.lugar === JEFE)?.corredor)} elige la pista y larga: ${obtenerPista(pista)?.nombre ?? ''}, ${MODOS.find(([id]) => id === modo)![1].toLowerCase()}, relleno: ${CPUS.find(([id]) => id === cpu)![1].toLowerCase()}.`}
         </p>
       )}
       <PlacaDePista id={pista} />
@@ -317,7 +329,7 @@ const irse = (salir: () => void) => {
 export function DespuesDeCorrer() {
   const { estado, yo, solo, gente, salir, largar, volverALaSala } = useSala();
   const faltan = useCarreras(
-    (s) => s.carrera?.karts.filter((k) => k.humano && k.llegada === null).length ?? 0,
+    (s) => s.carrera?.karts.filter((k) => k.humano && compite(k)).length ?? 0,
   );
   const sigue =
     faltan === 0 ? null : faltan === 1 ? 'Todavía corre uno.' : `Todavía corren ${faltan}.`;
@@ -391,7 +403,7 @@ export function AvisosDeCarrera() {
     if (!enLinea || !carrera) return '';
     const autos = enLinea.autos();
     return enLinea.personas
-      .filter((kart, p) => autos[p] && kart !== yo && carrera.karts[kart]!.llegada === null)
+      .filter((kart, p) => autos[p] && kart !== yo && compite(carrera.karts[kart]!))
       .map((kart) => nombre(carrera.karts[kart]!.id))
       .join(', ');
   });

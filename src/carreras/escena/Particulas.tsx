@@ -8,7 +8,7 @@ import { Color, IcosahedronGeometry, MeshBasicMaterial, Object3D } from 'three';
 import type { InstancedMesh } from 'three';
 import { unaVez } from '../../scenes/geometria';
 import { useCarreras } from '../estado';
-import { ZONA_ROJA } from '../motor/constantes';
+import { TICKS_REBUFO, ZONA_ROJA } from '../motor/constantes';
 import type { Kart, Suceso } from '../motor/tipos';
 
 const CUANTAS = 420;
@@ -91,6 +91,7 @@ export function Particulas({ polvo }: { polvo: string }) {
     resto.current -= veces;
     for (let v = 0; v < veces; v++)
       for (const k of carrera.karts) {
+        if (k.fuera !== null) continue;
         const [sx, cx] = [Math.sin(k.rumbo + k.desvio), Math.cos(k.rumbo + k.desvio)];
         const atras = (lado: number, alto: number, lejos: number) => ({
           x: k.x - sx * lejos + cx * lado,
@@ -120,6 +121,16 @@ export function Particulas({ polvo }: { polvo: string }) {
               crece: -0.8,
             });
         }
+        // Cortando el viento: rayitas que le pasan por los costados.
+        if (k.rebufo > 12 && v % 2 === 0)
+          tirar('#dff4ff', {
+            ...atras((v % 4 ? 1 : -1) * (0.8 + Math.random() * 0.3), 0.4 + Math.random(), -1.6),
+            vx: -sx * 9,
+            vz: -cx * 9,
+            dura: 0.28,
+            tam: 0.05 + 0.06 * Math.min(1, k.rebufo / TICKS_REBUFO),
+            crece: -0.6,
+          });
         if (k.afuera && k.enPiso && k.vel > 6 && v % 2 === 0)
           tirar(polvo, {
             ...atras(azar(0.7), 0.1, 0.9),
@@ -146,6 +157,7 @@ export function Particulas({ polvo }: { polvo: string }) {
     for (const { id, s } of sucesos) {
       if (id <= visto.current) continue;
       visto.current = id;
+      if (s.tipo === 'frenado') estallar(s, ['#ffd166', '#e0a92e', '#c5231d'], 20, 6);
       const k = 'kart' in s ? carrera.karts[s.kart] : undefined;
       if (k) suceso(s, k, estallar, tirar);
     }
@@ -212,6 +224,12 @@ function suceso(
         22,
         6,
       );
+      break;
+    case 'eliminado':
+      estallar(k, ['#ffd166', '#ff7b39', '#2b2b2e', '#e9e6df'], 40, 8);
+      break;
+    case 'turbo':
+      if (s.de === 'truco') estallar(k, ['#d06bff', '#5cc8ff', '#fff2a8'], 14, 5);
       break;
     case 'escudo':
       estallar(k, ['#ff8a3c', '#ffd166'], 18, 6);

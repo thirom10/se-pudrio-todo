@@ -22,8 +22,8 @@ Al entrar pregunta **¿A qué jugamos?**: Peleas, Todos contra todos, Carreras o
 ## Todos contra todos
 
 Hasta ocho a la vez, cada uno en su compu, y gana el que queda en pie. En **Online** uno crea la sala y pasa el
-link; cada uno elige su personaje, y el que la creó, el lugar y con cuántos se completa con la CPU. También se
-puede practicar contra la CPU.
+link; cada uno elige su personaje, y el que la creó, el lugar, el tiempo (o sin límite) y con cuántos se completa
+con la CPU. También se puede practicar contra la CPU.
 
 | Acción | Teclado | Joystick |
 |---|---|---|
@@ -32,7 +32,7 @@ puede practicar contra la CPU.
 | Saltar | Espacio | stick derecho |
 | Puño / fuerte | J / K | X / Y |
 | Patada / fuerte | U / I | A / B |
-| Cubrirse (de frente) | L | RB |
+| Cubrirse (de frente); justo a tiempo, devolver el golpe | L | RB |
 | Gancho / barrida | L + J / L + U | RB + X / RB + A |
 | Especiales | L + K / L + I | RB + Y / RB + B |
 | Agarrar a uno, o levantar y tirar algo | H | LB |
@@ -42,15 +42,21 @@ puede practicar contra la CPU.
 - **Con uno agarrado**: caminando lo arrastrás; J o U, rodillazo; K, al piso; H o I, lo tirás para donde
   apretás. Contra una pared o un mueble duele el triple, y al que está en el camino se lo lleva puesto.
 - **Para zafar**: agarrar enseguida, o apretar de todo.
-- En la escuela y la plaza no hay paredes: hay gente mirando, que te devuelve de un empujón.
+- **En rojo** (un cuarto de la vida) solo te baja un golpe fuerte, un especial, un objeto o una pared. Si zafás un
+  rato, recuperás algo.
+- **Con algo en la mano**, J y K pegan con eso hasta que se rompe; H lo tira.
+- En la escuela y la plaza no hay paredes: hay gente mirando, que te agarra un segundo y te devuelve de un empujón.
+  Contra el borde, con H, te alcanza algo para pegar.
+- **A mitad de la pelea el lugar cambia** y empiezan a caer cosas: hay que salir de los círculos.
 - El que cae mira a los demás; con Q (o LT) cambia a quién. Al que se le corta lo maneja la CPU hasta que vuelva.
 
 Cómo está hecho: [src/bardo/README.md](src/bardo/README.md).
 
 ## Carreras
 
-Se elige corredor, pista y rivales, y son tres vueltas contra los demás personajes. Los mejores tiempos
-quedan guardados en el navegador.
+Se elige corredor, pista, modo y rivales. En **Carrera** son tres vueltas contra los demás personajes; en
+**Eliminación**, en cada vuelta queda afuera el último; y **Contra el reloj** es solo, contra el fantasma de tu
+mejor vuelta. Los mejores tiempos y el fantasma quedan guardados en el navegador.
 
 | Acción | Teclado | Joystick |
 |---|---|---|
@@ -60,12 +66,16 @@ quedan guardados en el navegador.
 | Saltar; doblando y manteniendo, derrapar | Espacio | RB |
 | Turbo del derrape | K / X | LB |
 | Usar el poder | J / Z | X |
+| Tirarlo para atrás | L / C | Y, o X con el stick para abajo |
 | Pausa | Esc | Start |
 
 - **Derrape**: mientras derrapás se llena una barra. Tocá el turbo cuando está en rojo y salís empujado, hasta
   tres veces seguidas sin soltar. Si se llena del todo, se ahoga.
 - **Largada**: acelerá justo antes del verde para salir con turbo. Si acelerás desde el principio, se ahoga.
-- **Saltos**: los vuelos largos devuelven un turbo al caer.
+- **Trucos**: en una rampa, saltá de nuevo en el aire. Si llegás a terminarlo, caés con un turbo grande.
+- **Rebufo**: andá pegado atrás de otro y salís empujado. Las flechas del piso también dan turbo.
+- **Niveles**: un turbo arriba de otro te lleva más rápido, hasta ×3. Se pierde al chocar fuerte o frenar.
+- **Defensa**: la birra en el piso o un barril para atrás frenan al bug que te persigue.
 - **Empanadas**: cada una te hace un poco más rápido, y con diez los poderes salen recargados. Un golpe te saca tres.
 - **Poderes**: hotfix, bug, barril, birra derramada, firewall y lag. A los de atrás les tocan los mejores.
 
@@ -100,6 +110,12 @@ tres, cinco o diez.
 
 Cómo está hecho: [src/tanques/README.md](src/tanques/README.md).
 
+## Mini juegos
+
+Hasta ocho en una sola pantalla, con el celular de joystick: se escanea el QR y se entra desde el navegador, sin
+instalar nada. Hay ocho: sumo, bug caliente, viene el jefe, el piso se cae, fútbol, uno contra todos, reflejos y
+dibujar. Se prueba en casa con `npm run celulares`. Cómo está hecho: [src/minis/README.md](src/minis/README.md).
+
 ## Controles de las peleas
 
 En el menú están **Jugar** (contra la CPU), **2 jugadores**, **Online**, **Práctica**, **Música**, **Opciones**
@@ -113,6 +129,17 @@ faltan.
 Y al final el **selector de mapa**: abajo la lista (W/S o flechas, Enter para elegir) y arriba una vuelta
 en cámara lenta por el escenario. Un escenario nuevo aparece solo en la lista, con su foto. Ahí mismo se
 elige la **modalidad** con A/D o ←/→: clásica o 3D (también está en el menú, en **Pelea**).
+
+Con **O** (o Select en el joystick) se abren las **opciones de la pelea**, que también están en el menú, en
+**Opciones**. Valen para la clásica, la 3D y las de equipos; la práctica no tiene rounds ni reloj.
+
+| Opción | Se puede elegir |
+|---|---|
+| Rounds | uno solo, al mejor de 3 (como viene) o al mejor de 5 |
+| Tiempo por round | corto (60 s), normal (99 s, como viene), largo (180 s) o sin límite |
+
+Por equipos el tiempo crece con la gente: por cada peleador después del primero son 40, 60 o 120 segundos.
+Un round empatado no suma para nadie y se juega otro, salvo que la pelea sea a uno solo.
 
 | Tecla | Acción |
 |---|---|
@@ -181,22 +208,24 @@ Según lo que haya enchufado:
 ### Online
 
 En el menú, **Online**: uno crea la sala y le pasa el link o el código al otro. Cada uno juega en su compu
-con los controles de siempre, teclado o joystick. El mapa y la modalidad (clásica o 3D) los elige el que creó
-la sala, y el otro los ve antes de pelear. No hay pausa.
+con los controles de siempre, teclado o joystick. El mapa, la modalidad (clásica o 3D), los
+rounds y el tiempo los elige el que creó la sala, y el otro los ve antes de pelear. No hay pausa.
 
 #### Por equipos
 
 En **Online → Por equipos** entran hasta seis, cada uno en su compu, con su personaje y su barra de vida. Se
 arman equipos de uno a tres, parejos o no: 2 contra 2, 2 contra 1, 3 contra 2… El que creó la sala empieza la
-pelea y elige el mapa y la modalidad.
+pelea y elige el mapa, la modalidad, los rounds y el tiempo.
 
 - Pelea uno por lado. Con **Q** (o **LT**) el que está peleando le pasa la pelea al compañero que sigue, que
   cae desde arriba. Hay que esperar 2 segundos entre un relevo y otro, y no sale en medio de un golpe.
 - El que sale guarda su vida y su barra de X-ray como estaban. Si cae uno, entra el siguiente.
-- Es a un solo round: pierde el equipo que se queda sin nadie. Si se acaba el tiempo, gana el que conserva
-  mayor parte de su vida.
-- Los que esperan ven la pelea en vivo. Si alguien se desconecta, su personaje queda afuera y sigue un
-  compañero.
+- Pierde el round el equipo que se queda sin nadie. Si se acaba el tiempo, lo gana el que conserva mayor
+  parte de su vida.
+- En el round siguiente vuelven todos con la vida llena, arranca el primero de cada equipo y cada uno
+  conserva su barra de X-ray. Los objetos rotos de la 3D siguen rotos.
+- Los que esperan ven la pelea en vivo. Si alguien se desconecta, su personaje queda afuera hasta el
+  final y sigue un compañero; si se va un equipo entero, gana el otro.
 
 **Probar solo cómo se siente el lag** juega contra la CPU con la demora de una conexión real, sin
 necesitar a nadie. Cómo funciona y cómo se mantiene: [docs/ONLINE.md](docs/ONLINE.md).

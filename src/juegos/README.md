@@ -9,6 +9,7 @@ Todos comparten los personajes, la radio, los volúmenes y los joysticks.
 | Todos contra todos | `src/bardo` |
 | Carreras | `src/carreras` |
 | Tanques | `src/tanques` |
+| Mini juegos | `src/minis` |
 
 ## Sumar uno
 

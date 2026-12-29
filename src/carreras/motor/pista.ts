@@ -27,6 +27,8 @@ export interface DatosPista {
   /** La largada es el primero, y se corre en el orden de la lista. */
   puntos: readonly PuntoDePista[];
   rampas?: readonly { tipo: TipoRampa; en: number; de?: readonly [number, number] }[];
+  /** Flechas de turbo: en qué metro y a qué distancia del medio. */
+  flechas?: readonly { en: number; d: number }[];
   /** Metros donde hay una fila de cajas. */
   cajas: readonly number[];
   /** Tiras de empanadas: desde dónde, cuántas y a qué distancia del medio. */
@@ -146,6 +148,7 @@ export function crearPista(datos: DatosPista): Pista {
   };
   return {
     ...pista,
+    flechas: (datos.flechas ?? []).map(({ en, d }) => ({ s: en, d })),
     cajas: datos.cajas.flatMap((s) =>
       Array.from({ length: CAJAS_POR_FILA }, (_, k) => {
         const ancho = muestraEn(base, s).mitad - 1.4;
@@ -181,7 +184,11 @@ export function muestraEn(p: Base, s: number): Muestra {
 }
 
 /** El punto de la pista en (`s`, `d`), con su altura y su dirección. */
-export function puntoEn(p: Omit<Pista, 'cajas' | 'empanadas'>, donde: number, d: number) {
+export function puntoEn(
+  p: Omit<Pista, 'cajas' | 'empanadas' | 'flechas'>,
+  donde: number,
+  d: number,
+) {
   const s = enVuelta(p, donde);
   const total = p.muestras.length;
   const i = Math.floor(s / p.paso) % total;
@@ -200,7 +207,11 @@ export function puntoEn(p: Omit<Pista, 'cajas' | 'empanadas'>, donde: number, d:
 }
 
 /** Altura del piso, con rampas y lomos de burro. */
-export function alturaEn(p: Omit<Pista, 'cajas' | 'empanadas'>, donde: number, d: number): number {
+export function alturaEn(
+  p: Omit<Pista, 'cajas' | 'empanadas' | 'flechas'>,
+  donde: number,
+  d: number,
+): number {
   const s = enVuelta(p, donde);
   const total = p.muestras.length;
   const i = Math.floor(s / p.paso) % total;

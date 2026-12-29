@@ -1,6 +1,7 @@
 /** Los carteles que salen en la carrera según lo que pasa. Puro: del suceso al texto. */
 import { obtenerPersonaje } from '../../characters/registro';
-import { vueltaDe } from '../motor/carrera';
+import { formatoTiempo, vueltaDe } from '../motor/carrera';
+import { adentro, compite } from '../motor/kart';
 import { TICKS_LARGADA } from '../motor/constantes';
 import type { Carrera, Kart, Suceso } from '../motor/tipos';
 
@@ -38,9 +39,23 @@ export function avisoDe(s: Suceso, c: Carrera, yo: Kart): string | null {
     case 'turbo':
       if (s.kart !== yo.n) return null;
       if (s.de === 'largada') return '¡Largada perfecta!';
+      if (s.de === 'rebufo') return '¡Rebufo!';
+      if (s.de === 'truco') return '¡Trucazo!';
       if (s.de === 'derrape' && s.cadena === 3) return '¡Triple turbo!';
       return null;
+    case 'frenado':
+      return s.autor === yo.n && s.de !== yo.n
+        ? `¡Le frenaste el tiro a ${nombre(c, s.de)}!`
+        : s.de === yo.n && s.autor !== yo.n
+          ? `${nombre(c, s.autor)} te lo frenó`
+          : null;
+    case 'eliminado':
+      return s.kart === yo.n
+        ? null
+        : `${nombre(c, s.kart)} quedó afuera${s.quedan > 1 ? `: quedan ${s.quedan}` : ''}`;
     case 'vuelta':
+      if (c.modo === 'contrarreloj' && s.kart === yo.n)
+        return `Vuelta en ${formatoTiempo(s.ticks)}`;
       return s.kart === yo.n && s.vuelta === c.vueltas - 1 ? '¡Última vuelta!' : null;
     default:
       return null;
@@ -54,13 +69,24 @@ export function cartelDe(c: Carrera, yo: Kart): string | null {
   if (falta > 0) return String(Math.ceil(falta / 60));
   if (falta > -50) return '¡Largaron!';
   if (yo.llegada !== null) return yo.puesto === 1 ? '¡Ganaste!' : `Llegaste ${puestoDe(yo.puesto)}`;
+  if (yo.fuera !== null) return 'Quedaste afuera';
   if (yo.contramano > 50) return '¡Contramano!';
   return null;
 }
 
 export const puestoDe = (n: number): string => `${n}º`;
 
-/** Los puestos, del primero al último, como texto: cambia solo cuando alguien pasa a otro. */
-export const tablaDe = (c: Carrera): string => c.orden.map((n) => c.karts[n]!.id).join(' ');
+/** Los puestos, del primero al último, como texto: cambia solo cuando alguien pasa a otro o queda afuera. */
+export const tablaDe = (c: Carrera): string =>
+  c.orden.map((n) => c.karts[n]!.id + (c.karts[n]!.fuera === null ? '' : AFUERA)).join(' ');
+export const AFUERA = '!';
+
+/** En una eliminación, el que se va si nadie lo pasa. */
+export const peligra = (c: Carrera, yo: Kart): boolean =>
+  c.modo === 'eliminacion' &&
+  c.fase === 'carrera' &&
+  compite(yo) &&
+  yo.puesto > 1 &&
+  !c.karts.some((k) => adentro(k) && k.puesto > yo.puesto);
 
 export const vueltaTexto = (c: Carrera, yo: Kart): string => `${vueltaDe(c, yo)}/${c.vueltas}`;

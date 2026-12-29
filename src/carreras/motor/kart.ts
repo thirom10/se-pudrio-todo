@@ -25,12 +25,23 @@ import {
   VEL_MAX,
   VEL_POR_EMPANADA,
   ZONA_ROJA,
+  ALTO_DE_TRUCO,
+  ENTRE_FLECHAS,
+  FLECHA_ANCHO,
+  FLECHA_LARGO,
+  NIVEL_MAXIMO,
+  PARED_FUERTE,
+  TICKS_DE_TRUCO,
+  TURBO_CAIDA,
+  TURBO_FLECHA,
+  TURBO_TRUCO,
+  VUELO_LARGO,
 } from './constantes';
 import { acotar, vueltaCorta } from './azar';
 import { coseno, cuadrado, seno } from './cuentas';
 import { alturaEn, distancia, puntoEn, ubicar } from './pista';
 import { VOLANTE_SUELTO } from './tipos';
-import type { Corredor, Kart, Pista, Suceso, Volante } from './tipos';
+import type { Corredor, Kart, OrigenDeTurbo, Pista, Suceso, Volante } from './tipos';
 
 export function crearKart(c: Corredor, n: number, pista: Pista, s: number, d: number): Kart {
   const p = puntoEn(pista, s, d);
@@ -62,6 +73,11 @@ export function crearKart(c: Corredor, n: number, pista: Pista, s: number, d: nu
     cadena: 0,
     ahogado: false,
     turbo: 0,
+    nivel: 0,
+    rebufo: 0,
+    flecha: 0,
+    alto: 0,
+    truco: 0,
     aire: 0,
     trompo: 0,
     intocable: 0,
@@ -74,6 +90,7 @@ export function crearKart(c: Corredor, n: number, pista: Pista, s: number, d: nu
     empanadas: 0,
     puesto: n + 1,
     llegada: null,
+    fuera: null,
     desdeVuelta: 0,
     mejorVuelta: null,
     contramano: 0,
@@ -88,14 +105,23 @@ export function crearKart(c: Corredor, n: number, pista: Pista, s: number, d: nu
   };
 }
 
-export function darTurbo(
-  k: Kart,
-  ticks: number,
-  de: Extract<Suceso, { tipo: 'turbo' }>['de'],
-  sucesos: Suceso[],
-): void {
+export function darTurbo(k: Kart, ticks: number, de: OrigenDeTurbo, sucesos: Suceso[]): void {
+  k.nivel = k.turbo > 0 ? Math.min(NIVEL_MAXIMO, k.nivel + 1) : 1;
   k.turbo = Math.min(MAX_TURBO, k.turbo + Math.round(ticks));
   sucesos.push({ tipo: 'turbo', kart: k.n, de, cadena: k.cadena });
+}
+
+/** Sigue en la pista, aunque ya haya llegado y esté paseando. */
+export const adentro = (k: Kart): boolean => k.fuera === null;
+/** Todavía está corriendo. */
+export const compite = (k: Kart): boolean => k.fuera === null && k.llegada === null;
+
+/** Tick en el que terminó, por llegar o porque lo eliminaron. */
+export const finDe = (k: Kart): number | null => k.llegada ?? k.fuera;
+
+function perderTurbo(k: Kart): void {
+  k.turbo = 0;
+  k.nivel = 0;
 }
 
 function soltarDerrape(k: Kart): void {
@@ -142,7 +168,7 @@ function premiar(k: Kart, sucesos: Suceso[]): void {
 /** Cuánto puede correr ahora mismo. `ayuda` es para la CPU: la dificultad y no quedar muy lejos. */
 export function topeDe(k: Kart, ayuda = 1): number {
   let tope = (VEL_MAX * k.tope + k.empanadas * VEL_POR_EMPANADA) * ayuda;
-  if (k.turbo > 0) tope *= EMPUJE_TURBO;
+  if (k.turbo > 0) tope *= EMPUJE_TURBO[k.nivel] ?? 1;
   else if (k.afuera && k.enPiso) tope *= AFUERA;
   if (k.lag > 0) tope *= CON_LAG;
   return tope;
@@ -157,13 +183,23 @@ export function moverKart(
 ): void {
   const v = pedido(k, crudo);
   k.previo = { x: k.x, y: k.y, z: k.z, rumbo: k.rumbo, desvio: k.desvio };
-  for (const reloj of ['turbo', 'trompo', 'intocable', 'escudo', 'lag', 'calado'] as const)
+  for (const reloj of [
+    'turbo',
+    'trompo',
+    'intocable',
+    'escudo',
+    'lag',
+    'calado',
+    'flecha',
+  ] as const)
     if (k[reloj] > 0) k[reloj] -= 1;
+  if (k.turbo === 0) k.nivel = 0;
 
   // --- Velocidad ---
   const tope = topeDe(k, ayuda) * (1 - 0.05 * Math.abs(v.giro) * (k.derrape ? 0.4 : 1));
   if (k.enPiso) {
     if (v.frena && !v.acelera) {
+      perderTurbo(k);
       k.vel = k.vel > 0 ? Math.max(0, k.vel - FRENO * DT) : Math.max(-REVERSA, k.vel - 12 * DT);
     } else if ((v.acelera || k.turbo > 0) && k.vel <= tope) {
       const falta = 1 - 0.72 * cuadrado(Math.max(0, k.vel) / tope);
@@ -196,7 +232,10 @@ export function moverKart(
     k.enPiso = false;
     k.aire = 0;
     sucesos.push({ tipo: 'salto', kart: k.n });
-  }
+  } else if (v.derrapa && !k.antes.derrapa && k.alto > ALTO_DE_TRUCO && !k.truco && !k.trompo) {
+    k.truco = 1;
+    sucesos.push({ tipo: 'truco', kart: k.n });
+  } else if (k.truco) k.truco += 1;
 
   // --- Avanzar ---
   const antesDe = { s: k.s, y: k.y };
@@ -238,10 +277,23 @@ export function moverKart(
     k.y += k.vy * DT;
     if (k.y <= piso) aterrizar(k, v, piso, sucesos);
   }
+  k.alto = k.y - piso;
+  if (k.enPiso && k.flecha === 0 && k.trompo === 0 && pisaFlecha(pista, k)) {
+    k.flecha = ENTRE_FLECHAS;
+    darTurbo(k, TURBO_FLECHA, 'flecha', sucesos);
+  }
 
   const alReves = coseno(k.rumbo - lugar.rumbo) * k.vel < -2;
   k.contramano = alReves ? k.contramano + 1 : 0;
   k.antes = crudo;
+}
+
+function pisaFlecha(pista: Pista, k: Kart): boolean {
+  for (const f of pista.flechas) {
+    const hecho = distancia(pista, f.s, k.s);
+    if (hecho >= 0 && hecho <= FLECHA_LARGO && Math.abs(k.d - f.d) < FLECHA_ANCHO) return true;
+  }
+  return false;
 }
 
 function aterrizar(k: Kart, v: Volante, piso: number, sucesos: Suceso[]): void {
@@ -249,8 +301,12 @@ function aterrizar(k: Kart, v: Volante, piso: number, sucesos: Suceso[]): void {
   k.vy = 0;
   k.enPiso = true;
   sucesos.push({ tipo: 'aterriza', kart: k.n, aire: k.aire });
-  // Los vuelos largos (no el saltito) devuelven un turbo.
-  if (k.aire > 30 && k.trompo === 0) darTurbo(k, Math.min(70, k.aire), 'salto', sucesos);
+  // Los vuelos largos (no el saltito) devuelven un turbo; con un truco terminado, uno grande.
+  if (k.aire > VUELO_LARGO && k.trompo === 0) {
+    if (k.truco > TICKS_DE_TRUCO) darTurbo(k, TURBO_TRUCO, 'truco', sucesos);
+    else darTurbo(k, TURBO_CAIDA, 'salto', sucesos);
+  }
+  k.truco = 0;
   if (v.derrapa && Math.abs(v.giro) > 0.3 && k.vel > VEL_DERRAPE && !k.derrape) {
     soltarDerrape(k);
     k.derrape = v.giro > 0 ? 1 : -1;
@@ -280,7 +336,10 @@ function chocarPared(
   if (fuerza > 0.3) {
     k.ex = -nx * 5 * fuerza;
     k.ez = -nz * 5 * fuerza;
-    if (fuerza > 0.45) soltarDerrape(k);
+    if (fuerza > PARED_FUERTE) {
+      soltarDerrape(k);
+      perderTurbo(k);
+    }
     sucesos.push({ tipo: 'pared', kart: k.n, fuerza });
   }
 }
@@ -297,8 +356,10 @@ export function golpear(k: Kart, sucesos: Suceso[], suave = false): boolean {
   k.trompo = Math.round((suave ? 52 : 72) * k.flojera);
   k.intocable = k.trompo + 80;
   k.vel *= suave ? 0.45 : 0.22;
-  k.turbo = 0;
+  perderTurbo(k);
   soltarDerrape(k);
+  k.rebufo = 0;
+  k.truco = 0;
   k.empanadas = Math.max(0, k.empanadas - EMPANADAS_POR_GOLPE);
   if (!suave) {
     k.vy = 5.5;

@@ -17,7 +17,7 @@ import { obtenerPista, trazadoDe } from '../pistas/registro';
 import { crearInvitado, crearJefe } from './corrida';
 import type { Huella, Invitado, Jefe } from './corrida';
 import { MAX_PERSONAS, leerMensaje } from './mensajes';
-import type { Cpu, Mensaje, Persona, Puesto } from './mensajes';
+import type { Cpu, Mensaje, ModoOnline, Persona, Puesto } from './mensajes';
 
 export type EstadoDeSala = 'libre' | 'creando' | 'conectando' | 'adentro';
 
@@ -28,6 +28,7 @@ interface Sala {
   yo: number;
   pista: string;
   cpu: Cpu;
+  modo: ModoOnline;
   gente: readonly Persona[];
   /** Hay una carrera en curso (aunque yo haya llegado tarde y no la corra). */
   corriendo: boolean;
@@ -42,7 +43,7 @@ interface Sala {
   crear: () => Promise<void>;
   entrar: (codigo: string) => Promise<void>;
   salir: (aviso?: string) => void;
-  elegir: (que: { corredor?: string; pista?: string; cpu?: Cpu }) => void;
+  elegir: (que: { corredor?: string; pista?: string; cpu?: Cpu; modo?: ModoOnline }) => void;
   /** Jefe: arranca una carrera, o la revancha. */
   largar: (semilla?: number) => void;
   /** Jefe: todos de vuelta a la sala, para cambiar algo. */
@@ -71,6 +72,7 @@ const LIBRE = {
   codigo: '',
   yo: JEFE,
   cpu: 'normal',
+  modo: 'carrera',
   gente: [],
   corriendo: false,
   pings: {},
@@ -109,7 +111,7 @@ export const useSala = create<Sala>((set, get) => ({
     set({ ...LIBRE, aviso: aviso ?? null });
     if (useCarreras.getState().pantalla !== 'garage') useCarreras.getState().volver();
   },
-  elegir: ({ corredor, pista, cpu }) => {
+  elegir: ({ corredor, pista, cpu, modo }) => {
     const { estado, yo, corriendo } = get();
     if (estado !== 'adentro' || corriendo) return;
     if (yo !== JEFE) {
@@ -118,17 +120,19 @@ export const useSala = create<Sala>((set, get) => ({
     }
     if (pista && obtenerPista(pista)) set({ pista });
     if (cpu) set({ cpu });
+    if (modo) set({ modo });
     if (corredor) asignar(yo, corredor);
     contar();
   },
   largar: (semilla = Math.floor(Math.random() * 2 ** 31)) => {
-    const { estado, yo, gente, pista, cpu } = get();
+    const { estado, yo, gente, pista, cpu, modo } = get();
     if (estado !== 'adentro' || yo !== JEFE || gente.length < 2) return;
     const m = {
       t: 'largan',
       n: ++numero,
       pista,
       cpu,
+      modo,
       semilla,
       grilla: armarGrillaOnline(gente, cpu, semilla),
     } as const;
@@ -209,8 +213,8 @@ const aTodos = (m: Mensaje): void => {
 
 /** Jefe: les cuenta a todos cómo quedó la sala. */
 function contar(): void {
-  const { pista, cpu, corriendo, gente } = ahora();
-  aTodos({ t: 'sala', pista, cpu, corriendo, gente });
+  const { pista, cpu, modo, corriendo, gente } = ahora();
+  aTodos({ t: 'sala', pista, cpu, modo, corriendo, gente });
 }
 
 /** Jefe: le da ese corredor si está libre; si entra recién, uno cualquiera de los que quedan. */
@@ -265,9 +269,9 @@ function atenderInvitado(m: Mensaje): void {
     case 'sala': {
       const mio = m.gente.find((p) => p.lugar === ahora().yo);
       if (!mio) return;
-      const { pista, cpu, corriendo, gente } = m;
+      const { pista, cpu, modo, corriendo, gente } = m;
       const recien = ahora().estado !== 'adentro';
-      poner({ estado: 'adentro', pista, cpu, corriendo, gente });
+      poner({ estado: 'adentro', pista, cpu, modo, corriendo, gente });
       if (!corriendo && (recien || carreras.pantalla !== 'sala')) {
         cortarCarrera();
         carreras.irALaSala();
@@ -296,7 +300,14 @@ export function armarGrillaOnline(gente: readonly Persona[], cpu: Cpu, semilla: 
   );
 }
 
-function empezar({ n, pista, cpu, semilla, grilla }: Extract<Mensaje, { t: 'largan' }>): void {
+function empezar({
+  n,
+  pista,
+  cpu,
+  modo,
+  semilla,
+  grilla,
+}: Extract<Mensaje, { t: 'largan' }>): void {
   cortarCarrera();
   const ficha = obtenerPista(pista);
   const lugares = grilla
@@ -315,7 +326,7 @@ function empezar({ n, pista, cpu, semilla, grilla }: Extract<Mensaje, { t: 'larg
         stats: personajes.find((f) => f.id === id)!.stats,
         humano: lugar !== null,
       })),
-      { vueltas: VUELTAS, dificultad: cpu === 'sin' ? 'normal' : cpu, semilla },
+      { vueltas: VUELTAS, dificultad: cpu === 'sin' ? 'normal' : cpu, semilla, modo },
     );
   const kartDe = (lugar: number) => grilla.findIndex((p) => p.lugar === lugar);
   const datos = {

@@ -3,7 +3,10 @@ import { create } from 'zustand';
 import { personajes, personajesJugables } from '../characters/registro';
 import { sortear } from './motor/azar';
 import { crearCarrera, vueltaDe } from './motor/carrera';
-import type { Carrera, Corredor, Dificultad, Kart, Suceso } from './motor/tipos';
+import { compite } from './motor/kart';
+import { fantasmaDe } from './fantasma';
+import type { Fantasma } from './fantasma';
+import type { Carrera, Corredor, Dificultad, Kart, Modo, Suceso } from './motor/tipos';
 import type { Corrida } from './online/corrida';
 import { obtenerPista, pistas, trazadoDe } from './pistas/registro';
 
@@ -26,6 +29,11 @@ interface EstadoCarreras {
   corredor: string;
   pista: string;
   dificultad: Dificultad;
+  modo: Modo;
+  /** Contra el reloj: la vuelta a ganarle. */
+  fantasma: Fantasma | null;
+  /** En esta corrida se le ganó. */
+  fantasmaNuevo: boolean;
   /** El motor la cambia en el lugar: para enterarse, mirar `cuadro`. */
   carrera: Carrera | null;
   cuadro: number;
@@ -43,7 +51,9 @@ interface EstadoCarreras {
   numero: number;
   /** Qué récords se rompieron en esta. */
   record: { carrera: boolean; vuelta: boolean };
-  elegir: (que: Partial<Pick<EstadoCarreras, 'corredor' | 'pista' | 'dificultad'>>) => void;
+  elegir: (
+    que: Partial<Pick<EstadoCarreras, 'corredor' | 'pista' | 'dificultad' | 'modo'>>,
+  ) => void;
   largar: (semilla?: number) => void;
   largarOnline: (con: { pista: string; carrera: Carrera; yo: number; corrida: Corrida }) => void;
   irALaSala: () => void;
@@ -54,6 +64,7 @@ interface EstadoCarreras {
 }
 
 const DE_CERO = { pausado: false, menu: false, sucesos: [], alfa: 0, cuadro: 0 };
+const SIN_FANTASMA = { fantasma: null, fantasmaNuevo: false };
 const SIN_RECORD = { carrera: false, vuelta: false };
 let correlativo = 0;
 
@@ -88,6 +99,8 @@ export const useCarreras = create<EstadoCarreras>((set, get) => ({
   corredor: personajesJugables[0]!.id,
   pista: pistas[0]!.id,
   dificultad: 'normal',
+  modo: 'carrera',
+  ...SIN_FANTASMA,
   carrera: null,
   cuadro: 0,
   alfa: 0,
@@ -100,12 +113,15 @@ export const useCarreras = create<EstadoCarreras>((set, get) => ({
   record: SIN_RECORD,
   elegir: (que) => ['garage', 'sala'].includes(get().pantalla) && set(que),
   largar: (semilla = Math.floor(Math.random() * 2 ** 31)) => {
-    const { corredor, dificultad, pista } = get();
+    const { corredor, dificultad, pista, modo } = get();
     const ficha = obtenerPista(pista);
     if (!ficha) return;
-    const grilla = armarGrilla(corredor, semilla);
+    const solo = modo === 'contrarreloj';
+    const grilla = armarGrilla(corredor, semilla).filter((c) => c.humano || !solo);
     set({
       ...DE_CERO,
+      fantasma: solo ? fantasmaDe(pista) : null,
+      fantasmaNuevo: false,
       numero: get().numero + 1,
       record: SIN_RECORD,
       pantalla: 'carrera',
@@ -115,12 +131,14 @@ export const useCarreras = create<EstadoCarreras>((set, get) => ({
         vueltas: VUELTAS,
         dificultad,
         semilla,
+        modo,
       }),
     });
   },
   largarOnline: ({ pista, carrera, yo, corrida }) =>
     set({
       ...DE_CERO,
+      ...SIN_FANTASMA,
       numero: get().numero + 1,
       record: SIN_RECORD,
       pantalla: 'carrera',
@@ -153,5 +171,5 @@ export const miKart = (c: Carrera | null): Kart | undefined => c?.karts[useCarre
 /** Última vuelta: la música se apura. */
 export const enUltima = (c: Carrera): boolean => {
   const k = miKart(c);
-  return !!k && k.llegada === null && vueltaDe(c, k) === c.vueltas;
+  return !!k && compite(k) && vueltaDe(c, k) === c.vueltas;
 };

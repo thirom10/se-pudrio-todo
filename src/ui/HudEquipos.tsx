@@ -53,6 +53,7 @@ export function MiTurno() {
   const lado = useGameStore((s) => (s.flujo.yo === 2 ? 1 : 0));
   const equipo = useGameStore((s) => s.partida?.match.teams?.[lado]);
   const peleando = useGameStore((s) => s.partida?.match.phase === 'fighting');
+  const rounds = useGameStore((s) => s.partida?.match.roundsToWin ?? 1);
   const mando = useMandos((s) => s.lista[0]);
   if (!equipo || !puestos || equipo.members.length < 2 || !peleando) return null;
   const mio = puestos[lado].findIndex((p) => p.numero === yo);
@@ -62,7 +63,7 @@ export function MiTurno() {
     return (
       <p className="mi-turno espera">
         {m.health <= 0
-          ? `Quedaste afuera: bancá a ${puestos[lado][equipo.active]?.nombre}`
+          ? `Quedaste afuera${rounds > 1 ? ' de este round' : ''}: bancá a ${puestos[lado][equipo.active]?.nombre}`
           : `Pelea ${puestos[lado][equipo.active]?.nombre} · preparate, que en cualquier momento entrás`}
       </p>
     );

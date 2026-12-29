@@ -33,6 +33,15 @@ import {
 import type { Fighter } from '../../engine/fighter';
 import { NEUTRAL_INPUT } from '../../engine/types';
 import type { EngineEvent, PropSpawn, SpecialProjectile } from '../../engine/types';
+import { sortear } from '../../carreras/motor/azar';
+import {
+  AGUANTE_COMUN,
+  AGUANTE_DE_COSA,
+  ALTO_DE_CAIDA,
+  CERCA_DE_LA_GENTE,
+  TICKS_ENTRE_COSAS,
+  TICKS_ENTRE_REGALOS,
+} from './constantes';
 import { anotarDanio, avisar } from './golpes';
 import { distancia, mirada, vive } from './sentidos';
 import type { Cosa, Pelea } from './tipos';
@@ -53,7 +62,12 @@ export const cosaDe = (p: PropSpawn): Cosa => ({
   damage: PROP_DAMAGE,
   speed: PROP_THROW_SPEED,
   lift: PROP_THROW_LIFT,
+  usos: usosDe(p.id),
 });
+
+/** Cuántos golpes aguanta, según qué es. */
+const usosDe = (kind: string): number =>
+  Object.entries(AGUANTE_DE_COSA).find(([k]) => kind.includes(k))?.[1] ?? AGUANTE_COMUN;
 
 /** Un golpe que recibió un mueble en este tick. */
 export interface Machucon {
@@ -71,7 +85,7 @@ export interface Machucon {
 export function aMano(s: Pelea, f: Fighter): Cosa | null {
   let mejor: Cosa | null = null;
   for (const c of s.cosas) {
-    if (c.state !== 'ground' || distancia(f, c) >= PROP_PICKUP_RANGE) continue;
+    if (c.state !== 'ground' || c.y > 0.5 || distancia(f, c) >= PROP_PICKUP_RANGE) continue;
     if (!mejor || distancia(f, c) < distancia(f, mejor)) mejor = c;
   }
   return mejor;
@@ -139,6 +153,7 @@ function sacar(s: Pelea, yo: number, proyectil: SpecialProjectile): void {
   const c: Cosa = {
     ...cosaDe({ id: `${proyectil.kind}-${s.serie++}`, x: 0 }),
     kind: proyectil.kind,
+    usos: usosDe(proyectil.kind),
     owner: yo,
     hazard: proyectil.hazard ?? null,
     damage: proyectil.damage ?? PROP_DAMAGE,
@@ -158,6 +173,85 @@ export function soltarCosas(s: Pelea): void {
     f.heldProp = null;
     if (c) alPiso(c, f.x, f.z);
   }
+}
+
+/* ---------- Pegar con lo que se tiene ---------- */
+
+/** Un golpe menos de aguante. La última vez se le rompe en la mano. */
+export function gastar(s: Pelea, yo: number): void {
+  const { f } = s.peleadores[yo]!;
+  const c = s.cosas.find((q) => q.id === f.heldProp);
+  if (!c || --c.usos > 0) return;
+  f.heldProp = null;
+  avisar(s, { tipo: 'gastada', de: yo, que: c.kind });
+  afuera(c);
+}
+
+/** Pasa de una mano a la otra; si el que la recibe ya tiene algo, cae al piso. */
+export function sacarle(s: Pelea, de: number, a: number): void {
+  const [f, otro] = [s.peleadores[de]!.f, s.peleadores[a]!.f];
+  const c = s.cosas.find((q) => q.id === f.heldProp);
+  if (!c) return;
+  f.heldProp = null;
+  if (otro.heldProp !== null) return alPiso(c, f.x, f.z);
+  otro.heldProp = c.id;
+  aLaMano(c, a, otro);
+}
+
+/** Lo que puede aparecer en cada lugar. */
+const COSAS_DE_ADENTRO = ['silla', 'monitor', 'llave', 'taza'] as const;
+const COSAS_DE_AFUERA = ['botella', 'termo', 'mochila', 'llave', 'pelota'] as const;
+
+function nueva(s: Pelea, x: number, z: number): Cosa {
+  const que = s.conGente ? COSAS_DE_AFUERA : COSAS_DE_ADENTRO;
+  const kind = que[Math.floor(sortear(s) * que.length)]!;
+  // Las que ya no están, se olvidan.
+  s.cosas = s.cosas.filter((c) => c.state !== 'gone');
+  const c = { ...cosaDe({ id: `${kind}-${s.serie++}`, x, z }), kind };
+  s.cosas.push(c);
+  return c;
+}
+
+/** Cada tanto cae algo nuevo, si no queda bastante en el piso. */
+export function reponer(s: Pelea): void {
+  if (s.proximoRegalo > 0) s.proximoRegalo -= 1;
+  if (--s.proximaCosa > 0) return;
+  s.proximaCosa = TICKS_ENTRE_COSAS;
+  const tope = 2 + Math.floor(s.peleadores.filter(vive).length / 3);
+  if (s.cosas.filter((c) => c.state !== 'gone' && c.owner === null).length >= tope) return;
+  const { xMin, xMax, zMin, zMax } = s.arena;
+  for (let intento = 0; intento < 8; intento++) {
+    const x = xMin + 1 + sortear(s) * (xMax - xMin - 2);
+    const z = zMin + 1 + sortear(s) * (zMax - zMin - 2);
+    if (!isFree(s.arena, { x, z }, BODY_RADIUS)) continue;
+    const c = nueva(s, x, z);
+    c.y = ALTO_DE_CAIDA;
+    avisar(s, { tipo: 'aparece', de: 0, que: c.kind, x, z });
+    return;
+  }
+}
+
+/** ¿Está contra la gente, mirándola, y le pueden alcanzar algo? */
+export function puedePedir(s: Pelea, f: Fighter): boolean {
+  if (!s.conGente || s.proximoRegalo > 0 || f.heldProp !== null) return false;
+  const d = mirada(f);
+  const { xMin, xMax, zMin, zMax } = s.arena;
+  return (
+    (d.x < -0.5 && f.x - xMin < CERCA_DE_LA_GENTE) ||
+    (d.x > 0.5 && xMax - f.x < CERCA_DE_LA_GENTE) ||
+    (d.z < -0.5 && f.z - zMin < CERCA_DE_LA_GENTE) ||
+    (d.z > 0.5 && zMax - f.z < CERCA_DE_LA_GENTE)
+  );
+}
+
+/** La gente le da algo para pegar. */
+export function pedir(s: Pelea, yo: number): void {
+  const { f } = s.peleadores[yo]!;
+  s.proximoRegalo = TICKS_ENTRE_REGALOS;
+  const c = nueva(s, f.x, f.z);
+  f.heldProp = c.id;
+  aLaMano(c, yo, f);
+  avisar(s, { tipo: 'regalo', de: yo, que: c.kind });
 }
 
 /* ---------- En el aire ---------- */
@@ -180,6 +274,12 @@ export function moverCosas(s: Pelea, machucones: Machucon[]): void {
     if (c.state === 'held') {
       aLaMano(c, c.holder!, s.peleadores[c.holder!]!.f);
       continue;
+    }
+    if (c.state === 'ground' && c.y > 0) {
+      // Recién cae del cielo.
+      c.vy -= PROP_GRAVITY;
+      c.y = Math.max(0, c.y + c.vy);
+      if (c.y === 0) c.vy = 0;
     }
     if (c.state !== 'flying') continue;
     const desde = { x: c.x, z: c.z };

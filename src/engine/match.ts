@@ -21,6 +21,7 @@ import {
   GRAVITY,
   HAZARD_HALF_WIDTH,
   HAZARD_TICKS,
+  NO_TIME_LIMIT,
   OBJECT_REACH,
   PRACTICE_REBUILD_TICKS,
   PRACTICE_REFILL_TICKS,
@@ -81,6 +82,7 @@ import {
   entryAfterKo,
   entryOnFloor,
   nextMember,
+  restartTeam,
   swapIn,
   teamHealth,
   teamSnapshot,
@@ -164,9 +166,6 @@ const hazardSnapshots = (hazards: readonly Hazard[], arena: ArenaBounds): Hazard
     ...(arena.depth ? { z: h.z } : {}),
   }));
 
-/** Round sin reloj (práctica). */
-const NO_TIME_LIMIT = Number.MAX_SAFE_INTEGER;
-
 /** Separación inicial de los luchadores, en metros desde el centro. */
 const START_DISTANCE = 2;
 
@@ -246,19 +245,22 @@ export const createMatch = (
       ]
     : undefined;
   const seconds =
-    options.roundSeconds ?? (fighters > 2 ? (fighters - 1) * TEAM_SECONDS_PER_FIGHTER : undefined);
+    options.roundSeconds === undefined && fighters > 2
+      ? (fighters - 1) * TEAM_SECONDS_PER_FIGHTER
+      : options.roundSeconds;
   return withInternals(
     {
       tick: 0,
       round: 1,
       roundTicks: 0,
-      roundTicksLimit: practice
-        ? NO_TIME_LIMIT
-        : seconds === undefined
-          ? ROUND_TICKS
-          : secondsToTicks(seconds),
+      roundTicksLimit:
+        practice || seconds === null
+          ? NO_TIME_LIMIT
+          : seconds === undefined
+            ? ROUND_TICKS
+            : secondsToTicks(seconds),
       roundWins: [0, 0],
-      roundsToWin: fighters > 2 ? 1 : (options.roundsToWin ?? 2),
+      roundsToWin: options.roundsToWin ?? (fighters > 2 ? 1 : 2),
       phase: 'fighting',
       winner: null,
       method: null,
@@ -856,9 +858,9 @@ const finishTick = (
       reason: outcome,
       rounds: roundWins,
     });
-    // Con compañeros hay un solo round: un empate también termina la pelea.
-    const unico = teams?.some((t) => t.members.length > 1);
-    if (unico || roundWins[0] >= s.roundsToWin || roundWins[1] >= s.roundsToWin) {
+    // A un solo round, un empate también termina la pelea; y si se fue un equipo entero, no hay otro.
+    const last = s.roundsToWin === 1 || teams?.some((t) => t.members.every((m) => m.retired));
+    if (last || roundWins[0] >= s.roundsToWin || roundWins[1] >= s.roundsToWin) {
       phase = 'match_over';
       method = winner === 0 ? 'draw' : outcome === 'ko' ? 'ko' : 'time';
       events.push({
@@ -918,10 +920,23 @@ const roundOutcome = (
 
 /** Reset de posiciones, vida y timer para el round siguiente (S11). */
 const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
-  const { defs, startDistance } = s.internals;
+  const { startDistance } = s.internals;
+  let { defs, f1, f2, teams } = s.internals;
+  const x = startDistance / 2;
   // La barra de X-ray se conserva entre rounds (S10).
-  const f1 = createFighter(defs.p1, -startDistance / 2, 1, arena, s.internals.f1.meter);
-  const f2 = createFighter(defs.p2, startDistance / 2, -1, arena, s.internals.f2.meter);
+  if (teams) {
+    const one = restartTeam(teams[0], f1, -x, 1, arena);
+    const two = restartTeam(teams[1], f2, x, -1, arena);
+    teams = [one.team, two.team];
+    [f1, f2] = [one.fighter, two.fighter];
+    defs = {
+      p1: teams[0].members[teams[0].active]!.def,
+      p2: teams[1].members[teams[1].active]!.def,
+    };
+  } else {
+    f1 = createFighter(defs.p1, -x, 1, arena, f1.meter);
+    f2 = createFighter(defs.p2, x, -1, arena, f2.meter);
+  }
   // Los objetos vuelven a su lugar en cada round.
   const props = spawnProps(s.internals.propSpawns);
   return withInternals(
@@ -939,7 +954,7 @@ const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
       events: emptyEvents,
       props: propSnapshots(props, arena),
       hazards: [],
-      ...teamsPart(s.internals.teams, f1, f2),
+      ...teamsPart(teams, f1, f2),
       ...depthPart(arena, FRONT_LINE),
     },
     {
@@ -948,6 +963,7 @@ const nextRound = (s: InternalState, arena: ArenaBounds): MatchState => {
       f1,
       f2,
       defs,
+      ...(teams ? { teams } : {}),
       prevInputs: { p1: NEUTRAL_INPUT, p2: NEUTRAL_INPUT },
       arena,
       roundOverTicks: 0,

@@ -1,4 +1,5 @@
 /** Derivaciones puras del HUD a partir del estado del motor. */
+import { NO_TIME_LIMIT } from '../engine/constants';
 import { TICKS_PER_SECOND } from '../engine/types';
 import type { FighterSnapshot, MatchState } from '../engine/types';
 
@@ -13,6 +14,8 @@ export function porcentajeVida(f: Pick<FighterSnapshot, 'health' | 'maxHealth'>)
 export function porcentajeBarra(f: Pick<FighterSnapshot, 'meter'>): number {
   return Math.round(acotar((f.meter ?? 0) * 100));
 }
+
+export const sinReloj = (m: MatchState): boolean => m.roundTicksLimit === NO_TIME_LIMIT;
 
 export function segundosRestantes(m: MatchState): number {
   return Math.max(0, Math.ceil((m.roundTicksLimit - m.roundTicks) / TICKS_PER_SECOND));

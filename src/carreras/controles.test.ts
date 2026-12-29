@@ -25,6 +25,13 @@ describe('manejar con el teclado', () => {
     expect(wasd).toMatchObject({ acelera: true, giro: 1, derrapa: true, turbo: true });
     expect(volanteDeTeclas(['ArrowUp', 'ArrowLeft', 'Space', 'KeyX'])).toEqual(wasd);
   });
+  it('L tira el poder para atrás; en el joystick, puño fuerte o el stick para abajo', () => {
+    expect(volanteDeTeclas(['KeyL'])).toMatchObject({ poder: true, atras: true });
+    expect(volanteDeTeclas(['KeyJ'])).toMatchObject({ poder: true, atras: false });
+    expect(volanteDeMando(mando([3]))).toMatchObject({ poder: true, atras: true });
+    expect(volanteDeMando(mando([2]))).toMatchObject({ poder: true, atras: false });
+    expect(volanteDeMando({ ...mando([2]), axes: [0, 0.9, 0, 0] })).toMatchObject({ atras: true });
+  });
   it('los dos lados a la vez se anulan', () => {
     expect(volanteDeTeclas(['KeyA', 'KeyD'])).toEqual(VOLANTE_SUELTO);
   });
@@ -131,6 +138,6 @@ describe('el teclado enganchado a la ventana', () => {
 
 it('la ayuda nombra los botones del joystick que haya', () => {
   const filas = ayudaDeManejo(undefined);
-  expect(filas).toHaveLength(7);
+  expect(filas).toHaveLength(8);
   for (const f of filas) for (const celda of f) expect(celda).toBeTruthy();
 });

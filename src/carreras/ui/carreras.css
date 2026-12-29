@@ -258,6 +258,47 @@
   color: #ff7b5c;
 }
 
+.tablero-posiciones li.afuera {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+/* El nivel del turbo, arriba de la barra del derrape. */
+.tablero-nivel {
+  position: absolute;
+  bottom: 10.5vh;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  transform: translateX(-50%) skewX(-7deg);
+  font: 400 1.25rem/1 var(--letra);
+  --fuego: #ff9a2e;
+}
+.tablero-nivel.nivel-0 {
+  visibility: hidden;
+}
+.tablero-nivel.nivel-2 {
+  --fuego: #5cc8ff;
+}
+.tablero-nivel.nivel-3 {
+  --fuego: #d06bff;
+}
+.tablero-nivel i {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid #000;
+  background: #ffffff33;
+}
+.tablero-nivel i.prendido {
+  background: var(--fuego);
+}
+.tablero-nivel span {
+  margin-left: 0.3rem;
+  color: var(--fuego);
+  text-shadow: 0.08em 0.08em 0 #000;
+}
+
 .tablero-cartel {
   top: 24%;
   font: 400 clamp(3rem, 15vh, 7rem) / 1 var(--letra);

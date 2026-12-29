@@ -1,0 +1,285 @@
+/* Lo de los mini juegos en la pantalla grande. Se mira de lejos: todo grande y con contraste. */
+
+/* ---------- La sala ---------- */
+
+.minis-sala .menu-lista {
+  max-width: min(34rem, 56vw);
+}
+.minis-entrada {
+  position: absolute;
+  top: 50%;
+  right: clamp(1rem, 4vw, 4rem);
+  transform: translateY(-50%);
+  width: min(23rem, 34vw, 58vh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  text-align: center;
+}
+.minis-entrada h2 {
+  margin: 0;
+  font: 400 clamp(1.2rem, 4.2vh, 2rem) / 1.1 var(--letra);
+  text-transform: uppercase;
+  color: var(--dorado);
+}
+.minis-entrada p {
+  margin: 0;
+}
+.minis-entrada .online-codigo {
+  display: block;
+  font-size: clamp(2rem, 8vh, 3.6rem);
+}
+.minis-qr {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+.minis-aviso {
+  padding: 0.6rem 0.8rem;
+  background: #07080dcc;
+  border-left: 4px solid var(--dorado);
+  text-align: left;
+}
+.minis-gente {
+  position: absolute;
+  left: clamp(1rem, 5vw, 4.5rem);
+  right: clamp(1rem, 5vw, 4.5rem);
+  bottom: 2.5vh;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.minis-gente li {
+  display: flex;
+  flex-direction: column;
+  min-width: 7rem;
+  padding: 0.35rem 0.8rem;
+  border-left: 6px solid var(--acento);
+  background: #0b0d14d9;
+}
+.minis-gente li.cortado {
+  opacity: 0.55;
+}
+.minis-gente li.libre {
+  border-left-color: #ffffff33;
+}
+.minis-gente small {
+  opacity: 0.8;
+}
+
+/* ---------- Jugando ---------- */
+
+.minis-arriba {
+  position: absolute;
+  top: 1.6vh;
+  left: 1.5vw;
+  right: 1.5vw;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  pointer-events: none;
+}
+.minis-placas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.minis-placas li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.25rem 0.7rem;
+  border-left: 6px solid var(--acento);
+  background: #0b0d14cc;
+  font-size: clamp(0.9rem, 2.2vh, 1.25rem);
+}
+.minis-placas li.afuera {
+  opacity: 0.42;
+}
+.minis-placas small {
+  font-size: 0.85em;
+}
+.minis-reloj {
+  font: 400 clamp(1.8rem, 6vh, 3.2rem) / 1 var(--letra);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0.05em 0.05em 0 #000;
+}
+.minis-cartel {
+  position: absolute;
+  top: 34%;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  text-align: center;
+  font: 400 clamp(3.5rem, 19vh, 10rem) / 1 var(--letra);
+  text-transform: uppercase;
+  color: var(--dorado);
+  text-shadow:
+    0.04em 0.04em 0 #000,
+    0 0 0.5em #000a;
+  pointer-events: none;
+  animation: minis-entra 0.16s ease-out;
+}
+@keyframes minis-entra {
+  from {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+.minis-goles {
+  position: absolute;
+  top: 7vh;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.3rem;
+  font: 400 clamp(2rem, 7vh, 3.8rem) / 1 var(--letra);
+}
+.minis-goles b {
+  min-width: 1.5em;
+  padding: 0.08em 0;
+  text-align: center;
+  font-weight: 400;
+  color: #14121a;
+}
+.minis-goles .rojo {
+  background: #ff4d4d;
+}
+.minis-goles .azul {
+  background: #4c9bff;
+}
+
+/* ---------- Dibujar ---------- */
+
+.minis-dibujo {
+  position: absolute;
+  top: 8vh;
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-start;
+  gap: 1.2rem;
+}
+.minis-dibujo canvas {
+  display: block;
+  height: 52vh;
+  aspect-ratio: 4 / 3;
+  max-width: 62vw;
+  border-radius: 10px;
+  box-shadow: 0 10px 40px #000a;
+}
+.minis-palabra {
+  margin: 0 0 0.6vh;
+  text-align: center;
+  font: 400 clamp(1.4rem, 5vh, 2.6rem) / 1.2 var(--letra);
+  text-transform: uppercase;
+  color: var(--dorado);
+  text-shadow: 0.05em 0.05em 0 #000;
+}
+.minis-dibujo aside {
+  width: min(17rem, 24vw);
+  margin-top: 6vh;
+  padding: 0.8rem 1rem;
+  box-sizing: border-box;
+  background: #0b0d14cc;
+  font-size: clamp(0.95rem, 2.3vh, 1.25rem);
+}
+.minis-dibujo aside p {
+  margin: 0 0 0.6rem;
+}
+.minis-dibujo aside ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.minis-dibujo aside li {
+  padding: 0.2rem 0 0.2rem 0.6rem;
+  border-left: 4px solid var(--acento);
+  margin-bottom: 0.3rem;
+  overflow-wrap: anywhere;
+}
+.minis-dibujo aside li.bien {
+  background: #46d36940;
+}
+
+/* ---------- Entre uno y otro ---------- */
+
+.minis-previa {
+  top: auto;
+  bottom: 4vh;
+  transform: translateX(-50%);
+  gap: 0.6rem;
+}
+.minis-previa h2 {
+  margin: 0;
+  font: 400 clamp(2rem, 8vh, 4rem) / 1 var(--letra);
+  text-transform: uppercase;
+  color: var(--dorado);
+}
+.minis-previa p {
+  margin: 0;
+}
+.minis-lema {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.minis-como {
+  margin: 0;
+  padding: 0 0 0 1.2rem;
+  text-align: left;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+.minis-listos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.minis-listos li {
+  padding: 0.25rem 0.8rem;
+  border: 2px solid var(--acento);
+  border-radius: 99px;
+  opacity: 0.6;
+}
+.minis-listos li.listo {
+  background: var(--acento);
+  color: #14121a;
+  font-weight: 700;
+  opacity: 1;
+}
+.minis-ganador {
+  font: 400 clamp(2.4rem, 10vh, 5rem) / 1 var(--letra);
+  text-transform: uppercase;
+}
+
+@media (max-width: 760px) {
+  .minis-entrada {
+    position: static;
+    transform: none;
+    width: min(18rem, 80vw);
+    align-self: center;
+  }
+  .minis-gente {
+    position: static;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .minis-cartel {
+    animation: none;
+  }
+}

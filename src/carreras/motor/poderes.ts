@@ -5,7 +5,7 @@
 import { DT, MAX_EMPANADAS, RADIO_KART, TICKS } from './constantes';
 import { acotar, sortear, vueltaCorta } from './azar';
 import { coseno, cuadrado, seno } from './cuentas';
-import { darTurbo, golpear } from './kart';
+import { adentro, compite, darTurbo, golpear } from './kart';
 import { alturaEn, distancia, puntoEn, ubicar } from './pista';
 import type { Carrera, Charco, Kart, Poder, Tiro } from './tipos';
 
@@ -69,7 +69,7 @@ export function sortearPoder(c: Carrera, k: Kart): Poder {
   return 'hotfix';
 }
 
-export function usarPoder(c: Carrera, k: Kart): void {
+export function usarPoder(c: Carrera, k: Kart, atras = false): void {
   const { poder } = k;
   if (!poder) return;
   k.poder = null;
@@ -83,7 +83,8 @@ export function usarPoder(c: Carrera, k: Kart): void {
       tirar(c, k, 'bug', 0, lleno ? 46 : 38);
       break;
     case 'barril':
-      for (const a of lleno ? [-0.13, 0, 0.13] : [0]) tirar(c, k, 'barril', a, 40);
+      for (const a of lleno ? [-0.13, 0, 0.13] : [0])
+        tirar(c, k, 'barril', atras ? Math.PI + a : a, atras ? VEL_DE_ATRAS : 40);
       break;
     case 'charco':
       for (const lado of lleno ? [-2.6, 0, 2.6] : [0]) derramar(c, k, lado);
@@ -94,7 +95,7 @@ export function usarPoder(c: Carrera, k: Kart): void {
       break;
     case 'lag':
       for (const otro of c.karts)
-        if (otro !== k && otro.llegada === null) {
+        if (otro !== k && compite(otro)) {
           if (otro.escudo > 0) golpear(otro, c.sucesos);
           else otro.lag = Math.max(otro.lag, TICKS * (lleno ? 5 : 3.5));
         }
@@ -105,8 +106,11 @@ export function usarPoder(c: Carrera, k: Kart): void {
 /** El que va justo adelante, si no terminó. */
 export function elDeAdelante(c: Carrera, k: Kart): Kart | null {
   const otro = c.karts[c.orden[k.puesto - 2] ?? -1];
-  return otro && otro.llegada === null ? otro : null;
+  return otro && compite(otro) ? otro : null;
 }
+
+/** El barril para atrás va más lento: queda rodando en el camino de los que vienen. */
+const VEL_DE_ATRAS = 14;
 
 function tirar(c: Carrera, k: Kart, tipo: Tiro['tipo'], angulo: number, vel: number): void {
   const rumbo = vueltaCorta(k.rumbo + angulo);
@@ -120,7 +124,7 @@ function tirar(c: Carrera, k: Kart, tipo: Tiro['tipo'], angulo: number, vel: num
     z: k.z + coseno(rumbo) * 2.4,
     y: k.y,
     rumbo,
-    vel: Math.max(vel, k.vel + 8),
+    vel: vel === VEL_DE_ATRAS ? vel : Math.max(vel, k.vel + 8),
     s: lugar.s,
     d: lugar.d,
     i: lugar.i,
@@ -158,6 +162,7 @@ function toca(k: Kart, o: { x: number; y: number; z: number }, radio: number, al
 }
 
 export function moverTiros(c: Carrera): void {
+  frenarTiros(c);
   c.tiros = c.tiros.filter((t) => {
     t.vida -= 1;
     if (t.vida <= 0) return false;
@@ -165,6 +170,7 @@ export function moverTiros(c: Carrera): void {
     else rodar(c, t);
     t.hecho += t.vel * DT;
     for (const k of c.karts) {
+      if (!adentro(k)) continue;
       if (k.n === t.duenio && (t.tipo === 'bug' || t.hecho < 12)) continue;
       if (!toca(k, t, RADIO_KART + RADIO_TIRO, 1.6)) continue;
       if (k.intocable > 0) continue;
@@ -176,9 +182,45 @@ export function moverTiros(c: Carrera): void {
   });
 }
 
+const RADIO_DE_FRENADO = 1.9;
+
+/** Un barril o la birra en el camino frenan al tiro que venga: es la forma de defenderse. */
+function frenarTiros(c: Carrera): void {
+  const gastados = new Set<number>();
+  const cerca = (a: { x: number; y: number; z: number }, b: Tiro) =>
+    cuadrado(a.x - b.x) + cuadrado(a.z - b.z) < cuadrado(RADIO_DE_FRENADO) &&
+    Math.abs(a.y - b.y) < 1.6;
+  for (const t of c.tiros) {
+    if (gastados.has(t.id)) continue;
+    const otro = c.tiros.find(
+      (o) => o.tipo === 'barril' && o.duenio !== t.duenio && !gastados.has(o.id) && cerca(o, t),
+    );
+    const charco = otro
+      ? undefined
+      : c.charcos.find((o) => o.duenio !== t.duenio && !gastados.has(o.id) && cerca(o, t));
+    const freno = otro ?? charco;
+    if (!freno) continue;
+    gastados.add(t.id).add(freno.id);
+    c.sucesos.push({
+      tipo: 'frenado',
+      autor: freno.duenio,
+      de: t.duenio,
+      con: otro ? 'barril' : 'charco',
+      x: t.x,
+      y: t.y,
+      z: t.z,
+    });
+  }
+  if (!gastados.size) return;
+  c.tiros = c.tiros.filter((t) => !gastados.has(t.id));
+  c.charcos = c.charcos.filter((o) => !gastados.has(o.id));
+}
+
 /** El bug corre por la pista y se le va encima al blanco cuando lo tiene cerca. */
 function seguirPista(c: Carrera, t: Tiro): void {
-  const blanco = t.blanco === null ? null : c.karts[t.blanco];
+  const quien = t.blanco === null ? undefined : c.karts[t.blanco];
+  // Si lo eliminaron, sigue de largo.
+  const blanco = quien && adentro(quien) ? quien : null;
   const falta = blanco ? distancia(c.pista, t.s, blanco.s) : Infinity;
   const m = c.pista.muestras[t.i]!;
   const quiere = blanco && falta > -4 && falta < 45 ? blanco.d : m.linea;
@@ -214,7 +256,7 @@ export function mojar(c: Carrera): void {
     if (o.seguro > 0) o.seguro -= 1;
     if (o.vida <= 0) return false;
     for (const k of c.karts) {
-      if (!k.enPiso || (k.n === o.duenio && o.seguro > 0)) continue;
+      if (!adentro(k) || !k.enPiso || (k.n === o.duenio && o.seguro > 0)) continue;
       if (!toca(k, o, RADIO_CHARCO + 0.35, 0.6) || k.intocable > 0) continue;
       if (golpear(k, c.sucesos, true))
         c.sucesos.push({ tipo: 'golpe', kart: k.n, autor: o.duenio, con: 'charco' });

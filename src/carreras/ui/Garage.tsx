@@ -9,8 +9,9 @@ import { Radio } from '../../ui/Radio';
 import { useFlechas } from '../../ui/useFlechas';
 import { VUELTAS, useCarreras } from '../estado';
 import { useSala, vaDirectoAOnline } from '../online/useSala';
-import type { Dificultad } from '../motor/tipos';
+import type { Dificultad, Modo } from '../motor/tipos';
 import { pistas } from '../pistas/registro';
+import { MODOS } from './modos';
 import { AyudaDeManejo } from './AyudaDeManejo';
 import { Fila } from '../../ui/Fila';
 import { PuertaOnline } from './Online';
@@ -18,6 +19,11 @@ import { PlacaDeCorredor, PlacaDePista } from './Placas';
 
 const CORREDORES = personajesJugables.map((f) => [f.id, f.nombre] as const);
 const PISTAS = pistas.map((p) => [p.id, p.nombre] as const);
+const DETALLES: Readonly<Record<Modo, string>> = {
+  carrera: `${VUELTAS} vueltas`,
+  eliminacion: 'En cada vuelta queda afuera el último',
+  contrarreloj: 'Sin rivales, contra tu mejor vuelta',
+};
 const RIVALES = Object.entries(NOMBRE_DIFICULTAD) as [Dificultad, string][];
 
 type Vista = 'inicio' | 'online' | 'ayuda' | 'musica';
@@ -65,7 +71,7 @@ function Volver({ onClick }: { onClick: () => void }) {
 }
 
 function Inicio({ ver }: { ver: (v: Vista) => void }) {
-  const { corredor, pista, dificultad, elegir, largar } = useCarreras();
+  const { corredor, pista, dificultad, modo, elegir, largar } = useCarreras();
   const ir = (v: Vista) => () => {
     sonarEfecto('menu_elegir');
     ver(v);
@@ -86,14 +92,17 @@ function Inicio({ ver }: { ver: (v: Vista) => void }) {
           opciones={PISTAS}
           alElegir={(v) => elegir({ pista: v })}
         />
-        <Fila
-          nombre="Rivales"
-          valor={dificultad}
-          opciones={RIVALES}
-          alElegir={(v) => elegir({ dificultad: v })}
-        />
+        <Fila nombre="Modo" valor={modo} opciones={MODOS} alElegir={(v) => elegir({ modo: v })} />
+        {modo !== 'contrarreloj' && (
+          <Fila
+            nombre="Rivales"
+            valor={dificultad}
+            opciones={RIVALES}
+            alElegir={(v) => elegir({ dificultad: v })}
+          />
+        )}
         <Opcion
-          detalle={`${VUELTAS} vueltas`}
+          detalle={DETALLES[modo]}
           onClick={() => {
             sonarEfecto('menu_elegir');
             largar();

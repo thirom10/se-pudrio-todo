@@ -108,8 +108,8 @@ describe('copiar una carrera', () => {
 
 describe('lo que viaja', () => {
   it('el volante va y vuelve', () => {
-    for (let b = 0; b < 1 << 11; b++) {
-      if (b >> 5 > 62) expect(limpiar(b)).toBe(SUELTO);
+    for (let b = 0; b < 1 << 12; b++) {
+      if (b >> 6 > 62) expect(limpiar(b)).toBe(SUELTO);
       else expect(aBits(deBits(limpiar(b)) as never)).toBe(b);
     }
     expect(deBits(CPU)).toBe('cpu');

@@ -1,0 +1,216 @@
+/**
+ * Una reunión entera: la pantalla y ocho celulares, contra el servidor de salas de verdad, desde el QR hasta
+ * el podio. Lo de mentira es el WebRTC (`src/online/testing/red.ts`) y que los dedos los mueve la CPU.
+ */
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MenuDeJuegos } from '../ui/MenuDeJuegos';
+import { apagarRed, pasarHasta, prenderRed } from '../online/testing/red';
+import * as mod from './estado';
+import { entrarComoMando } from './conexion/celular';
+import type { Celular, EstadoDeCelular } from './conexion/celular';
+import type { Vista } from './conexion/mensajes';
+import { Pausa, Podio, Previa, Puntos } from './ui/Avisos';
+import { Sala } from './ui/Sala';
+import { Tablero } from './ui/Tablero';
+import { TODOS, miniDe } from './juegos/registro';
+import type { Dibujo } from './juegos/dibujo/motor';
+import { dibujante } from './juegos/dibujo/motor';
+
+// La dirección del servidor se sabe recién cuando se prende.
+vi.mock('../online/config', () => ({
+  get SERVIDOR() {
+    return import.meta.env.VITE_SERVIDOR_ONLINE as string;
+  },
+  VERSION: 'local',
+}));
+interface Telefono {
+  id: string;
+  c: Celular;
+  estado: EstadoDeCelular;
+  vista: Vista | null;
+  vibro: number;
+}
+let telefonos: Telefono[] = [];
+
+// Al dibujar sin navegador, zustand usa el estado inicial: acá hace falta el de ahora.
+mod.useMinis.subscribe((s) => Object.assign(mod.useMinis.getInitialState(), s));
+
+const e = () => mod.useMinis.getState();
+const texto = (que: ReactElement) =>
+  renderToStaticMarkup(que)
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ');
+
+function telefono(nombre: string, id = `tel-${nombre}`): Telefono {
+  const t: Telefono = { id, estado: 'entrando', vista: null, vibro: 0, c: null! };
+  t.c = entrarComoMando(
+    import.meta.env.VITE_SERVIDOR_ONLINE as string,
+    'local',
+    e().codigo,
+    () => ({ id, nombre, personaje: '' }),
+    {
+      alCambiar: (estado) => (t.estado = estado),
+      alMensaje: (m) => {
+        if (m.t === 'vista') t.vista = m.vista;
+        else if (m.t === 'vibrar') t.vibro++;
+      },
+    },
+  );
+  telefonos.push(t);
+  return t;
+}
+
+/** Cada celular aprieta lo que apretaría la CPU en su lugar, pero por la red. */
+function dedos(): void {
+  const { fase, mini, partida, participantes } = e();
+  if (fase !== 'juego' || !mini || !partida) return;
+  participantes.forEach((p, i) => {
+    const t = telefonos.find((x) => x.id === p.id);
+    if (!t) return;
+    if (mini === 'dibujo') return void dibujar(partida as Dibujo, i, t);
+    const que = miniDe(mini).pilotear(partida, i);
+    t.c.mover({ x: que.x, y: que.y, a: que.tocoA || que.a, b: que.tocoB || que.b });
+  });
+}
+function dibujar(s: Dibujo, i: number, t: Telefono): void {
+  if (s.mostrando > 0 || !s.palabra || s.tick % 40) return;
+  if (i === dibujante(s))
+    t.c.enviar({ t: 'trazo', puntos: [0.2, 0.2, 0.7, 0.6], color: 1, sigue: s.trazos.length > 0 });
+  else if (s.trazos.length && !s.acertaron.includes(i))
+    t.c.enviar({ t: 'texto', texto: s.tick % 80 ? 'ni idea' : s.palabra });
+}
+
+let mandado = 0;
+const hasta = (que: () => boolean, maximo = 4_000_000) =>
+  pasarHasta(
+    que,
+    () => {
+      dedos();
+      e().pasar(1, 1 / 60);
+      if (++mandado % 5 === 0) mod.mandarVistas();
+    },
+    () => false,
+    maximo,
+  );
+const vista = (t: Telefono) => t.vista!;
+const tocar = (t: Telefono, id: string) => {
+  expect(vista(t).acciones.map((a) => a.id)).toContain(id);
+  t.c.enviar({ t: 'accion', id });
+};
+
+beforeEach(async () => {
+  telefonos = [];
+  await prenderRed();
+  vi.stubGlobal('window', {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    location: { href: 'https://juego.test/se-pudrio-todo/', hostname: 'juego.test', search: '' },
+  });
+  vi.stubGlobal('document', { hidden: false });
+  await e().abrir();
+  expect(e()).toMatchObject({ fase: 'sala', error: null });
+});
+afterEach(async () => {
+  for (const t of telefonos) t.c.cerrar();
+  e().cerrar();
+  await new Promise((listo) => setTimeout(listo, 300));
+  await apagarRed();
+});
+
+const NOMBRES = ['Ana', 'Beto', 'Caro', 'Dani', 'Eli', 'Fede', 'Gabi', 'Hugo'];
+
+describe('los mini juegos con celulares', () => {
+  it('está en la primera pregunta', () => {
+    expect(texto(<MenuDeJuegos />)).toContain('Mini juegos');
+  });
+
+  it('entran ocho, el primero maneja el menú y juegan los ocho mini juegos hasta el podio', async () => {
+    const html = texto(<Sala />);
+    for (const x of ['Escaneá con el celular', e().codigo, 'Todos mezclados', '0 de 8'])
+      expect(html).toContain(x);
+
+    const primero = telefono(NOMBRES[0]!);
+    await hasta(() => !!primero.vista);
+    expect(vista(primero).detalle).toContain('Falta uno más');
+    for (const n of NOMBRES.slice(1)) telefono(n);
+    await hasta(() => telefonos.every((t) => t.vista) && e().jugadores.length === 8);
+    expect(new Set(e().jugadores.map((j) => j.color)).size).toBe(8);
+    for (const n of NOMBRES) expect(texto(<Sala />)).toContain(n);
+    expect(vista(telefonos[3]!)).toMatchObject({ acciones: [], detalle: 'Maneja Ana' });
+
+    // Ocho rondas, desde el celular: 5 → 8.
+    tocar(primero, 'rondas');
+    await hasta(() => e().rondas === 8);
+    tocar(primero, 'empezar');
+    const jugados: string[] = [];
+    for (let ronda = 0; ronda < 8; ronda++) {
+      await hasta(() => e().fase === 'previa' && e().ronda === ronda);
+      const mini = miniDe(e().mini!);
+      jugados.push(mini.id);
+      expect(e().participantes).toHaveLength(8);
+      expect(texto(<Previa />)).toContain(mini.nombre);
+      await hasta(() => telefonos.every((t) => vista(t).acciones.some((a) => a.id === 'listo')));
+      for (const t of telefonos) tocar(t, 'listo');
+      await hasta(() => e().fase === 'juego');
+      await hasta(() => e().partida!.fase === 'juego');
+      await hasta(() => telefonos.some((t) => vista(t).mando || vista(t).extra));
+      expect(texto(<Tablero />)).toContain('Hugo');
+      await hasta(() => e().fase === 'puntos');
+      expect(e().sumaron.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+      expect(texto(<Puntos />)).toContain(mini.nombre);
+      await hasta(() => vista(primero).acciones.some((a) => a.id === 'seguir'));
+      tocar(primero, 'seguir');
+    }
+    // Mezclados, salieron todos sin repetir.
+    expect([...jugados].sort()).toEqual([...TODOS].sort());
+    await hasta(() => e().fase === 'podio');
+    expect(texto(<Podio />)).toMatch(/Ganó|Empataron/);
+    expect(telefonos.some((t) => t.vibro > 0)).toBe(true);
+    await hasta(() => vista(primero).acciones.some((a) => a.texto === 'Volver a la sala'));
+    tocar(primero, 'seguir');
+    await hasta(() => e().fase === 'sala');
+    expect(e().jugadores).toHaveLength(8);
+  }, 120_000);
+
+  it('uno solo juega contra la CPU; el que llega tarde entra en el próximo, y si se van todos se pausa', async () => {
+    const ana = telefono('Ana');
+    await hasta(() => !!ana.vista);
+    e().elegir({ cual: 'sumo', cpu: 4, rondas: 3 });
+    e().empezar();
+    expect(e().participantes.map((p) => p.cpu)).toEqual([false, true, true, true]);
+    e().seguir();
+    const beto = telefono('Beto');
+    await hasta(() => vista(beto)?.titulo === 'Entrás en el próximo');
+    expect(e().participantes).toHaveLength(4);
+    await hasta(() => e().fase === 'puntos');
+    e().seguir();
+    expect(e().participantes.filter((p) => !p.cpu)).toHaveLength(2);
+    e().seguir();
+    ana.c.cerrar();
+    beto.c.cerrar();
+    await hasta(() => e().pausado);
+    expect(texto(<Pausa />)).toContain('No quedó ningún celular');
+    // Vuelve el que tocó salir: sigue siendo la misma.
+    const otraVez = telefono('Ana', ana.id);
+    await hasta(() => otraVez.vista?.titulo === 'Pausa');
+    tocar(otraVez, 'seguir');
+    await hasta(() => !e().pausado);
+    expect(e().jugadores.filter((j) => j.id === ana.id)).toHaveLength(1);
+  }, 60_000);
+
+  it('sin celulares suficientes no empieza, y dice por qué', async () => {
+    e().empezar();
+    expect(e().fase).toBe('sala');
+    expect(mod.impedimento(e())).toContain('QR');
+    const ana = telefono('Ana');
+    await hasta(() => !!ana.vista);
+    e().elegir({ cual: 'dibujo', cpu: 8 });
+    e().empezar();
+    expect(e().fase).toBe('sala');
+    expect(mod.impedimento(e())).toContain('Dibujá');
+    // Mezclados, el dibujo no sale con uno solo.
+    expect(mod.armarLista('mezcla', 7, 1, 4)).not.toContain('dibujo');
+  }, 30_000);
+});
