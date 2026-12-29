@@ -2,6 +2,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group, Mesh, MeshBasicMaterial } from 'three';
+import { vueltaCorta } from '../../carreras/motor/azar';
 import { MATE } from '../../carreras/escena/mate';
 import type { Ficha } from '../../characters/ficha';
 import { Luchador } from '../../scenes/Luchador';
@@ -17,23 +18,29 @@ export function TanqueEnEscena({ n, ficha }: { n: number; ficha: Ficha }) {
   const raiz = useRef<Group>(null);
   const fierros = useRef<Group>(null);
   const cuerpo = useRef<Group>(null);
+  const gira = useRef<Group>(null);
   const arriba = useRef<Group>(null);
   const orugas = useRef<(Mesh | null)[]>([]);
   const marca = useRef<Mesh>(null);
   const foco = useRef<Mesh>(null);
   const leer = useMemo(() => crearLector(), []);
   const gestos = useRef<Gestos>({ tiro: 0, festeja: 0 });
-  const d = useRef({ corre: [0, 0], cabeceo: 0, vel: 0 });
+  const d = useRef({ corre: [0, 0], cabeceo: 0, vel: 0, torreta: 0 });
   const color = colorDe(n);
 
   useFrame(({ clock }, delta) => {
-    const { partida: s, pausado } = useTanques.getState();
+    const { partida: s, pausado, yo } = useTanques.getState();
     const t = s?.tanques[n];
     if (!s || !t || !raiz.current || !fierros.current || !cuerpo.current) return;
     const dt = pausado ? 0 : Math.min(delta, 0.1);
     const v = dondeSeVe(t);
     raiz.current.position.set(v.x, 0, v.z);
     raiz.current.rotation.y = v.rumbo;
+    // La de los demás llega un pelito tarde: online, cada corrección la movería de golpe.
+    const falta = vueltaCorta(v.torreta - v.rumbo - d.current.torreta);
+    const suave = n === yo || s.fase === 'cuenta' ? 1 : 1 - Math.exp(-delta * 22);
+    d.current.torreta = vueltaCorta(d.current.torreta + falta * suave);
+    if (gira.current) gira.current.rotation.y = d.current.torreta;
     fierros.current.visible = t.vive;
     if (marca.current) marca.current.visible = !t.vive;
 
@@ -75,13 +82,15 @@ export function TanqueEnEscena({ n, ficha }: { n: number; ficha: Ficha }) {
       <group ref={fierros}>
         <group ref={cuerpo}>
           <mesh geometry={casco(color)} material={MATE} castShadow receiveShadow />
-          <group ref={arriba}>
-            <mesh geometry={torreta(color)} material={MATE} castShadow receiveShadow />
+          <group ref={gira}>
+            <group ref={arriba}>
+              <mesh geometry={torreta(color)} material={MATE} castShadow receiveShadow />
+            </group>
+            <mesh ref={foco} position={[-0.6, 1.5, -0.6]} visible={false}>
+              <sphereGeometry args={[0.13, 12, 8]} />
+              <meshBasicMaterial />
+            </mesh>
           </group>
-          <mesh ref={foco} position={[-0.7, 1.5, -0.8]} visible={false}>
-            <sphereGeometry args={[0.13, 12, 8]} />
-            <meshBasicMaterial />
-          </mesh>
         </group>
         {[1, -1].map((s, i) => (
           <mesh
@@ -104,7 +113,7 @@ export function TanqueEnEscena({ n, ficha }: { n: number; ficha: Ficha }) {
           const { partida: s, mirando, atras } = useTanques.getState();
           const t = s?.tanques[n];
           if (!s || !t) return { x: 0, y: -9, facing: 0, pose: {}, visible: false };
-          return lecturaDe(s, t, gestos.current, reloj, atras && mirando === n);
+          return lecturaDe(s, t, gestos.current, reloj, atras && mirando === n, d.current.torreta);
         }}
       />
     </group>

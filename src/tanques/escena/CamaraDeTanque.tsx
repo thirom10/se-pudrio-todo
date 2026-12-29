@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { PerspectiveCamera } from 'three';
 import { vueltaCorta } from '../../carreras/motor/azar';
 import { crearLector, useTanques } from '../estado';
+import { mirada } from '../mirada';
 import { TICKS_CUENTA } from '../motor/constantes';
 import { FOV, lugarAtras, mezclar, tomaAlrededor, tomaDeArriba, tomaDeTanque } from './camara';
 import type { Toma } from './camara';
@@ -15,7 +16,7 @@ const LLEGA = 0.86;
 
 export function CamaraDeTanque() {
   const leer = useMemo(() => crearLector(), []);
-  const d = useRef({ rumbo: 0, lejos: 0, quien: -1, ronda: 0, temblor: 0 }).current;
+  const d = useRef({ rumbo: 0, lejos: 0, quien: -1, ronda: 0, temblor: 0, alza: 0 }).current;
 
   useFrame(({ camera, clock, size }, dtReal) => {
     const { partida: s, mirando, yo, atras, pausado } = useTanques.getState();
@@ -31,11 +32,16 @@ export function CamaraDeTanque() {
       if (x.tipo === 'baja') d.temblor = Math.max(d.temblor, x.a === yo ? 0.8 : 0.6 - donde / 20);
     });
 
+    // Detrás del tanque propio; mirando a otro, para donde apunta.
+    const sigue = mirando === yo ? v.rumbo : v.torreta;
     if (d.quien !== mirando || d.ronda !== s.ronda) {
-      Object.assign(d, { quien: mirando, ronda: s.ronda, rumbo: v.rumbo, lejos: 1 });
+      Object.assign(d, { quien: mirando, ronda: s.ronda, rumbo: sigue, lejos: 1 });
     }
     // Llega un poco tarde al giro, así se siente el peso del tanque.
-    d.rumbo += vueltaCorta(v.rumbo - d.rumbo) * (1 - Math.exp(-dt * 11));
+    if (mirada.suelta) d.rumbo = mirada.rumbo;
+    else d.rumbo += vueltaCorta(sigue - d.rumbo) * (1 - Math.exp(-dt * 11));
+    mirada.camara = d.rumbo;
+    d.alza += (mirada.alza - d.alza) * (1 - Math.exp(-dt * 24));
     const rumbo = atras && t.vive ? d.rumbo + Math.PI : d.rumbo;
     // Se acerca de golpe, para no pasar por adentro de una pared, y se aleja de a poco.
     const hay = lugarAtras(s.lab, v.x, v.z, rumbo);
@@ -45,7 +51,7 @@ export function CamaraDeTanque() {
     if (s.fase === 'fin' || (!t.vive && s.fase !== 'cuenta')) {
       const giro = clock.elapsedTime * 0.7;
       toma = tomaAlrededor(s.lab, v.x, v.z, giro, s.fase === 'fin' ? 5 : 4.6, 2.7);
-    } else toma = tomaDeTanque(v.x, v.z, rumbo, d.lejos);
+    } else toma = tomaDeTanque(v.x, v.z, rumbo, d.lejos, d.alza);
     if (s.fase === 'cuenta') {
       const q = (s.faseTicks / TICKS_CUENTA - DE_ARRIBA) / (LLEGA - DE_ARRIBA);
       const k = Math.max(0, Math.min(1, q));

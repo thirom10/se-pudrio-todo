@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_CUADROS, escribirPaquete, leerPaquete } from '../../online/enVivo/paquetes';
+import { vueltaCorta } from '../../carreras/motor/azar';
 import { CPU, SUELTO, aBits, deBits, limpiar } from '../bits';
 import { armarPartida, armarPuestos } from '../estado';
 import { aTexto, copiarPartida, deTexto, huellaDe } from '../motor/copiar';
@@ -113,18 +114,36 @@ describe('copiar una partida', () => {
 
 describe('lo que viaja', () => {
   it('los botones van y vuelven, y lo que no existe es no tocar nada', () => {
-    for (let b = 0; b < 1 << 12; b++) {
+    for (let b = 0; b < 1 << 16; b++) {
+      if (b === CPU) continue;
       const l = limpiar(b);
       expect(aBits(deBits(l))).toBe(l);
       expect(l === b || l === SUELTO).toBe(true);
     }
     expect(limpiar(CPU)).toBe(CPU);
-    expect(deBits(SUELTO)).toEqual({ avanza: 0, gira: 0, dispara: false });
+    expect(deBits(SUELTO)).toEqual({ avanza: 0, gira: 0, dispara: false, mira: null });
     expect(deBits(aBits({ avanza: -1, gira: 1, dispara: true }))).toEqual({
       avanza: -1,
       gira: 1,
       dispara: true,
+      mira: null,
     });
+  });
+
+  it('la puntería viaja en pasos de menos de un grado, con el resto de los botones al lado', () => {
+    for (let mira = -3.2; mira < 3.2; mira += 0.0137)
+      for (const [avanza, gira, dispara] of [
+        [1, -1, true],
+        [0, 0, false],
+        [-0.5, 1, false],
+      ] as const) {
+        const bits = aBits({ avanza, gira, dispara, mira });
+        expect(limpiar(bits)).toBe(bits);
+        const m = deBits(bits);
+        expect(m).toMatchObject({ avanza, gira, dispara });
+        expect(Math.abs(vueltaCorta(m.mira! - mira))).toBeLessThan((0.42 * Math.PI) / 180);
+        expect(Math.abs(m.mira!)).toBeLessThanOrEqual(Math.PI);
+      }
   });
 
   it('el paquete también, con ocho personas entra sin partirse', () => {

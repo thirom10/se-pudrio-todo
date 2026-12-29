@@ -7,6 +7,8 @@ import { vestir } from '../ui/flujo';
 import { MAX_TANQUES } from './motor/constantes';
 import { crearPartida } from './motor/partida';
 import type { Dificultad, Partida, Suceso } from './motor/tipos';
+import { guardarVelocidad, velocidadGuardada } from './mirada';
+import type { Velocidad } from './mirada';
 import type { Corrida } from './online/corrida';
 import type { Persona, Puesto } from './online/mensajes';
 
@@ -60,6 +62,9 @@ interface EstadoDeTanques {
   /** Mirando para atrás, y con el mapa entero abierto. */
   atras: boolean;
   mapa: boolean;
+  /** El navegador nos dio el mouse: mueve la cámara y dispara. */
+  capturado: boolean;
+  velocidad: Velocidad;
   /** Online: de dónde sale la partida. `null`, se juega acá contra la CPU. */
   enLinea: Corrida | null;
   pausado: boolean;
@@ -81,7 +86,8 @@ interface EstadoDeTanques {
   }) => void;
   irALaSala: () => void;
   publicar: (alfa: number, nuevos: readonly Suceso[]) => void;
-  mirar: (que: Partial<Pick<EstadoDeTanques, 'mirando' | 'atras' | 'mapa'>>) => void;
+  mirar: (que: Partial<Pick<EstadoDeTanques, 'mirando' | 'atras' | 'mapa' | 'capturado'>>) => void;
+  ponerVelocidad: (v: Velocidad) => void;
   terminar: () => void;
   alternarPausa: () => void;
   volver: () => void;
@@ -156,6 +162,8 @@ export const useTanques = create<EstadoDeTanques>((set, get) => ({
   yo: 0,
   mirando: 0,
   numero: 0,
+  capturado: false,
+  velocidad: velocidadGuardada(),
   elegir: (que) => ['entrada', 'sala'].includes(get().pantalla) && set(que),
   jugarSolo: (semilla = Math.floor(Math.random() * 2 ** 31)) => {
     const { personaje, cuantos, meta, dificultad, numero } = get();
@@ -198,6 +206,10 @@ export const useTanques = create<EstadoDeTanques>((set, get) => ({
           : [...e.sucesos, ...nuevos.map((s) => ({ id: ++correlativo, s }))].slice(-MAX_SUCESOS),
     })),
   mirar: (que) => set(que),
+  ponerVelocidad: (velocidad) => {
+    guardarVelocidad(velocidad);
+    set({ velocidad });
+  },
   terminar: () =>
     get().pantalla === 'partida' && set({ pantalla: 'final', pausado: false, menu: false }),
   alternarPausa: () =>

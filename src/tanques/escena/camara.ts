@@ -9,9 +9,12 @@ import type { Laberinto } from '../motor/laberinto';
 export const ALTO_PARED = 3.5;
 export const FOV = 66;
 
-const LEJOS = 5.4;
+const LEJOS = 6.4;
 const ALTO = 3.05;
 const ALTO_CERCA = 3.3;
+/** Lo más que baja y sube la cámara cuando uno mira para arriba o para abajo. */
+const BAJA = 1.1;
+const SUBE = 0.12;
 /** Cuánto se separa de las paredes: más que la esquina de lo primero que dibuja. */
 export const AIRE = 0.32;
 
@@ -29,18 +32,18 @@ export interface Toma {
 export const lugarAtras = (lab: Laberinto, x: number, z: number, rumbo: number): number =>
   alcance(lab, x, z, -Math.sin(rumbo), -Math.cos(rumbo), LEJOS, AIRE).t;
 
-/** `lejos` es lo que se aleja de verdad: como mucho, `lugarAtras`. */
-export function tomaDeTanque(x: number, z: number, rumbo: number, lejos: number): Toma {
+/** `lejos` es lo que se aleja de verdad: como mucho, `lugarAtras`. `alza`, de -1 (para abajo) a 1. */
+export function tomaDeTanque(x: number, z: number, rumbo: number, lejos: number, alza = 0): Toma {
   const [dx, dz] = [Math.sin(rumbo), Math.cos(rumbo)];
   // 0 bien lejos, 1 pegada.
   const cerca = 1 - Math.min(1, lejos / LEJOS);
   const adelante = 4.6;
   return {
     x: x - dx * lejos,
-    y: ALTO + (ALTO_CERCA - ALTO) * Math.min(1, cerca * 1.6),
+    y: ALTO + (ALTO_CERCA - ALTO) * Math.min(1, cerca * 1.6) - alza * (alza > 0 ? BAJA : SUBE),
     z: z - dz * lejos,
     mx: x + dx * adelante,
-    my: 1.25 - cerca * 0.35,
+    my: 1.25 - cerca * 0.35 + alza * (alza > 0 ? 1.9 : 1.3),
     mz: z + dz * adelante,
   };
 }

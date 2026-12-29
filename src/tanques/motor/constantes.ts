@@ -1,6 +1,7 @@
 /**
- * Los números de los tanques. Son los del juego de tanques visto de arriba, con el laberinto agrandado una
- * vez y media para que entre una persona arriba del tanque: las proporciones y los tiempos son los mismos.
+ * Los números de los tanques. Salen del juego de tanques visto de arriba, agrandado para que entre una persona
+ * arriba del tanque. Los pasillos son bastante más anchos que allá: desde atrás del tanque, los de aquel quedan
+ * angostos. Por eso también anda todo un poco más rápido.
  */
 export const TICKS = 60;
 export const DT = 1 / TICKS;
@@ -9,7 +10,7 @@ export const MAX_TANQUES = 8;
 
 /* ---------- Laberinto (m) ---------- */
 
-export const CELDA = 6;
+export const CELDA = 9;
 export const GROSOR = 0.45;
 /** Chance de dejar un callejón sin salida: ahí te acorralan. */
 export const CALLEJON = 0.1;
@@ -20,7 +21,7 @@ export const RODEOS = 0.15;
 
 /** Radio con el que choca y con el que le pegan. */
 export const RADIO = 1.05;
-export const VEL = 6.3;
+export const VEL = 7.2;
 /** Marcha atrás va a esta parte de la velocidad. */
 export const ATRAS = 0.7;
 /** Cuánto tarda en agarrar velocidad (m/s²). */
@@ -29,10 +30,12 @@ export const GIRO = 2.7;
 /** El giro arranca de a poco, así con un toquecito se apunta fino, y frena en seco (rad/s²). */
 export const ARRANQUE_GIRO = 15;
 export const FRENO_GIRO = 45;
+/** Lo rápido que la torreta va a donde uno apunta (rad/s): sigue al mouse, pero dar media vuelta lleva un instante. */
+export const TORRETA = 9;
 
 /* ---------- Tiros ---------- */
 
-export const BALA = { vel: 12.75, radio: 0.2, vida: 5 * TICKS } as const;
+export const BALA = { vel: 14.5, radio: 0.2, vida: 5 * TICKS } as const;
 export const MAX_BALAS = 5;
 export const ENTRE_BALAS = 17;
 /** Del medio del tanque a la punta del cañón. */
@@ -42,9 +45,9 @@ export const GRACIA = 7;
 
 /* ---------- Poderes ---------- */
 
-export const LASER = { largo: 105, rebotes: 8, espera: 24 } as const;
+export const LASER = { largo: 140, rebotes: 8, espera: 24 } as const;
 export const MISIL = {
-  vel: 9,
+  vel: 10.3,
   radio: 0.3,
   vida: 12 * TICKS,
   gracia: 72,
@@ -52,10 +55,10 @@ export const MISIL = {
   derecho: 24,
   giro: 5,
 } as const;
-export const RAFAGA = { vel: 16.5, radio: 0.12, vida: 132, cada: 4, desvio: 0.09 } as const;
-export const GRANADA = { vel: 9, radio: 0.33, vida: 210, minimo: 15 } as const;
-export const ESQUIRLA = { cuantas: 18, vel: 15, radio: 0.1, vida: 48 } as const;
-export const MINA = { arma: 72, pisa: 1.5, alcance: 2.7 } as const;
+export const RAFAGA = { vel: 19, radio: 0.12, vida: 132, cada: 4, desvio: 0.09 } as const;
+export const GRANADA = { vel: 10.3, radio: 0.33, vida: 210, minimo: 15 } as const;
+export const ESQUIRLA = { cuantas: 18, vel: 18, radio: 0.1, vida: 48 } as const;
+export const MINA = { arma: 72, pisa: 2, alcance: 3.2 } as const;
 /** Lo que se puede guardar un poder sin usarlo. */
 export const GUARDA_PODER = 20 * TICKS;
 
@@ -79,4 +82,4 @@ export const TICKS_DE_RONDA = TICKS * 240;
 /** El que dispara queda marcado este rato. */
 export const TICKS_DELATADO = 90;
 /** Hasta dónde se escucha el motor de otro (m). */
-export const SE_ESCUCHA = 9;
+export const SE_ESCUCHA = 13;

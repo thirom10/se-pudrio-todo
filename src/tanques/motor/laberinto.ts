@@ -32,10 +32,10 @@ export interface Laberinto {
   readonly pasos: Map<number, Int16Array>;
 }
 
-/** Crece con los que juegan: de 9 × 7 para dos a 15 × 10 para ocho. */
+/** Crece con los que juegan: de 7 × 5 para dos a 12 × 8 para ocho. */
 export function medidasPara(cuantos: number): { cols: number; filas: number } {
   const k = Math.max(2, Math.min(MAX_TANQUES, cuantos));
-  return { cols: 7 + k, filas: 5 + Math.ceil(k * 0.6) };
+  return { cols: 5 + Math.ceil(k * 0.85), filas: 4 + Math.ceil(k / 2) };
 }
 
 const hechos = new Map<string, Laberinto>();

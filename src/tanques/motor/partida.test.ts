@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CPU, SUELTO, aBits } from '../bits';
-import { BALA, CELDA, RADIO, TICKS_CUENTA, TICKS_DEFINIDA } from './constantes';
+import { BALA, CELDA, RADIO, TORRETA, TICKS_CUENTA, TICKS_DEFINIDA } from './constantes';
 import { chocaAlgo, rebotar, seVen, trazar } from './choques';
 import {
   callejones,
@@ -42,8 +42,10 @@ function enfrentados(semilla = 7): Partida {
       const a = { x: (c + 0.5) * CELDA, z: (f + 0.5) * CELDA };
       const b = { x: (c + 2.5) * CELDA, z: a.z };
       if (!seVen(lab, a, b, RADIO)) continue;
-      Object.assign(s.tanques[0]!, a, { rumbo: Math.PI / 2, espera: 0, apretaba: false });
-      Object.assign(s.tanques[1]!, b, { rumbo: -Math.PI / 2, espera: 0, apretaba: false });
+      const libre = { espera: 0, apretaba: false };
+      const [der, izq] = [Math.PI / 2, -Math.PI / 2];
+      Object.assign(s.tanques[0]!, a, libre, { rumbo: der, torreta: der });
+      Object.assign(s.tanques[1]!, b, libre, { rumbo: izq, torreta: izq });
       return s;
     }
   throw new Error('no hay un pasillo de tres');
@@ -53,8 +55,8 @@ const con = (s: Partida, poder: TipoDePoder) =>
 
 describe('el laberinto', () => {
   it('crece con los que juegan', () => {
-    expect(medidasPara(2)).toEqual({ cols: 9, filas: 7 });
-    expect(medidasPara(8)).toEqual({ cols: 15, filas: 10 });
+    expect(medidasPara(2)).toEqual({ cols: 7, filas: 5 });
+    expect(medidasPara(8)).toEqual({ cols: 12, filas: 8 });
   });
 
   it('se llega a todos lados, casi sin callejones, y nadie sale encerrado ni pegado a otro', () => {
@@ -122,6 +124,28 @@ describe('manejar', () => {
     expect(t.giro).toBe(0);
   });
 
+  it('la torreta apunta aparte del tanque, y los tiros salen para ahí', () => {
+    const s = enfrentados();
+    const t = s.tanques[0]!;
+    const apunta = (mira: number | null, d = false) => [
+      aBits({ avanza: 0, gira: 0, dispara: d, mira }),
+      SUELTO,
+    ];
+    pasar(s, 5, () => apunta(-Math.PI / 2));
+    // Media vuelta lleva un instante: no salta.
+    expect(Math.abs(t.torreta - Math.PI / 2)).toBeCloseTo((TORRETA * 5) / 60, 5);
+    pasar(s, 30, () => apunta(-Math.PI / 2));
+    expect(t.torreta).toBeCloseTo(-Math.PI / 2, 1);
+    expect(t.rumbo).toBeCloseTo(Math.PI / 2);
+    pasar(s, 1, () => apunta(-Math.PI / 2, true));
+    expect(s.tiros[0]!.vx).toBeLessThan(-BALA.vel * 0.99);
+    // Sin apuntar aparte, vuelve al frente y ahí queda pegada, también al doblar.
+    pasar(s, 30, () => apunta(null));
+    expect(t.torreta).toBe(t.rumbo);
+    pasar(s, 10, () => [aBits({ avanza: 0, gira: 1, dispara: false }), SUELTO]);
+    expect(t.torreta).toBe(t.rumbo);
+  });
+
   it('en la cuenta no se mueve ni dispara nadie', () => {
     const s = nueva(2);
     const { x, z } = s.tanques[0]!;
@@ -178,7 +202,7 @@ describe('las balas', () => {
     s.tanques[1]!.x = 1.2;
     s.tanques[1]!.z = 1.2;
     // Contra la pared de costado, a quemarropa.
-    t.rumbo = 0;
+    t.rumbo = t.torreta = 0;
     t.z = 3;
     t.x = 3;
     s.lab = {

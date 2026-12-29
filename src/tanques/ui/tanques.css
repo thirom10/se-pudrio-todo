@@ -182,6 +182,20 @@
   background: var(--acento);
 }
 
+/* Arriba de las balas: hasta que hace clic, no apunta con el mouse. */
+.tanques-pedir {
+  position: absolute;
+  bottom: 15vh;
+  left: 50%;
+  margin: 0;
+  padding: 0.3rem 0.9rem;
+  border-radius: 6px;
+  background: #0b0d14b3;
+  transform: translateX(-50%);
+  font-size: clamp(0.8rem, 2.2vh, 1rem);
+  font-weight: 700;
+}
+
 /* ---------- Carteles ---------- */
 
 .tanques-cartel {

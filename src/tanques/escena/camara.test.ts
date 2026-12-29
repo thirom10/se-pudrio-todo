@@ -32,7 +32,9 @@ describe('la cámara de atrás del tanque', () => {
     const lab = laberintoDe(n * 31, n);
     let vistos = 0;
     for (const { x, z, rumbo } of lugares(lab)) {
-      const t = tomaDeTanque(x, z, rumbo, lugarAtras(lab, x, z, rumbo));
+      // Mirando derecho, bien para arriba y bien para abajo.
+      const alza = (vistos % 3) - 1;
+      const t = tomaDeTanque(x, z, rumbo, lugarAtras(lab, x, z, rumbo), alza);
       // El plano cercano, a 0.1 y con 16:9, no llega a 0.2 de la cámara.
       if (chocaAlgo(lab, t.x, t.z, 0.2)) expect.fail(`adentro de una pared: ${x}, ${z}, ${rumbo}`);
       if (!seVen(lab, { x, z }, t)) expect.fail(`del otro lado: ${x}, ${z}, ${rumbo}`);
@@ -85,10 +87,10 @@ describe('la cámara de atrás del tanque', () => {
 describe('el radar', () => {
   it('muestra lo mismo que la cámara: adelante es arriba y la derecha, la derecha', () => {
     const lab = laberintoDe(3, 4);
-    const [x, z] = [30, 20];
+    const [x, z] = [30, 22];
     for (let rumbo = -3; rumbo < 3; rumbo += 0.4) {
       const c = camara(tomaDeTanque(x, z, rumbo, 5));
-      const { a } = proyectar({ quien: 0, x, z, rumbo, entero: false }, lab, 200);
+      const { a } = proyectar({ x, z, rumbo, entero: false }, lab, 200);
       for (const lado of [-3, 3]) {
         const [px, pz] = [
           x + Math.sin(rumbo) * 8 + Math.cos(rumbo) * lado,
@@ -104,7 +106,7 @@ describe('el radar', () => {
   it('el mapa entero queda como en la vista de arriba', () => {
     const lab = laberintoDe(3, 4);
     const c = camara(tomaDeArriba(lab, 1), 1);
-    const { a } = proyectar({ quien: 0, x: 0, z: 0, rumbo: 0, entero: true }, lab, 200);
+    const { a } = proyectar({ x: 0, z: 0, rumbo: 0, entero: true }, lab, 200);
     for (const x of [0, lab.ancho])
       for (const z of [0, lab.largo]) {
         const [mx, my] = a(x, z);

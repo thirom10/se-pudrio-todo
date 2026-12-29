@@ -11,7 +11,8 @@ atrás. Gana la ronda el último que queda, y la partida, el primero que llega a
 | `ui/` | La entrada, la sala, el tablero, el radar y la tabla del final |
 | `online/` | La sala, y qué hay que saber de una partida para jugarla entre varias compus |
 
-`estado.ts` es lo que comparten, `useLoop.ts` el reloj y `controles.ts` las teclas y los botones.
+`estado.ts` es lo que comparten, `useLoop.ts` el reloj, `controles.ts` las teclas y los botones, `raton.ts` el mouse y
+`mirada.ts` para dónde mira la cámara.
 
 | Archivo de `motor/` | Qué resuelve |
 |---|---|
@@ -22,8 +23,24 @@ atrás. Gana la ronda el último que queda, y la partida, el primero que llega a
 | `radar.ts` | qué se sabe de los demás y qué tiro viene para acá |
 | `copiar.ts` | copiar una partida, mandarla por texto y sacarle la huella |
 
-Los números para ajustar cómo se siente están en `motor/constantes.ts`. Las distancias son las del juego de
-tanques visto de arriba por una vez y media, para que entre una persona parada; los tiempos son los mismos.
+Los números para ajustar cómo se siente están en `motor/constantes.ts`. Salen del juego de
+tanques visto de arriba, agrandado para que entre una persona parada. Los pasillos son bastante más anchos que allá
+(`CELDA`), con menos celdas y todo un poco más rápido, así una ronda dura lo mismo.
+
+## Apuntar
+
+El tanque va para un lado (`rumbo`) y el cañón para otro (`torreta`). Lo que uno mueve es la cámara, y la torreta va
+atrás a `TORRETA` radianes por segundo. `mirada.ts` tiene los dos modos:
+
+- **Atada**: mientras nadie toca el mouse ni el stick derecho, la cámara va atrás del tanque y el cañón al frente.
+- **Suelta**: al mover el mouse queda fija al laberinto, gire como gire el tanque. Con R (o R3) vuelve a atarse, y
+  también al empezar cada ronda.
+
+El navegador da el mouse recién después de un clic, y Esc siempre lo suelta sin avisarle a la página: por eso perderlo en
+plena partida abre la pausa (`raton.ts`). Online viaja solo la dirección, en pasos de menos de un grado, adentro de los
+mismos 16 bits de los botones (`bits.ts`).
+
+En reversa se dobla como en un auto. Lo da vuelta `controles.ts`, no el motor: la CPU sigue pidiendo para dónde girar.
 
 ## Reglas
 
@@ -45,7 +62,7 @@ Con la cámara atrás se pierde lo que se veía desde arriba. Lo que lo compensa
 - **Cuatro zonas de color** (`ZONAS`, en `escena/laberinto3d.ts`), con algo gigante en cada esquina que se ve por
   arriba de las paredes. Son los mismos colores del radar.
 - **El radar** gira con uno: arriba es adelante. No es un mapa con todos marcados: sale solo el que se ve, el que
-  está a menos de nueve metros o el que acaba de disparar.
+  está a menos de trece metros o el que acaba de disparar.
 - **La mira de puntos** muestra el primer rebote, y **la flecha roja**, por dónde viene un tiro que va a pegar.
 
 ## Online
