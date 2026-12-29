@@ -141,6 +141,7 @@ function JuegoDePeleas() {
 const PANTALLAS: Readonly<Record<Exclude<IdJuego, 'peleas'>, ComponentType>> = {
   bardo: lazy(() => import('../bardo/ui/JuegoDeBardo')),
   carreras: lazy(() => import('../carreras/ui/JuegoDeCarreras')),
+  minis: lazy(() => import('../minis/ui/JuegoDeMinis')),
 };
 
 export function App() {
