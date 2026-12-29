@@ -1,0 +1,25 @@
+name: Música para el juego
+description: Pasá playlists o canciones para Se Pudrió Todo
+title: "Música: "
+labels: ["audio"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Dejá una playlist, canciones sueltas o las dos cosas. Podés poner todos los links que quieras, uno por línea.
+  - type: textarea
+    id: playlists
+    attributes:
+      label: Playlists
+      description: "Links de playlists, uno por línea"
+      placeholder: |
+        https://open.spotify.com/playlist/...
+        https://music.youtube.com/playlist?list=...
+  - type: textarea
+    id: canciones
+    attributes:
+      label: Canciones
+      description: "Links de canciones, uno por línea"
+      placeholder: |
+        https://open.spotify.com/track/...
+        https://www.youtube.com/watch?v=...
