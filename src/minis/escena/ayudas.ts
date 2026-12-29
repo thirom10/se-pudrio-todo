@@ -61,7 +61,9 @@ export function tomaDeCamara(
     const lado = -1.05 + v * 0.95;
     const a = ((12 + (e.grados - 12) * v * 0.85) * Math.PI) / 180;
     const lejos = d * (0.62 + v * 0.3);
-    const [cx, cy, cz] = e.centro;
+    const [cx, , cz] = e.centro;
+    // Donde se juega mirando para arriba, como en el dibujo, igual muestra a la gente.
+    const cy = Math.min(e.centro[1], 1);
     return {
       desde: [
         cx + Math.sin(lado) * Math.cos(a) * lejos,
