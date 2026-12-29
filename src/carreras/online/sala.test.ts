@@ -189,7 +189,7 @@ describe('una sala de carreras contra el servidor de verdad', () => {
     await otro.sala().crear();
     otro.sala().largar();
     expect(otro.carreras().pantalla).toBe('sala');
-  }, 30_000);
+  }, 120_000);
 
   it('códigos mal escritos y salas de pelea', async () => {
     const c = await prenderCompu(1);

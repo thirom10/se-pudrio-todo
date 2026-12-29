@@ -128,7 +128,7 @@ describe('un todos contra todos entre varias compus', () => {
           .filter((b) => b & 0x8000),
       ).toHaveLength(0);
     },
-    30_000,
+    120_000,
   );
 
   it('si a uno se le corta, los demás siguen, pelea la CPU por él y al volver sigue donde está', () => {
@@ -147,7 +147,7 @@ describe('un todos contra todos entre varias compus', () => {
     expect(Math.abs(invitados[1]!.linea.tick - jefe.linea.tick)).toBeLessThan(12);
     hastaElFinal();
     mismaPelea(compus);
-  }, 30_000);
+  }, 120_000);
 
   it('si uno se va, sigue la CPU; si se va el jefe, cada uno la termina solo', () => {
     const { jefe, invitados, compus, corte, pasar, hastaElFinal } = armar([BUENA, MALA, BUENA]);
@@ -165,5 +165,5 @@ describe('un todos contra todos entre varias compus', () => {
     const juntos = [...b].filter(([t]) => a.has(t) && t < 420);
     expect(juntos.length).toBeGreaterThan(380);
     expect(juntos.filter(([t, v]) => a.get(t) !== v)).toEqual([]);
-  }, 30_000);
+  }, 120_000);
 });

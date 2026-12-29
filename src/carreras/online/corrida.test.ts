@@ -142,7 +142,7 @@ describe('una carrera entre varias compus', () => {
       const todos = jefe.linea.firmes.slice(300);
       expect(todos.flat().filter((b) => b & 0x8000)).toHaveLength(0);
     },
-    30_000,
+    120_000,
   );
 
   it('en una eliminación todos ven salir a los mismos y en el mismo momento', () => {
@@ -158,7 +158,7 @@ describe('una carrera entre varias compus', () => {
         // Uno puede ir unos ticks más adelante y haber visto salir a otro más.
         if (f !== null && suya !== null) expect(f).toBe(suya);
       });
-  }, 30_000);
+  }, 120_000);
 
   it('lo que aprieta cada uno llega a tiempo, y su kart casi no se corrige', () => {
     const { jefe, invitados, compus, pasar } = armar([BUENA, MALA, LEJOS]);
@@ -194,7 +194,7 @@ describe('una carrera entre varias compus', () => {
     expect(Math.abs(invitados[1]!.linea.tick - jefe.linea.tick)).toBeLessThan(12);
     hastaElFinal();
     mismasHuellas(compus);
-  }, 30_000);
+  }, 120_000);
 
   it('si uno se va, sigue la CPU; si se va el jefe, cada uno la termina solo', () => {
     const { jefe, invitados, compus, corte, pasar, hastaElFinal } = armar([BUENA, MALA]);
@@ -209,7 +209,7 @@ describe('una carrera entre varias compus', () => {
     invitados[1]!.seguirSolo();
     hastaElFinal([invitados[1]!]);
     expect(invitados[1]!.autos()).toEqual([true, true, false]);
-  }, 30_000);
+  }, 120_000);
 
   it('una compu que estuvo parada se pone al día', () => {
     const { jefe, invitados, compus, pasar } = armar([BUENA]);

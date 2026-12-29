@@ -11,5 +11,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'servidor/**/*.test.ts'],
     environment: 'node',
+    // Las máquinas de GitHub a veces andan a la mitad: el límite es para lo que se cuelga, no para lo lento.
+    testTimeout: 30_000,
   },
 });
