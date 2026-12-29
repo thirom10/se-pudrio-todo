@@ -217,7 +217,7 @@ export function Uno({
       // En el aire o cayéndose, el aro no se queda flotando.
       if (d.y < piso - 0.3) aro.current.visible = false;
     }
-    cartel.current?.position.set(d.x, d.y + (l.pose.lie ? 0.9 : 2.3), d.z);
+    cartel.current?.position.set(d.x, d.y + (l.pose.lie ? 0.9 : 2.3 + (l.pose.hy ?? 0)), d.z);
     posiciones[i] = { x: d.x, y: d.y, z: d.z, rumbo: l.rumbo };
     const pose = l.festeja ? festejar(ficha.id, lleva.current) : l.pose;
     return { facing: 0, ...l, pose, agarra: false, x: d.x, y: d.y, z: d.z };

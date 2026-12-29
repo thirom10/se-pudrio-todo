@@ -76,10 +76,10 @@ export function tomaDeCamara(
   if (!p) return null;
   // De frente, apenas de costado, y acercándose.
   const a = p.rumbo + 0.3 - k * 0.25;
-  const lejos = 2 - k * 0.45;
+  const lejos = 2.35 - k * 0.5;
   return {
-    desde: [p.x + Math.sin(a) * lejos, p.y + 1.62, p.z + Math.cos(a) * lejos],
-    mira: [p.x, p.y + 1.5, p.z],
+    desde: [p.x + Math.sin(a) * lejos, p.y + 1.7, p.z + Math.cos(a) * lejos],
+    mira: [p.x, p.y + 1.62, p.z],
     corte: true,
   };
 }

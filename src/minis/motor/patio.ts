@@ -47,6 +47,15 @@ export const TARIMAS: readonly Tarima[] = [
   { x: 1.75, z: -1.5, mx: 0.8, mz: 0.7, alto: 0.42 },
 ];
 
+/** Los que no entraron, a los costados para no tapar al que ganó. */
+const ABAJO = [
+  [-3.2, 0.2],
+  [3.2, 0.2],
+  [-1.5, 1.3],
+  [1.5, 1.3],
+  [-4.4, 0.9],
+] as const;
+
 export interface Invitado extends Cuerpo, ConAire {
   id: string;
   tumbado: number;
@@ -104,13 +113,12 @@ export function armarPodio(
   semilla: number,
 ): Patio {
   const orden = ids.map((_, i) => i).sort((a, b) => puestos[a]! - puestos[b]! || a - b);
-  const abajo = Math.max(0, ids.length - TARIMAS.length);
   const gente = ids.map((id, i) => {
     const k = orden.indexOf(i);
     const t = TARIMAS[k];
     if (t) return { ...invitado(id, t.x, t.z), y: t.alto };
-    const j = k - TARIMAS.length;
-    return invitado(id, (j - (abajo - 1) / 2) * 1.7, 0.9 + (j % 2) * 0.75);
+    const [x, z] = ABAJO[(k - TARIMAS.length) % ABAJO.length]!;
+    return invitado(id, x, z);
   });
   return { ...patioVacio(semilla), gente, tarimas: TARIMAS };
 }

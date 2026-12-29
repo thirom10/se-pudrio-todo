@@ -17,12 +17,18 @@ const cancha = (o: Obra) => {
   cuarto(o, 11, -CANCHA.z - 2.4, '#56627c');
   const linea = (x: number, z: number, w: number, d: number) =>
     o.caja([x, 0.022, z], [w, 0.012, d], '#f2efe6');
-  for (let k = 0; k < 8; k++)
+  // El pasto, en franjas de dos verdes; en las puntas se angosta con la curva de las esquinas.
+  const PASTO = 98;
+  for (let k = 0; k < PASTO; k++) {
+    const ancho = (CANCHA.x * 2) / PASTO;
+    const x = -CANCHA.x + (k + 0.5) * ancho;
+    const dx = Math.max(0, Math.abs(x) - (CANCHA.x - ESQUINA));
     o.caja(
-      [-CANCHA.x + (k + 0.5) * (CANCHA.x / 4), 0.005, 0],
-      [CANCHA.x / 4, 0.02, CANCHA.z * 2],
-      k % 2 ? '#3f9a4c' : '#378c44',
+      [x, 0.005, 0],
+      [ancho, 0.02, (CANCHA.z - ESQUINA + Math.sqrt(ESQUINA ** 2 - dx ** 2)) * 2],
+      Math.floor((k * 8) / PASTO) % 2 ? '#3f9a4c' : '#378c44',
     );
+  }
   for (const s of [-1, 1]) {
     linea(0, s * (CANCHA.z - 0.05), (CANCHA.x - ESQUINA) * 2, 0.08);
     linea(s * (CANCHA.x - 0.05), 0, 0.08, (CANCHA.z - ESQUINA) * 2);

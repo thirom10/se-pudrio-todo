@@ -211,10 +211,9 @@ const reglas: Mini<Bug> = {
   nombre: 'El bug caliente',
   lema: 'Pasáselo a otro antes de que explote.',
   como: [
-    'Palanca: correr',
-    'PIQUE: un arranque corto',
-    'EMPUJAR: se saca de encima al que te persigue. Cuesta aire',
     'Si tenés el bug, tocá a otro para pasárselo',
+    'PIQUE: un arranque corto para escaparte',
+    'EMPUJAR: se saca de encima al que te persigue. Cuesta aire',
   ],
   min: 2,
   max: 8,

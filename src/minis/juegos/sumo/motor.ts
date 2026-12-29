@@ -146,7 +146,6 @@ const reglas: Mini<Sumo> = {
   nombre: 'Sumo de escritorio',
   lema: 'Tiralos de la mesa. Gana el último que queda arriba.',
   como: [
-    'Palanca: moverte',
     'EMBESTIR: empujón fuerte, pero después hay que esperar',
     'AGUANTAR: te plantás y el que te choca rebota, mientras te dé el aire',
     'La mesa se va achicando',

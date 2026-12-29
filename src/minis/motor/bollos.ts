@@ -84,6 +84,7 @@ export function conBollos<P extends Partida>(
   };
   return {
     ...mini,
+    como: [...mini.como, 'El que queda afuera les tira bollos a los demás'],
     crear: (n, semilla) => {
       const p = mini.crear(n, semilla);
       p.tribuna = {

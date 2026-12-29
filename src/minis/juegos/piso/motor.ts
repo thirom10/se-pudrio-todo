@@ -197,7 +197,6 @@ const reglas: Mini<Piso> = {
   nombre: 'El piso se cae',
   lema: 'Las baldosas se rompen al pisarlas. No te caigas.',
   como: [
-    'Palanca: moverte',
     'SALTAR: pasa por arriba de un agujero',
     'EMPUJAR: tiralo al agujero. Cuesta aire',
     'Cuanto más oscura la baldosa, menos aguanta',

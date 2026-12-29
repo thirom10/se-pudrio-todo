@@ -11,13 +11,15 @@ import * as mod from './estado';
 import { entrarComoMando } from './conexion/celular';
 import type { Celular, EstadoDeCelular } from './conexion/celular';
 import type { Vista } from './conexion/mensajes';
-import { Pausa, Podio, Previa, Puntos } from './ui/Avisos';
+import { Festejo, Pausa, Podio, Previa, Puntos } from './ui/Avisos';
 import { Sala } from './ui/Sala';
 import { Tablero } from './ui/Tablero';
 import { TODOS, miniDe } from './juegos/registro';
 import type { Dibujo } from './juegos/dibujo/motor';
 import { dibujante } from './juegos/dibujo/motor';
 import { teclado } from './teclado';
+import { ESPERAS } from './estado';
+import { largoDe } from './guion';
 
 // La dirección del servidor se sabe recién cuando se prende.
 vi.mock('../online/config', () => ({
@@ -159,14 +161,37 @@ describe('los mini juegos con celulares', () => {
       await hasta(() => e().partida!.fase === 'juego');
       await hasta(() => telefonos.some((t) => vista(t).mando || vista(t).extra));
       expect(texto(<Tablero />)).toContain('Hugo');
+      await hasta(() => e().fase === 'festejo');
+      const sumaron = e().sumaron.reduce((a, b) => a + b, 0);
+      expect(sumaron).toBeGreaterThan(0);
+      // Todos arriba del mismo podio, con la palanca en el celular.
+      expect(e().patio.gente.map((c) => c.id)).toEqual(e().participantes.map((p) => p.id));
+      expect(texto(<Festejo />)).toContain('La foto');
+      await hasta(() => telefonos.every((t) => vista(t).mando?.b === 'Empujar'));
+      if (ronda === 7) break;
+      await hasta(() => e().falta < 0);
+      if (ronda === 0) e().guardarFoto('data:image/jpeg;base64,AAAA');
       await hasta(() => e().fase === 'puntos');
-      expect(e().sumaron.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
       expect(texto(<Puntos />)).toContain(mini.nombre);
+      expect(e().fotos).toHaveLength(1);
+      if (e().eleccion) {
+        // Antes de la última, el que va último elige desde su celular.
+        expect(ronda).toBe(6);
+        const { quien, opciones } = e().eleccion!;
+        const ultimo = telefonos.find((t) => t.id === quien)!;
+        expect(texto(<Puntos />)).toContain('vale doble');
+        await hasta(() => vista(ultimo).acciones.some((a) => a.id === `elige:${opciones[0]}`));
+        tocar(ultimo, `elige:${opciones[0]}`);
+        await hasta(() => e().ronda === 7);
+        expect(e().mini).toBe(opciones[0]);
+        continue;
+      }
       await hasta(() => vista(primero).acciones.some((a) => a.id === 'seguir'));
       tocar(primero, 'seguir');
     }
-    // Mezclados, salieron todos sin repetir.
-    expect([...jugados].sort()).toEqual([...TODOS].sort());
+    // Mezclados, no se repite ninguno; la última la pudo haber elegido el que iba último.
+    expect(new Set(jugados.slice(0, 7)).size).toBe(7);
+    expect(TODOS).toContain(jugados[7]);
     await hasta(() => e().fase === 'podio');
     expect(texto(<Podio />)).toMatch(/Ganó|Empataron/);
     expect(telefonos.some((t) => t.vibro > 0)).toBe(true);
@@ -215,10 +240,17 @@ describe('los mini juegos con celulares', () => {
       e().seguir();
       expect(e().fase).toBe('juego');
       expect(texto(<Tablero />)).toMatch(/Espacio|WASD/);
-      await hasta(() => e().fase === 'puntos');
+      await hasta(() => e().fase === 'festejo');
       expect(e().pausado).toBe(false);
+      // Apurar el podio saca la foto ya, sin saltearla.
       e().seguir();
+      expect(e().fase).toBe('festejo');
+      if (ronda === 2) break;
+      await hasta(() => e().fase === 'puntos');
+      if (e().eleccion) e().elegirUltima(e().eleccion!.opciones[0]!);
+      await hasta(() => e().fase === 'previa');
     }
+    await hasta(() => e().fase === 'podio');
     expect(e().fase).toBe('podio');
     expect(texto(<Podio />)).toContain('Teclado');
     e().seguir();
@@ -267,5 +299,53 @@ describe('los mini juegos con celulares', () => {
     expect(mod.impedimento(e())).toContain('Dibujá');
     // Mezclados, el dibujo no sale con uno solo.
     expect(mod.armarLista('mezcla', 7, 1, 4)).not.toContain('dibujo');
+  }, 30_000);
+
+  it('la cinemática termina sola y arranca; la última ronda vale doble y su foto queda en el podio', async () => {
+    e().elegir({ cual: 'sumo', cpu: 4, rondas: 3 });
+    e().empezar();
+    const espera = largoDe(e().guion) + ESPERAS.previa;
+    expect(espera).toBeGreaterThan(12);
+    const cuadros = (s: number) => {
+      for (let k = 0; k < s * 60; k++) e().pasar(1, 1 / 60);
+    };
+    cuadros(espera - 1);
+    expect(e().fase).toBe('previa');
+    cuadros(1.5);
+    expect(e().fase).toBe('juego');
+    const suma: number[] = [];
+    for (let ronda = 0; ronda < 3; ronda++) {
+      await hasta(() => e().fase === 'festejo');
+      suma.push(Math.max(...e().sumaron));
+      await hasta(() => e().falta < 0);
+      e().guardarFoto(`data:foto-${ronda}`);
+      // Con una sola foto por ronda alcanza.
+      e().guardarFoto('data:otra');
+      if (ronda === 2) break;
+      // El mismo juego siempre: no hay nada para elegir, y ya se explicó.
+      expect(e().eleccion).toBeNull();
+      e().seguir();
+      expect(largoDe(e().guion)).toBeLessThan(8);
+      expect(texto(<Previa />).includes('vale doble')).toBe(ronda === 1);
+      e().seguir();
+    }
+    expect(suma).toEqual([4, 4, 8]);
+    expect(e().fase).toBe('podio');
+    expect(e().fotos.map((f) => f.url)).toEqual(['data:foto-0', 'data:foto-1', 'data:foto-2']);
+    const html = renderToStaticMarkup(<Podio />);
+    expect(html).toContain('data:foto-2');
+    expect(html).toContain('Guardar la foto');
+  }, 60_000);
+
+  it('en la sala se camina y se empuja con el celular mientras se espera', async () => {
+    const ana = telefono('Ana');
+    const beto = telefono('Beto');
+    await hasta(() => !!ana.vista?.paseo && !!beto.vista?.paseo && e().patio.gente.length === 2);
+    const yo = () => e().patio.gente.find((c) => c.id === ana.id)!;
+    const antes = yo().x;
+    ana.c.mover({ x: 1, y: 0, a: false, b: false });
+    await hasta(() => yo().x > antes + 1);
+    ana.c.mover({ x: 0, y: 0, a: false, b: false });
+    expect(e().fase).toBe('sala');
   }, 30_000);
 });

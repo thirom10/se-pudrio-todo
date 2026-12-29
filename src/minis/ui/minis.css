@@ -423,6 +423,12 @@
   gap: 0.7rem;
   max-width: 62rem;
 }
+.minis-opciones a {
+  padding: 0.6rem 1.1rem;
+  border: 2px solid #ffffff59;
+  color: inherit;
+  text-decoration: none;
+}
 .minis-elige {
   max-width: 26rem;
 }

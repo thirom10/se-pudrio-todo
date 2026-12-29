@@ -83,6 +83,7 @@ export function conCosas<P extends Partida>(
   };
   return {
     ...mini,
+    como: [...mini.como, 'Pisá lo que cae: el café apura, el matafuegos empuja y la cinta pega'],
     crear: (n, semilla) => {
       const p = mini.crear(n, semilla);
       const ceros = () => Array.from({ length: n }, () => 0);

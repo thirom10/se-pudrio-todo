@@ -226,11 +226,7 @@ export function Podio() {
           Volver a la sala
         </button>
         {fotos.length > 0 && (
-          <a
-            className="boton secundario"
-            href={fotos.at(-1)!.url}
-            download="se-pudrio-todo-podio.jpg"
-          >
+          <a href={fotos.at(-1)!.url} download="se-pudrio-todo-podio.jpg">
             Guardar la foto
           </a>
         )}

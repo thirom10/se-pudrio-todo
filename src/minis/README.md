@@ -13,17 +13,30 @@ la misma página del joystick, para escanear el QR desde ahí (en Chrome de Andr
 
 | Mini juego | De qué va | Botones |
 |---|---|---|
-| Sumo de escritorio | tirar a todos de una mesa que se achica | palanca, embestir |
-| El bug caliente | pasárselo a otro antes de que explote; de a seis o más, hay dos | palanca, pique |
-| Viene el jefe | llegar a la puerta sin que te vea moverte | palanca, correr |
-| El piso se cae | las baldosas se gastan al pisarlas | palanca, saltar |
-| Fútbol de oficina | dos equipos, a tres goles o 90 segundos | palanca, patear |
-| Uno contra todos | uno tira trampas y el resto aguanta 45 segundos | palanca, saltar (o tirar y cable) |
+| Sumo de escritorio | tirar a todos de una mesa que se achica | palanca, embestir, aguantar |
+| El bug caliente | pasárselo a otro antes de que explote; de a seis o más, hay dos | palanca, pique, empujar |
+| Viene el jefe | llegar a la puerta sin que te vea moverte; a veces amaga | palanca, correr, empujar |
+| El piso se cae | las baldosas se gastan al pisarlas | palanca, saltar, empujar |
+| Fútbol de oficina | dos equipos, a tres goles o 90 segundos | palanca, patear (la pelota o al rival), correr |
+| Uno contra todos | uno tira trampas y el resto aguanta 45 segundos | palanca, saltar, correr (o tirar y cable) |
 | Duelo de reflejos | el último en tocar cuando dice ¡YA! queda afuera | un botón |
 | Dibujá y adiviná | uno dibuja en su celular y los demás escriben qué es | el dedo |
 
 Se juegan 3, 5 u 8 rondas, mezclados o siempre el mismo, y se completa con la CPU si faltan (menos el dibujo).
-En cada ronda se suma un punto por cada uno que quedó atrás, y uno más el que gana.
+En cada ronda se suma un punto por cada uno que quedó atrás, y uno más el que gana. La última vale doble y, mezclados,
+la elige entre tres el que va último.
+
+- **La sala** ya se juega: con "Caminar por la sala", cada uno se mueve, salta y empuja mientras espera.
+- **La cinemática** de cada mini juego recorre el mapa, muestra la cara de cada uno y cuenta las reglas, escritas y
+  habladas. La voz es la del navegador (`speechSynthesis`), sin ningún servicio; si no tiene, quedan los subtítulos.
+  Se corta cuando todos tocan ¡Listo! o con Empezar ya, y la segunda vez que sale el mismo juego es corta.
+- **Correr, empujar y aguantar gastan aire**: la barra está en el celular y abajo de cada nombre.
+- **El que queda afuera sigue jugando**: apunta y les tira bollos de papel a los demás (en el sumo, el bug, el piso y
+  las trampas), o engaña una vez con un cartel de mentira en los reflejos.
+- **Caen cosas para agarrar** en el sumo, el bug y el piso: café, matafuegos y cinta.
+- **Al terminar cada ronda hay un podio** en 3D. Los de arriba hacen lo suyo y bailan; los demás lloran o quedan
+  tirados. Todos se pueden mover y empujar hasta que el contador llega a cero y se saca la foto, que queda con los
+  puntos y en el álbum del final.
 
 ## Probarlo en casa
 
@@ -40,14 +53,17 @@ palanca anda con las flechas o WASD, y los botones con Espacio y K.
 | Carpeta | Qué tiene |
 |---|---|
 | `juegos/` | Uno por carpeta: `motor.ts`, las reglas, y `Escena.tsx`, el dibujo. Se listan en `registro.ts` |
-| `motor/` | Lo que comparten las reglas. TypeScript puro, a 60 ticks por segundo |
-| `escena/` | La cámara, la gente, los efectos y la sala |
+| `motor/` | Lo que comparten las reglas, a 60 ticks por segundo y sin nada de pantalla. `bollos.ts` y `cosas.ts` envuelven a un mini juego y le suman lo suyo; `patio.ts` es la sala y el podio |
+| `escena/` | La cámara, la gente, los efectos, la sala y el podio (`Patio.tsx`) y cómo festeja cada uno (`festejos.ts`) |
 | `conexion/` | La pantalla (`mesa.ts`), el celular (`celular.ts`) y lo que se dicen (`mensajes.ts`) |
 | `celular/` | La página del joystick y el lector de QR. No baja three.js ni los demás juegos |
 | `ui/` | La sala con el QR, el tablero, los puntos y el podio |
 
-`estado.ts` lleva la reunión (quiénes están, a qué se juega, cómo van) y `vistas.ts` dice qué muestra el celular
+`estado.ts` lleva la reunión (quiénes están, a qué se juega, cómo van), `guion.ts` arma la cinemática y `vistas.ts` dice qué muestra el celular
 de cada uno. El celular no sabe nada de ningún juego: dibuja lo que le mandan.
+
+La página del joystick se pone en **pantalla completa** con el primer toque adentro de la sala, y tiene un botón para
+sacarla o volver a ponerla. En el iPhone una web no puede: ahí se usa Compartir, Agregar a inicio.
 
 ## La conexión
 
@@ -75,7 +91,9 @@ de cada uno. El celular no sabe nada de ningún juego: dibuja lo que le mandan.
    `pilotear`, que es la CPU. Tiene que terminar solo, aunque nadie toque nada.
 2. En `juegos/<id>/Escena.tsx`, el dibujo. `Gente` pone a los personajes con su nombre: solo hay que decirle dónde
    está cada uno y en qué pose.
-3. Anotarlo en `juegos/registro.ts` y en `ESCENAS` (`escena/Escena.tsx`).
+3. Si tiene cuerpos que quedan afuera, envolverlo con `conBollos` y, si suma, con `conCosas`; en la escena, `Extras`
+   los dibuja.
+4. Anotarlo en `juegos/registro.ts` y en `ESCENAS` (`escena/Escena.tsx`).
 
 `juegos/juegos.test.ts` lo prueba solo con 2, 3, 5 y 8 jugadores, y `reunion.test.tsx` juega una reunión entera con
 ocho celulares simulados contra el servidor de verdad.

@@ -437,7 +437,9 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     set({ fase: 'puntos', falta: ESPERAS.puntos });
     if (s.cual !== 'mezcla' || s.ronda + 1 !== s.lista.length - 1) return;
     const gente = s.participantes.filter(
-      (p) => !p.cpu && s.jugadores.some((j) => j.id === p.id && j.conectado && !j.seFue),
+      (p) =>
+        p.id === COMPU ||
+        (!p.cpu && s.jugadores.some((j) => j.id === p.id && j.conectado && !j.seFue)),
     );
     const tabla = tablaGeneral(
       s.totales,
