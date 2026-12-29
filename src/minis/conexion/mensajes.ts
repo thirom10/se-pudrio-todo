@@ -1,0 +1,120 @@
+/** Lo que se dicen la pantalla y los celulares, y la revisión de lo que llega de afuera. */
+import type { Mando } from '../mando';
+
+/** Cómo se etiqueta la sala en el servidor, para no mezclarla con las de otro juego. */
+export const ETIQUETA = 'minis';
+export const MAX_JUGADORES = 8;
+export const MAX_NOMBRE = 12;
+
+/** Un botón que la pantalla le pone al celular (empezar, cambiar de juego, listo). */
+export interface Accion {
+  id: string;
+  texto: string;
+  /** El que se destaca. */
+  fuerte?: boolean;
+}
+
+export interface PersonajeParaElegir {
+  id: string;
+  nombre: string;
+  color: string;
+}
+
+/** Todo lo que muestra un celular. Lo decide la pantalla y se manda entero cuando cambia. */
+export interface Vista {
+  titulo: string;
+  detalle: string;
+  nombre: string;
+  personaje: string;
+  /** El color con que se lo ve en la pantalla. */
+  color: string;
+  /** Si está, se juega: aparece el joystick en vez de los botones. */
+  mando: Mando | null;
+  acciones: readonly Accion[];
+  /** Puede cambiar de nombre y de personaje. */
+  elegir: boolean;
+}
+
+export type DePantalla =
+  | { t: 'bienvenida'; personajes: readonly PersonajeParaElegir[] }
+  | { t: 'vista'; vista: Vista }
+  | { t: 'vibrar'; ms: number }
+  /** El código cambió: con este se vuelve a entrar si se corta. */
+  | { t: 'codigo'; codigo: string }
+  /** Ya son ocho. */
+  | { t: 'llena' }
+  /** El mismo celular entró desde otra pestaña. */
+  | { t: 'otra' }
+  | { t: 'version' }
+  | { t: 'chau' };
+
+export type DeCelular =
+  | { t: 'hola'; version: string; id: string; nombre: string; personaje: string }
+  | { t: 'perfil'; nombre: string; personaje: string }
+  | { t: 'accion'; id: string }
+  | { t: 'chau' };
+
+const texto = (v: unknown, largo: number): string =>
+  typeof v === 'string' ? v.slice(0, largo) : '';
+
+/** Sin saltos ni dobles espacios. */
+export const limpiarNombre = (v: unknown): string =>
+  texto(v, 60).replace(/\s+/g, ' ').trimStart().slice(0, MAX_NOMBRE);
+
+/** Lo que llega de un celular; `null` si no se entiende. Puede venir de cualquiera, así que se revisa. */
+export function leerDeCelular(crudo: unknown): DeCelular | null {
+  let m: Record<string, unknown>;
+  try {
+    m = JSON.parse(String(crudo)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (!m || typeof m !== 'object') return null;
+  const perfil = () => ({
+    nombre: limpiarNombre(m.nombre).trimEnd(),
+    personaje: texto(m.personaje, 40),
+  });
+  switch (m.t) {
+    case 'hola': {
+      const id = texto(m.id, 40);
+      return id ? { t: 'hola', version: texto(m.version, 20), id, ...perfil() } : null;
+    }
+    case 'perfil':
+      return { t: 'perfil', ...perfil() };
+    case 'accion':
+      return { t: 'accion', id: texto(m.id, 40) };
+    case 'chau':
+      return { t: 'chau' };
+    default:
+      return null;
+  }
+}
+
+/** Lo que llega de la pantalla: es la misma página publicada, alcanza con que tenga forma de mensaje. */
+export function leerDePantalla(crudo: unknown): DePantalla | null {
+  try {
+    const m = JSON.parse(String(crudo)) as DePantalla;
+    return m && typeof m === 'object' && typeof m.t === 'string' ? m : null;
+  } catch {
+    return null;
+  }
+}
+
+/** El link del QR. Solo lleva el código: el celular no sabe nada más hasta que entra. */
+export function linkDeMando(pagina: string, codigo: string): string {
+  const url = new URL(pagina);
+  url.search = `?mando=${codigo}`;
+  url.hash = '';
+  return url.href;
+}
+
+/** El código si la página se abrió desde el QR; `''` si se abrió como mando sin código, `null` si no es. */
+export function mandoDeUrl(busqueda: string): string | null {
+  const v = new URLSearchParams(busqueda).get('mando');
+  return v === null
+    ? null
+    : v
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 5);
+}
