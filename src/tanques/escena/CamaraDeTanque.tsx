@@ -1,0 +1,75 @@
+/** Lleva la cámara a la toma de `camara.ts`: la vista de arriba al empezar, atrás del tanque al jugar. */
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { PerspectiveCamera } from 'three';
+import { vueltaCorta } from '../../carreras/motor/azar';
+import { crearLector, useTanques } from '../estado';
+import { TICKS_CUENTA } from '../motor/constantes';
+import { FOV, lugarAtras, mezclar, tomaAlrededor, tomaDeArriba, tomaDeTanque } from './camara';
+import type { Toma } from './camara';
+import { dondeSeVe } from './visto';
+
+/** La cuenta: qué parte se ve todo de arriba y cuándo la cámara ya llegó al tanque. */
+const DE_ARRIBA = 0.38;
+const LLEGA = 0.86;
+
+export function CamaraDeTanque() {
+  const leer = useMemo(() => crearLector(), []);
+  const d = useRef({ rumbo: 0, lejos: 0, quien: -1, ronda: 0, temblor: 0 }).current;
+
+  useFrame(({ camera, clock, size }, dtReal) => {
+    const { partida: s, mirando, yo, atras, pausado } = useTanques.getState();
+    if (!s) return;
+    const t = s.tanques[mirando]!;
+    const v = dondeSeVe(t);
+    const dt = pausado ? 0 : Math.min(dtReal, 0.1);
+    leer((x) => {
+      const donde = 'x' in x ? Math.hypot(x.x - v.x, x.z - v.z) : 99;
+      if (x.tipo === 'tiro' && x.de === mirando) d.temblor = Math.max(d.temblor, 0.12);
+      if (x.tipo === 'laser' && x.de === mirando) d.temblor = 0.25;
+      if (x.tipo === 'estalla') d.temblor = Math.max(d.temblor, 0.5 * (1 - donde / 14));
+      if (x.tipo === 'baja') d.temblor = Math.max(d.temblor, x.a === yo ? 0.8 : 0.6 - donde / 20);
+    });
+
+    if (d.quien !== mirando || d.ronda !== s.ronda) {
+      Object.assign(d, { quien: mirando, ronda: s.ronda, rumbo: v.rumbo, lejos: 1 });
+    }
+    // Llega un poco tarde al giro, así se siente el peso del tanque.
+    d.rumbo += vueltaCorta(v.rumbo - d.rumbo) * (1 - Math.exp(-dt * 11));
+    const rumbo = atras && t.vive ? d.rumbo + Math.PI : d.rumbo;
+    // Se acerca de golpe, para no pasar por adentro de una pared, y se aleja de a poco.
+    const hay = lugarAtras(s.lab, v.x, v.z, rumbo);
+    d.lejos = Math.min(hay, d.lejos + (hay - d.lejos) * (1 - Math.exp(-dt * 5)));
+
+    let toma: Toma;
+    if (s.fase === 'fin' || (!t.vive && s.fase !== 'cuenta')) {
+      const giro = clock.elapsedTime * 0.7;
+      toma = tomaAlrededor(s.lab, v.x, v.z, giro, s.fase === 'fin' ? 5 : 4.6, 2.7);
+    } else toma = tomaDeTanque(v.x, v.z, rumbo, d.lejos);
+    if (s.fase === 'cuenta') {
+      const q = (s.faseTicks / TICKS_CUENTA - DE_ARRIBA) / (LLEGA - DE_ARRIBA);
+      const k = Math.max(0, Math.min(1, q));
+      d.lejos = hay;
+      toma = mezclar(
+        tomaDeArriba(s.lab, size.width / Math.max(1, size.height)),
+        tomaDeTanque(v.x, v.z, rumbo, hay),
+        k * k * (3 - 2 * k),
+      );
+    }
+
+    camera.position.set(toma.x, toma.y, toma.z);
+    if (d.temblor > 0.004) {
+      // Sacude la mirada y no el lugar: moviéndola se metería en la pared.
+      const f = d.temblor * 0.35;
+      toma.mx += Math.sin(clock.elapsedTime * 91) * f;
+      toma.my += Math.sin(clock.elapsedTime * 113 + 1) * f;
+      d.temblor *= Math.exp(-dt * 7);
+    }
+    camera.lookAt(toma.mx, toma.my, toma.mz);
+    if (camera instanceof PerspectiveCamera && Math.abs(camera.fov - FOV) > 0.01) {
+      camera.fov = FOV;
+      camera.updateProjectionMatrix();
+    }
+  });
+  return null;
+}
