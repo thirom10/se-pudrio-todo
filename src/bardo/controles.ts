@@ -50,9 +50,12 @@ export function ayudaDePelea(m: EstadoMando | undefined): [string, string, strin
     ['Puño y puño fuerte', 'J y K', `${n.punchLight} y ${n.punchHeavy}`],
     ['Patada y patada fuerte', 'U e I', `${n.kickLight} y ${n.kickHeavy}`],
     ['Cubrirse (de frente)', 'L', n.block],
+    ['Devolver el golpe', 'L justo a tiempo', `${n.block} justo a tiempo`],
     ['Gancho y barrida', 'L + J y L + U', `${n.block} + ${n.punchLight} y ${n.kickLight}`],
     ['Especiales', 'L + K y L + I', `${n.block} + ${n.punchHeavy} y ${n.kickHeavy}`],
     ['Agarrar, o levantar y tirar', 'H', n.grab],
+    ['Pegar con lo que tenés', 'J y K', `${n.punchLight} y ${n.punchHeavy}`],
+    ['Pedirle algo a la gente', 'H, contra el borde', `${n.grab}, contra el borde`],
     ['Cambiar de rival', 'Q', n.tag],
     ['¡Se pudrió! (barra llena)', 'K + I', n.xray],
   ];

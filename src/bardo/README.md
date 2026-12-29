@@ -25,7 +25,9 @@ motor qué pasó. Así un personaje nuevo pelea acá solo, y las peleas clásica
 | `mover.ts` | de los botones a lo que entiende el motor de siempre |
 | `sentidos.ts` | para dónde mira y a quién le apunta |
 | `agarres.ts` | agarrar, arrastrar, el rodillazo, tirar y zafar |
-| `cosas.ts` | lo que se levanta, las manchas y los muebles que se rompen |
+| `golpes.ts` | sacarle vida a alguien: la zona roja, qué remata y quién lo hizo |
+| `cosas.ts` | lo que se levanta, se usa para pegar y se tira, las manchas y los muebles que se rompen |
+| `peligros.ts` | el cambio de lugar a mitad de la pelea y lo que cae desde ahí |
 | `cpu.ts` | cómo pelea la CPU |
 | `copiar.ts` | copiar una pelea, mandarla por texto y sacarle la huella |
 
@@ -39,10 +41,26 @@ Los números para ajustar cómo se siente están en `motor/constantes.ts`.
   pueden pegar por un ratito, salvo que ataque.
 - **Agarres**: se zafa apretando agarrar enseguida o apretando de todo. Contra una pared o un mueble, el
   lanzamiento saca el triple; si hay alguien en el camino, se lo lleva puesto.
-- **La gente**: en la escuela y la plaza el borde es la ronda de gente, que te devuelve de un empujón, grogui.
+- **Zona roja**: con un cuarto de la vida o menos, los golpes suaves no bajan a nadie. Lo baja un golpe fuerte,
+  un especial, la furia, un objeto o que lo estampen contra algo, y duele más. Si lo dejan en paz tres segundos
+  se repone de a poco, pero cada golpe deja una parte que no vuelve.
+- **Contragolpe**: cubrirse justo antes de que llegue el golpe (`VENTANA_DE_CONTRA`) lo devuelve y deja grogui
+  al otro; si tenía algo en la mano, se lo saca. Soltar y volver a cubrirse enseguida no cuenta.
+- **Cosas en la mano**: los puños pegan con eso, más fuerte y más lejos, hasta que se rompe
+  (`AGUANTE_DE_COSA`). Con agarrar se tira. Cuando queda poco en el piso, cae algo nuevo.
+- **La gente**: en la escuela y la plaza el borde es la ronda de gente. Al que cae ahí lo tienen un segundo,
+  servido, y lo devuelven de un empujón; tironeando se suelta antes. Y contra el borde, con agarrar, te alcanzan
+  algo para pegar.
+- **El lugar cambia** cuando entre todos ya perdieron casi la mitad de la vida, o al minuto: en la oficina se
+  viene el techo abajo y se rompen los muebles, en la escuela vuelan los bancos y en la plaza arranca la
+  pirotecnia. Desde ahí caen cosas hasta el final, cada vez más seguido, siempre con el círculo marcado antes.
 - **¡Se pudrió!**: con la barra llena, 8 segundos pegando más y aguantando más, y el grito empuja a los de al
   lado. Reemplaza al X-ray, que frenaría la pelea de todos.
-- **Tiempo**: a los 3 minutos gana el que quedó más entero.
+- **Tiempo**: se elige en el menú y en la sala: 1, 2, 3 o 5 minutos, y gana el que quedó más entero; o sin
+  límite, hasta que quede uno.
+
+Los golpes fuertes dejan a los dos clavados un instante (`pesoDe`, en `escena/visto.ts`). Es solo del dibujo: la
+pelea no se frena, porque online frenaría la de todos.
 
 ## Online
 

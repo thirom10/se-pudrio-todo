@@ -5,9 +5,10 @@ import { Radio } from '../../ui/Radio';
 import { NOMBRE_DIFICULTAD } from '../../ui/flujo';
 import { useFlechas } from '../../ui/useFlechas';
 import { miKart, useCarreras } from '../estado';
-import { formatoTiempo } from '../motor/carrera';
+import { formatoTiempo, vueltaDe } from '../motor/carrera';
+import { finDe } from '../motor/kart';
 import { TICKS_LARGADA } from '../motor/constantes';
-import type { Carrera } from '../motor/tipos';
+import type { Carrera, Kart } from '../motor/tipos';
 import { obtenerPista } from '../pistas/registro';
 import { AyudaDeManejo } from './AyudaDeManejo';
 import { DespuesDeCorrer } from './Online';
@@ -20,14 +21,17 @@ const salir = () => {
 };
 
 export function PausaDeCarrera() {
-  const { alternarPausa, largar, volver, pista, dificultad } = useCarreras.getState();
+  const { alternarPausa, largar, volver, pista, dificultad, modo } = useCarreras.getState();
   // Esc la cierra: lo escucha el loop.
   useFlechas(nada);
   return (
     <div className="panel pausa">
       <h2>Pausa</h2>
       <p className="bajada">
-        {obtenerPista(pista)?.nombre} · rivales: {NOMBRE_DIFICULTAD[dificultad].toLowerCase()}
+        {obtenerPista(pista)?.nombre} ·{' '}
+        {modo === 'contrarreloj'
+          ? 'contra el reloj'
+          : `rivales: ${NOMBRE_DIFICULTAD[dificultad].toLowerCase()}`}
       </p>
       <button autoFocus onClick={alternarPausa}>
         Seguir (Esc)
@@ -46,17 +50,26 @@ export function PausaDeCarrera() {
 
 /** Texto que cambia solo cuando llega alguien más, para no redibujar la tabla en cada cuadro. */
 const llegadas = (c: Carrera | null): string =>
-  c ? c.orden.map((n) => `${n}:${c.karts[n]!.llegada ?? ''}`).join(' ') : '';
+  c ? c.orden.map((n) => `${n}:${finDe(c.karts[n]!) ?? ''}`).join(' ') : '';
+
+const tituloDe = (c: Carrera, yo: Kart): string =>
+  c.modo === 'contrarreloj'
+    ? 'Contra el reloj'
+    : yo.fuera !== null
+      ? `Quedaste afuera, ${puestoDe(yo.puesto)}`
+      : yo.puesto === 1
+        ? '¡Ganaste!'
+        : `Llegaste ${puestoDe(yo.puesto)}`;
 
 export function Resultados() {
   useCarreras((s) => llegadas(s.carrera));
-  const { carrera: c, largar, record, enLinea } = useCarreras.getState();
+  const { carrera: c, largar, record, enLinea, fantasmaNuevo } = useCarreras.getState();
   useFlechas(salir);
   const yo = miKart(c);
   if (!c || !yo) return null;
   return (
     <div className="panel resultados">
-      <h2>{yo.puesto === 1 ? '¡Ganaste!' : `Llegaste ${puestoDe(yo.puesto)}`}</h2>
+      <h2>{tituloDe(c, yo)}</h2>
       <table>
         <tbody>
           {c.orden.map((n, i) => {
@@ -74,9 +87,11 @@ export function Resultados() {
                   {enLinea && !k.humano && <small> CPU</small>}
                 </th>
                 <td>
-                  {k.llegada === null
-                    ? 'Sigue corriendo'
-                    : formatoTiempo(k.llegada - TICKS_LARGADA)}
+                  {k.fuera !== null
+                    ? `Afuera en la vuelta ${vueltaDe(c, k)}`
+                    : k.llegada === null
+                      ? 'Sigue corriendo'
+                      : formatoTiempo(k.llegada - TICKS_LARGADA)}
                 </td>
               </tr>
             );
@@ -86,7 +101,10 @@ export function Resultados() {
       <p className="bajada">
         Tu mejor vuelta: {yo.mejorVuelta === null ? '-' : formatoTiempo(yo.mejorVuelta)}
       </p>
-      {(record.carrera || record.vuelta) && (
+      {fantasmaNuevo && (
+        <p className="resultados-record">¡Le ganaste al fantasma! Ahora corre esta vuelta.</p>
+      )}
+      {!fantasmaNuevo && (record.carrera || record.vuelta) && (
         <p className="resultados-record">
           ¡Récord{' '}
           {record.carrera && record.vuelta

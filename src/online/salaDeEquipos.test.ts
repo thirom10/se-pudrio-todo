@@ -51,6 +51,9 @@ async function juntar(n: number): Promise<Navegador[]> {
     await hasta(() => e(gente[0]!).jugadores.length === i + 1);
   }
   await enTodos((x) => e(x).estado === 'sala' && e(x).jugadores.length === n);
+  // A un round, para no tardar; el resto lo prueba el de los rounds.
+  const valor = { rounds: 'uno', tiempo: 'normal' } as const;
+  gente[0]!.store.getState().despachar({ tipo: 'opciones', valor });
   return gente;
 }
 
@@ -169,6 +172,33 @@ describe('sala por equipos contra el servidor de verdad', () => {
     await enTodos((x) => e(x).jugadores.filter((j) => j.equipo === 1).length === 2);
     e(gente[0]!).empezar();
     await enTodos((x) => flujo(x).pantalla === 'seleccion' && e(x).puestos?.[1].length === 2);
+  }, 60_000);
+
+  it('los rounds y el tiempo que elige el jefe valen para todos', async () => {
+    const [jefe, b] = await juntar(4);
+    // Lo que tenía puesto un invitado no cuenta.
+    const suyas = { rounds: 'uno', tiempo: 'corto' } as const;
+    b!.store.getState().despachar({ tipo: 'opciones', valor: suyas });
+    const valor = { rounds: 'cinco', tiempo: 'libre' } as const;
+    jefe!.store.getState().despachar({ tipo: 'opciones', valor });
+    e(jefe!).empezar();
+    await elegirYPelear();
+    b!.store.getState().despachar({ tipo: 'opciones', valor: suyas });
+    for (const x of gente) {
+      expect(flujo(x).opciones).toEqual(valor);
+      expect(x.dueloActual()!.partida.match).toMatchObject({
+        roundsToWin: 3,
+        roundTicksLimit: Number.MAX_SAFE_INTEGER,
+      });
+    }
+    await terminar();
+    vieronLoMismo();
+    const m = b!.dueloActual()!.sesion.seguro.partida.match;
+    expect(Math.max(...m.roundWins)).toBe(3);
+    // La revancha es con lo mismo.
+    for (const x of gente) x.store.getState().despachar({ tipo: 'revancha' });
+    await enTodos((x) => flujo(x).pantalla === 'pelea' && e(x).pelea === 2);
+    for (const x of gente) expect(x.dueloActual()!.partida.match.roundsToWin).toBe(3);
   }, 60_000);
 
   it('uno cierra la página en plena pelea: sigue sin él y su lugar queda para otro', async () => {

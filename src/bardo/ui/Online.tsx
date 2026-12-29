@@ -18,7 +18,7 @@ import type { Persona } from '../online/mensajes';
 import { useSala } from '../online/useSala';
 import { Ayuda } from './Ayuda';
 import { Logo, PlacaDePeleador } from './Entrada';
-import { ESCENARIOS, PERSONAJES, RELLENO } from './opciones';
+import { CUANTO_DURA, ESCENARIOS, PERSONAJES, RELLENO } from './opciones';
 
 const nada = () => {};
 const enSala = () => useBardo.getState().pantalla !== 'entrada';
@@ -152,7 +152,8 @@ function Formulario() {
 
 /** Adentro de la sala, antes de pelear. */
 export function SalaDeBardo() {
-  const { yo, gente, escenario, hasta, peleando, cortado, elegir, empezar, salir } = useSala();
+  const { yo, gente, escenario, hasta, tiempo, peleando, cortado, elegir, empezar, salir } =
+    useSala();
   const [ayuda, setAyuda] = useState(false);
   // Esc no hace nada: si se le escapa al que la creó, los echa a todos.
   useFlechas(nada);
@@ -196,6 +197,12 @@ export function SalaDeBardo() {
               opciones={RELLENO}
               alElegir={(v) => elegir({ hasta: Number(v) })}
             />
+            <Fila
+              nombre="Tiempo"
+              valor={String(tiempo)}
+              opciones={CUANTO_DURA}
+              alElegir={(v) => elegir({ tiempo: Number(v) })}
+            />
             <Opcion
               detalle={
                 total < 2
@@ -228,7 +235,7 @@ export function SalaDeBardo() {
             ? 'Se cortó la conexión. Reconectando…'
             : peleando
               ? 'Están peleando: entrás en la próxima.'
-              : `${nombreDelJefe(gente)} elige el lugar y arranca: ${obtenerEscenario(escenario)?.nombre ?? ''}${hasta > gente.length ? `, con CPU hasta ser ${hasta}` : ''}.`}
+              : `${nombreDelJefe(gente)} elige el lugar y arranca: ${obtenerEscenario(escenario)?.nombre ?? ''}${hasta > gente.length ? `, con CPU hasta ser ${hasta}` : ''}${tiempo === 0 ? ', sin límite de tiempo' : `, ${tiempo / 60} min`}.`}
         </p>
       )}
       <PlacaDePeleador id={mio} />

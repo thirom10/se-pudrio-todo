@@ -7,7 +7,7 @@ import { arena3dDe, propsParaMotor } from '../stages/fichaEscenario';
 import { escenarios, obtenerEscenario } from '../stages/registro';
 import { sortear } from '../carreras/motor/azar';
 import { vestir } from '../ui/flujo';
-import { MAX_PELEADORES } from './motor/constantes';
+import { MAX_PELEADORES, SEGUNDOS } from './motor/constantes';
 import { crearPelea } from './motor/pelea';
 import type { Pelea, Suceso } from './motor/tipos';
 import type { Corrida } from './online/corrida';
@@ -24,6 +24,8 @@ export interface SucesoVisto {
 
 /** Contra la CPU: con cuántos se pelea en total. */
 export const CANTIDADES = [2, 3, 4, 6, 8] as const;
+/** Lo que puede durar (s); 0, sin límite. */
+export const TIEMPOS = [60, 120, 180, 300, 0] as const;
 const MAX_SUCESOS = 80;
 /** En estos escenarios el borde es la gente que mira, no una pared. */
 const conGente = (escenario: string) => obtenerEscenario(escenario)?.pelea3d?.borde === 'el borde';
@@ -33,6 +35,8 @@ interface EstadoDeBardo {
   personaje: string;
   escenario: string;
   cuantos: number;
+  /** Cuánto dura como mucho (s); 0, hasta que quede uno. */
+  tiempo: number;
   /** El motor la cambia en el lugar: para enterarse, mirar `cuadro`. */
   pelea: Pelea | null;
   puestos: readonly Puesto[];
@@ -52,7 +56,9 @@ interface EstadoDeBardo {
   sucesos: SucesoVisto[];
   /** Cambia con cada pelea: la escena arranca de cero. */
   numero: number;
-  elegir: (que: Partial<Pick<EstadoDeBardo, 'personaje' | 'escenario' | 'cuantos'>>) => void;
+  elegir: (
+    que: Partial<Pick<EstadoDeBardo, 'personaje' | 'escenario' | 'cuantos' | 'tiempo'>>,
+  ) => void;
   /** Contra la CPU, en esta compu. */
   pelearSolo: (semilla?: number) => void;
   arrancarOnline: (con: {
@@ -79,6 +85,7 @@ export function armarPelea(
   puestos: readonly Puesto[],
   escenario: string,
   semilla: number,
+  segundos: number = SEGUNDOS,
 ): Pelea | null {
   const ficha = obtenerEscenario(escenario);
   if (!ficha) return null;
@@ -93,6 +100,7 @@ export function armarPelea(
       conGente: conGente(escenario),
       cosas: propsParaMotor(ficha, [], true),
       semilla,
+      segundos,
     },
   );
 }
@@ -132,6 +140,7 @@ export const useBardo = create<EstadoDeBardo>((set, get) => ({
   personaje: personajesJugables[0]!.id,
   escenario: escenarios[0]!.id,
   cuantos: 4,
+  tiempo: SEGUNDOS,
   ...SIN_PELEA,
   cuadro: 0,
   yo: 0,
@@ -142,9 +151,9 @@ export const useBardo = create<EstadoDeBardo>((set, get) => ({
   numero: 0,
   elegir: (que) => ['entrada', 'sala'].includes(get().pantalla) && set(que),
   pelearSolo: (semilla = Math.floor(Math.random() * 2 ** 31)) => {
-    const { personaje, escenario, cuantos } = get();
+    const { personaje, escenario, cuantos, tiempo } = get();
     const puestos = armarPuestos([{ lugar: 1, nombre: '', personaje }], cuantos, semilla);
-    const pelea = armarPelea(puestos, escenario, semilla);
+    const pelea = armarPelea(puestos, escenario, semilla, tiempo);
     if (!pelea) return;
     const yo = puestos.findIndex((p) => p.lugar !== null);
     set({

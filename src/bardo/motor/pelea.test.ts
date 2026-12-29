@@ -203,6 +203,8 @@ describe('a quién le pega', () => {
       // El 1 se cubre del 2; le pega el 0.
       s.peleadores[1]!.fijo = true;
       s.peleadores[1]!.blanco = lado > 0 ? 2 : 0;
+      // Ya venía cubierto: si fuera justo, lo devolvería.
+      jugar(s, 14, [QUIETO, b('block')]);
       return jugar(s, 20, [b('punchLight'), b('block')]);
     };
     expect(recibe(-1)).toContain('bloqueo');
@@ -275,14 +277,32 @@ describe('agarrar', () => {
     expect(s.peleadores[0]!.hecho).toBeGreaterThan(10);
   });
 
-  it('en la plaza, la gente lo devuelve al medio', () => {
-    const s = agarrados({ escenario: 'plaza-monte-grande' });
-    for (const p of s.peleadores) Object.assign(p.f, { x: p.f.x + 5, z: 1 });
-    jugar(s, 1, [b('right', 'grab')]);
-    const paso = jugar(s, 60);
-    expect(paso).toContain('gente');
-    expect(paso).not.toContain('choque');
-    expect(s.peleadores[1]!.f.x).toBeLessThan(6.6);
+  it('en la plaza lo agarra la gente, y después lo devuelve al medio', () => {
+    const contraLaGente = () => {
+      const s = agarrados({ escenario: 'plaza-monte-grande' });
+      for (const p of s.peleadores) Object.assign(p.f, { x: p.f.x + 5, z: 1 });
+      jugar(s, 1, [b('right', 'grab')]);
+      const paso: TipoDeSuceso[] = [];
+      while (!paso.includes('gente')) paso.push(...jugar(s, 1));
+      expect(paso).not.toContain('choque');
+      return s;
+    };
+    /** Cuánto lo tienen, apretando algo cada `cada` ticks. */
+    const loTienen = (s: Pelea, cada: number) => {
+      let n = 0;
+      for (; s.peleadores[1]!.gente > 0; n++) jugar(s, 1, [0, n % cada === 0 ? b('grab') : 0]);
+      return n;
+    };
+    const s = contraLaGente();
+    const { x } = s.peleadores[1]!.f;
+    const quieto = loTienen(s, 1000);
+    expect(quieto).toBeGreaterThan(50);
+    // Recién al soltarlo lo empujan.
+    expect(s.peleadores[1]!.f.x).toBeGreaterThan(x - 0.3);
+    jugar(s, 60);
+    expect(s.peleadores[1]!.f.x).toBeLessThan(x - 0.6);
+    // Tironeando se suelta bastante antes.
+    expect(loTienen(contraLaGente(), 5)).toBeLessThan(quieto * 0.7);
   });
 
   it('se zafa apretando a tiempo, y si no aprieta nada igual se termina', () => {

@@ -174,6 +174,7 @@ const botonElegir = (m: EstadoMando): number => (esEstandar(m) ? 0 : botonesDe(m
 const botonVolver = (m: EstadoMando): number => (esEstandar(m) ? 1 : botonesDe(m).kickHeavy);
 export const nombreElegir = (m: EstadoMando | undefined): string =>
   nombreDeBoton(m, m ? botonElegir(m) : 0);
+export const nombreSelect = (m: EstadoMando | undefined): string => nombreDeBoton(m, SELECT);
 
 // ---------- Lectura ----------
 

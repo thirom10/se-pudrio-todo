@@ -3,13 +3,15 @@
  * los demás. Los volantes van aparte, en `paquetes.ts`. Lo que llega viene de otra compu: se revisa.
  */
 import { obtenerPersonaje, personajes } from '../../characters/registro';
-import type { Dificultad } from '../motor/tipos';
+import type { Dificultad, Modo } from '../motor/tipos';
 import { obtenerPista } from '../pistas/registro';
 
 /** Cuántas personas entran: hay siete personajes con kart y cada uno elige uno distinto. */
 export const MAX_PERSONAS = 6;
 /** Contra qué CPU se corre además, en los lugares libres. */
 export type Cpu = 'sin' | Dificultad;
+/** Contra el reloj es para uno solo. */
+export type ModoOnline = Exclude<Modo, 'contrarreloj'>;
 
 export interface Persona {
   /** Su lugar en la sala; el 1 es el jefe. */
@@ -27,13 +29,21 @@ export type Mensaje =
   /** Quiero este corredor. El jefe dice que sí mandando la sala. */
   | { t: 'elijo'; corredor: string }
   /** Del jefe: cómo está la sala. */
-  | { t: 'sala'; pista: string; cpu: Cpu; corriendo: boolean; gente: readonly Persona[] }
+  | {
+      t: 'sala';
+      pista: string;
+      cpu: Cpu;
+      modo: ModoOnline;
+      corriendo: boolean;
+      gente: readonly Persona[];
+    }
   /** Del jefe: a correr la carrera número `n`. */
   | {
       t: 'largan';
       n: number;
       pista: string;
       cpu: Cpu;
+      modo: ModoOnline;
       semilla: number;
       grilla: readonly Puesto[];
     }
@@ -49,6 +59,7 @@ const entero = (x: unknown, max = Number.MAX_SAFE_INTEGER): x is number =>
 const corredor = (x: unknown): x is string => typeof x === 'string' && !!obtenerPersonaje(x);
 const pista = (x: unknown): x is string => typeof x === 'string' && !!obtenerPista(x);
 const cpu = (x: unknown): x is Cpu => CPUS.includes(x);
+const modo = (x: unknown): x is ModoOnline => x === 'carrera' || x === 'eliminacion';
 const lugar = (x: unknown): x is number => entero(x, 8) && x > 0;
 const distintos = (lista: readonly unknown[]) => new Set(lista).size === lista.length;
 
@@ -77,6 +88,7 @@ export function leerMensaje(texto: unknown): Mensaje | null {
       const gente = (Array.isArray(m.gente) ? m.gente : []) as Record<string, unknown>[];
       return pista(m.pista) &&
         cpu(m.cpu) &&
+        modo(m.modo) &&
         typeof m.corriendo === 'boolean' &&
         gente.length > 0 &&
         gente.length <= MAX_PERSONAS &&
@@ -86,6 +98,7 @@ export function leerMensaje(texto: unknown): Mensaje | null {
             t: 'sala',
             pista: m.pista,
             cpu: m.cpu,
+            modo: m.modo,
             corriendo: m.corriendo,
             gente: gente.map((p) => ({
               lugar: p.lugar as number,
@@ -101,6 +114,7 @@ export function leerMensaje(texto: unknown): Mensaje | null {
         entero(m.semilla) &&
         pista(m.pista) &&
         cpu(m.cpu) &&
+        modo(m.modo) &&
         grilla.length <= personajes.length &&
         grilla.every((p) => p && corredor(p.id) && (p.lugar === null || lugar(p.lugar))) &&
         distintos(grilla.map((p) => p.id)) &&
@@ -111,6 +125,7 @@ export function leerMensaje(texto: unknown): Mensaje | null {
             n: m.n,
             pista: m.pista,
             cpu: m.cpu,
+            modo: m.modo,
             semilla: m.semilla,
             grilla: grilla.map((p) => ({ id: p.id as string, lugar: p.lugar as number | null })),
           }

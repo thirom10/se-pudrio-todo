@@ -6,6 +6,7 @@ import { CPU } from '../bits';
 import { armarPelea, armarPuestos, useBardo } from '../estado';
 import { TICKS_CUENTA } from '../motor/constantes';
 import { avanzarPelea } from '../motor/pelea';
+import { DE_ARRIBA } from '../motor/peligros';
 import type { Pelea } from '../motor/tipos';
 import { PELEA } from '../online/corrida';
 import { useSala } from '../online/useSala';
@@ -44,9 +45,10 @@ describe('las pantallas del todos contra todos', () => {
   });
 
   it('la entrada muestra el online primero, y con quién, dónde y contra cuántos', () => {
-    e().elegir({ personaje: 'thiago', escenario: 'oficina', cuantos: 4 });
+    e().elegir({ personaje: 'thiago', escenario: 'oficina', cuantos: 4, tiempo: 0 });
     const t = texto(<Entrada />);
-    for (const x of ['Online', 'Thiago', 'La oficina', '3 rivales', 'Cómo se pelea'])
+    e().elegir({ tiempo: 180 });
+    for (const x of ['Sin límite', 'Online', 'Thiago', 'La oficina', '3 rivales', 'Cómo se pelea'])
       expect(t).toContain(x);
     expect(t.indexOf('Online')).toBeLessThan(t.indexOf('Peleador'));
   });
@@ -116,6 +118,7 @@ describe('las pantallas del todos contra todos', () => {
         'Copiar el link',
         'Lugar',
         'CPU hasta ser 6',
+        '3 minutos',
         'Pelean 6, 3 de la CPU',
         '¡Que se pudra!',
         'Tito',
@@ -189,6 +192,34 @@ describe('los carteles', () => {
     expect(cartelDe(s, 0, nombres)).toBe('No quedó nadie');
   });
 
+  it('sin límite, el reloj cuenta para arriba y no apura', () => {
+    const s = nueva();
+    Object.assign(s, { limite: 0 });
+    jugar(s, TICKS_CUENTA);
+    expect(relojDe(s)).toBe('0:00');
+    Object.assign(s, { tick: TICKS_CUENTA + 75 * 60, faseTicks: 75 * 60 });
+    expect(relojDe(s)).toBe('1:15');
+    Object.assign(s, { fase: 'fin', faseTicks: 60, tick: s.tick + 60 });
+    expect(relojDe(s)).toBe('1:15');
+  });
+
+  it('en rojo, con la gente o abajo de algo, dice qué hacer; y el lugar avisa que cambia', () => {
+    const s = nueva();
+    Object.assign(s, { fase: 'pelea', faseTicks: 900 });
+    const yo = s.peleadores[0]!;
+    yo.f.health = 5;
+    expect(alertaDe(s, 0, nombres)).toContain('En rojo');
+    s.peligros = [{ id: 'x', x: yo.f.x, z: yo.f.z, ticks: 40 }];
+    expect(alertaDe(s, 0, nombres)).toBe('¡Correte, que cae!');
+    yo.gente = 30;
+    expect(alertaDe(s, 0, nombres)).toContain('Te tiene la gente');
+    expect(cartelDe(s, 0, nombres, 'oficina')).toBeNull();
+    s.cambio = 890;
+    expect(cartelDe(s, 0, nombres, 'oficina')).toBe('¡Se viene el techo abajo!');
+    s.faseTicks = 1100;
+    expect(cartelDe(s, 0, nombres, 'oficina')).toBeNull();
+  });
+
   it('avisa que te agarraron y a quién tenés', () => {
     const s = nueva();
     s.fase = 'pelea';
@@ -207,6 +238,7 @@ describe('los carteles', () => {
       expect(cronicaDe(baja, nombres, t)).toMatch(/Tito.*Juan/);
       expect(cronicaDe({ ...baja, de: 1 }, nombres, t)).toContain('Juan');
     }
+    expect(cronicaDe(baja, nombres, 5, DE_ARRIBA)).toBe('A Juan le cayó todo encima');
     expect(cronicaDe({ tipo: 'golpe', de: 0, a: 1 }, nombres, 1)).toBeNull();
   });
 });

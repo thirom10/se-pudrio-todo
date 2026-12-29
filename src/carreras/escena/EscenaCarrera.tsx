@@ -8,6 +8,7 @@ import { CamaraDeCarrera } from './CamaraDeCarrera';
 import { Circuito } from './Circuito';
 import { Cosas, Semaforo } from './Cosas';
 import { Horno } from './Horno';
+import { FantasmaEnPista } from './FantasmaEnPista';
 import { KartEnPista } from './KartEnPista';
 import { Particulas } from './Particulas';
 
@@ -19,6 +20,12 @@ export function EscenaCarrera({ ficha, carrera }: { ficha: FichaPista; carrera: 
     () => carrera.karts.map((k) => obtenerPersonaje(k.id)).filter((f) => f !== undefined),
     [carrera],
   );
+  // El fantasma puede ser de otro personaje: también hay que tenerlo listo.
+  const deFantasma = useCarreras((s) => s.fantasma?.corredor ?? null);
+  const aHornear = useMemo(() => {
+    const otro = obtenerPersonaje(deFantasma ?? '');
+    return otro && !fichas.includes(otro) ? [...fichas, otro] : fichas;
+  }, [fichas, deFantasma]);
   const numero = useCarreras((s) => s.numero);
   return (
     <>
@@ -29,10 +36,11 @@ export function EscenaCarrera({ ficha, carrera }: { ficha: FichaPista; carrera: 
         {fichas.map((f, n) => (
           <KartEnPista key={f.id} ficha={f} n={n} />
         ))}
+        <FantasmaEnPista />
         <Particulas polvo={ficha.colores.banquina} />
         <CamaraDeCarrera />
       </group>
-      <Horno fichas={fichas} />
+      <Horno fichas={aHornear} />
     </>
   );
 }

@@ -9,6 +9,7 @@ import { personajesJugables } from '../characters/registro';
 import { fichasDeEquipos } from './fichas';
 import { Banco, MiTurno } from './HudEquipos';
 import { botonesDe, leerPropios } from './mandos';
+import { OPCIONES_DE_SIEMPRE } from './opciones';
 import type { Partida } from './partida';
 import { SalaDeEquipos } from './SalaDeEquipos';
 import { useGameStore } from './store';
@@ -155,10 +156,23 @@ describe('los mensajes de la sala por equipos', () => {
     { t: 'chau', aviso: '' },
     { t: 'sala', jugadores: GENTE },
     { t: 'puestos', puestos: [[{ numero: 1, nombre: 'A' }], [{ numero: 2, nombre: 'B' }]] },
-    { t: 'mapas', personajes: [[id], [id, id]], escenario: 'oficina', estilo: '3d' },
-    { t: 'mapa', escenario: 'oficina', estilo: '3d' },
+    {
+      t: 'mapas',
+      personajes: [[id], [id, id]],
+      escenario: 'oficina',
+      estilo: '3d',
+      opciones: OPCIONES_DE_SIEMPRE,
+    },
+    { t: 'mapa', escenario: 'oficina', estilo: '3d', opciones: OPCIONES_DE_SIEMPRE },
     { t: 'personajes' },
-    { t: 'pelea', n: 2, personajes: [[id], [id]], escenario: 'oficina', estilo: '3d' },
+    {
+      t: 'pelea',
+      n: 2,
+      personajes: [[id], [id]],
+      escenario: 'oficina',
+      estilo: '3d',
+      opciones: OPCIONES_DE_SIEMPRE,
+    },
     { t: 'sigue', que: 'revancha', aviso: '' },
     { t: 'desfase', tick: 3 },
   ])('$t va y vuelve igual', (m) => {
@@ -176,6 +190,8 @@ describe('los mensajes de la sala por equipos', () => {
     `{"t":"mapas","personajes":[["${id}"],[]],"escenario":"oficina"}`,
     `{"t":"mapas","personajes":[["${id}"],["nadie"]],"escenario":"oficina"}`,
     `{"t":"mapas","personajes":[["${id}","${id}","${id}","${id}"],["${id}"]],"escenario":"oficina"}`,
+    '{"t":"mapa","escenario":"oficina","estilo":"3d"}',
+    '{"t":"mapa","escenario":"oficina","estilo":"3d","opciones":{"rounds":"tres","tiempo":"toString"}}',
     `{"t":"sala","jugadores":[{"numero":99}]}`,
     ' '.repeat(9000),
   ])('descarta %s', (x) => {

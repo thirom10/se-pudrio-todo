@@ -25,6 +25,8 @@ const colores = (...c: string[]) => c.map((x) => new Color(x));
 const GOLPE = colores('#ffffff', '#ffe08a', '#ff9a3c', '#ff5a2a');
 const BLOQUEO = colores('#ffffff', '#9fe0ff', '#4cc9f0');
 const BRASA = colores('#ffd08a', '#ff7a2c', '#ff3a14');
+const ASTILLAS = colores('#d8c3a0', '#a98256', '#f0e9da', '#7d6248');
+const COHETE = colores('#ff5c8a', '#ffe08a', '#6fe0ff', '#9dff8a', '#ffffff');
 const VIDRIO = colores('#5fae55', '#8fd083', '#f2c14e');
 
 interface Pizca {
@@ -60,6 +62,9 @@ const SISMO: Readonly<Partial<Record<Suceso['tipo'], number>>> = {
   furia: 0.8,
   rompe: 0.5,
   eliminado: 0.45,
+  contra: 0.3,
+  cae: 0.35,
+  cambia: 1,
 };
 
 export function Efectos({
@@ -83,6 +88,7 @@ export function Efectos({
     j: 0,
     k: 0,
     brasa: 0,
+    lluvia: 0,
     sismo: null as Sismo | null,
   });
   useEffect(() => () => ponerSismo(null), []);
@@ -168,7 +174,7 @@ export function Efectos({
     leer((s) => {
       const de = vistos[s.de];
       const a = s.a === undefined ? undefined : vistos[s.a];
-      const donde = a ?? de;
+      const donde = s.x !== undefined && s.z !== undefined ? { x: s.x, y: 0, z: s.z } : (a ?? de);
       if (!donde) return;
       temblar(s, donde.x, donde.z);
       const zona = ZONAS[s.slot as AttackSlot] ?? 'media';
@@ -203,6 +209,32 @@ export function Efectos({
             dz: -hacia.dz,
           });
           iluminar(px, 1.3 + donde.y, pz, s.tipo === 'bloqueo' ? 0.5 : 1, '#6fd3ff', true);
+          return;
+        case 'contra':
+          chispear(26, BLOQUEO, { x: px, y: 1.2 + donde.y, z: pz, v: 7, ...hacia });
+          iluminar(px, 1.2 + donde.y, pz, 1.9, '#9fe8ff', true);
+          return;
+        case 'gastada':
+          chispear(18, ASTILLAS, { x: donde.x, y: 1.3, z: donde.z, v: 4.5 });
+          empolvar(6, donde.x, donde.z, 0.4, 1.2);
+          return;
+        case 'regalo':
+          iluminar(donde.x, 1.9, donde.z, 0.8, '#ffe08a', true);
+          return;
+        case 'cambia':
+          for (let q = 0; q < 4; q++)
+            empolvar(14, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 7, 1.6, 2.4);
+          return;
+        case 'cae':
+          chispear(22, escenario.id === 'plaza-monte-grande' ? COHETE : ASTILLAS, {
+            x: donde.x,
+            y: 0.2,
+            z: donde.z,
+            v: 6,
+            sube: 2,
+          });
+          empolvar(12, donde.x, donde.z, 0.9, 0.4);
+          iluminar(donde.x, 0.4, donde.z, 1.8, '#ffb35c', true);
           return;
         case 'zafar':
           iluminar(px, 1.2, pz, 0.9, '#6fd3ff', true);
@@ -245,6 +277,22 @@ export function Efectos({
         default:
       }
     });
+
+    // Desde que cambió el lugar, algo sigue cayendo por todos lados.
+    d.lluvia += dt;
+    if (pelea.cambio > 0 && pelea.fase === 'pelea' && d.lluvia > 0.12) {
+      d.lluvia = 0;
+      const { xMin, xMax, zMin, zMax } = pelea.arena;
+      chispear(1, escenario.id === 'plaza-monte-grande' ? COHETE : ASTILLAS, {
+        x: xMin + Math.random() * (xMax - xMin),
+        y: 3,
+        z: zMin + Math.random() * (zMax - zMin),
+        v: 0.6,
+      });
+      const p = d.chispas[(d.i - 1) % CHISPAS]!;
+      p.peso = 5;
+      p.total = p.vida = 1.1;
+    }
 
     // Al que está con la furia se le escapan brasas.
     d.brasa += dt;

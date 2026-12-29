@@ -5,8 +5,8 @@ import { JUEGOS, avisoDeOtroJuego, esJuego, juegoDeUrl } from './registro';
 describe('a qué se juega', () => {
   afterEach(() => useJuego.setState({ actual: null, ultimo: null, enCurso: null }));
 
-  it('están las peleas, el todos contra todos, las carreras y los tanques', () => {
-    expect(JUEGOS.map((j) => j.id)).toEqual(['peleas', 'bardo', 'carreras', 'tanques']);
+  it('están las peleas, el todos contra todos, las carreras, los tanques y los mini juegos', () => {
+    expect(JUEGOS.map((j) => j.id)).toEqual(['peleas', 'bardo', 'carreras', 'tanques', 'minis']);
     expect(esJuego('carreras')).toBe(true);
     expect(esJuego('bolitas')).toBe(false);
     expect(esJuego(null)).toBe(false);

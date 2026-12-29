@@ -27,6 +27,11 @@ export interface Visto {
   golpe: number;
   /** Un movimiento que el motor no tiene: el rodillazo, el lanzamiento. */
   gesto: { pose: keyof typeof GESTOS; queda: number } | null;
+  /**
+   * Segundos que le quedan clavado en el golpe. Es solo del dibujo: la pelea sigue de largo y después la
+   * alcanza, así online nadie espera a nadie.
+   */
+  pausa: number;
 }
 
 /** Lo que hace el que tiene a otro agarrado. */
@@ -72,6 +77,35 @@ export const GESTOS = {
     gesto: 'furia',
     open: true,
   },
+  /** Con los brazos abiertos: lo tiene la gente. */
+  sujeto: {
+    lS: [-0.35, 0, 1.45],
+    lE: [-0.35],
+    rS: [-0.35, 0, -1.45],
+    rE: [-0.35],
+    torso: [-0.22],
+    head: [0.3],
+    lH: [-0.45, 0, 0.12],
+    lK: [0.5],
+    rH: [0.2, 0, -0.12],
+    rK: [0.35],
+    hy: -0.08,
+  },
+  /** Devuelve el golpe con las dos manos. */
+  devuelve: {
+    lS: [-1.6, 0, -0.1],
+    lE: [-0.1],
+    rS: [-1.6, 0, 0.1],
+    rE: [-0.1],
+    torso: [0.3],
+    lH: [-0.85, 0, 0.12],
+    lK: [0.95],
+    rH: [0.5, 0, -0.12],
+    rK: [0.3],
+    hy: -0.16,
+    gesto: 'furia',
+    open: true,
+  },
   grita: {
     lS: [-0.25, 0, 1.15],
     lE: [-1.5],
@@ -89,12 +123,20 @@ export const GESTOS = {
   },
 } as const satisfies Record<string, Pose>;
 
-const TICKS_DE_GESTO = { rodilla: 12, lanza: 20, estampa: 22, grita: 34 } as const;
+const TICKS_DE_GESTO = {
+  rodilla: 12,
+  lanza: 20,
+  estampa: 22,
+  grita: 34,
+  devuelve: 18,
+  sujeto: 1,
+} as const;
 const GESTO_DE = {
   rodillazo: 'rodilla',
   lanzar: 'lanza',
   estampar: 'estampa',
   furia: 'grita',
+  contra: 'devuelve',
 } as const;
 
 const vistoDe = (p: Peleador, piso: number): Visto => {
@@ -108,6 +150,7 @@ const vistoDe = (p: Peleador, piso: number): Visto => {
     zona: 'media',
     golpe: 0,
     gesto: null,
+    pausa: 0,
   };
 };
 
@@ -133,6 +176,11 @@ export function suavizar(
     const y = p.f.y + (c?.y ?? 0);
     const z = p.f.z + (c?.z ?? 0);
     const m = mirada(p.f);
+    // Clavado en el golpe: no se mueve, y al soltarse alcanza al motor de un tirón.
+    if (v.pausa > 0) {
+      v.pausa -= dt;
+      return;
+    }
     const kk = Math.hypot(x - v.x, z - v.z) > SALTO ? 1 : k;
     v.x += (x - v.x) * kk;
     v.y += (y - v.y) * kk;
@@ -144,6 +192,26 @@ export function suavizar(
   });
 }
 
+/** Desde este daño un golpe pesa. */
+const PESADO = 9;
+/** Cuánto se clavan los dos (s): lo que hace que un golpe fuerte se sienta fuerte. */
+export function pesoDe(s: Suceso): number {
+  switch (s.tipo) {
+    case 'golpe':
+    case 'cosazo':
+      return (s.danio ?? 0) < PESADO ? 0 : Math.min(0.11, 0.045 + (s.danio ?? 0) / 350);
+    case 'contra':
+      return 0.13;
+    case 'estampar':
+      return 0.11;
+    case 'choque':
+    case 'guardia_rota':
+      return 0.09;
+    default:
+      return 0;
+  }
+}
+
 /** Lo que cambia en cómo se ve cada uno. */
 export function anotarSuceso(vistos: readonly Visto[], s: Suceso): void {
   const a = s.a === undefined ? undefined : vistos[s.a];
@@ -153,6 +221,12 @@ export function anotarSuceso(vistos: readonly Visto[], s: Suceso): void {
   }
   const gesto = GESTO_DE[s.tipo as keyof typeof GESTO_DE];
   const de = vistos[s.de];
+  const peso = pesoDe(s);
+  if (peso > 0) {
+    if (a) a.pausa = peso;
+    // El que tiró a otro contra algo ya no lo está tocando.
+    if (de && s.tipo !== 'choque' && s.tipo !== 'cosazo') de.pausa = peso;
+  }
   if (gesto && de) de.gesto = { pose: gesto, queda: TICKS_DE_GESTO[gesto] };
 }
 

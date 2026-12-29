@@ -250,8 +250,8 @@ define reemplaza la default. Para que combee, el segundo golpe tiene que tener
 
 | Opción             | Default | Qué hace                                        |
 | ------------------ | ------- | ----------------------------------------------- |
-| `roundsToWin`      | 2       | mejor de 3                                      |
-| `roundSeconds`     | 99      | duración del round (segundos)                    |
+| `roundsToWin`      | 2       | mejor de 3 (1 por equipos)                      |
+| `roundSeconds`     | 99      | duración del round (segundos); `null`, sin reloj  |
 | `stageHalfWidth`   | 5       | paredes del escenario                            |
 | `startDistance`    | 2       | separación inicial (negativa pone a P1 a la derecha) |
 | `guardPressure`    | 1       | multiplica el desgaste de guardia (0 = inagotable) |
@@ -259,7 +259,8 @@ define reemplaza la default. Para que combee, el segundo golpe tiene que tener
 | `props`            | `[]`    | objetos tirables (`{ id, x, y? }`), vuelven en cada round |
 | `practice`         | false   | sin reloj, sin KO y vida que se recupera sola    |
 
-Fin de round: `ko` (vida 0) o `time` (gana quien tiene más vida); si empatan, `draw` y nadie suma.
+Fin de round: `ko` (vida 0) o `time` (gana quien tiene más vida); si empatan, `draw` y nadie suma
+(con `roundsToWin: 1`, el empate termina la pelea).
 Después del `round_end` hay una pausa de `ROUND_TRANSITION_TICKS` y el round siguiente resetea
 posición, vida, guardia y timer (la barra de X-ray se conserva). Con `roundsToWin` rondas ganadas llega `match_end` con
 `winner` (0 = empate) y `method: 'ko' | 'time' | 'draw'`.
@@ -273,9 +274,11 @@ son siempre los que están peleando, así que lo demás del motor no se entera (
   siguiente que siga en pie. Cae desde arriba, protegido un momento. El que sale guarda vida y barra.
 - **K.O.**: la fase pasa a `tag` por un rato y entra el siguiente. Sin nadie más, gana el otro equipo.
 - `state.teams` tiene a todos con su vida; `active` es el que está peleando.
-- Es a un round, con `TEAM_SECONDS_PER_FIGHTER` por cada peleador menos uno. Por tiempo gana el equipo con
-  mayor parte de su vida total.
-- `retireMember(match, lado, i)` deja afuera a uno que se fue.
+- Por defecto es a un round, con `TEAM_SECONDS_PER_FIGHTER` por cada peleador menos uno; `roundsToWin` y
+  `roundSeconds` lo cambian. Por tiempo gana el equipo con mayor parte de su vida total.
+- Entre rounds, `restartTeam` les llena la vida a todos, les deja la barra y pone al primero que siga.
+- `retireMember(match, lado, i)` deja afuera a uno que se fue, también en los rounds que siguen. Si no queda
+  nadie de un equipo, la pelea termina ahí.
 - Cada entrada emite `tag` con `quality`: `tag` si lo pidió, `ko` si cayó el anterior.
 
 Sin `bench` no hay `teams` y la pelea da exactamente lo mismo que antes.

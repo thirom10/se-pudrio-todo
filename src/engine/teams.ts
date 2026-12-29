@@ -80,6 +80,34 @@ export const nextMember = (team: Team): number | null => {
   return null;
 };
 
+/**
+ * El equipo para un round nuevo: todos con la vida llena y la barra que tenían, y arranca el primero que
+ * siga en la pelea. El que se fue ya no cuenta: tampoco para comparar vidas si se acaba el tiempo.
+ */
+export const restartTeam = (
+  team: Team,
+  out: Fighter,
+  x: number,
+  facing: -1 | 1,
+  arena: ArenaBounds,
+): { team: Team; fighter: Fighter } => {
+  const members = team.members.map((m, i) => {
+    const { meter } = i === team.active ? out : m.fighter;
+    const fighter = createFighter(m.def, x, facing, arena, meter);
+    if (m.retired) fighter.health = fighter.maxHealth = 0;
+    return { ...m, fighter };
+  });
+  // Si se fueron todos queda el primero, y la pelea termina en el próximo tick.
+  const active = Math.max(
+    0,
+    members.findIndex((m) => !m.retired),
+  );
+  return {
+    team: { members, active, cooldown: 0, request: 0, leaving: null },
+    fighter: members[active]!.fighter,
+  };
+};
+
 const TAG_STATES = ['idle', 'walk', 'crouch', 'block'];
 
 /** Solo se sale parado en el piso y libre: un relevo no salva de un golpe que ya entró. */

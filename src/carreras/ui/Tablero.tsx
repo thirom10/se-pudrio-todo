@@ -4,10 +4,11 @@ import type { CSSProperties } from 'react';
 import { obtenerPersonaje } from '../../characters/registro';
 import { miKart, useCarreras } from '../estado';
 import { formatoTiempo, relojDe } from '../motor/carrera';
-import { MAX_CADENA, MAX_EMPANADAS, ZONA_ROJA } from '../motor/constantes';
+import { MAX_CADENA, MAX_EMPANADAS, NIVEL_MAXIMO, ZONA_ROJA } from '../motor/constantes';
+import { finDe } from '../motor/kart';
 import { PODERES } from '../motor/poderes';
 import type { Carrera, Kart, Poder } from '../motor/tipos';
-import { avisoDe, cartelDe, puestoDe, tablaDe, vueltaTexto } from './avisos';
+import { AFUERA, avisoDe, cartelDe, peligra, puestoDe, tablaDe, vueltaTexto } from './avisos';
 import { dibujoDe } from './dibujoDePista';
 import { IconoDePoder } from './IconoDePoder';
 
@@ -32,6 +33,7 @@ export function Tablero() {
       <Posiciones />
       <Mapita />
       <CajaDePoder />
+      <Nivel />
       <Derrape />
       <Carteles />
     </div>
@@ -60,14 +62,16 @@ function Puesto() {
 function Reloj() {
   // De a décimas: no hace falta dibujar el texto en cada tick.
   const decimas = useDe((c, yo) => {
-    const fin = yo.llegada === null ? c.tick : yo.llegada;
+    const fin = finDe(yo) ?? c.tick;
     return Math.floor(relojDe({ tick: fin }) / 6);
   }, 0);
+  const fantasma = useCarreras((s) => s.fantasma?.ticks ?? null);
   const mejor = useDe((_, yo) => yo.mejorVuelta, null);
   return (
     <div className="tablero-reloj">
       <b>{formatoTiempo(decimas * 6).slice(0, -1)}</b>
       {mejor !== null && <small>Mejor vuelta {formatoTiempo(mejor)}</small>}
+      {fantasma !== null && <small>Fantasma {formatoTiempo(fantasma)}</small>}
     </div>
   );
 }
@@ -80,15 +84,18 @@ function Posiciones() {
       {tabla
         .split(' ')
         .filter(Boolean)
-        .map((id) => (
-          <li
-            key={id}
-            className={id === mio ? 'yo' : ''}
-            style={{ '--acento': acentoDe(id) } as CSSProperties}
-          >
-            {obtenerPersonaje(id)?.nombre}
-          </li>
-        ))}
+        .map((texto) => {
+          const id = texto.replace(AFUERA, '');
+          return (
+            <li
+              key={id}
+              className={`${id === mio ? 'yo' : ''} ${id === texto ? '' : 'afuera'}`}
+              style={{ '--acento': acentoDe(id) } as CSSProperties}
+            >
+              {obtenerPersonaje(id)?.nombre}
+            </li>
+          );
+        })}
     </ol>
   );
 }
@@ -105,6 +112,7 @@ function Mapita() {
         const { en } = dibujoDe(c.pista);
         c.karts.forEach((k, i) => {
           const [x, y] = en(k.x, k.z);
+          puntos.current[i]?.setAttribute('visibility', k.fuera === null ? 'visible' : 'hidden');
           puntos.current[i]?.setAttribute('cx', x.toFixed(2));
           puntos.current[i]?.setAttribute('cy', y.toFixed(2));
         });
@@ -153,6 +161,19 @@ function CajaDePoder() {
   );
 }
 
+/** El nivel del turbo: se prenden de a uno y se apagan todos juntos. */
+function Nivel() {
+  const nivel = useDe((_, yo) => yo.nivel, 0);
+  return (
+    <div className={`tablero-nivel nivel-${nivel}`} aria-hidden="true">
+      {Array.from({ length: NIVEL_MAXIMO }, (_, i) => (
+        <i key={i} className={i < nivel ? 'prendido' : ''} />
+      ))}
+      <span>Turbo ×{nivel}</span>
+    </div>
+  );
+}
+
 function Derrape() {
   const activo = useDe((_, yo) => yo.derrape !== 0, false);
   // De a 2%: alcanza para verla llenarse.
@@ -180,6 +201,7 @@ function Carteles() {
   const cartel = useDe(cartelDe, null);
   const bug = useDe((c, yo) => c.tiros.some((t) => t.tipo === 'bug' && t.blanco === yo.n), false);
   const lag = useDe((_, yo) => yo.lag > 0, false);
+  const ultimo = useDe(peligra, false);
   const aviso = useAviso();
   return (
     <>
@@ -194,6 +216,7 @@ function Carteles() {
         </div>
       )}
       {bug && <div className="tablero-alerta">¡Te persigue un bug!</div>}
+      {ultimo && !bug && <div className="tablero-alerta">¡Vas último: te quedás afuera!</div>}
       {lag && <div className="tablero-lag">Reconectando…</div>}
     </>
   );

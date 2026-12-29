@@ -9,6 +9,8 @@ import { enUltima, miKart, useCarreras } from './estado';
 import { anotarMarca } from './marcas';
 import { TICKS, TICKS_LARGADA } from './motor/constantes';
 import { avanzarCarrera } from './motor/carrera';
+import { finDe } from './motor/kart';
+import { crearGrabador, guardarFantasma } from './fantasma';
 import type { Carrera, Suceso } from './motor/tipos';
 import { crearLatido } from '../online/enVivo/latido';
 import { anotarHuellas, yaCargue } from './online/useSala';
@@ -33,6 +35,15 @@ export function useLoop(carrera: Carrera | null): void {
     // "Al azar" cambia de tema en cada carrera.
     useRadio.getState().otraVuelta();
     const yo = miKart(carrera);
+    const grabador = carrera.modo === 'contrarreloj' ? crearGrabador() : null;
+    /** La vuelta terminada pasa a ser el fantasma si le ganó al que había. */
+    const grabar = () => {
+      if (!grabador || !yo || carrera.fase !== 'carrera') return;
+      const hecha = grabador.anotar(yo, carrera.tick);
+      if (!hecha || hecha.ticks >= (estado().fantasma?.ticks ?? Infinity)) return;
+      guardarFantasma(carrera.pista.id, hecha);
+      useCarreras.setState({ fantasma: hecha, fantasmaNuevo: true });
+    };
     let acumulado = 0;
     let antes = performance.now();
     let clima = '';
@@ -63,20 +74,31 @@ export function useLoop(carrera: Carrera | null): void {
           const v = control.leer();
           avanzarCarrera(carrera, yo ? { [yo.n]: v } : {});
           nuevos.push(...carrera.sucesos);
+          grabar();
         }
       }
       if (nuevos.length) sonarSucesos(nuevos, carrera, yo);
       const anotar = () =>
         useCarreras.setState({
           record: anotarMarca(carrera.pista.id, {
-            carrera: yo!.llegada! - TICKS_LARGADA,
+            // Las de eliminación tienen otra cantidad de vueltas y las de solo, sin rivales: no se comparan.
+            carrera:
+              carrera.modo === 'carrera' && yo!.llegada !== null
+                ? yo!.llegada - TICKS_LARGADA
+                : undefined,
             vuelta: yo!.mejorVuelta ?? undefined,
           }),
         });
-      if (!enLinea && yo && nuevos.some((s) => s.tipo === 'llegada' && s.kart === yo.n)) anotar();
-      motor.sonar(yo, pantalla === 'carrera' ? 1 : 0.35);
+      if (
+        !enLinea &&
+        yo &&
+        nuevos.some((s) => (s.tipo === 'llegada' || s.tipo === 'eliminado') && s.kart === yo.n)
+      )
+        anotar();
+      motor.sonar(yo && yo.fuera === null ? yo : undefined, pantalla === 'carrera' ? 1 : 0.35);
       publicar(enLinea ? enLinea.alfa : acumulado / PASO, nuevos);
-      if (yo?.llegada != null && carrera.tick - yo.llegada > FESTEJO && pantalla === 'carrera') {
+      const fin = yo ? finDe(yo) : null;
+      if (fin !== null && carrera.tick - fin > FESTEJO && pantalla === 'carrera') {
         // Online, recién ahora está confirmado el tiempo.
         if (enLinea) anotar();
         terminar();

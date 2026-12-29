@@ -12,6 +12,13 @@ import { useOnline } from '../online/useOnline';
 import { salaDeUrl } from '../online/sala';
 import { Online } from './PantallaOnline';
 import { Radio } from './Radio';
+import {
+  detalleRounds,
+  detalleTiempo,
+  NOMBRE_ROUNDS,
+  NOMBRE_TIEMPO,
+  segundosDeRound,
+} from './opciones';
 import { useMandos } from './useMandos';
 import { useGameStore } from './store';
 import { Opcion } from './Opcion';
@@ -68,7 +75,11 @@ export function Menu() {
           {vista === 'musica' && <Radio />}
           {vista === 'opciones' && <Opciones />}
           {vista === 'controles' && <Controles />}
-          <button autoFocus={vista !== 'online'} className="secundario" onClick={volver}>
+          <button
+            autoFocus={vista !== 'online' && vista !== 'opciones'}
+            className="secundario"
+            onClick={volver}
+          >
             Volver <kbd>Esc</kbd>
           </button>
         </section>
@@ -125,7 +136,7 @@ function Inicio({ ir, foco }: { ir: (v: Vista) => void; foco: Vista }) {
         Música
       </Opcion>
       <Opcion
-        detalle="Dificultad, volumen y pantalla"
+        detalle="Rounds, tiempo, dificultad y volumen"
         foco={foco === 'opciones'}
         onClick={() => ir('opciones')}
       >
@@ -154,6 +165,7 @@ function Inicio({ ir, foco }: { ir: (v: Vista) => void; foco: Vista }) {
 function Opciones() {
   const despachar = useGameStore((s) => s.despachar);
   const dificultad = useGameStore((s) => s.flujo.dificultad);
+  const opciones = useGameStore((s) => s.flujo.opciones);
   const [completa, setCompleta] = useState(() => !!document.fullscreenElement);
   useEffect(() => {
     const cambio = () => setCompleta(!!document.fullscreenElement);
@@ -162,6 +174,26 @@ function Opciones() {
   }, []);
   return (
     <div className="ajustes">
+      <h3>Rounds</h3>
+      <Eleccion
+        nombre="Rounds"
+        foco
+        valor={opciones.rounds}
+        opciones={NOMBRE_ROUNDS}
+        alElegir={(rounds) => despachar({ tipo: 'opciones', valor: { ...opciones, rounds } })}
+      />
+      <p className="nota">{detalleRounds(opciones.rounds)}.</p>
+      <h3>Tiempo del round</h3>
+      <Eleccion
+        nombre="Tiempo del round"
+        valor={opciones.tiempo}
+        opciones={NOMBRE_TIEMPO}
+        alElegir={(tiempo) => despachar({ tipo: 'opciones', valor: { ...opciones, tiempo } })}
+      />
+      <p className="nota">
+        {detalleTiempo(opciones.tiempo)}
+        {segundosDeRound(opciones.tiempo) !== null && ', y más por equipos'}.
+      </p>
       <h3>Dificultad de la CPU</h3>
       <Eleccion
         nombre="Dificultad de la CPU"
@@ -219,8 +251,11 @@ function Eleccion<T extends string>({
   valor,
   opciones,
   alElegir,
+  foco = false,
 }: {
   nombre: string;
+  /** Al abrir la hoja se arranca parado en lo elegido. */
+  foco?: boolean;
   valor: T;
   opciones: Readonly<Record<T, string>>;
   alElegir: (v: T) => void;
@@ -232,6 +267,7 @@ function Eleccion<T extends string>({
           key={o}
           role="radio"
           aria-checked={o === valor}
+          autoFocus={foco && o === valor}
           className={o === valor ? '' : 'secundario'}
           onClick={() => alElegir(o)}
         >

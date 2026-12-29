@@ -25,8 +25,34 @@ export const TICKS_CARGA = 54;
 export const ZONA_ROJA = 0.55;
 export const MAX_CADENA = 3;
 export const MAX_TURBO = 210;
-/** Cuánto sube el tope con turbo. */
-export const EMPUJE_TURBO = 1.32;
+/** Cuánto sube el tope con turbo, según el nivel. Un turbo arriba de otro sube uno. */
+export const EMPUJE_TURBO = [1, 1.28, 1.37, 1.46] as const;
+export const NIVEL_MAXIMO = 3;
+/** Contra la pared con más de esto se pierde el turbo. */
+export const PARED_FUERTE = 0.45;
+
+/** Rebufo: entre qué distancias atrás de otro (m), qué tan alineado y a partir de qué velocidad. */
+export const REBUFO_DESDE = 2;
+export const REBUFO_HASTA = 13;
+export const REBUFO_ANCHO = 1.5;
+export const REBUFO_VEL = 15;
+/** Ticks pegado atrás hasta el empujón, y cuánto dura. */
+export const TICKS_REBUFO = 80;
+export const TURBO_REBUFO = 60;
+
+/** Las flechas del piso: medio ancho, largo, turbo que dan y ticks hasta que sirve otra. */
+export const FLECHA_ANCHO = 1.9;
+export const FLECHA_LARGO = 7;
+export const TURBO_FLECHA = 55;
+export const ENTRE_FLECHAS = 45;
+
+/** Trucos: desde qué altura se pueden hacer, cuánto tardan y qué dan al caer. */
+export const ALTO_DE_TRUCO = 0.6;
+export const TICKS_DE_TRUCO = 22;
+export const TURBO_TRUCO = 85;
+/** Ticks en el aire para que la caída dé turbo; sin truco, apenas. */
+export const VUELO_LARGO = 30;
+export const TURBO_CAIDA = 22;
 
 export const AFUERA = 0.56;
 export const CON_LAG = 0.62;

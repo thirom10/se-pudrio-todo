@@ -34,6 +34,11 @@ export const BARRIO: DatosPista = {
     { tipo: 'lomo', en: 338 },
     { tipo: 'rampa', en: 640, de: [-6, 0.5] },
   ],
+  flechas: [
+    { en: 25, d: -3 },
+    { en: 428, d: 2.5 },
+    { en: 960, d: 3 },
+  ],
   cajas: [62, 285, 590, 855],
   empanadas: [
     { en: 118, cuantas: 5, d: 0 },
