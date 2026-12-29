@@ -1,17 +1,21 @@
 /** Qué muestra el celular de cada uno en cada momento. */
 import type { Accion, Vista } from './conexion/mensajes';
-import type { Cual, Jugador, useMinis } from './estado';
-import { esLaUltima, impedimento, jefeDe, nombreDe } from './estado';
+import type { Jugador, useMinis } from './estado';
+import { celulares, esLaUltima, impedimento, jefeDe, nombreDe } from './estado';
 import { emotesDe } from './emotes';
 import type { Mando } from './mando';
 import type { Patio } from './motor/patio';
 import type { ConAire } from './motor/comun';
-import { miniDe } from './juegos/registro';
+import { TODOS, miniDe } from './juegos/registro';
+import { SORTEO, porQueNo, rondasDe } from './seleccion';
 
 type Estado = ReturnType<typeof useMinis.getState>;
 
-export const nombreDeCual = (cual: Cual): string =>
-  cual === 'mezcla' ? 'Todos mezclados' : miniDe(cual).nombre;
+/** Cómo quedó lo elegido, en un renglón. */
+export function resumenDeRondas(s: Pick<Estado, 'jugadores' | 'veces'>): string {
+  const n = rondasDe(s.veces, celulares(s.jugadores));
+  return n === 1 ? '1 ronda' : `${n} rondas, la última vale doble`;
+}
 export const nombreDeCpu = (cpu: number): string =>
   cpu === 0 ? 'Sin CPU' : `CPU hasta ser ${cpu}`;
 
@@ -132,7 +136,7 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
       if (s.eleccion?.quien === j.id)
         return vista({
           titulo: 'Vas último: elegís vos',
-          detalle: 'La última ronda vale doble',
+          detalle: 'Cuál queda para el final, que vale doble',
           acciones: s.eleccion.opciones.map((id) => ({
             id: `elige:${id}`,
             texto: miniDe(id).nombre,
@@ -156,18 +160,45 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
       });
     }
     case 'sala': {
-      const falta = impedimento(s);
+      if (s.eligiendo) {
+        const falta = impedimento(s);
+        const gente = celulares(s.jugadores);
+        return vista({
+          titulo: '¿Qué jugamos?',
+          detalle: manda
+            ? (falta ?? resumenDeRondas(s))
+            : delJefe
+              ? `${nombreDe(delJefe)} está eligiendo los juegos`
+              : 'Están eligiendo los juegos',
+          paseo: mandoDelPatio(s.patio, j.id).mando,
+          emotes: botonesDelPatio(j.personaje),
+          elegir: true,
+          ...(manda && {
+            juegos: TODOS.map((id) => ({
+              id,
+              nombre: miniDe(id).nombre,
+              veces: s.veces[id],
+              falta: porQueNo(id, gente),
+            })),
+            acciones: [
+              { id: 'todos', texto: 'Todos' },
+              { id: 'ninguno', texto: 'Ninguno' },
+              { id: 'sorteo', texto: `${SORTEO} al azar` },
+              { id: 'volver', texto: 'Volver' },
+              ...(falta ? [] : [{ id: 'empezar', texto: '¡Empezar!', fuerte: true }]),
+            ],
+          }),
+        });
+      }
       return vista({
         titulo: 'Estás adentro',
-        detalle: falta ?? (manda ? 'Vos manejás el menú' : espera),
+        detalle: manda ? 'Vos manejás el menú' : espera,
         paseo: mandoDelPatio(s.patio, j.id).mando,
         emotes: botonesDelPatio(j.personaje),
         elegir: true,
         acciones: manda
           ? [
-              ...(falta ? [] : [{ id: 'empezar', texto: '¡Empezar!', fuerte: true }]),
-              { id: 'cual', texto: nombreDeCual(s.cual) },
-              { id: 'rondas', texto: `${s.rondas} rondas` },
+              { id: 'juegos', texto: 'Elegir los juegos y empezar', fuerte: true },
               { id: 'cpu', texto: nombreDeCpu(s.cpu) },
             ]
           : [],

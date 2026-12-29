@@ -212,6 +212,84 @@ body,
   margin-top: auto;
 }
 
+/* ---------- Elegir los mini juegos ---------- */
+
+.celular-juegos {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  width: min(30rem, 100%);
+  margin: 0 auto;
+  padding: 0.3rem 1rem;
+  box-sizing: border-box;
+  list-style: none;
+}
+.celular-juegos li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid #ffffff1a;
+}
+.celular-juegos b {
+  width: 1.6rem;
+  text-align: center;
+  font: 400 1.5rem/1 var(--letra);
+}
+.celular .celular-juego {
+  flex: 1;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.3rem 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: left;
+  background: none;
+}
+.celular-juego small {
+  opacity: 0.7;
+}
+.celular .celular-paso {
+  width: 3rem;
+  height: 3rem;
+  background: #ffffff24;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.celular-juegos .sacado strong {
+  text-decoration: line-through;
+}
+.celular-juegos :is(.sacado, .falta) :is(strong, b) {
+  opacity: 0.5;
+}
+.celular-juegos .falta small {
+  color: #ffd23f;
+  opacity: 1;
+}
+.celular-abajo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  width: min(30rem, 100%);
+  margin: 0 auto;
+  padding: 0.6rem 1rem 0.9rem;
+  box-sizing: border-box;
+}
+.celular .celular-abajo button {
+  flex: 1 1 auto;
+  min-height: 2.8rem;
+  padding: 0.4rem 0.7rem;
+  background: #ffffff24;
+}
+.celular .celular-abajo button.fuerte {
+  flex-basis: 100%;
+  min-height: 3.4rem;
+  background: var(--color);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
 /* ---------- Joystick ---------- */
 
 .joystick {

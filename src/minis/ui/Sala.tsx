@@ -9,16 +9,10 @@ import { Opcion } from '../../ui/Opcion';
 import { Radio } from '../../ui/Radio';
 import { useFlechas } from '../../ui/useFlechas';
 import { MAX_JUGADORES, linkDeMando } from '../conexion/mensajes';
-import { CPU, RONDAS, impedimento, jefeDe, nombreDe, useMinis } from '../estado';
-import type { Cual } from '../estado';
-import { MINIS } from '../juegos/registro';
+import { CPU, jefeDe, nombreDe, useMinis } from '../estado';
 import { nombreDeCpu } from '../vistas';
+import { ElegirJuegos } from './ElegirJuegos';
 import { Qr } from './Qr';
-
-const CUALES: readonly (readonly [Cual, string])[] = [
-  ['mezcla', 'Todos mezclados'],
-  ...MINIS.map((m) => [m.id as Cual, m.nombre] as const),
-];
 
 const TECLADO = [
   ['no', 'Solo celulares'],
@@ -33,13 +27,23 @@ export const Logo = ({ chico = false }: { chico?: boolean }) => (
 
 export function Sala() {
   const [musica, setMusica] = useState(false);
-  const volver = () => (musica ? setMusica(false) : useJuego.getState().salir());
+  const eligiendo = useMinis((s) => s.fase === 'sala' && s.eligiendo);
+  const volver = () => {
+    if (eligiendo) useMinis.getState().elegirJuegos(false);
+    else if (musica) setMusica(false);
+    else useJuego.getState().salir();
+  };
   useFlechas(volver);
   const abriendo = useMinis((s) => s.fase === 'abriendo');
   return (
     <div className="menu-arcade garage minis-sala">
-      <Logo chico={musica} />
-      {musica ? (
+      <Logo chico={musica || eligiendo} />
+      {eligiendo ? (
+        <>
+          <ElegirJuegos />
+          <Gente />
+        </>
+      ) : musica ? (
         <section className="menu-hoja" aria-label="Música">
           <h2>Música</h2>
           <Radio />
@@ -87,37 +91,21 @@ function Abriendo() {
 }
 
 function Menu({ verMusica }: { verMusica: () => void }) {
-  const { cual, rondas, cpu, conTeclado, elegir, empezar, renovar } = useMinis();
+  const { cpu, conTeclado, elegir, elegirJuegos, renovar } = useMinis();
   const jugadores = useMinis((s) => s.jugadores);
-  const falta = impedimento({ jugadores, cual });
-  /** Tocaron Empezar y no se puede: el porqué va grande, no solo en el renglón. */
-  const [negado, setNegado] = useState(false);
   const solos = jefeDe(jugadores) === null;
   return (
     <nav className="menu-lista" aria-label="Mini juegos">
       <Opcion
         foco
-        detalle={falta ?? (solos ? 'Con el teclado, contra la CPU' : '¡Vamos!')}
+        detalle={solos ? 'Con el teclado, contra la CPU' : 'Elegís los juegos y arranca'}
         onClick={() => {
-          sonarEfecto(falta ? 'menu_negado' : 'menu_elegir');
-          setNegado(!!falta);
-          empezar();
+          sonarEfecto('menu_elegir');
+          elegirJuegos(true);
         }}
       >
         Empezar
       </Opcion>
-      {negado && falta && (
-        <p className="online-aviso" role="alert">
-          {falta}
-        </p>
-      )}
-      <Fila nombre="Jugar" valor={cual} opciones={CUALES} alElegir={(v) => elegir({ cual: v })} />
-      <Fila
-        nombre="Rondas"
-        valor={String(rondas)}
-        opciones={RONDAS.map((n) => [String(n), String(n)] as const)}
-        alElegir={(v) => elegir({ rondas: Number(v) })}
-      />
       <Fila
         nombre="CPU"
         valor={String(cpu)}

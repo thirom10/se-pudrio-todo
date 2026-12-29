@@ -16,8 +16,20 @@ import { TODOS, miniDe } from './juegos/registro';
 import type { IdMini } from './juegos/registro';
 import { QUIETO } from './mando';
 import { teclado } from './teclado';
-import { puntosDe, sortear } from './motor/comun';
+import { puntosDe } from './motor/comun';
 import type { Partida, Suceso } from './motor/tipos';
+import {
+  MAX_VECES,
+  NINGUNA,
+  OPCIONES,
+  UNA_DE_CADA,
+  alAzar,
+  armarLista,
+  dejarAlFinal,
+  faltanPara,
+  rondasDe,
+} from './seleccion';
+import type { Veces } from './seleccion';
 import { emotesDe } from './emotes';
 import {
   armarPodio,
@@ -61,7 +73,6 @@ export interface Participante {
   personaje: string;
   color: string;
 }
-export type Cual = 'mezcla' | IdMini;
 
 /** Se distinguen entre sí en la pantalla y en el celular. */
 export const COLORES = [
@@ -74,7 +85,6 @@ export const COLORES = [
   '#2fe0e0',
   '#ff7ac8',
 ] as const;
-export const RONDAS = [3, 5, 8] as const;
 export const CPU = [0, 4, 6, 8] as const;
 
 /**
@@ -82,8 +92,6 @@ export const CPU = [0, 4, 6, 8] as const;
  * podio del final.
  */
 export const ESPERAS = { previa: 4, ganador: 3.6, puntos: 8, festejo: 35 };
-/** Entre cuántos mini juegos elige el que va último. */
-const OPCIONES = 3;
 /** El que juega con el teclado de esta compu, como si fuera un jugador más. */
 export const COMPU = 'compu';
 /** Con uno solo hace falta la CPU: si no se eligió cuántos, se completa hasta estos. */
@@ -97,8 +105,9 @@ interface EstadoDeMinis {
   error: string | null;
   codigo: string;
   jugadores: readonly Jugador[];
-  cual: Cual;
-  rondas: number;
+  /** Se están eligiendo los mini juegos: lo que sigue a tocar Empezar en la sala. */
+  eligiendo: boolean;
+  veces: Veces;
   /** Hasta cuántos se completa con la CPU. */
   cpu: number;
   /** Además de los celulares, juega uno con el teclado. Sin celulares, juega siempre. */
@@ -125,7 +134,7 @@ interface EstadoDeMinis {
   puestos: readonly number[];
   /** La foto del podio, cuando se sacó. */
   foto: string | null;
-  /** Antes de la última ronda, el que va último elige a qué se juega. */
+  /** Cuando quedan pocas, el que va último elige cuál de las que faltan es la del final. */
   eleccion: { quien: string; opciones: readonly IdMini[] } | null;
   /** Lo que falta para seguir solo (s). */
   falta: number;
@@ -139,7 +148,13 @@ interface EstadoDeMinis {
   abrir: () => Promise<void>;
   cerrar: () => void;
   renovar: () => Promise<void>;
-  elegir: (que: Partial<Pick<EstadoDeMinis, 'cual' | 'rondas' | 'cpu' | 'conTeclado'>>) => void;
+  elegir: (que: Partial<Pick<EstadoDeMinis, 'cpu' | 'conTeclado'>>) => void;
+  /** Abre o cierra la pantalla donde se eligen los mini juegos. */
+  elegirJuegos: (si: boolean) => void;
+  /** Cuántas rondas de uno; con 0 se saca. */
+  poner: (id: IdMini, veces: number) => void;
+  /** Todos, ninguno o unos pocos sorteados. */
+  ponerTodos: (cuales: 'todos' | 'ninguno' | 'sorteo') => void;
   empezar: () => void;
   /** Lo que sigue en las instrucciones, los puntos y el podio. */
   seguir: () => void;
@@ -163,6 +178,7 @@ const explicados = new Set<IdMini>();
 const MAX_SUCESOS = 60;
 
 const DE_CERO = {
+  eligiendo: false,
   lista: [] as readonly IdMini[],
   ronda: 0,
   mini: null,
@@ -190,41 +206,25 @@ export const jefeDe = (jugadores: readonly Jugador[]): string | null =>
   jugadores.find((j) => estaConCelular(j))?.id ?? null;
 
 const estaConCelular = (j: Jugador): boolean => j.conectado && !j.seFue && j.id !== COMPU;
-const celulares = (jugadores: readonly Jugador[]): number =>
+export const celulares = (jugadores: readonly Jugador[]): number =>
   jugadores.filter(estaConCelular).length;
 
 /**
  * Por qué no se puede empezar, o `null`. Con uno solo, o sin celulares, se juega igual: con el teclado y contra
- * la CPU. Lo único que no se puede es dibujar sin un celular para cada uno.
+ * la CPU. Lo que no se puede es sacar todos, o dejar solo los que piden más celulares de los que hay.
  */
-export function impedimento(s: Pick<EstadoDeMinis, 'jugadores' | 'cual'>): string | null {
+export function impedimento(s: Pick<EstadoDeMinis, 'jugadores' | 'veces'>): string | null {
   const gente = celulares(s.jugadores);
-  if (s.cual !== 'mezcla' && !miniDe(s.cual).conCpu && gente < miniDe(s.cual).min)
-    return `Para «${miniDe(s.cual).nombre}» hacen falta ${miniDe(s.cual).min} celulares`;
-  return null;
+  if (rondasDe(s.veces, gente) > 0) return null;
+  const pedido = TODOS.find((id) => s.veces[id] > 0);
+  return pedido
+    ? `Para «${miniDe(pedido).nombre}» hacen falta ${miniDe(pedido).min} celulares`
+    : 'Dejá por lo menos un juego';
 }
 
 /** La última ronda vale doble: hasta el final cualquiera puede ganar. */
 export const esLaUltima = (s: Pick<EstadoDeMinis, 'ronda' | 'lista'>): boolean =>
   s.lista.length > 1 && s.ronda === s.lista.length - 1;
-
-/** Los mini juegos que tocan: sin repetir hasta que salieron todos los que se pueden. */
-export function armarLista(cual: Cual, rondas: number, gente: number, semilla: number): IdMini[] {
-  if (cual !== 'mezcla') return Array.from({ length: rondas }, () => cual);
-  const azar = { azar: semilla };
-  const sirven = TODOS.filter((id) => miniDe(id).conCpu || gente >= miniDe(id).min);
-  const lista: IdMini[] = [];
-  while (lista.length < rondas) {
-    const mazo = [...sirven];
-    while (mazo.length > 0 && lista.length < rondas) {
-      const [id] = mazo.splice(Math.floor(sortear(azar) * mazo.length), 1);
-      // Al dar la vuelta, que no salga dos veces seguidas el mismo.
-      if (id === lista.at(-1) && mazo.length > 0) mazo.push(id!);
-      else lista.push(id!);
-    }
-  }
-  return lista;
-}
 
 /** Los que juegan: los conectados y, si se puede, la CPU hasta completar. Sin CPU, solo celulares. */
 export function armarParticipantes(
@@ -336,9 +336,15 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       if (que === 'seguir') s.pausar(false);
       else if (que === 'sala') s.volverALaSala();
     } else if (s.fase === 'sala') {
-      if (que === 'empezar') s.empezar();
-      else if (que === 'cual') s.elegir({ cual: proximo<Cual>(['mezcla', ...TODOS], s.cual) });
-      else if (que === 'rondas') s.elegir({ rondas: proximo<number>(RONDAS, s.rondas) });
+      const [orden, id] = que.split(':') as [string, IdMini | undefined];
+      if (id && TODOS.includes(id)) {
+        const n = s.veces[id];
+        if (orden === 'mas') s.poner(id, n + 1);
+        else if (orden === 'menos') s.poner(id, n - 1);
+        else if (orden === 'sacar') s.poner(id, n > 0 ? 0 : 1);
+      } else if (que === 'juegos' || que === 'volver') s.elegirJuegos(que === 'juegos');
+      else if (que === 'empezar') s.empezar();
+      else if (que === 'todos' || que === 'ninguno' || que === 'sorteo') s.ponerTodos(que);
       else if (que === 'cpu') s.elegir({ cpu: proximo<number>(CPU, s.cpu) });
     } else if (que === 'seguir') s.seguir();
   };
@@ -363,8 +369,8 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     let mini = s.lista[ronda]!;
     const gente = celulares(jugadores);
     // Se fueron varios y ese ya no se puede: va otro.
-    if (!miniDe(mini).conCpu && gente < miniDe(mini).min)
-      mini = armarLista('mezcla', 1, gente, azar())[0]!;
+    if (faltanPara(mini, gente) > 0)
+      mini = (armarLista(s.veces, gente, azar())[0] ?? armarLista(UNA_DE_CADA, gente, azar())[0])!;
     const participantes = armarParticipantes(jugadores, s.cpu, mini);
     if (participantes.length < 2) return get().volverALaSala();
     const yaSalio = explicados.has(mini);
@@ -440,11 +446,15 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     teclado.olvidarToques();
   };
 
-  /** La tabla y, si viene la última ronda, le toca elegir al que va último. */
+  /** La tabla y, cuando quedan pocas, el que va último elige cuál es la del final, que vale doble. */
   const mostrarPuntos = (): void => {
     const s = get();
     set({ fase: 'puntos', falta: ESPERAS.puntos });
-    if (s.cual !== 'mezcla' || s.ronda + 1 !== s.lista.length - 1) return;
+    const quedan = s.lista.slice(s.ronda + 1);
+    if (quedan.length !== Math.min(OPCIONES, s.lista.length - 1)) return;
+    const conectados = celulares(s.jugadores);
+    const opciones = [...new Set(quedan)].filter((id) => faltanPara(id, conectados) === 0);
+    if (opciones.length < 2) return;
     const gente = s.participantes.filter(
       (p) =>
         p.id === COMPU ||
@@ -456,15 +466,6 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     );
     const ultimo = tabla.at(-1);
     if (!ultimo || (gente.length > 1 && ultimo.puntos === tabla[0]!.puntos)) return;
-    const pueden = TODOS.filter(
-      (id) => miniDe(id).conCpu || celulares(s.jugadores) >= miniDe(id).min,
-    );
-    const sinSalir = pueden.filter((id) => !s.lista.slice(0, s.ronda + 1).includes(id));
-    const mazo = [...(sinSalir.length >= OPCIONES ? sinSalir : pueden)];
-    const opciones = Array.from(
-      { length: Math.min(OPCIONES, mazo.length) },
-      () => mazo.splice(Math.floor(Math.random() * mazo.length), 1)[0]!,
-    );
     set({ eleccion: { quien: ultimo.id, opciones }, falta: ESPERAS.puntos + 6 });
   };
 
@@ -473,8 +474,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     error: null,
     codigo: '',
     jugadores: [],
-    cual: 'mezcla',
-    rondas: 5,
+    veces: UNA_DE_CADA,
     cpu: 0,
     conTeclado: false,
     cuadro: 0,
@@ -523,12 +523,30 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       }
     },
     elegir: (que) => get().fase === 'sala' && set(que),
+    elegirJuegos: (si) => get().fase === 'sala' && set({ eligiendo: si }),
+    poner: (id, veces) =>
+      get().fase === 'sala' &&
+      set((s) => ({ veces: { ...s.veces, [id]: Math.min(MAX_VECES, Math.max(0, veces)) } })),
+    ponerTodos: (cuales) => {
+      const s = get();
+      if (s.fase !== 'sala') return;
+      const gente = celulares(s.jugadores);
+      set({
+        veces:
+          cuales === 'todos' ? UNA_DE_CADA : cuales === 'ninguno' ? NINGUNA : alAzar(gente, azar()),
+      });
+    },
     empezar: () => {
       const s = get();
       if (s.fase !== 'sala' || impedimento(s)) return;
       sentarALaCompu();
       const gente = celulares(s.jugadores);
-      set({ lista: armarLista(s.cual, s.rondas, gente, azar()), totales: {}, foto: null });
+      set({
+        eligiendo: false,
+        lista: armarLista(s.veces, gente, azar()),
+        totales: {},
+        foto: null,
+      });
       preparar(0);
     },
     seguir: () => {
@@ -571,7 +589,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       const s = get();
       if (s.fase !== 'puntos' || !s.eleccion?.opciones.includes(id)) return;
       set({
-        lista: s.lista.map((x, k) => (k === s.lista.length - 1 ? id : x)),
+        lista: dejarAlFinal(s.lista, s.ronda + 1, id),
         eleccion: null,
         falta: 1.2,
       });

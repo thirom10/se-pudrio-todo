@@ -21,6 +21,8 @@ import { dibujante } from './juegos/dibujo/motor';
 import { teclado } from './teclado';
 import { ESPERAS } from './estado';
 import { largoDe } from './guion';
+import type { Veces } from './seleccion';
+import { Juegos } from './celular/Juegos';
 
 // La dirección del servidor se sabe recién cuando se prende.
 vi.mock('../online/config', () => ({
@@ -105,6 +107,11 @@ const hasta = (que: () => boolean, maximo = 4_000_000) =>
     () => false,
     maximo,
   );
+/** Deja solo esos, con esas rondas. */
+const solo = (veces: Partial<Veces>) => {
+  e().ponerTodos('ninguno');
+  for (const id of TODOS) if (veces[id]) e().poner(id, veces[id]);
+};
 const vista = (t: Telefono) => t.vista!;
 const tocar = (t: Telefono, id: string) => {
   expect(vista(t).acciones.map((a) => a.id)).toContain(id);
@@ -122,6 +129,7 @@ beforeEach(async () => {
   vi.stubGlobal('document', { hidden: false });
   await e().abrir();
   expect(e()).toMatchObject({ fase: 'sala', error: null });
+  e().ponerTodos('todos');
 });
 afterEach(async () => {
   for (const t of telefonos) t.c.cerrar();
@@ -139,22 +147,38 @@ describe('los mini juegos con celulares', () => {
 
   it('entran ocho, el primero maneja el menú y juegan los ocho mini juegos hasta el podio', async () => {
     const html = texto(<Sala />);
-    for (const x of ['Escaneá con el celular', e().codigo, 'Todos mezclados', '0 de 8'])
-      expect(html).toContain(x);
+    for (const x of ['Escaneá con el celular', e().codigo, '0 de 8']) expect(html).toContain(x);
 
     const primero = telefono(NOMBRES[0]!);
     await hasta(() => !!primero.vista);
     // Uno solo ya puede empezar: se completa con la CPU.
-    expect(vista(primero).acciones[0]).toMatchObject({ id: 'empezar' });
+    expect(vista(primero).acciones[0]).toMatchObject({ id: 'juegos', fuerte: true });
     for (const n of NOMBRES.slice(1)) telefono(n);
     await hasta(() => telefonos.every((t) => t.vista) && e().jugadores.length === 8);
     expect(new Set(e().jugadores.map((j) => j.color)).size).toBe(8);
     for (const n of NOMBRES) expect(texto(<Sala />)).toContain(n);
     expect(vista(telefonos[3]!)).toMatchObject({ acciones: [], detalle: 'Maneja Ana' });
 
-    // Ocho rondas, desde el celular: 5 → 8.
-    tocar(primero, 'rondas');
-    await hasta(() => e().rondas === 8);
+    // Antes de empezar elige los juegos desde su celular: están todos, con una ronda cada uno.
+    tocar(primero, 'juegos');
+    await hasta(() => !!vista(primero).juegos);
+    expect(vista(primero).juegos).toHaveLength(TODOS.length);
+    expect(vista(primero).juegos!.every((x) => x.veces === 1 && !x.falta)).toBe(true);
+    await hasta(() => vista(telefonos[3]!).detalle === 'Ana está eligiendo los juegos');
+    const { juegos, acciones } = vista(primero);
+    const enSuCelular = texto(<Juegos juegos={juegos!} acciones={acciones} />);
+    for (const id of TODOS) expect(enSuCelular).toContain(miniDe(id).nombre);
+    expect(enSuCelular).toContain('¡Empezar!');
+    expect(vista(telefonos[3]!).juegos).toBeUndefined();
+    expect(texto(<Sala />)).toContain(`${TODOS.length} rondas`);
+    // Saca los que sobran para que queden ocho, y uno lo pone dos veces.
+    const sacados = TODOS.slice(7);
+    for (const id of sacados) primero.c.enviar({ t: 'accion', id: `sacar:${id}` });
+    primero.c.enviar({ t: 'accion', id: 'mas:sumo' });
+    // El que no maneja el menú no cambia nada.
+    telefonos[3]!.c.enviar({ t: 'accion', id: 'mas:bug' });
+    await hasta(() => vista(primero).detalle.startsWith('8 rondas'));
+    expect(e().veces).toMatchObject({ sumo: 2, bug: 1, [sacados[0]!]: 0 });
     tocar(primero, 'empezar');
     const jugados: string[] = [];
     for (let ronda = 0; ronda < 8; ronda++) {
@@ -174,23 +198,22 @@ describe('los mini juegos con celulares', () => {
       expect(e().sumaron.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
       expect(texto(<Puntos />)).toContain(mini.nombre);
       if (e().eleccion) {
-        // Antes de la última, el que va último elige desde su celular.
-        expect(ronda).toBe(6);
+        // Con tres por jugar, el que va último elige cuál es la del final desde su celular.
+        expect(ronda).toBe(4);
         const { quien, opciones } = e().eleccion!;
         const ultimo = telefonos.find((t) => t.id === quien)!;
         expect(texto(<Puntos />)).toContain('vale doble');
         await hasta(() => vista(ultimo).acciones.some((a) => a.id === `elige:${opciones[0]}`));
         tocar(ultimo, `elige:${opciones[0]}`);
-        await hasta(() => e().ronda === 7);
-        expect(e().mini).toBe(opciones[0]);
+        await hasta(() => e().ronda === 5);
+        expect(e().lista.at(-1)).toBe(opciones[0]);
         continue;
       }
       await hasta(() => vista(primero).acciones.some((a) => a.id === 'seguir'));
       tocar(primero, 'seguir');
     }
-    // Mezclados, no se repite ninguno; la última la pudo haber elegido el que iba último.
-    expect(new Set(jugados.slice(0, 7)).size).toBe(7);
-    expect(TODOS).toContain(jugados[7]);
+    // Los que dejó, las veces que pidió, haya elegido o no el que iba último.
+    expect([...jugados].sort()).toEqual(['sumo', ...TODOS.slice(0, 7)].sort());
     // El podio, una sola vez y al final: todos arriba, con la palanca y sus botones en el celular.
     await hasta(() => e().fase === 'festejo');
     expect(e().patio.gente.map((c) => c.id)).toEqual(e().participantes.map((p) => p.id));
@@ -223,7 +246,8 @@ describe('los mini juegos con celulares', () => {
   it('uno solo juega contra la CPU; el que llega tarde entra en el próximo, y si se van todos se pausa', async () => {
     const ana = telefono('Ana');
     await hasta(() => !!ana.vista);
-    e().elegir({ cual: 'sumo', cpu: 4, rondas: 3 });
+    e().elegir({ cpu: 4 });
+    solo({ sumo: 3 });
     e().empezar();
     expect(e().participantes.map((p) => p.cpu)).toEqual([false, true, true, true]);
     e().seguir();
@@ -248,7 +272,8 @@ describe('los mini juegos con celulares', () => {
 
   it('sin ningún celular se empieza igual: con el teclado y contra la CPU, hasta el podio', async () => {
     expect(texto(<Sala />)).toContain('Con el teclado, contra la CPU');
-    e().elegir({ cual: 'mezcla', cpu: 0, rondas: 3 });
+    e().elegir({ cpu: 0 });
+    solo({ dibujo: 1, sumo: 1, piso: 1, futbol: 1 });
     e().empezar();
     expect(e()).toMatchObject({ fase: 'previa', pausado: false });
     expect(e().participantes.map((p) => p.id)).toEqual([mod.COMPU, 'cpu-1', 'cpu-2', 'cpu-3']);
@@ -278,7 +303,8 @@ describe('los mini juegos con celulares', () => {
   }, 60_000);
 
   it('el teclado mueve al de esta compu, solo y junto con un celular', async () => {
-    e().elegir({ cual: 'jefe', cpu: 0, rondas: 3 });
+    e().elegir({ cpu: 0 });
+    solo({ jefe: 3 });
     e().empezar();
     e().seguir();
     await hasta(() => e().partida!.fase === 'juego');
@@ -292,7 +318,8 @@ describe('los mini juegos con celulares', () => {
 
     const ana = telefono('Ana');
     await hasta(() => !!ana.vista);
-    e().elegir({ cual: 'sumo', conTeclado: false });
+    e().elegir({ conTeclado: false });
+    solo({ sumo: 3 });
     e().empezar();
     expect(e().participantes.map((p) => p.id)).toEqual([ana.id, 'cpu-1', 'cpu-2', 'cpu-3']);
     e().volverALaSala();
@@ -306,22 +333,29 @@ describe('los mini juegos con celulares', () => {
   }, 30_000);
 
   it('dibujar sin un celular para cada uno no se puede, y dice por qué', async () => {
-    e().elegir({ cual: 'dibujo' });
+    solo({ dibujo: 1 });
+    e().elegirJuegos(true);
     e().empezar();
     expect(e().fase).toBe('sala');
     expect(texto(<Sala />)).toContain('hacen falta 2 celulares');
     const ana = telefono('Ana');
     await hasta(() => !!ana.vista);
-    e().elegir({ cual: 'dibujo', cpu: 8 });
+    e().elegir({ cpu: 8 });
     e().empezar();
     expect(e().fase).toBe('sala');
     expect(mod.impedimento(e())).toContain('Dibujá');
-    // Mezclados, el dibujo no sale con uno solo.
-    expect(mod.armarLista('mezcla', 7, 1, 4)).not.toContain('dibujo');
+    expect(texto(<Sala />)).toContain('Falta 1 celular');
+    // Con otros, se juega sin el dibujo; y sin ninguno, no se empieza.
+    e().poner('sumo', 2);
+    expect(mod.impedimento(e())).toBeNull();
+    e().ponerTodos('ninguno');
+    expect(mod.impedimento(e())).toContain('por lo menos un juego');
+    e().elegirJuegos(false);
   }, 30_000);
 
   it('la cinemática termina sola y arranca; la última ronda vale doble y su foto queda en el podio', async () => {
-    e().elegir({ cual: 'sumo', cpu: 4, rondas: 3 });
+    e().elegir({ cpu: 4 });
+    solo({ sumo: 3 });
     e().empezar();
     const espera = largoDe(e().guion) + ESPERAS.previa;
     expect(espera).toBeGreaterThan(12);

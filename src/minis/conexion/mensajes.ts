@@ -15,6 +15,16 @@ export interface Accion {
   fuerte?: boolean;
 }
 
+/** Un mini juego en la lista del que maneja el menú. */
+export interface JuegoParaElegir {
+  id: string;
+  nombre: string;
+  /** Las rondas que se juega; 0, sacado. */
+  veces: number;
+  /** Por qué no se puede con los que hay, o vacío. */
+  falta: string;
+}
+
 export interface PersonajeParaElegir {
   id: string;
   nombre: string;
@@ -42,6 +52,8 @@ export interface Vista {
   emotes: readonly Accion[];
   /** Mientras espera puede caminar por la sala con esto, en vez de ver el menú. */
   paseo: Mando | null;
+  /** Está eligiendo a qué se juega: la lista va en vez del menú, con `acciones` abajo. */
+  juegos?: readonly JuegoParaElegir[];
   /** Puede cambiar de nombre y de personaje. */
   elegir: boolean;
   /** Fuera de los mini juegos: el joystick entero (`src/celulares`). */

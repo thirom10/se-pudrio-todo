@@ -71,6 +71,118 @@
   opacity: 0.8;
 }
 
+/* ---------- Elegir los mini juegos ---------- */
+
+.minis-elegir {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+/* La lista puede ser larga: la gente va después y no encima. */
+.minis-elegir ~ .minis-gente {
+  position: static;
+  margin-top: auto;
+}
+.minis-elegir header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 1.4rem;
+}
+.minis-elegir h2 {
+  margin: 0;
+  font: 400 clamp(1.6rem, 5vh, 2.4rem) / 1 var(--letra);
+  text-transform: uppercase;
+  color: var(--dorado);
+}
+.minis-elegir header p {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.minis-juegos {
+  /* De arriba abajo y recién después a la derecha, que es como pasan las flechas. */
+  columns: 3 17rem;
+  column-gap: 0.7rem;
+}
+.minis-tarjeta {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  margin: 0 0 0.5rem;
+  padding: 0.45rem 0.5rem 0.45rem 0.9rem;
+  break-inside: avoid;
+  border-left: 6px solid var(--naranja);
+  border-radius: 0;
+  background: #0b0d14d9;
+  color: #f2eee8;
+  text-align: left;
+}
+.minis-tarjeta-que {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.minis-tarjeta strong {
+  font: 400 1.25rem/1.25 var(--letra);
+  text-transform: uppercase;
+}
+.minis-tarjeta small {
+  font-weight: 500;
+  line-height: 1.2;
+  opacity: 0.8;
+}
+.minis-cuantas {
+  display: flex;
+  align-items: center;
+}
+.minis-cuantas b {
+  width: 1.5rem;
+  text-align: center;
+  font: 400 1.7rem/1 var(--letra);
+}
+.minis-cuantas i {
+  width: 2.2rem;
+  font:
+    700 1.4rem/2.2rem system-ui,
+    sans-serif;
+  text-align: center;
+  background: #ffffff1f;
+}
+.minis-cuantas i:hover {
+  background: #ffffff45;
+}
+.minis-tarjeta.sacado,
+.minis-tarjeta.falta {
+  border-left-color: #ffffff33;
+}
+.minis-tarjeta.sacado strong {
+  text-decoration: line-through;
+}
+.minis-tarjeta:is(.sacado, .falta) :is(strong, b) {
+  opacity: 0.5;
+}
+.minis-tarjeta.falta small {
+  color: var(--dorado);
+  opacity: 1;
+}
+.minis-tarjeta:focus {
+  outline: 3px solid var(--naranja);
+  outline-offset: 1px;
+}
+.minis-elegir-botones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.minis-elegir .minis-arrancar {
+  font: 400 1.6rem/1.2 var(--letra);
+  text-transform: uppercase;
+}
+
 /* ---------- Jugando ---------- */
 
 .minis-arriba {
