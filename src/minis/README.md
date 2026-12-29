@@ -21,6 +21,10 @@ la misma página del joystick, para escanear el QR desde ahí (en Chrome de Andr
 | Uno contra todos | uno tira trampas y el resto aguanta 45 segundos | palanca, saltar, correr (o tirar y cable) |
 | Duelo de reflejos | el último en tocar cuando dice ¡YA! queda afuera | un botón |
 | Dibujá y adiviná | uno dibuja en su celular y los demás escriben qué es | el dedo |
+| Llevá el café | dos tazas hasta la reunión sin volcarlas | **inclinar** el celular, caminar, apurarse |
+| Sacudí la lata | agitarla y pasarla antes de que explote | **agitar** el celular, pasar |
+| Lanzamiento de teclado | tres tiros, vale el mejor | **el gesto de tirar**, con el dedo apoyado |
+| Buscá el color | encontrar en casa algo del color que se pide | **la cámara** |
 
 Se juegan 3, 5 u 8 rondas, mezclados o siempre el mismo, y se completa con la CPU si faltan (menos el dibujo).
 En cada ronda se suma un punto por cada uno que quedó atrás, y uno más el que gana. La última vale doble y, mezclados,
@@ -49,6 +53,29 @@ npm run celulares
 Prende el juego y el servidor de salas en la red de casa y dice qué dirección abrir en la compu. Los celulares
 tienen que estar en el mismo wifi. Sin celulares a mano, el link del QR se puede abrir en otra ventana: la
 palanca anda con las flechas o WASD, y los botones con Espacio y K.
+
+Los que se manejan **moviendo el celular o con la cámara** necesitan https, que es lo que piden los navegadores:
+
+```bash
+npm run celulares:https
+```
+
+Es lo mismo con un certificado inventado (`servidor/certificado.ts`). La primera vez, la compu y cada celular avisan que
+la conexión no es privada: hay que tocar Avanzado (o Mostrar detalles) y seguir. Publicado ya va con https y no avisa.
+
+## Movimiento y cámara
+
+- **El permiso se pide en la cinemática**, con un botón que explica para qué. Android presta el movimiento sin preguntar;
+  el iPhone pregunta en cada visita. Al terminar el mini juego se apagan los dos.
+- **El que no quiere o no puede juega igual**: con la palanca y los botones, o cazando los colores que van pasando.
+  Así juegan también el teclado y la CPU.
+- **Moviendo el celular viaja lo mismo que con el joystick** (`celular/Gesto.tsx`): inclinar es la palanca, un sacudón es
+  un toque de A, y el gesto de tirar es un toque de B con la fuerza en `x`. El mini juego no se entera de la diferencia.
+- **Con cuidado**: para tirar hay que tener el pulgar apoyado, si no el gesto no vale, y con un movimiento corto ya se
+  llega a la fuerza máxima.
+- **Lo que ve la cámara no sale del celular**: el color lo reconoce él (`juegos/color/colores.ts`). A la pantalla va una
+  foto de 200 por 200, solo si hablan directo (por el servidor de salas no pasa nunca, `conexion/celular.ts`), se ve al
+  final de la ronda y se borra. En la pantalla el pedido va en blanco y el lugar en gris, para que no valga apuntarle.
 
 ## Qué hay
 
@@ -93,9 +120,10 @@ sacarla o volver a ponerla. En el iPhone una web no puede: ahí se usa Compartir
    `pilotear`, que es la CPU. Tiene que terminar solo, aunque nadie toque nada.
 2. En `juegos/<id>/Escena.tsx`, el dibujo. `Gente` pone a los personajes con su nombre: solo hay que decirle dónde
    está cada uno y en qué pose.
-3. Si tiene cuerpos que quedan afuera, envolverlo con `conBollos` y, si suma, con `conCosas`; en la escena, `Extras`
+3. Si usa el movimiento o la cámara, `sensor` en el `Mini`, y `gesto` en su mando si reemplaza a la palanca.
+4. Si tiene cuerpos que quedan afuera, envolverlo con `conBollos` y, si suma, con `conCosas`; en la escena, `Extras`
    los dibuja.
-4. Anotarlo en `juegos/registro.ts` y en `ESCENAS` (`escena/Escena.tsx`).
+5. Anotarlo en `juegos/registro.ts` y en `ESCENAS` (`escena/Escena.tsx`).
 
 `juegos/juegos.test.ts` lo prueba solo con 2, 3, 5 y 8 jugadores, y `reunion.test.tsx` juega una reunión entera con
 ocho celulares simulados contra el servidor de verdad.

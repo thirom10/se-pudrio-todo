@@ -2,13 +2,13 @@ import type { Obra } from '../../../carreras/escena/obra';
 import { poseEscena } from '../../../scenes/poses';
 import { Camara, Decorado, Efectos, Gente } from '../../escena/comunes';
 import type { Leer } from '../../escena/comunes';
-import { cuarto } from '../../escena/ayudas';
 import { useMinis } from '../../estado';
 import type { Colores } from './motor';
 
 /** Todo en grises: que nadie encuentre el color apuntándole a la pantalla. */
 const deposito = (o: Obra) => {
-  cuarto(o, 7, -3, '#55575c');
+  o.caja([0, -0.1, 0], [28, 0.2, 26], '#55575c');
+  o.bloque([0, 0, -3.2], [28, 7, 0.3], '#4a4c52');
   o.bloque([0, 0, -0.1], [12.4, 0.02, 3], '#6a6c72');
   for (const x of [-5.2, -3.6, 3.7, 5.3]) {
     o.bloque([x, 0, -2.4], [1.1, 0.8, 0.9], '#8b8d92');

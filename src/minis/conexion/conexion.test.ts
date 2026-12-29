@@ -44,7 +44,12 @@ async function pantalla() {
       setTimeout(() => mesa.enviar(id, { t: 'bienvenida', personajes: [] }));
       return true;
     },
-    alMensaje: (id, m) => gente.get(id)!.mensajes.push(m.t === 'accion' ? m.id : m.t),
+    alMensaje: (id, m) =>
+      gente
+        .get(id)!
+        .mensajes.push(
+          m.t === 'accion' ? m.id : m.t === 'hallazgo' ? (m.foto ? 'con foto' : 'sin foto') : m.t,
+        ),
     alCambiar: (id, conectado) => {
       gente.get(id)!.conectado = conectado;
     },
@@ -91,6 +96,9 @@ describe('la sala de los celulares', () => {
     celulares.forEach(({ c }, i) => c.mover({ x: i / 10, y: -1, a: true }));
     await hasta(() => celulares.every(({ id }, i) => Math.abs(mesa.leer(id).x - i / 10) < 0.01));
     for (const { id } of celulares) expect(mesa.leer(id)).toMatchObject({ y: -1, a: true });
+    // Directo, la foto llega.
+    celulares[0]!.c.enviar({ t: 'hallazgo', ronda: 0, foto: 'data:image/jpeg;base64,AAAA' });
+    await hasta(() => gente.get('p0')!.mensajes.includes('con foto'));
 
     // El noveno no entra, y se le dice por qué.
     const noveno = celular('p8');
@@ -147,6 +155,9 @@ describe('la sala de los celulares', () => {
     await hasta(() => (toques += mesa.leer(id).tocoA ? 1 : 0) > 0);
     c.enviar({ t: 'accion', id: 'empezar' });
     await hasta(() => gente.get(id)!.mensajes.includes('empezar'));
+    // Una foto no pasa nunca por el servidor: llega que lo encontró, y nada más.
+    c.enviar({ t: 'hallazgo', ronda: 0, foto: 'data:image/jpeg;base64,AAAA' });
+    await hasta(() => gente.get(id)!.mensajes.includes('sin foto'));
     // Y no se lo da por caído mientras no toca nada.
     c.soltarTodo();
     await pasar(3000);
