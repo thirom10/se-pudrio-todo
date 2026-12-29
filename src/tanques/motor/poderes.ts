@@ -79,7 +79,7 @@ export function disparar(s: Partida, t: Tanque, apreta: boolean, recien: boolean
   if (t.espera > 0) return;
   if (t.poder === 'rafaga') {
     if (!apreta) return;
-    lanzar(s, t, 'rafaga', t.rumbo + (sortear(s) * 2 - 1) * RAFAGA.desvio);
+    lanzar(s, t, 'rafaga', t.torreta + (sortear(s) * 2 - 1) * RAFAGA.desvio);
     t.espera = RAFAGA.cada;
     return gastar(t);
   }
@@ -88,7 +88,7 @@ export function disparar(s: Partida, t: Tanque, apreta: boolean, recien: boolean
     if (!apreta) return;
     const suyas = s.tiros.filter((b) => b.duenio === t.n && b.tipo === 'bala').length;
     if (suyas >= MAX_BALAS) return;
-    lanzar(s, t, 'bala', t.rumbo);
+    lanzar(s, t, 'bala', t.torreta);
     t.espera = ENTRE_BALAS;
     return;
   }
@@ -100,10 +100,10 @@ export function disparar(s: Partida, t: Tanque, apreta: boolean, recien: boolean
       t.espera = LASER.espera;
       break;
     case 'misil':
-      lanzar(s, t, 'misil', t.rumbo);
+      lanzar(s, t, 'misil', t.torreta);
       break;
     case 'granada':
-      t.granada = lanzar(s, t, 'granada', t.rumbo).id;
+      t.granada = lanzar(s, t, 'granada', t.torreta).id;
       break;
     case 'minas': {
       let [x, z] = [t.x - seno(t.rumbo) * CANON, t.z - coseno(t.rumbo) * CANON];
@@ -144,8 +144,8 @@ function laser(s: Partida, t: Tanque): void {
   const puntos = trazar(
     s.lab,
     t,
-    seno(t.rumbo),
-    coseno(t.rumbo),
+    seno(t.torreta),
+    coseno(t.torreta),
     LASER,
     (x, z, dx, dz, hasta, tramo) => {
       let cerca = hasta;

@@ -14,6 +14,7 @@ export const DIFICULTADES: readonly (readonly [Dificultad, string])[] = [
   ['normal', 'Normal'],
   ['dificil', 'Difícil'],
 ];
+export { VELOCIDADES } from '../mirada';
 /** Online: con cuántos se completa con la CPU. */
 export const RELLENO = [
   ['0', 'Nadie'],

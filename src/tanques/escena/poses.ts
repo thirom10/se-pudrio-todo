@@ -24,6 +24,8 @@ export function lecturaDe(
   g: Gestos,
   reloj: number,
   atras: boolean,
+  /** Para dónde está la torreta respecto del tanque: el que maneja gira con ella. */
+  gira: number,
 ): Lectura {
   const [x, y, z] = ESCOTILLA;
   if (!t.vive) {
@@ -45,9 +47,15 @@ export function lecturaDe(
     };
   }
   const anda = t.vel / VEL;
-  const gira = t.giro / GIRO;
+  const dobla = t.giro / GIRO;
   const vibra = Math.sin(reloj * 31 + t.n) * 0.012 * Math.abs(anda);
-  const base = { x, y, z, facing: 0, rumbo: 0 };
+  const base = {
+    x: x * Math.cos(gira) + z * Math.sin(gira),
+    y,
+    z: z * Math.cos(gira) - x * Math.sin(gira),
+    facing: 0,
+    rumbo: gira,
+  } as const;
   if (
     s.fase === 'fin' ||
     g.festeja > 0 ||
@@ -61,8 +69,8 @@ export function lecturaDe(
     rS: [-0.62 - g.tiro * 0.5, 0, -0.28],
     rE: [-0.95 + g.tiro * 0.4],
     // Se va para adelante al frenar y para el lado de la curva.
-    torso: [0.12 - anda * 0.1 - g.tiro * 0.32 + vibra, gira * 0.18, gira * 0.1],
-    head: [-0.06 + g.tiro * 0.2, atras ? 1.15 : gira * 0.55],
+    torso: [0.12 - anda * 0.1 - g.tiro * 0.32 + vibra, dobla * 0.18, dobla * 0.1],
+    head: [-0.06 + g.tiro * 0.2, atras ? 1.15 : dobla * 0.55],
     gesto: s.fase === 'cuenta' ? 'asombro' : 'furia',
     open: g.tiro > 0.4,
   };

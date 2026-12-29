@@ -49,10 +49,8 @@ export const casco = (color: string): BufferGeometry =>
     o.caja([0, 0.34, 0.92], [1.1, 0.2, 0.2], OSCURO);
     // La parrilla del motor.
     for (const z of [-0.88, -0.78, -0.68]) o.caja([0, 0.67, z], [0.6, 0.03, 0.05], OSCURO);
-    // Un bidón al costado y la antena con la banderita.
-    o.caja([-0.62, 0.74, -0.72], [0.24, 0.24, 0.3], '#5a6b45');
-    o.cilindro([0.7, 1.25, -0.82], 0.012, 0.016, 1.3, OSCURO, 5);
-    o.caja([0.7, 1.78, -0.98], [0.02, 0.2, 0.32], color);
+    // Un bidón al costado, bajo: por arriba pasa el cañón.
+    o.caja([-0.62, 0.7, -0.72], [0.24, 0.2, 0.3], '#5a6b45');
   });
 
 /** La torreta: un anillo con la escotilla abierta. Retrocede entera con cada tiro. */
@@ -62,6 +60,9 @@ export const torreta = (color: string): BufferGeometry =>
     o.cilindro([0, 1.06, -0.12], 0.5, 0.52, 0.06, OSCURO, 18);
     o.cilindro([0, 1.08, -0.12], 0.42, 0.42, 0.05, '#14161a', 18);
     o.caja([0, 0.9, 0.46], [0.46, 0.3, 0.26], color);
+    // La antena con la banderita, atrás.
+    o.cilindro([0.45, 1.5, -0.5], 0.012, 0.016, 1.3, OSCURO, 5);
+    o.caja([0.45, 2.03, -0.66], [0.02, 0.2, 0.32], color);
     // La tapa de la escotilla, abierta para el costado: atrás taparía al que maneja.
     o.caja([-0.72, 1.06, -0.12], [0.44, 0.05, 0.5], color, [0, 0, 0.5]);
     const largo = 1.425 - 0.5;

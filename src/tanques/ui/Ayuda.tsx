@@ -19,7 +19,7 @@ export function Ayuda({ corta = false }: { corta?: boolean }) {
         <thead>
           <tr>
             <th>Manejo</th>
-            <th>Teclado</th>
+            <th>Teclado y mouse</th>
             <th>Joystick</th>
           </tr>
         </thead>
@@ -40,6 +40,7 @@ export function Ayuda({ corta = false }: { corta?: boolean }) {
       {!corta && (
         <>
           <p>
+            <b>La torreta</b> apunta a donde mira la cámara, vaya para donde vaya el tanque.{' '}
             <b>El radar</b> muestra al que ves, al que tenés cerca y al que acaba de disparar.
             Pasado un minuto, a todos. La <b>flecha roja</b> avisa por dónde viene algo que te va a
             pegar.

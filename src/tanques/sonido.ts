@@ -6,8 +6,8 @@ import { loQueViene } from './motor/radar';
 import type { Partida, Suceso, Tanque } from './motor/tipos';
 
 /** Hasta dónde se escucha lo que hacen los demás (m). */
-const OIDO = 26;
-const REBOTE = 14;
+const OIDO = 34;
+const REBOTE = 18;
 
 const lejosDe = (t: Tanque, p: { x: number; z: number }) => Math.hypot(p.x - t.x, p.z - t.z);
 

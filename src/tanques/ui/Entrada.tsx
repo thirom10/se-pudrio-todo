@@ -9,6 +9,7 @@ import { useFlechas } from '../../ui/useFlechas';
 import { useTanques } from '../estado';
 import { useSala, vaDirectoAOnline } from '../online/useSala';
 import { Ayuda } from './Ayuda';
+import { FilaDelMouse } from './FilaDelMouse';
 import { PuertaOnline } from './Online';
 import { CUANTOS, DIFICULTADES, PERSONAJES, RONDAS } from './opciones';
 
@@ -36,7 +37,14 @@ export function Entrada() {
       ) : (
         <section className="menu-hoja tanques-hoja" aria-label={titulo}>
           <h2>{titulo}</h2>
-          {vista === 'ayuda' ? <Ayuda /> : <Radio />}
+          {vista === 'ayuda' ? (
+            <>
+              <Ayuda />
+              <FilaDelMouse />
+            </>
+          ) : (
+            <Radio />
+          )}
           <Volver onClick={volver} />
         </section>
       )}

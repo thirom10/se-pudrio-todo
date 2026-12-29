@@ -5,6 +5,7 @@ import { Radio } from '../../ui/Radio';
 import { useFlechas } from '../../ui/useFlechas';
 import { colorDe, useTanques } from '../estado';
 import { Ayuda } from './Ayuda';
+import { FilaDelMouse } from './FilaDelMouse';
 import { DespuesDeJugar } from './Online';
 import { puestoDe, tablaDe } from './avisos';
 
@@ -33,6 +34,7 @@ export function PausaDeTanques() {
       <button className="secundario" onClick={volver}>
         Volver al menú
       </button>
+      <FilaDelMouse />
       <Radio />
       <Ayuda corta />
     </div>
