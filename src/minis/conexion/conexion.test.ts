@@ -25,9 +25,14 @@ const pasar = (ms: number) => {
   return hasta(() => performance.now() > fin);
 };
 
+interface Visto {
+  estado: EstadoDeCelular;
+  motivo: string;
+  recibidos: DePantalla[];
+}
 let mesa: Mesa;
 let gente: Map<string, { nombre: string; conectado: boolean; mensajes: string[] }>;
-let celulares: ReturnType<typeof celular>[] = [];
+let celulares: { id: string; c: Celular; visto: Visto }[] = [];
 
 async function pantalla() {
   gente = new Map();
@@ -47,7 +52,7 @@ async function pantalla() {
 }
 
 function celular(id: string, codigo = mesa.codigo, version = 'v1', directo?: number) {
-  const visto = { estado: 'entrando' as EstadoDeCelular, motivo: '', recibidos: [] as DePantalla[] };
+  const visto: Visto = { estado: 'entrando', motivo: '', recibidos: [] };
   const c: Celular = entrarComoMando(
     servidor(),
     version,

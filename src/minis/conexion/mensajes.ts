@@ -1,5 +1,5 @@
 /** Lo que se dicen la pantalla y los celulares, y la revisión de lo que llega de afuera. */
-import type { Mando } from '../mando';
+import type { DelCelular, Extra, Mando } from '../mando';
 
 /** Cómo se etiqueta la sala en el servidor, para no mezclarla con las de otro juego. */
 export const ETIQUETA = 'minis';
@@ -30,6 +30,8 @@ export interface Vista {
   color: string;
   /** Si está, se juega: aparece el joystick en vez de los botones. */
   mando: Mando | null;
+  /** Para dibujar o escribir, en los mini juegos que lo usan. */
+  extra: Extra | null;
   acciones: readonly Accion[];
   /** Puede cambiar de nombre y de personaje. */
   elegir: boolean;
@@ -51,8 +53,12 @@ export type DePantalla =
 export type DeCelular =
   | { t: 'hola'; version: string; id: string; nombre: string; personaje: string }
   | { t: 'perfil'; nombre: string; personaje: string }
-  | { t: 'accion'; id: string }
+  | DelCelular
   | { t: 'chau' };
+
+/** Lo más largo que puede ser un tramo de trazo: x e y de 64 puntos. */
+export const MAX_TRAMO = 128;
+export const MAX_TEXTO = 30;
 
 const texto = (v: unknown, largo: number): string =>
   typeof v === 'string' ? v.slice(0, largo) : '';
@@ -83,6 +89,18 @@ export function leerDeCelular(crudo: unknown): DeCelular | null {
       return { t: 'perfil', ...perfil() };
     case 'accion':
       return { t: 'accion', id: texto(m.id, 40) };
+    case 'trazo': {
+      const puntos = Array.isArray(m.puntos) ? m.puntos.slice(0, MAX_TRAMO).map(Number) : [];
+      if (puntos.length < 2 || puntos.length % 2 || !puntos.every((v) => v >= 0 && v <= 1))
+        return null;
+      const color = Number(m.color);
+      if (!Number.isInteger(color) || color < 0 || color > 20) return null;
+      return { t: 'trazo', puntos, color, sigue: m.sigue === true };
+    }
+    case 'borrar':
+      return { t: 'borrar' };
+    case 'texto':
+      return { t: 'texto', texto: texto(m.texto, MAX_TEXTO).trim() };
     case 'chau':
       return { t: 'chau' };
     default:

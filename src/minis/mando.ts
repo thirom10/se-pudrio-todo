@@ -28,6 +28,19 @@ export interface Mando {
   b?: string;
 }
 
+/** Lo que un mini juego necesita en el celular y no es un joystick. `turno` cambia para empezar de cero. */
+export type Extra =
+  | { tipo: 'lienzo'; turno: number; colores: readonly string[]; puedeCambiar: boolean }
+  | { tipo: 'escribir'; turno: number };
+
+/** Lo que manda un celular además de la palanca y los botones. */
+export type DelCelular =
+  /** Un tramo de trazo: x, y, x, y…, de 0 a 1. `sigue`, es del mismo trazo que el anterior. */
+  | { t: 'trazo'; puntos: readonly number[]; color: number; sigue: boolean }
+  | { t: 'borrar' }
+  | { t: 'texto'; texto: string }
+  | { t: 'accion'; id: string };
+
 /** El celular lleva la cuenta de los toques: si un paquete se pierde, el siguiente trae el total. */
 export interface EstadoDeMando {
   x: number;
