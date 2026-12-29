@@ -343,6 +343,10 @@
   text-align: center;
   pointer-events: none;
 }
+.minis-festejo button {
+  pointer-events: auto;
+  margin-top: 0.4rem;
+}
 .minis-festejo p {
   margin: 0;
 }
@@ -379,21 +383,6 @@
   text-align: center;
   font: 400 clamp(1rem, 2.8vh, 1.6rem) / 1.1 var(--letra);
 }
-.minis-foto.chica {
-  width: 9.5rem;
-  padding: 0.3rem 0.3rem 0;
-  transform: none;
-  animation: none;
-}
-.minis-foto.chica figcaption {
-  font-size: 0.8rem;
-}
-.minis-foto.chica:nth-child(odd) {
-  transform: rotate(-2deg);
-}
-.minis-foto.chica:nth-child(even) {
-  transform: rotate(2deg);
-}
 @keyframes minis-revela {
   from {
     filter: brightness(6);
@@ -406,22 +395,8 @@
   max-height: 94vh;
   overflow-y: auto;
 }
-.minis-puntos:has(.minis-foto) {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(17rem, 1fr);
-  align-items: center;
-  gap: 2rem;
-  width: min(74rem, 94vw);
-}
 .minis-podio > .minis-foto {
   width: min(38rem, 84vw, 78vh);
-}
-.minis-album {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.7rem;
-  max-width: 62rem;
 }
 .minis-opciones a {
   padding: 0.6rem 1.1rem;
@@ -491,11 +466,6 @@
   }
   .minis-gente {
     position: static;
-  }
-}
-@media (max-width: 760px) {
-  .minis-puntos:has(.minis-foto) {
-    grid-template-columns: 1fr;
   }
 }
 @media (prefers-reduced-motion: reduce) {

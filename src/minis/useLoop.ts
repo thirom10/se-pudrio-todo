@@ -66,6 +66,11 @@ export function useLoop(): void {
         e.preventDefault();
         teclado.apretar(e.code);
       }
+      // En el podio, los emotes y el empujón tienen tecla propia.
+      const gesto =
+        e.code === 'KeyL' ? 'empujar' : /^Digit[1-9]$/.test(e.code) ? +e.code[5]! : null;
+      if (gesto !== null && !e.repeat && estado().fase === 'festejo' && jugandoAca())
+        estado().gesto(COMPU, gesto === 'empujar' ? gesto : `emote:${gesto - 1}`);
       if (e.code !== 'Escape' || e.repeat) return;
       // En la sala y en la tabla, Esc es del menú.
       if (['previa', 'juego', 'festejo', 'puntos'].includes(estado().fase)) estado().pausar();

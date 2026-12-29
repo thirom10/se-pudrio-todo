@@ -5,11 +5,11 @@ import { sonarEfecto } from '../../audio/blips';
 import { useJuego } from '../../juegos/estado';
 import { useFlechas } from '../../ui/useFlechas';
 import { COMPU, esLaUltima, useMinis } from '../estado';
-import type { Foto } from '../estado';
+import { emotesDe } from '../emotes';
 import { tomaEn } from '../guion';
 import { callar, relatar } from '../relator';
 import { miniDe } from '../juegos/registro';
-import { MANDO_DEL_PATIO, tablaGeneral } from '../vistas';
+import { mandoDelPatio, tablaGeneral } from '../vistas';
 import { AyudaDeTeclado } from './AyudaDeTeclado';
 
 const nada = () => {};
@@ -91,40 +91,51 @@ export function Previa() {
   );
 }
 
-/** El podio: cuánto falta para la foto. Lo demás pasa en la escena. */
+/** El podio del final: cuánto falta para la foto. Lo demás pasa en la escena. */
 export function Festejo() {
   const falta = useMinis((s) => Math.max(0, Math.ceil(s.falta)));
-  const ultima = useMinis(esLaUltima);
-  const compu = useMinis((s) => s.participantes.some((p) => p.id === COMPU));
+  const compu = useMinis((s) => s.participantes.find((p) => p.id === COMPU)?.personaje);
+  const patio = useMinis((s) => s.patio);
+  // El patio cambia en el lugar: con esto se entera de que agarró algo.
+  useMinis((s) => s.cuadro);
+  const { seguir } = useMinis.getState();
   useEffect(() => sonarEfecto('coro'), []);
   useEffect(() => {
-    if (falta > 0 && falta <= 3) sonarEfecto('menu_mover');
+    if (falta > 0 && falta <= 5) sonarEfecto('menu_mover');
   }, [falta]);
   return (
     <section className="minis-festejo" aria-label="El podio">
       <p>
-        {ultima ? 'La foto del final sale en' : 'La foto sale en'} <strong>{falta}</strong>
+        La foto sale en <strong>{falta}</strong>
       </p>
-      <small>Muévanse, salten y empújense: queda como los agarre</small>
-      {compu && <AyudaDeTeclado mando={MANDO_DEL_PATIO} />}
+      <small>Agárrense, láncense, tiren lo que haya en el piso: queda como los agarre</small>
+      {compu && (
+        <>
+          <AyudaDeTeclado mando={mandoDelPatio(patio, COMPU).mando} />
+          <p className="minis-teclas">
+            <span>
+              <kbd>L</kbd> Empujar
+            </span>
+            {emotesDe(compu).map((x, k) => (
+              <span key={x.id}>
+                <kbd>{k + 1}</kbd> {x.nombre}
+              </span>
+            ))}
+          </p>
+        </>
+      )}
+      {falta > 3 && (
+        // Sin foco: al que salta con Espacio se le escaparía la foto.
+        <button className="secundario" tabIndex={-1} onClick={seguir}>
+          Sacarla ya
+        </button>
+      )}
     </section>
   );
 }
 
-/** Cómo quedó el podio cuando se sacó la foto. */
-function Retrato({ foto, chica = false }: { foto: Foto | undefined; chica?: boolean }) {
-  if (!foto) return null;
-  return (
-    <figure className={`minis-foto ${chica ? 'chica' : ''}`}>
-      <img src={foto.url} alt={`El podio de ${foto.titulo}`} />
-      <figcaption>{foto.titulo}</figcaption>
-    </figure>
-  );
-}
-
 export function Puntos() {
-  const { participantes, puestos, sumaron, totales, lista, ronda, mini, eleccion, fotos } =
-    useMinis();
+  const { participantes, puestos, sumaron, totales, lista, ronda, mini, eleccion } = useMinis();
   const { seguir, elegirUltima } = useMinis.getState();
   const boton = useFocoTardio();
   const falta = useMinis((s) => Math.ceil(s.falta));
@@ -135,51 +146,48 @@ export function Puntos() {
   const elige = eleccion && participantes.find((p) => p.id === eleccion.quien);
   return (
     <section className="panel resultados minis-puntos" aria-label="Puntos">
-      <Retrato foto={fotos.at(-1)} />
-      <div>
-        <h2>{mini && miniDe(mini).nombre}</h2>
-        <table>
-          <tbody>
-            {filas.map((f) => (
-              <tr key={f.id} style={color(f.color)}>
-                <td>{f.puesto}º</td>
-                <th scope="row">{f.nombre}</th>
-                <td>+{f.suma}</td>
-                <td>{totales[f.id] ?? 0}</td>
-              </tr>
+      <h2>{mini && miniDe(mini).nombre}</h2>
+      <table>
+        <tbody>
+          {filas.map((f) => (
+            <tr key={f.id} style={color(f.color)}>
+              <td>{f.puesto}º</td>
+              <th scope="row">{f.nombre}</th>
+              <td>+{f.suma}</td>
+              <td>{totales[f.id] ?? 0}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {elige ? (
+        <>
+          <p className="minis-elige">
+            La última vale doble y la elige{' '}
+            <strong style={color(elige.color)}>{elige.nombre}</strong>, que va último ({falta})
+          </p>
+          <div className="minis-opciones">
+            {eleccion.opciones.map((id, k) => (
+              <button
+                key={id}
+                {...(k === 0 ? { ref: boton } : {})}
+                onClick={() => elegirUltima(id)}
+              >
+                {miniDe(id).nombre}
+              </button>
             ))}
-          </tbody>
-        </table>
-        {elige ? (
-          <>
-            <p className="minis-elige">
-              La última vale doble y la elige{' '}
-              <strong style={color(elige.color)}>{elige.nombre}</strong>, que va último ({falta})
-            </p>
-            <div className="minis-opciones">
-              {eleccion.opciones.map((id, k) => (
-                <button
-                  key={id}
-                  {...(k === 0 ? { ref: boton } : {})}
-                  onClick={() => elegirUltima(id)}
-                >
-                  {miniDe(id).nombre}
-                </button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <button ref={boton} onClick={seguir}>
-            {ronda + 2 === lista.length ? 'A la última, que vale doble' : 'Siguiente'} ({falta})
-          </button>
-        )}
-      </div>
+          </div>
+        </>
+      ) : (
+        <button ref={boton} onClick={seguir}>
+          {ronda + 2 === lista.length ? 'A la última, que vale doble' : 'Siguiente'} ({falta})
+        </button>
+      )}
     </section>
   );
 }
 
 export function Podio() {
-  const { totales, seguir, jugadores, fotos, sumaron } = useMinis();
+  const { totales, seguir, jugadores, foto, sumaron } = useMinis();
   const boton = useFocoTardio();
   // Los de la última ronda y, si alguno se fue antes, los que se sepa quiénes son.
   const participantes = useMinis((s) => s.participantes);
@@ -196,7 +204,12 @@ export function Podio() {
   const ganadores = tabla.filter((r) => r.puesto === 1).map((r) => datos.get(r.id)!.nombre);
   return (
     <section className="panel resultados minis-podio" aria-label="Podio">
-      <Retrato foto={fotos.at(-1)} />
+      {foto && (
+        <figure className="minis-foto">
+          <img src={foto} alt="Cómo quedó el podio" />
+          <figcaption>El podio</figcaption>
+        </figure>
+      )}
       <h2>{ganadores.length > 1 ? 'Empataron' : 'Ganó'}</h2>
       <strong className="minis-ganador">{ganadores.join(' y ')}</strong>
       <table>
@@ -214,19 +227,12 @@ export function Podio() {
           ))}
         </tbody>
       </table>
-      {fotos.length > 1 && (
-        <div className="minis-album" aria-label="Las fotos de cada ronda">
-          {fotos.slice(0, -1).map((f, k) => (
-            <Retrato key={k} foto={f} chica />
-          ))}
-        </div>
-      )}
       <div className="minis-opciones">
         <button ref={boton} onClick={seguir}>
           Volver a la sala
         </button>
-        {fotos.length > 0 && (
-          <a href={fotos.at(-1)!.url} download="se-pudrio-todo-podio.jpg">
+        {foto && (
+          <a href={foto} download="se-pudrio-todo-podio.jpg">
             Guardar la foto
           </a>
         )}
