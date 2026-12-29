@@ -81,7 +81,7 @@ function EscenaDeSala() {
           </group>
         );
       })}
-      <Camara centro={[0, 1, -0.6]} medioX={5.2} medioZ={1.2} grados={9} />
+      <Camara centro={[0, 1.7, -0.6]} medioX={6.4} medioZ={1.2} grados={9} />
     </>
   );
 }

@@ -32,7 +32,7 @@ export interface Celular {
 }
 
 /** Si en este tiempo no se pudo hablar directo, se va por el servidor (ms). */
-const DIRECTO = 9000;
+const DIRECTO = 6000;
 /** Sin noticias de la pantalla, se da por cortado; al volver a mirar el celular, bastante menos. */
 const SILENCIO = 5000;
 const SILENCIO_AL_VOLVER = 2000;

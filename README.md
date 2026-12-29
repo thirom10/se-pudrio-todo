@@ -71,6 +71,12 @@ quedan guardados en el navegador.
 Cómo está hecho y cómo sumar pistas o poderes: [src/carreras/README.md](src/carreras/README.md). Para sumar
 otro juego: [src/juegos/README.md](src/juegos/README.md).
 
+## Mini juegos
+
+Hasta ocho en una sola pantalla, con el celular de joystick: se escanea el QR y se entra desde el navegador, sin
+instalar nada. Hay ocho: sumo, bug caliente, viene el jefe, el piso se cae, fútbol, uno contra todos, reflejos y
+dibujar. Se prueba en casa con `npm run celulares`. Cómo está hecho: [src/minis/README.md](src/minis/README.md).
+
 ## Controles de las peleas
 
 En el menú están **Jugar** (contra la CPU), **2 jugadores**, **Online**, **Práctica**, **Música**, **Opciones**

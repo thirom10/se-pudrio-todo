@@ -29,7 +29,7 @@ export function EscenaDeDibujo() {
       <Gente leer={leer} />
       <Efectos<Dibujo> donde={lugar} />
       {/* El dibujo tapa casi toda la pantalla: la gente queda en la franja de abajo. */}
-      <Camara centro={[0, 3.1, 0]} medioX={Math.max(6, n * 0.8)} medioZ={2.4} grados={10} />
+      <Camara centro={[0, 4.2, 0]} medioX={Math.max(8.5, n * 1.05)} medioZ={2.4} grados={10} />
     </>
   );
 }

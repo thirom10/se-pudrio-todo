@@ -70,6 +70,11 @@ No usan este rollback: con seis u ocho, esperar al más lento frenaría a todos.
 que armó la sala confirma. Está en `src/online/enVivo` y lo explica
 [`src/carreras/online/README.md`](../src/carreras/online/README.md).
 
+## Mini juegos
+
+Ahí no hay varias compus: el juego corre en una sola pantalla y los celulares le mandan los botones, directo o, si no
+se puede, por el servidor de salas. Está en [`src/minis/README.md`](../src/minis/README.md).
+
 ## Qué hay en cada archivo
 
 | Archivo (`src/online/`) | Qué hace |

@@ -191,7 +191,7 @@ export function EscenaDeTrampas() {
       <Efectos<Trampas>
         donde={(s, i) => (i === s.malo ? { x: 0, y: TARIMA.y, z: TARIMA.z } : s.gente[i]!)}
       />
-      <Camara centro={[0, 0, -0.5]} medioX={SALON.x} medioZ={SALON.z + 0.7} grados={52} />
+      <Camara centro={[0, 0, -0.7]} medioX={SALON.x} medioZ={SALON.z + 1} grados={52} />
     </>
   );
 }

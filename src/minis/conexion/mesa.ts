@@ -37,8 +37,6 @@ export interface Mesa {
   leer: (id: string) => Entrada;
   /** Olvida lo que apretaron antes de empezar. */
   olvidarToques: () => void;
-  /** Lo saca: se le avisa y no vuelve solo. */
-  echar: (id: string) => void;
   /** Una sala nueva, con otro código, sin perder a los que ya están. */
   renovar: () => Promise<void>;
   cerrar: () => void;
@@ -246,10 +244,6 @@ export async function abrirMesa(
       return l?.conectada ? l.mando.leer() : QUIETO;
     },
     olvidarToques: () => porId.forEach((l) => l.mando.olvidarToques()),
-    echar: (id) => {
-      const l = porId.get(id);
-      if (l) despedir(l, { t: 'chau' });
-    },
     renovar: async () => {
       const vieja = sala;
       const nueva = await nuevaSala();

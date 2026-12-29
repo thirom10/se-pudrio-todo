@@ -27,11 +27,14 @@ export const sacudir = (fuerza: number): void => {
 export function distanciaPara(e: Encuadre, fov: number, aspecto: number): number {
   const a = (e.grados * Math.PI) / 180;
   const t = Math.tan((fov * Math.PI) / 360);
-  // El borde de adelante está más cerca: ocupa más.
+  // El borde de adelante está más cerca que el centro, y el de atrás más lejos.
   const cerca = e.medioZ * Math.cos(a);
-  const porAncho = (e.medioX + 0.8) / (t * aspecto) + cerca;
-  const porAlto = (e.medioZ * Math.sin(a) + 1.5) / (t * 0.86) + cerca;
-  return Math.max(porAncho, porAlto);
+  const baja = e.medioZ * Math.sin(a);
+  const porAncho = (e.medioX + 0.6) / (t * aspecto) + cerca;
+  const adelante = (baja + 0.5) / (t * 0.93) + cerca;
+  // Atrás tienen que entrar parados, con su nombre, y arriba van las placas.
+  const atras = (baja + 2.5 * Math.cos(a)) / (t * 0.8) - cerca;
+  return Math.max(porAncho, adelante, atras);
 }
 
 /** Camina según lo que avanzó: los pies no patinan. */

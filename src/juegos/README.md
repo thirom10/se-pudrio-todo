@@ -8,6 +8,7 @@ Todos comparten los personajes, la radio, los volúmenes y los joysticks.
 | Peleas | `src/ui`, `src/engine`, `src/scenes`, `src/stages` y `src/online` |
 | Todos contra todos | `src/bardo` |
 | Carreras | `src/carreras` |
+| Mini juegos | `src/minis` |
 
 ## Sumar uno
 

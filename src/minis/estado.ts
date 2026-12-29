@@ -104,7 +104,6 @@ interface EstadoDeMinis {
   seguir: () => void;
   volverALaSala: () => void;
   pausar: (si?: boolean) => void;
-  sacar: (id: string) => void;
   /** Pasa el tiempo: `ticks` del motor y `dt` segundos de reloj. */
   pasar: (ticks: number, dt: number) => readonly Suceso[];
 }
@@ -385,10 +384,6 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       set((s) => ({
         pausado: ['previa', 'juego', 'puntos'].includes(s.fase) && (si ?? !s.pausado),
       })),
-    sacar: (id) => {
-      mesa?.echar(id);
-      set((s) => ({ jugadores: s.jugadores.filter((j) => j.id !== id) }));
-    },
     pasar: (ticks, dt) => {
       const s = get();
       const nuevos: Suceso[] = [];

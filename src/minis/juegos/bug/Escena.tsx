@@ -75,7 +75,7 @@ function Bicho({ cual }: { cual: 0 | 1 }) {
     g.position.x += (c.x - g.position.x) * Math.min(1, dt * 22);
     g.position.z += (c.z - g.position.z) * Math.min(1, dt * 22);
     g.position.y = 2.05 + Math.sin(clock.elapsedTime * 7) * 0.05;
-    g.scale.setScalar(1 + va * 0.45 + late * 0.12);
+    g.scale.setScalar(1 + va * 0.3 + late * 0.12);
     g.rotation.y = clock.elapsedTime * 2;
     material.current?.color.setRGB(0.35 + va * 0.65, 0.76 - va * 0.6, 0.18);
     material.current?.emissive.setRGB(late * (0.2 + va), late * 0.12, 0);
