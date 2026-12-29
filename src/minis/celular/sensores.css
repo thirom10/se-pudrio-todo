@@ -1,0 +1,146 @@
+/* Los mini juegos que usan el movimiento o la cámara del celular. */
+.celular-permiso {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background: #ffffff14;
+}
+.celular .gesto-pedir {
+  margin: 0.4rem 1rem 0;
+}
+.gesto {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  touch-action: none;
+}
+.gesto * {
+  touch-action: none;
+}
+.gesto-bandeja {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: min(52vw, 34vh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffffff14;
+  border: 3px solid #ffffff3d;
+}
+.gesto-bandeja > div {
+  width: 26%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color);
+}
+.gesto .gesto-botones {
+  flex: none;
+  flex-direction: row-reverse;
+  width: 100%;
+  gap: 1.4rem;
+}
+.gesto-lata {
+  display: grid;
+  place-items: center;
+  width: min(44vw, 24vh);
+  aspect-ratio: 5 / 8;
+  border-radius: 14px;
+  background: var(--color);
+  color: #14121a;
+  font: 400 1.8rem/1 var(--letra);
+  text-transform: uppercase;
+  transition: transform 0.08s;
+}
+.gesto-aviso {
+  text-align: center;
+  font-weight: 700;
+}
+.gesto-aviso.fuerte {
+  font: 400 1.7rem/1.1 var(--letra);
+  text-transform: uppercase;
+  color: #ffd23f;
+}
+.celular .gesto-agarre {
+  width: min(82vw, 52vh);
+  aspect-ratio: 1;
+  padding: 1.4rem;
+  border-radius: 50%;
+  background: #ffffff24;
+  border: 6px solid var(--color);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.celular .gesto-agarre.apretado {
+  background: var(--color);
+  color: #14121a;
+}
+.buscar-visor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.4rem 1rem 1rem;
+  text-align: center;
+}
+.buscar-visor > div:first-child {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+.buscar-visor video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.buscar-mira {
+  position: relative;
+  width: min(45vw, 45vh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  box-shadow: 0 0 0 100vmax #0006;
+}
+.buscar-visor .celular-aire {
+  flex: none;
+  margin: 0;
+}
+.buscar-tira {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  padding: 0.6rem 1rem;
+}
+.buscar-tira i {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  border: 4px solid #fff;
+}
+@media (orientation: landscape) {
+  .gesto {
+    flex-direction: row;
+  }
+  .gesto .gesto-botones {
+    width: auto;
+  }
+  .celular .gesto-agarre {
+    width: min(40vw, 66vh);
+  }
+}

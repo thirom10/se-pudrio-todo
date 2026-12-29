@@ -1,9 +1,13 @@
 /** La escena de la sala y la de cada mini juego. Se bajan todas juntas: son chicas. */
 import type { ComponentType } from 'react';
 import { EscenaDelBug } from '../juegos/bug/Escena';
+import { EscenaDeCafe } from '../juegos/cafe/Escena';
+import { EscenaDeColor } from '../juegos/color/Escena';
 import { EscenaDeDibujo } from '../juegos/dibujo/Escena';
 import { EscenaDeFutbol } from '../juegos/futbol/Escena';
 import { EscenaDelJefe } from '../juegos/jefe/Escena';
+import { EscenaDeLanzamiento } from '../juegos/lanzamiento/Escena';
+import { EscenaDeLata } from '../juegos/lata/Escena';
 import { EscenaDelPiso } from '../juegos/piso/Escena';
 import { EscenaDeReflejos } from '../juegos/reflejos/Escena';
 import { EscenaDeSumo } from '../juegos/sumo/Escena';
@@ -22,6 +26,10 @@ const ESCENAS: Readonly<Record<IdMini, ComponentType>> = {
   trampas: EscenaDeTrampas,
   reflejos: EscenaDeReflejos,
   dibujo: EscenaDeDibujo,
+  cafe: EscenaDeCafe,
+  lata: EscenaDeLata,
+  lanzamiento: EscenaDeLanzamiento,
+  color: EscenaDeColor,
 };
 
 export function Escena() {

@@ -1,5 +1,5 @@
 /** Lo que se dicen la pantalla y los celulares, y la revisión de lo que llega de afuera. */
-import type { DelCelular, Extra, Mando } from '../mando';
+import type { DelCelular, Extra, Mando, Sensor } from '../mando';
 import type { Pad } from '../pad';
 
 /** Cómo se etiqueta la sala en el servidor, para no mezclarla con las de otro juego. */
@@ -33,6 +33,8 @@ export interface Vista {
   mando: Mando | null;
   /** Para dibujar o escribir, en los mini juegos que lo usan. */
   extra: Extra | null;
+  /** Lo que usa este mini juego: se pide el permiso antes de empezar y se apaga al terminar. */
+  sensor: Sensor | null;
   acciones: readonly Accion[];
   /** El aire que le queda, de 0 a 10; `null`, no se usa. */
   aire: number | null;
@@ -68,6 +70,12 @@ export type DeCelular =
 /** Lo más largo que puede ser un tramo de trazo: x e y de 64 puntos. */
 export const MAX_TRAMO = 128;
 export const MAX_TEXTO = 30;
+/** Una foto de las que manda un celular: un JPEG chico, escrito como `data:`. */
+export const MAX_FOTO = 24_000;
+export const esFoto = (v: unknown): v is string =>
+  typeof v === 'string' &&
+  v.length <= MAX_FOTO &&
+  /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 
 const texto = (v: unknown, largo: number): string =>
   typeof v === 'string' ? v.slice(0, largo) : '';
@@ -110,6 +118,12 @@ export function leerDeCelular(crudo: unknown): DeCelular | null {
       return { t: 'borrar' };
     case 'texto':
       return { t: 'texto', texto: texto(m.texto, MAX_TEXTO).trim() };
+    case 'hallazgo': {
+      const ronda = Number(m.ronda);
+      if (!Number.isInteger(ronda)) return null;
+      // Sin foto, o con una que no es, vale igual.
+      return { t: 'hallazgo', ronda, foto: esFoto(m.foto) ? m.foto : '' };
+    }
     case 'chau':
       return { t: 'chau' };
     default:

@@ -104,7 +104,7 @@ export function Palanca({
   );
 }
 
-function Boton({ cual, texto }: { cual: 'a' | 'b'; texto: string }) {
+export function Boton({ cual, texto }: { cual: 'a' | 'b'; texto: string }) {
   const boton = useRef<HTMLButtonElement>(null);
   const poner = (si: boolean) => {
     boton.current?.classList.toggle('apretado', si);

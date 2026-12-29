@@ -680,6 +680,7 @@ const VIBRA: Partial<Record<Suceso['que'], number>> = {
   turno: 160,
   llega: 120,
   acierto: 40,
+  vuelca: 30,
 };
 function vibrar(s: Suceso, participantes: readonly { id: string }[]): void {
   const ms = VIBRA[s.que];

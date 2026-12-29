@@ -181,7 +181,11 @@ export function entrarComoMando(
   void intentar();
 
   return {
-    enviar: (m) => linea?.enviar(JSON.stringify(m)),
+    enviar: (m) => {
+      // Las fotos van solo directo a la pantalla: por el servidor de salas no pasan nunca.
+      const sale = m.t === 'hallazgo' && linea?.porServidor() ? { ...m, foto: '' } : m;
+      linea?.enviar(JSON.stringify(sale));
+    },
     mover: (que) => {
       if (que.a && !mando.a) mando.toquesA = (mando.toquesA + 1) & 0xff;
       if (que.b && !mando.b) mando.toquesB = (mando.toquesB + 1) & 0xff;
