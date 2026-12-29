@@ -1,5 +1,6 @@
 /** Lo que se dicen la pantalla y los celulares, y la revisión de lo que llega de afuera. */
 import type { DelCelular, Extra, Mando, Sensor } from '../mando';
+import type { Pad } from '../pad';
 
 /** Cómo se etiqueta la sala en el servidor, para no mezclarla con las de otro juego. */
 export const ETIQUETA = 'minis';
@@ -43,6 +44,8 @@ export interface Vista {
   paseo: Mando | null;
   /** Puede cambiar de nombre y de personaje. */
   elegir: boolean;
+  /** Fuera de los mini juegos: el joystick entero (`src/celulares`). */
+  pad?: Pad;
 }
 
 export type DePantalla =
@@ -146,7 +149,7 @@ export function linkDeMando(pagina: string, codigo: string): string {
   return url.href;
 }
 
-/** El código que trae un QR leído con la cámara; `null` si no es el de una sala de mini juegos. */
+/** El código que trae un QR leído con la cámara; `null` si no es el de una sala de celulares. */
 export function codigoDeUnQr(leido: string): string | null {
   try {
     const codigo = mandoDeUrl(new URL(leido).search);

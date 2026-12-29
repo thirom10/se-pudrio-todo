@@ -5,6 +5,7 @@
 import { useEffect } from 'react';
 import { sonarEfecto } from '../audio/blips';
 import { reproducirVoz } from '../audio/voces';
+import { BotonDeCelular } from '../celulares/PanelDeCelulares';
 import type { Ficha } from '../characters/ficha';
 import { evaluarGuion, pasosEntre, ritmoDeGuion } from '../scenes/guion/evaluar';
 import { Ayuda, AyudaDeADos } from './Ayuda';
@@ -118,6 +119,7 @@ export function Pausa({ ficha }: { ficha: Ficha }) {
       <button className="secundario" onClick={() => despachar({ tipo: 'volver' })}>
         {online ? 'Abandonar y salir de la sala' : 'Volver al menú'}
       </button>
+      <BotonDeCelular />
       <Radio />
       {flujo.modo === 'dos' ? (
         <AyudaDeADos />

@@ -1,6 +1,6 @@
 /**
- * Para probar los mini juegos en casa, sin publicar nada: prende el servidor de salas y el juego en la red
- * de casa, así los celulares que estén en el mismo wifi pueden entrar. Es `npm run celulares`.
+ * Para probar los celulares en casa, en los mini juegos o de joystick en los demás, sin publicar nada: prende el
+ * servidor de salas y el juego en la red de casa, así los celulares que estén en el mismo wifi pueden entrar. Es `npm run celulares`.
  *
  * Los que usan el movimiento o la cámara piden https: `npm run celulares:https`, con un certificado inventado.
  */
@@ -71,6 +71,9 @@ crearServidor({ origenes: [pagina, `http://localhost:${port}`] })
       );
       console.log('  es esta compu. Tocá Avanzado (o Mostrar detalles) y seguí igual.');
     } else console.log('  Para los que usan el movimiento o la cámara: npm run celulares:https');
+    console.log(
+      `  Para usarlos en los demás juegos: ${pagina}/se-pudrio-todo/ y «Conectar un celular».`,
+    );
     console.log('  Si Windows pregunta por el firewall, permitilo en redes privadas.');
     const otras = direcciones.map((d) => d.ip).filter((d) => d !== ip);
     if (otras.length)

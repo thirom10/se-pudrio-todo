@@ -1,5 +1,6 @@
 /** Lo primero que se ve: a qué se juega. Los juegos salen de `src/juegos/registro.ts`. */
 import { sonarEfecto } from '../audio/blips';
+import { OpcionDeCelular } from '../celulares/PanelDeCelulares';
 import { useJuego } from '../juegos/estado';
 import { JUEGOS } from '../juegos/registro';
 import type { IdJuego } from '../juegos/registro';
@@ -31,6 +32,7 @@ export function MenuDeJuegos() {
             {j.nombre}
           </Opcion>
         ))}
+        <OpcionDeCelular />
       </nav>
     </div>
   );

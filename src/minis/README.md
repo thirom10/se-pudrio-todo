@@ -85,7 +85,7 @@ la conexión no es privada: hay que tocar Avanzado (o Mostrar detalles) y seguir
 | `motor/` | Lo que comparten las reglas, a 60 ticks por segundo y sin nada de pantalla. `bollos.ts` y `cosas.ts` envuelven a un mini juego y le suman lo suyo; `patio.ts` es la sala y el podio |
 | `escena/` | La cámara, la gente, los efectos, la sala y el podio (`Patio.tsx`) y cómo festeja cada uno (`festejos.ts`) |
 | `conexion/` | La pantalla (`mesa.ts`), el celular (`celular.ts`) y lo que se dicen (`mensajes.ts`) |
-| `celular/` | La página del joystick y el lector de QR. No baja three.js ni los demás juegos |
+| `celular/` | La página del joystick y el lector de QR. No baja three.js ni los demás juegos. `PadEntero.tsx` es el joystick con todos los botones, para los [demás juegos](../celulares/README.md) |
 | `ui/` | La sala con el QR, el tablero, los puntos y el podio |
 
 `estado.ts` lleva la reunión (quiénes están, a qué se juega, cómo van), `guion.ts` arma la cinemática y `vistas.ts` dice qué muestra el celular
@@ -113,6 +113,8 @@ sacarla o volver a ponerla. En el iPhone una web no puede: ahí se usa Compartir
   reflejos se nota. Esos sí ocupan un lugar en el servidor, así que por ese camino entran hasta siete.
 - **Los toques van contados**: si un paquete se pierde, el siguiente trae el total y no se pierde ninguno.
 - El que llega con un mini juego empezado entra en el próximo.
+- **La sala es una sola para toda la página** (`compartida.ts`): los que ya estaban conectados como joystick de los demás
+  juegos entran solos, y al salir de los mini juegos lo siguen siendo.
 
 ## Sumar uno
 

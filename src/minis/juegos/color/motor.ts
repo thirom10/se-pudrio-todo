@@ -202,7 +202,7 @@ export const color: Mini<Colores> = {
     return {
       titulo: cual === null ? 'Prepará la cámara' : `Buscá algo ${COLORES[cual]!.nombre}`,
       detalle: c.camara || !busca ? '' : `Tocá cuando pase el ${COLORES[cual!]!.nombre}`,
-      mando: c.camara || !busca ? nada : color.mando,
+      mando: c.camara ? nada : color.mando,
       extra: {
         tipo: 'color',
         ronda: s.ronda,

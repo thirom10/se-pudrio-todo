@@ -194,7 +194,7 @@ describe('la cámara', () => {
 
   it('si termina mientras se prendía, la que llega tarde se apaga; y si dice que no, se avisa', async () => {
     const p = pista();
-    let llega = (_: unknown) => {};
+    let llega: (que: unknown) => void = () => {};
     conCamara(() => new Promise((listo) => (llega = listo)));
     const prendiendo = prenderCamara();
     apagarCamara();

@@ -1,6 +1,7 @@
 /** Antes de correr: quién, en qué pista y contra qué rivales. */
 import { useEffect, useRef, useState } from 'react';
 import { sonarEfecto } from '../../audio/blips';
+import { OpcionDeCelular } from '../../celulares/PanelDeCelulares';
 import { personajesJugables } from '../../characters/registro';
 import { useJuego } from '../../juegos/estado';
 import { NOMBRE_DIFICULTAD } from '../../ui/flujo';
@@ -116,6 +117,7 @@ function Inicio({ ver }: { ver: (v: Vista) => void }) {
         <Opcion detalle="Teclado, joystick y poderes" onClick={ir('ayuda')}>
           Cómo se maneja
         </Opcion>
+        <OpcionDeCelular />
         <Opcion detalle="Radio y volumen" onClick={ir('musica')}>
           Música
         </Opcion>

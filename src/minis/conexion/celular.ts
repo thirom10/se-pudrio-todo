@@ -9,6 +9,7 @@ import { ErrorDeSala, abrirGrupo, entrarASala } from '../../online/sala';
 import type { SalaDeGrupo } from '../../online/sala';
 import { empaquetar, mandoSuelto } from '../mando';
 import type { EstadoDeMando } from '../mando';
+import { PadEnMano } from '../pad';
 import { ETIQUETA, leerDePantalla } from './mensajes';
 import type { DeCelular, DePantalla } from './mensajes';
 import { crearCartero, esPorServidor } from './porServidor';
@@ -25,6 +26,8 @@ export interface Celular {
   enviar: (m: DeCelular) => void;
   /** Lo que se está apretando; sale enseguida. */
   mover: (que: Partial<Pick<EstadoDeMando, 'x' | 'y' | 'a' | 'b'>>) => void;
+  /** El joystick entero, cuando la pantalla lo pide. */
+  readonly pad: PadEnMano;
   soltarTodo: () => void;
   /** Volvió a mirarse la página: si hace rato que no se sabe nada, vuelve a entrar. */
   despertar: () => void;
@@ -47,7 +50,7 @@ const MOTIVOS = {
   otra: 'Este celular entró desde otra pestaña.',
   version: 'La pantalla tiene otra versión del juego. Recarguen las dos.',
   chau: 'Se cerró la sala. Escaneá el QR de nuevo.',
-  noEsDeMinis: 'Ese código es de otro juego. El de mini juegos está al lado del QR.',
+  noEsDeMinis: 'Ese código es de otro juego. El del celular está al lado del QR.',
 } as const;
 
 export function entrarComoMando(
@@ -69,6 +72,10 @@ export function entrarComoMando(
   let linea: Linea | null = null;
   const mando = mandoSuelto();
   let numero = 0;
+  /** Lo que se ve es el joystick entero y no la palanca con dos botones. */
+  let conPad = false;
+  /** Cada uno con su cuenta: la pantalla los lee por separado. */
+  let numeroDePad = 0;
 
   const cambiar = (nuevo: EstadoDeCelular, motivo?: string) => {
     if (estado === nuevo && !motivo) return;
@@ -114,6 +121,7 @@ export function entrarComoMando(
       linea?.entro();
       cambiar('adentro');
     }
+    if (m.t === 'vista') conPad = !!m.vista.pad;
     oido.alMensaje(m);
   };
 
@@ -160,7 +168,11 @@ export function entrarComoMando(
     }
   }
 
-  const mandar = () => linea?.enviarRapido(empaquetar(mando, ++numero));
+  const mandar = () =>
+    linea?.enviarRapido(conPad ? pad.empaquetar(++numeroDePad) : empaquetar(mando, ++numero));
+  const pad = new PadEnMano(() => {
+    if (estado === 'adentro') mandar();
+  });
   const repetir = setInterval(() => {
     if (estado !== 'adentro' || document.hidden) return;
     mandar();
@@ -180,8 +192,10 @@ export function entrarComoMando(
       Object.assign(mando, que);
       if (estado === 'adentro') mandar();
     },
+    pad,
     soltarTodo: () => {
       Object.assign(mando, { x: 0, y: 0, a: false, b: false });
+      pad.soltar();
       if (estado === 'adentro') mandar();
     },
     despertar: () => {

@@ -203,6 +203,7 @@ export const lata: Mini<Latas> = {
   pilotear,
   celular: (s, i) => {
     const c = s.gente[i]!;
+    if (s.fase === 'cuenta') return { titulo: 'Agarrá fuerte el celular' };
     if (c.afuera !== null)
       return c.golpeo
         ? {

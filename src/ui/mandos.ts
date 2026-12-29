@@ -14,6 +14,8 @@ export interface EstadoMando {
   readonly id?: string;
   /** `standard` si el navegador ya sabe dónde está cada botón; vacío en muchos genéricos. */
   readonly mapping?: string;
+  /** Es un celular (`src/celulares`): cómo se llama cada botón en su pantalla. */
+  readonly celular?: Readonly<Record<number, string>>;
 }
 
 /** Lo que se puede poner en un botón. */
@@ -127,8 +129,9 @@ export function guardarBotones(id: string, botones: Botones | null): void {
 
 export const tienePropios = (m: EstadoMando): boolean => !!guardados()[m.id ?? ''];
 
+/** Un celular dice en cada botón lo que hace: no hay nada que configurar. */
 export const botonesDe = (m: EstadoMando): Botones =>
-  guardados()[m.id ?? ''] ?? (esEstandar(m) ? ESTANDAR : GENERICO);
+  m.celular ? ESTANDAR : (guardados()[m.id ?? ''] ?? (esEstandar(m) ? ESTANDAR : GENERICO));
 
 /** Botones que no se pueden usar para otra cosa: la cruceta. */
 export const esDeCruceta = (m: EstadoMando, i: number): boolean =>
@@ -143,6 +146,7 @@ const NOMBRES = {
 } as const;
 
 export function nombreDeBoton(m: EstadoMando | undefined, i: number): string {
+  if (m?.celular) return m.celular[i] ?? '—';
   if (m && !esEstandar(m)) return `Botón ${i + 1}`;
   const id = m?.id ?? '';
   const marca = /054c|playstation|dualshock|dualsense|sony/i.test(id)
@@ -173,8 +177,14 @@ export function nombresDe(m: EstadoMando | undefined): Readonly<Record<Accion, s
 const botonElegir = (m: EstadoMando): number => (esEstandar(m) ? 0 : botonesDe(m).kickLight);
 const botonVolver = (m: EstadoMando): number => (esEstandar(m) ? 1 : botonesDe(m).kickHeavy);
 export const nombreElegir = (m: EstadoMando | undefined): string =>
-  nombreDeBoton(m, m ? botonElegir(m) : 0);
-export const nombreSelect = (m: EstadoMando | undefined): string => nombreDeBoton(m, SELECT);
+  m?.celular ? 'Elegir' : nombreDeBoton(m, m ? botonElegir(m) : 0);
+/** En los selectores. */
+export const nombreSelect = (m: EstadoMando | undefined): string =>
+  m?.celular ? 'Opciones' : nombreDeBoton(m, SELECT);
+
+/** «A o B»; si el joystick no tiene el segundo, uno solo. */
+export const unoOElOtro = (a: string, b: string): string =>
+  b === '—' || a === b ? a : `${a} o ${b}`;
 
 // ---------- Lectura ----------
 
@@ -270,8 +280,17 @@ export function leerMenu(m: EstadoMando, antes: ReadonlySet<string> = NADA): Set
   return out;
 }
 
-/** Joysticks conectados, en orden de conexión. Aparecen recién al apretarles un botón. */
-export function mandosConectados(): Gamepad[] {
+/** Los celulares que hacen de joystick. Los pone `src/celulares`. */
+let deCelulares: () => readonly EstadoMando[] = () => [];
+export const sumarMandos = (leer: () => readonly EstadoMando[]): void => {
+  deCelulares = leer;
+};
+
+/** Todos los joysticks: primero los enchufados y después los celulares. */
+export const mandosConectados = (): EstadoMando[] => [...enchufados(), ...deCelulares()];
+
+/** En orden de conexión. Aparecen recién al apretarles un botón. */
+function enchufados(): Gamepad[] {
   try {
     // Algunos teclados y volantes raros se anuncian como joystick: con menos de seis botones, no.
     return [...navigator.getGamepads()].filter(

@@ -11,6 +11,8 @@ import { abrirGrupo, crearGrupo } from '../../online/sala';
 import type { SalaDeGrupo } from '../../online/sala';
 import { LectorDeMando, QUIETO } from '../mando';
 import type { Entrada } from '../mando';
+import { LectorDePad, PAD_SUELTO } from '../pad';
+import type { PadLeido } from '../pad';
 import { ETIQUETA, leerDeCelular } from './mensajes';
 import type { DeCelular, DePantalla } from './mensajes';
 import { esPorServidor } from './porServidor';
@@ -35,6 +37,10 @@ export interface Mesa {
   enviar: (id: string, m: DePantalla) => void;
   /** Lo que aprieta en este tick; si está desconectado, nada. */
   leer: (id: string) => Entrada;
+  /** Lo mismo, si lo que muestra el celular es el joystick entero. */
+  leerPad: (id: string) => PadLeido;
+  /** Cuándo fue la última vez que tocó algo del joystick entero (`performance.now`). */
+  padUsado: (id: string) => number;
   /** Olvida lo que apretaron antes de empezar. */
   olvidarToques: () => void;
   /** Una sala nueva, con otro código, sin perder a los que ya están. */
@@ -51,6 +57,7 @@ interface Linea {
   porServidor: boolean;
   id: string | null;
   mando: LectorDeMando;
+  pad: LectorDePad;
   oido: number;
   conectada: boolean;
 }
@@ -130,6 +137,7 @@ export async function abrirMesa(
       porServidor: false,
       id: null,
       mando: new LectorDeMando(),
+      pad: new LectorDePad(),
       oido: performance.now(),
       conectada: false,
     };
@@ -140,7 +148,10 @@ export async function abrirMesa(
   function marcar(l: Linea, conectada: boolean): void {
     if (l.conectada === conectada) return;
     l.conectada = conectada;
-    if (!conectada) l.mando.soltar();
+    if (!conectada) {
+      l.mando.soltar();
+      l.pad.soltar();
+    }
     if (l.id && porId.get(l.id) === l) oido.alCambiar(l.id, conectada);
   }
 
@@ -180,7 +191,7 @@ export async function abrirMesa(
   }
 
   function alPaquete(l: Linea, datos: ArrayBuffer): void {
-    if (l.id === null || !l.mando.recibir(datos)) return;
+    if (l.id === null || !(l.mando.recibir(datos) || l.pad.recibir(datos))) return;
     l.oido = performance.now();
     marcar(l, true);
   }
@@ -243,7 +254,16 @@ export async function abrirMesa(
       const l = porId.get(id);
       return l?.conectada ? l.mando.leer() : QUIETO;
     },
-    olvidarToques: () => porId.forEach((l) => l.mando.olvidarToques()),
+    leerPad: (id) => {
+      const l = porId.get(id);
+      return l?.conectada ? l.pad.leer() : PAD_SUELTO;
+    },
+    padUsado: (id) => porId.get(id)?.pad.usado ?? -Infinity,
+    olvidarToques: () =>
+      porId.forEach((l) => {
+        l.mando.olvidarToques();
+        l.pad.olvidarToques();
+      }),
     renovar: async () => {
       const vieja = sala;
       const nueva = await nuevaSala();

@@ -1,5 +1,6 @@
 /** La pausa y la tabla del final. */
 import type { CSSProperties } from 'react';
+import { BotonDeCelular } from '../../celulares/PanelDeCelulares';
 import { obtenerPersonaje } from '../../characters/registro';
 import { Radio } from '../../ui/Radio';
 import { NOMBRE_DIFICULTAD } from '../../ui/flujo';
@@ -42,6 +43,7 @@ export function PausaDeCarrera() {
       <button className="secundario" onClick={volver}>
         Volver al garage
       </button>
+      <BotonDeCelular />
       <Radio />
       <AyudaDeManejo poderes={false} />
     </div>
