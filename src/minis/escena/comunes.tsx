@@ -1,5 +1,6 @@
 /** Lo que comparten las escenas: la cámara, la luz, la gente con su aro y su nombre, y los efectos. */
 import { useEffect, useMemo, useRef } from 'react';
+import type { RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   BoxGeometry,
@@ -10,6 +11,7 @@ import {
   Object3D,
   PerspectiveCamera,
   SRGBColorSpace,
+  Vector3,
 } from 'three';
 import type { Group, Mesh, MeshBasicMaterial as Basico } from 'three';
 import { MATE } from '../../carreras/escena/mate';
@@ -20,7 +22,11 @@ import { Luchador } from '../../scenes/Luchador';
 import type { Lectura } from '../../scenes/LuchadorBloques';
 import type { Pose } from '../../scenes/poses';
 import { useMinis } from '../estado';
-import { distanciaPara, sacudir, temblor } from './ayudas';
+import { EnLaBoca, EnLaMano } from '../../scenes/EnLaMano';
+import { Biblia } from '../../scenes/guion/Biblia';
+import { tomaEn } from '../guion';
+import { distanciaPara, posiciones, sacudir, temblor, tomaDeCamara } from './ayudas';
+import { festejar, momento, relojDeMano } from './festejos';
 import type { Encuadre } from './ayudas';
 import type { Partida, Suceso } from '../motor/tipos';
 
@@ -64,8 +70,13 @@ export function Luces() {
 
 // ---------- La cámara ----------
 
+const hacia = new Vector3();
+
 export function Camara({ centro, medioX, medioZ, grados }: Encuadre) {
   const lista = useRef(false);
+  /** La toma de la cinemática que se está viendo; `-1`, ninguna. */
+  const toma = useRef(-1);
+  const mirando = useRef(new Vector3());
   const [cx, cy, cz] = centro;
   useFrame((estado, dt) => {
     const { camera } = estado;
@@ -78,14 +89,37 @@ export function Camara({ centro, medioX, medioZ, grados }: Encuadre) {
     const a = (grados * Math.PI) / 180;
     // Lo de arriba de la pantalla es de las placas: el centro queda un poco más abajo.
     const [y, z] = [cy + Math.sin(a) * d, cz + Math.cos(a) * d - 0.35];
+    const { fase, guion, va } = useMinis.getState();
+    const cual = fase === 'previa' && guion.length ? tomaEn(guion, va) : -1;
+    const cine =
+      cual < 0
+        ? null
+        : tomaDeCamara(
+            guion[cual]!,
+            Math.min(1, (va - guion[cual]!.desde) / (guion[cual]!.hasta - guion[cual]!.desde)),
+            { centro: [cx, cy, cz], medioX, medioZ, grados },
+            d,
+          );
+    if (cine) {
+      const corta = cine.corte && toma.current !== cual;
+      const k = !lista.current || corta ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 9);
+      toma.current = cual;
+      lista.current = true;
+      camera.position.lerp(hacia.set(...cine.desde), k);
+      mirando.current.lerp(hacia.set(...cine.mira), k);
+      camera.lookAt(mirando.current);
+      return;
+    }
+    toma.current = -1;
     const k = lista.current ? 1 - Math.exp(-Math.min(dt, 0.1) * 5) : 1;
+    if (!lista.current) mirando.current.set(cx, cy, cz - 0.35);
     lista.current = true;
     temblor.ahora *= Math.exp(-dt * 7);
     const t = estado.clock.elapsedTime * 55;
     camera.position.x += (cx - camera.position.x) * k;
     camera.position.y += (y - camera.position.y) * k;
     camera.position.z += (z - camera.position.z) * k;
-    camera.lookAt(cx, cy, cz - 0.35);
+    camera.lookAt(mirando.current.lerp(hacia.set(cx, cy, cz - 0.35), k));
     camera.position.x += Math.sin(t) * temblor.ahora * 0.09;
     camera.position.y += Math.cos(t * 1.3) * temblor.ahora * 0.09;
   });
@@ -104,6 +138,8 @@ export interface Persona extends Partial<Lectura> {
   pose: Pose;
   /** Color del aro del piso, si no es el suyo; `null`, sin aro. */
   aro?: string | null;
+  /** Festeja a su manera, con lo suyo en la mano: reemplaza a la pose. */
+  festeja?: boolean;
 }
 
 /** Todos los que juegan, con el aro de su color en el piso y su nombre arriba. */
@@ -120,7 +156,10 @@ export function Gente<P extends Partida>({ leer, piso = 0 }: { leer: Leer<P>; pi
         nombre={p.nombre}
         color={p.color}
         piso={piso}
-        leer={leer as Leer<Partida>}
+        leer={(t) => {
+          const { partida } = useMinis.getState();
+          return partida ? leer(partida as P, i, t) : null;
+        }}
       />
     ) : null,
   );
@@ -128,7 +167,7 @@ export function Gente<P extends Partida>({ leer, piso = 0 }: { leer: Leer<P>; pi
 
 const LEJOS: Lectura = { x: 0, y: -50, facing: 0, pose: {}, visible: false };
 
-function Uno({
+export function Uno({
   i,
   ficha,
   nombre,
@@ -141,17 +180,24 @@ function Uno({
   nombre: string;
   color: string;
   piso: number;
-  leer: Leer<Partida>;
+  leer: (t: number) => Persona | null;
 }) {
   const aro = useRef<Mesh>(null);
   const cartel = useRef<Group>(null);
+  const suyo = useRef<Group>(null);
+  /** Desde cuándo festeja (s). */
+  const festeja = useRef<number | null>(null);
+  const lleva = useRef(0);
   /** Lo que se dibuja sigue al motor de cerca: en una pantalla de 144 Hz no se ve a los saltos. */
   const visto = useRef<{ x: number; y: number; z: number; t: number } | null>(null);
   const lectura = (t: number): Lectura => {
-    const { partida } = useMinis.getState();
-    const l = partida ? leer(partida, i, t) : null;
+    const l = leer(t);
     if (aro.current) aro.current.visible = !!l && l.aro !== null && l.visible !== false;
     if (cartel.current) cartel.current.visible = !!l && l.visible !== false;
+    if (l?.festeja) festeja.current ??= t;
+    else festeja.current = null;
+    lleva.current = festeja.current === null ? 0 : t - festeja.current;
+    if (suyo.current) suyo.current.visible = festeja.current !== null;
     if (!l) return LEJOS;
     const y = l.y ?? 0;
     const v = visto.current;
@@ -171,12 +217,28 @@ function Uno({
       // En el aire o cayéndose, el aro no se queda flotando.
       if (d.y < piso - 0.3) aro.current.visible = false;
     }
-    cartel.current?.position.set(d.x, d.y + (l.pose.lie ? 0.9 : 2.3), d.z);
-    return { facing: 0, ...l, x: d.x, y: d.y, z: d.z };
+    cartel.current?.position.set(d.x, d.y + (l.pose.lie ? 0.9 : 2.3 + (l.pose.hy ?? 0)), d.z);
+    posiciones[i] = { x: d.x, y: d.y, z: d.z, rumbo: l.rumbo };
+    const pose = l.festeja ? festejar(ficha.id, lleva.current) : l.pose;
+    return { facing: 0, ...l, pose, agarra: false, x: d.x, y: d.y, z: d.z };
   };
   return (
     <>
-      <Luchador ficha={ficha} clave={`mini-${i}`} leer={lectura} />
+      <Luchador
+        ficha={ficha}
+        clave={`mini-${i}`}
+        leer={lectura}
+        {...(ficha.id === 'mateo'
+          ? { entreManos: <SuBiblia grupo={suyo} lleva={lleva} /> }
+          : {
+              colgando: (
+                <group ref={suyo} visible={false}>
+                  <EnLaMano id={ficha.id} tiempo={() => relojDeMano(lleva.current)} />
+                </group>
+              ),
+              enBoca: <EnLaBoca id={ficha.id} />,
+            })}
+      />
       <mesh ref={aro} rotation-x={-Math.PI / 2} renderOrder={1} visible={false}>
         <ringGeometry args={[0.42, 0.58, 32]} />
         <meshBasicMaterial color={color} transparent opacity={0.9} depthWrite={false} />
@@ -185,6 +247,21 @@ function Uno({
         <Nombre texto={nombre} color={color} />
       </group>
     </>
+  );
+}
+
+/** La lee cuando le toca lo suyo; para bailar, la deja. */
+function SuBiblia({ grupo, lleva }: { grupo: RefObject<Group | null>; lleva: RefObject<number> }) {
+  const libro = useRef<Group>(null);
+  useFrame(() => {
+    if (libro.current) libro.current.visible = !momento(lleva.current).baila;
+  });
+  return (
+    <group ref={grupo} visible={false}>
+      <group ref={libro} position={[0, 0.06, 0.05]} rotation-x={-0.35} scale={0.85}>
+        <Biblia roto={false} />
+      </group>
+    </group>
   );
 }
 
@@ -264,13 +341,16 @@ const ESTALLIDOS: Partial<Record<Suceso['que'], Estallido>> = {
   },
   llega: { cuantos: 26, colores: ['#ffc83a', '#46d369', '#ff7ac8'], rapidez: 4.5, tam: 0.1 },
   atrapado: { cuantos: 12, colores: ['#ff4d4d'], rapidez: 3, tam: 0.1, tiembla: 0.6 },
+  bollo: { cuantos: 5, colores: ['#f4f1e8'], rapidez: 1.8, tam: 0.08 },
+  agarra: { cuantos: 14, colores: ['#ffc83a', '#ffffff'], rapidez: 3, tam: 0.08 },
+  sopla: { cuantos: 60, colores: ['#ffffff', '#dfeaf2'], rapidez: 7.5, tam: 0.2, tiembla: 1.2 },
   pasa: { cuantos: 8, colores: ['#7ee04a'], rapidez: 2.6, tam: 0.08 },
 };
 const molde = new Object3D();
 const tinte = new Color();
 
 /** Pedacitos que saltan donde pasa algo. `donde` dice dónde está cada uno. */
-export function Efectos<P extends Partida>({
+export function Efectos<P>({
   donde,
 }: {
   donde: (p: P, i: number) => { x: number; y?: number; z: number };
@@ -282,13 +362,14 @@ export function Efectos<P extends Partida>({
   useFrame((_, crudo) => {
     const { current: m } = malla;
     if (!m) return;
-    const { sucesos, partida, pausado } = useMinis.getState();
+    const { sucesos, partida, patio, fase, pausado } = useMinis.getState();
+    const p = (fase === 'festejo' || fase === 'sala' ? patio : partida) as P | null;
     for (const { id, s } of sucesos) {
       if (id <= visto.current) continue;
       visto.current = id;
       const e = ESTALLIDOS[s.que];
-      if (!e || !partida) continue;
-      const quien = s.quien === undefined ? null : donde(partida as P, s.quien);
+      if (!e || !p) continue;
+      const quien = s.quien === undefined ? null : donde(p, s.quien);
       const [x, y, z] = [s.x ?? quien?.x ?? 0, (quien?.y ?? 0) + 0.9, s.z ?? quien?.z ?? 0];
       if (e.tiembla) sacudir(e.tiembla * (0.4 + (s.fuerza ?? 0.6)));
       for (let n = 0; n < e.cuantos; n++) {

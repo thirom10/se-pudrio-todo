@@ -90,3 +90,43 @@ export const LISTO: Pose = {
   gesto: 'furia',
 };
 export const TOCO: Pose = { ...LISTO, rS: [-0.75, 0, 0.1], rE: [-0.35], torso: [0.42], hy: -0.08 };
+/** Le da con las dos manos. */
+export const EMPUJA: Pose = {
+  ...EMBISTE,
+  lS: [-1.45, 0, 0.05],
+  lE: [-0.02],
+  rS: [-1.45, 0, -0.05],
+  rE: [-0.02],
+  torso: [0.32],
+  head: [-0.2],
+};
+/** Lo empujaron: se va para atrás agitando los brazos. */
+export const tropieza = (t: number): Pose => ({
+  lS: [-1.2 + Math.sin(t * 24) * 0.7, 0, 1.1],
+  lE: [-0.3],
+  rS: [-1.2 - Math.sin(t * 24) * 0.7, 0, -1.1],
+  rE: [-0.3],
+  torso: [-0.38],
+  head: [0.25],
+  lH: [-0.75, 0, 0.15],
+  lK: [0.4],
+  rH: [0.1, 0, -0.12],
+  rK: [0.5],
+  gesto: 'asombro',
+  open: true,
+});
+/** Plantado: bien abajo y con los pies separados. */
+export const PLANTADO: Pose = {
+  lS: [-0.7, 0, 0.55],
+  lE: [-1.5],
+  rS: [-0.7, 0, -0.55],
+  rE: [-1.5],
+  torso: [0.3],
+  head: [-0.2],
+  hy: -0.2,
+  lH: [-0.75, 0, 0.5],
+  lK: [1.05],
+  rH: [-0.75, 0, -0.5],
+  rK: [1.05],
+  gesto: 'furia',
+};

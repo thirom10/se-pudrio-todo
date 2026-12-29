@@ -86,6 +86,11 @@ body,
 /* ---------- Entrar ---------- */
 
 .celular-puerta {
+  /* Acostado no entra entero. */
+  max-height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 1rem 0;
   margin: auto;
   width: min(22rem, 86vw);
   display: flex;
@@ -102,6 +107,31 @@ body,
   font: 400 2rem/1 var(--letra);
   text-align: center;
   letter-spacing: 0.15em;
+}
+.celular-otros {
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+.celular a {
+  color: inherit;
+}
+.celular-escaner {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1rem;
+  text-align: center;
+}
+.celular-escaner video {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #000;
 }
 .celular-tapa {
   position: absolute;
@@ -328,4 +358,40 @@ body,
   .lienzo-colores {
     width: 8rem;
   }
+}
+
+/* ---------- Pantalla completa y aire ---------- */
+
+.celular .celular-completa {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  padding: 0;
+}
+.celular-completa svg {
+  width: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.celular-aire {
+  height: 0.75rem;
+  margin: 0.2rem 1rem 0;
+  border-radius: 99px;
+  background: #ffffff1f;
+  overflow: hidden;
+}
+.celular-aire i {
+  display: block;
+  height: 100%;
+  background: #46d3c8;
+  transform-origin: left;
+  transition: transform 0.12s linear;
+}
+.celular-aire.poco i {
+  background: #ff5a48;
 }

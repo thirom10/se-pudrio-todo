@@ -2,11 +2,16 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import { codigoDe } from '../../online/sala';
-import { MAX_NOMBRE, limpiarNombre, mandoDeUrl } from '../conexion/mensajes';
+import { MAX_NOMBRE, limpiarNombre, linkDeMando, mandoDeUrl } from '../conexion/mensajes';
 import type { Vista } from '../conexion/mensajes';
+import { JUEGOS } from '../../juegos/registro';
+import { linkCompleto } from '../../telefono';
+import { Escaner } from './Escaner';
+import { useHayEscaner } from './useHayEscaner';
 import { Escribir } from './Escribir';
 import { Joystick } from './Joystick';
 import { Lienzo } from './Lienzo';
+import { usePantallaCompleta } from './usePantallaCompleta';
 import { useDespierto } from './useDespierto';
 import { useMando } from './useMando';
 import './celular.css';
@@ -41,6 +46,12 @@ export function Celular() {
     };
   }, []);
 
+  // El que entró con el código o la cámara: si el navegador recarga la página, vuelve solo a la misma sala.
+  const codigo = useMando((s) => (s.estado === 'adentro' ? s.codigo : ''));
+  useEffect(() => {
+    if (codigo) window.history.replaceState(null, '', linkDeMando(window.location.href, codigo));
+  }, [codigo]);
+
   const conSala = vista && (estado === 'adentro' || estado === 'volviendo');
   return (
     <main className="celular" style={{ '--color': color } as CSSProperties}>
@@ -55,10 +66,13 @@ export function Celular() {
   );
 }
 
-/** Entrando, o afuera: con el código a mano por si el QR falló. */
-function Puerta() {
+/** Entrando, o afuera: con la cámara o el código. Es también lo que ve el que abre la web en un celular. */
+export function Puerta() {
   const { estado, motivo, codigo: anterior, entrar } = useMando();
   const [codigo, setCodigo] = useState(anterior);
+  const [escaneando, setEscaneando] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const hayEscaner = useHayEscaner();
   if (estado === 'entrando')
     return (
       <section className="celular-puerta" role="status">
@@ -66,16 +80,42 @@ function Puerta() {
         <p>Sala {anterior}</p>
       </section>
     );
+  if (escaneando)
+    return (
+      <Escaner
+        alLeer={(leido) => {
+          navigator.vibrate?.(60);
+          setEscaneando(false);
+          entrar(leido);
+        }}
+        alCerrar={(motivo = '') => {
+          setAviso(motivo);
+          setEscaneando(false);
+        }}
+      />
+    );
   const probar = (e: FormEvent) => {
     e.preventDefault();
     if (codigo.length === 5) entrar(codigo);
   };
+  const enLaCompu = JUEGOS.filter((j) => !j.enTelefono).map((j) => j.nombre);
   return (
     <section className="celular-puerta">
       <h1>Se pudrió todo</h1>
-      {motivo && <p role="alert">{motivo}</p>}
+      {(aviso || motivo) && <p role="alert">{aviso || motivo}</p>}
+      <p>
+        Este celular es el joystick de los <strong>mini juegos</strong>. Abrí esta web en una compu,
+        entrá a Mini juegos y{' '}
+        {hayEscaner ? 'escaneá el QR que aparece' : 'apuntale con la cámara al QR que aparece'}, o
+        escribí su código.
+      </p>
+      {hayEscaner && (
+        <button className="grande fuerte" onClick={() => setEscaneando(true)}>
+          Escanear el QR
+        </button>
+      )}
       <form onSubmit={probar}>
-        <label htmlFor="codigo">El código que está al lado del QR</label>
+        <label htmlFor="codigo">El código que está debajo del QR</label>
         <input
           id="codigo"
           value={codigo}
@@ -85,18 +125,27 @@ function Puerta() {
           autoCapitalize="characters"
           spellCheck={false}
         />
-        <button className="grande fuerte" disabled={codigo.length !== 5}>
-          Entrar
+        <button className={hayEscaner ? 'grande' : 'grande fuerte'} disabled={codigo.length !== 5}>
+          Entrar con el código
         </button>
       </form>
+      <p className="celular-otros">
+        {enLaCompu.join(', ')}: se juegan en la compu.{' '}
+        <a href={linkCompleto(window.location.href)}>Abrir todo acá igual</a> (va lento y hace falta
+        un joystick).
+      </p>
     </section>
   );
 }
 
 function Adentro({ vista }: { vista: Vista }) {
   const { enviar, salir } = useMando.getState();
-  const { mando, extra } = vista;
+  const { extra, paseo, aire } = vista;
+  /** En la sala, si está caminando o mirando el menú. */
+  const [camina, setCamina] = useState(false);
+  const mando = vista.mando ?? (camina ? paseo : null);
   const jugando = !!mando || !!extra;
+  const { completa, alternar, enIphone } = usePantallaCompleta();
   return (
     <>
       <header className="celular-arriba">
@@ -105,18 +154,56 @@ function Adentro({ vista }: { vista: Vista }) {
           <h1>{vista.titulo || (vista.nombre ?? '')}</h1>
           {vista.detalle && <p>{vista.detalle}</p>}
         </div>
+        {alternar && (
+          <button
+            className="celular-salir celular-completa"
+            aria-label={completa ? 'Salir de pantalla completa' : 'Pantalla completa'}
+            onClick={alternar}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d={
+                  completa
+                    ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'
+                    : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'
+                }
+              />
+            </svg>
+          </button>
+        )}
+        {jugando && !vista.mando && paseo && (
+          <button className="celular-salir" onClick={() => setCamina(false)}>
+            Menú
+          </button>
+        )}
         {!jugando && (
           <button className="celular-salir" onClick={salir}>
             Salir
           </button>
         )}
       </header>
+      {aire !== null && (
+        <div className={`celular-aire ${aire <= 3 ? 'poco' : ''}`} aria-label="Aire">
+          <i style={{ transform: `scaleX(${aire / 10})` }} />
+        </div>
+      )}
       {mando && <Joystick mando={mando} />}
       {extra?.tipo === 'lienzo' && <Lienzo key={extra.turno} extra={extra} />}
       {extra?.tipo === 'escribir' && <Escribir key={extra.turno} />}
       {!jugando && (
         <div className="celular-menu">
           {vista.elegir && <Perfil />}
+          {paseo && (
+            <button className="grande" onClick={() => setCamina(true)}>
+              Caminar por la sala
+            </button>
+          )}
+          {enIphone && (
+            <p className="celular-otros">
+              Para jugar en pantalla completa en el iPhone: Compartir, Agregar a inicio, y entrá
+              desde ese ícono.
+            </p>
+          )}
           <div className="celular-acciones">
             {vista.acciones.map((a) => (
               <button

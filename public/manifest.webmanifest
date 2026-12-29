@@ -1,0 +1,11 @@
+{
+  "name": "Se Pudrió Todo",
+  "short_name": "Se Pudrió",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#14121a",
+  "theme_color": "#14121a",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

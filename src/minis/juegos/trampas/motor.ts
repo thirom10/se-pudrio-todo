@@ -2,10 +2,12 @@
 import { QUIETO } from '../../mando';
 import type { Entrada } from '../../mando';
 import {
+  CON_AIRE,
   acotar,
   caminar,
   capricho,
   contar,
+  correr,
   cuerpo,
   direccion,
   distancia,
@@ -22,18 +24,23 @@ import {
   volar,
   DT,
 } from '../../motor/comun';
-import type { Cuerpo } from '../../motor/comun';
+import { conBollos } from '../../motor/bollos';
+import type { ConAire, Cuerpo } from '../../motor/comun';
 import { TICKS } from '../../motor/tipos';
 import type { Mini, Partida } from '../../motor/tipos';
 
 export const SALON = { x: 6.4, z: 3.9 };
 const VELOCIDAD = 3.7;
+const CORRIENDO = 1.55;
 const MIRA = 6.6;
 const DURA = 45 * TICKS;
 /** Siendo pocos hay menos a quien apuntarle: aguantan uno más. */
-export const vidasPara = (n: number): number => (n <= 3 ? 3 : 2);
+export const vidasPara = (n: number): number => (n <= 4 ? 3 : 2);
+/** Y al malo le cuesta más cargar: con siete enfrente tira el doble de seguido que con uno. */
+export const cargaPara = (n: number): number =>
+  ({ 2: 80, 3: 76, 4: 54, 5: 46, 6: 38, 7: 26 })[n] ?? 18;
 /** El archivador: cuánto avisa antes de caer (ticks), hasta dónde aplasta y cada cuánto se tira. */
-export const ARCHIVADOR = { cae: 36, radio: 1.2, espera: 36, queda: 40 };
+export const ARCHIVADOR = { cae: 36, radio: 1.2, queda: 40 };
 /** El cable pelado: barre una fila entera. */
 export const CABLE = { avisa: 55, dura: 12, medio: 0.55, espera: 7 * TICKS };
 /** Recién golpeado, no le pegan de nuevo. */
@@ -46,7 +53,7 @@ export interface Trampa {
   /** Ticks desde que se tiró. */
   hace: number;
 }
-export interface Corredor extends Cuerpo {
+export interface Corredor extends Cuerpo, ConAire {
   vidas: number;
   aSalvo: number;
   tumbado: number;
@@ -84,7 +91,7 @@ function avanzar(s: Trampas, entradas: readonly Entrada[]): void {
       c.z = acotar(c.z, -SALON.z, SALON.z);
       if (e.tocoA && s.espera.archivador === 0) {
         s.trampas.push({ tipo: 'archivador', x: c.x, z: c.z, hace: 0 });
-        s.espera.archivador = ARCHIVADOR.espera;
+        s.espera.archivador = cargaPara(s.gente.length);
         contar(s, { que: 'embiste', quien: i });
       }
       if (e.tocoB && s.espera.cable === 0) {
@@ -102,7 +109,8 @@ function avanzar(s: Trampas, entradas: readonly Entrada[]): void {
       c.vy = 5.6;
       contar(s, { que: 'salta', quien: i });
     }
-    caminar(c, puede ? e : QUIETO, VELOCIDAD, c.y === 0 ? 13 : 4);
+    const corre = correr(c, puede && e.b && Math.hypot(e.x, e.y) > 0.18);
+    caminar(c, puede ? e : QUIETO, VELOCIDAD * (corre ? CORRIENDO : 1), c.y === 0 ? 13 : 4);
     mover(c);
     volar(c);
     encerrar(c, SALON.x, SALON.z);
@@ -146,13 +154,13 @@ function pilotear(s: Trampas, i: number): Entrada {
     if (!p) return QUIETO;
     // Tira adonde va a estar, con algo de error.
     const [x, z] = [
-      p.x + p.vx * ARCHIVADOR.cae * DT * 0.85 + (capricho(s, i, 40) - 0.5) * 1.4,
-      p.z + p.vz * ARCHIVADOR.cae * DT * 0.85 + (capricho(s, i + 9, 40) - 0.5) * 1.4,
+      p.x + p.vx * ARCHIVADOR.cae * DT * 0.85 + (capricho(s, i, 40) - 0.5) * 1.1,
+      p.z + p.vz * ARCHIVADOR.cae * DT * 0.85 + (capricho(s, i + 9, 40) - 0.5) * 1.1,
     ];
     const cerca = Math.hypot(yo.x - x, yo.z - z) < 0.6;
     return {
       ...haciaPunto(yo, x, z, 0.8),
-      tocoA: cerca && capricho(s, i, 12) < 0.4,
+      tocoA: cerca && capricho(s, i, 12) < 0.6,
       tocoB: capricho(s, i + 3, 40) < 0.06,
     };
   }
@@ -165,7 +173,10 @@ function pilotear(s: Trampas, i: number): Entrada {
       };
     const peligro = t.tipo === 'archivador' && t.hace < ARCHIVADOR.cae && distancia(t, yo) < 1.5;
     if (peligro && t.hace > 8 + capricho(s, i, 80) * 22)
-      return haciaPunto(yo, yo.x + (yo.x - t.x || 0.3) * 3, yo.z + (yo.z - t.z || 0.2) * 3);
+      return {
+        ...haciaPunto(yo, yo.x + (yo.x - t.x || 0.3) * 3, yo.z + (yo.z - t.z || 0.2) * 3),
+        b: capricho(s, i + 60, 80) < 0.5,
+      };
   }
   const [a, b] = [capricho(s, i, 70), capricho(s, i + 40, 70)];
   return haciaPunto(yo, (a - 0.5) * SALON.x * 1.6, (b - 0.5) * SALON.z * 1.6, 0.8);
@@ -173,19 +184,19 @@ function pilotear(s: Trampas, i: number): Entrada {
 
 const MANDO_DEL_MALO = { palanca: true, a: 'Tirar', b: 'Cable' };
 
-export const trampas: Mini<Trampas> = {
+const reglas: Mini<Trampas> = {
   id: 'trampas',
   nombre: 'Uno contra todos',
   lema: 'Uno maneja las trampas y el resto tiene que aguantar 45 segundos.',
   como: [
-    'Los que escapan: palanca y SALTAR. Tienen dos o tres vidas',
+    'Los que escapan: SALTAR, y CORRER mientras les dé el aire',
     'El de las trampas: mueve la mira y toca TIRAR',
     'CABLE electrifica toda una fila: hay que saltarlo',
   ],
   min: 2,
   max: 8,
   conCpu: true,
-  mando: { palanca: true, a: 'Saltar' },
+  mando: { palanca: true, a: 'Saltar', b: 'Correr' },
   crear: (n, semilla) => {
     const s = partida(semilla, DURA);
     const malo = Math.floor(sortear(s) * n);
@@ -195,13 +206,14 @@ export const trampas: Mini<Trampas> = {
       malo,
       gente: Array.from({ length: n }, (_, i) => {
         const vidas = vidasPara(n);
-        if (i === malo) return { ...cuerpo(0, 0), vidas, aSalvo: 0, tumbado: 0 };
+        if (i === malo) return { ...cuerpo(0, 0), vidas, aSalvo: 0, tumbado: 0, ...CON_AIRE };
         const a = (k++ / Math.max(1, n - 1)) * Math.PI * 2;
         return {
           ...cuerpo(Math.cos(a) * 3.4, Math.sin(a) * 2.2),
           vidas,
           aSalvo: 0,
           tumbado: 0,
+          ...CON_AIRE,
         };
       }),
       trampas: [],
@@ -221,3 +233,4 @@ export const trampas: Mini<Trampas> = {
           detalle: `${s.gente[i]!.vidas} ${s.gente[i]!.vidas === 1 ? 'vida' : 'vidas'}${jugado(s) > 0 ? '' : ' · ¡escapá!'}`,
         },
 };
+export const trampas: Mini<Trampas> = conBollos(reglas, SALON);

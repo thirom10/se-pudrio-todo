@@ -2,14 +2,19 @@
 import { QUIETO } from '../../mando';
 import type { Entrada } from '../../mando';
 import {
+  CON_AIRE,
   caminar,
   capricho,
   contar,
+  correr,
+  despedir,
   distancia,
   empezarTick,
   enRonda,
   encerrar,
+  enfrente,
   entre,
+  esforzarse,
   haciaPunto,
   mover,
   partida,
@@ -19,7 +24,9 @@ import {
   sortear,
   terminar,
 } from '../../motor/comun';
-import type { Cuerpo } from '../../motor/comun';
+import { conBollos } from '../../motor/bollos';
+import { conCosas } from '../../motor/cosas';
+import type { ConAire, Cuerpo } from '../../motor/comun';
 import { TICKS } from '../../motor/tipos';
 import type { Mini, Partida } from '../../motor/tipos';
 
@@ -34,6 +41,8 @@ const VELOCIDAD = 4;
 /** El que lo tiene corre más: si no, no alcanzaría a nadie. */
 const APURO = 1.16;
 export const PIQUE = { dura: 22, espera: 150, mas: 1.75 };
+/** El empujón: hasta dónde llega, cuánto despide, cuánto tarda en recuperarse el otro y qué aire cuesta. */
+export const EMPUJON = { alcance: 1.35, fuerza: 8, tropieza: 24, cuesta: 0.45 };
 /** Recién pasado, no se lo pueden devolver. */
 const DEVOLVER = 40;
 /** Entre una explosión y el próximo bug. */
@@ -41,7 +50,11 @@ const RESPIRO = 80;
 /** A partir de cuántos van dos bugs a la vez. */
 const CON_DOS = 6;
 
-export interface Programador extends Cuerpo {
+export interface Programador extends Cuerpo, ConAire {
+  /** Ticks tropezando después de un empujón: no maneja. */
+  tropieza: number;
+  /** Ticks desde que empujó, para la pose. */
+  empuja: number;
   pique: number;
   espera: number;
   /** No se lo pueden pasar por este ratito. */
@@ -104,9 +117,22 @@ function avanzar(s: Bug, entradas: readonly Entrada[]): void {
       c.espera = PIQUE.espera;
       contar(s, { que: 'embiste', quien: i });
     }
+    correr(c, false);
+    c.tropieza = Math.max(0, c.tropieza - 1);
+    c.empuja = Math.max(0, c.empuja - 1);
+    if (e.tocoB && c.tropieza === 0 && c.empuja === 0) {
+      const j = enfrente(s.gente, i, EMPUJON.alcance);
+      if (j !== null && esforzarse(c, EMPUJON.cuesta)) {
+        c.empuja = 16;
+        despedir(c, s.gente[j]!, EMPUJON.fuerza);
+        s.gente[j]!.tropieza = EMPUJON.tropieza;
+        contar(s, { que: 'choque', quien: j, fuerza: 0.35 });
+      }
+    }
     const tiene = s.bichos.some((b) => b.de === i);
     const rapido = VELOCIDAD * (tiene ? APURO : 1) * (c.pique > 0 ? PIQUE.mas : 1);
-    caminar(c, e, rapido, 12);
+    if (c.tropieza > 0) caminar(c, QUIETO, 0, 3);
+    else caminar(c, e, rapido, 12);
     mover(c);
   });
   const tocados: [number, number][] = [];
@@ -173,25 +199,37 @@ function pilotear(s: Bug, i: number): Entrada {
   const lejos = distancia(yo, p) || 1;
   const x = yo.x + ((yo.x - p.x) / lejos) * 2 - (yo.x / PISO.x) * 1.7;
   const z = yo.z + ((yo.z - p.z) / lejos) * 2 - (yo.z / PISO.z) * 1.7;
-  return { ...haciaPunto(yo, x, z), tocoA: lejos < 1.6 && capricho(s, i, 20) < 0.3 };
+  return {
+    ...haciaPunto(yo, x, z),
+    tocoA: lejos < 1.6 && capricho(s, i, 20) < 0.3,
+    tocoB: lejos < 1.25 && capricho(s, i + 20, 12) < 0.12,
+  };
 }
 
-export const bug: Mini<Bug> = {
+const reglas: Mini<Bug> = {
   id: 'bug',
   nombre: 'El bug caliente',
   lema: 'Pasáselo a otro antes de que explote.',
   como: [
-    'Palanca: correr',
-    'PIQUE: un arranque corto',
     'Si tenés el bug, tocá a otro para pasárselo',
+    'PIQUE: un arranque corto para escaparte',
+    'EMPUJAR: se saca de encima al que te persigue. Cuesta aire',
   ],
   min: 2,
   max: 8,
   conCpu: true,
-  mando: { palanca: true, a: 'Pique' },
+  mando: { palanca: true, a: 'Pique', b: 'Empujar' },
   crear: (n, semilla) => ({
     ...partida(semilla),
-    gente: enRonda(n, 4.6, 3.1).map((c) => ({ ...c, pique: 0, espera: 0, aSalvo: 0 })),
+    gente: enRonda(n, 4.6, 3.1).map((c) => ({
+      ...c,
+      pique: 0,
+      espera: 0,
+      aSalvo: 0,
+      tropieza: 0,
+      empuja: 0,
+      ...CON_AIRE,
+    })),
     bichos: [],
     respiro: 0,
     ronda: 0,
@@ -203,3 +241,13 @@ export const bug: Mini<Bug> = {
       ? { titulo: '¡Tenés el bug!', detalle: 'Pasáselo a otro' }
       : {},
 };
+export const bug: Mini<Bug> = conBollos(
+  conCosas(reglas, (_, a, b) => {
+    const [x, z] = [(a - 0.5) * PISO.x * 1.7, (b - 0.5) * PISO.z * 1.7];
+    const tapado = MUEBLES.some(
+      (m) => Math.abs(x - m.x) < m.mx + 0.5 && Math.abs(z - m.z) < m.mz + 0.5,
+    );
+    return tapado ? null : { x, z };
+  }),
+  PISO,
+);

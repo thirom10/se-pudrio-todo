@@ -1,7 +1,9 @@
 /** Qué muestra el celular de cada uno en cada momento. */
 import type { Accion, Vista } from './conexion/mensajes';
 import type { Cual, Jugador, useMinis } from './estado';
-import { impedimento, jefeDe, nombreDe } from './estado';
+import { esLaUltima, impedimento, jefeDe, nombreDe } from './estado';
+import type { Mando } from './mando';
+import type { ConAire } from './motor/comun';
 import { miniDe } from './juegos/registro';
 
 type Estado = ReturnType<typeof useMinis.getState>;
@@ -10,6 +12,16 @@ export const nombreDeCual = (cual: Cual): string =>
   cual === 'mezcla' ? 'Todos mezclados' : miniDe(cual).nombre;
 export const nombreDeCpu = (cpu: number): string =>
   cpu === 0 ? 'Sin CPU' : `CPU hasta ser ${cpu}`;
+
+/** En la sala y en el podio. */
+export const MANDO_DEL_PATIO: Mando = { palanca: true, a: 'Saltar', b: 'Empujar' };
+
+/** El aire de uno, en diez pasos: si no, cambiaría en cada cuadro. */
+function aireDe(p: unknown, i: number): number | null {
+  const s = p as { gente?: Partial<ConAire>[]; malo?: number };
+  const c = s.gente?.[i];
+  return c?.aire === undefined || s.malo === i ? null : Math.ceil(c.aire * 10);
+}
 
 const lugar = (n: number): string => (n === 1 ? '¡Ganaste!' : `${n}º puesto`);
 
@@ -33,6 +45,8 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
     color: j.color,
     mando: null,
     extra: null,
+    aire: null,
+    paseo: null,
     acciones: [],
     elegir: false,
     ...que,
@@ -53,36 +67,48 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
       if (!mini || i < 0) break;
       return vista({
         titulo: mini.nombre,
-        detalle: mini.lema,
+        detalle: esLaUltima(s) ? `Vale doble. ${mini.lema}` : mini.lema,
         acciones: s.listos.includes(j.id)
           ? [...seguir('Empezar ya')]
           : [{ id: 'listo', texto: '¡Listo!', fuerte: true }],
       });
     case 'juego': {
       if (!mini || !s.partida || i < 0) break;
-      const p = s.partida as typeof s.partida & { gente?: { afuera: number | null }[] };
+      const p = s.partida;
       if (p.fase === 'fin') return vista({ titulo: lugar(p.puestos![i]!), detalle: mini.nombre });
-      if (p.gente?.[i]?.afuera != null)
-        return vista({
-          titulo: 'Quedaste afuera',
-          detalle: 'Mirá la pantalla: ya viene el próximo',
-        });
       const {
         titulo = '',
         detalle = '',
         mando = mini.mando,
         extra = null,
       } = mini.celular?.(p, i) ?? {};
-      return vista({ titulo, detalle, mando, extra });
+      return vista({ titulo, detalle, mando, extra, aire: mando?.b ? aireDe(p, i) : null });
+    }
+    case 'festejo': {
+      if (i < 0) break;
+      return vista({
+        titulo: lugar(s.puestos[i]!),
+        detalle: 'Movete y empujá: ya viene la foto',
+        mando: MANDO_DEL_PATIO,
+      });
     }
     case 'puntos': {
       if (i < 0) break;
+      if (s.eleccion?.quien === j.id)
+        return vista({
+          titulo: 'Vas último: elegís vos',
+          detalle: 'La última ronda vale doble',
+          acciones: s.eleccion.opciones.map((id) => ({
+            id: `elige:${id}`,
+            texto: miniDe(id).nombre,
+            fuerte: true,
+          })),
+        });
       const suma = s.sumaron[i] ?? 0;
-      const ultima = s.ronda + 1 >= s.lista.length;
       return vista({
         titulo: `+${suma} ${suma === 1 ? 'punto' : 'puntos'}`,
         detalle: `Vas ${s.totales[j.id] ?? 0} en total`,
-        acciones: seguir(ultima ? 'Ver el podio' : 'Siguiente'),
+        acciones: s.eleccion ? [] : seguir('Siguiente'),
       });
     }
     case 'podio': {
@@ -99,6 +125,7 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
       return vista({
         titulo: 'Estás adentro',
         detalle: falta ?? (manda ? 'Vos manejás el menú' : espera),
+        paseo: MANDO_DEL_PATIO,
         elegir: true,
         acciones: manda
           ? [

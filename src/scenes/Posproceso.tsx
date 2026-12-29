@@ -18,7 +18,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { MEDIDOR_INICIAL, NIVELES, medir } from './calidad';
+import { esTelefono } from '../telefono';
+import { MEDIDOR_DE_TELEFONO, MEDIDOR_INICIAL, NIVELES, medir } from './calidad';
 import { DURACION_ONDA, leerSismo } from './sismo';
 
 /** Onda expansiva en pantalla: centro (0 a 1), radio (en altos de pantalla) y cuánto deforma. */
@@ -80,8 +81,9 @@ export function Posproceso() {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const setDpr = useThree((s) => s.setDpr);
-  const [nivel, setNivel] = useState(0);
-  const medidor = useRef(MEDIDOR_INICIAL);
+  const [inicial] = useState(() => (esTelefono() ? MEDIDOR_DE_TELEFONO : MEDIDOR_INICIAL));
+  const [nivel, setNivel] = useState(inicial.nivel);
+  const medidor = useRef(inicial);
   const { dpr, efectos } = NIVELES[nivel]!;
 
   const compositor = useMemo(() => {
@@ -106,9 +108,11 @@ export function Posproceso() {
   useEffect(() => {
     const px = Math.min(window.devicePixelRatio, dpr);
     setDpr(px);
+    // Sin efectos no se usa: que no ocupe memoria de video.
+    if (!efectos) return;
     compositor.setPixelRatio(px);
     compositor.setSize(size.width, size.height);
-  }, [compositor, dpr, setDpr, size]);
+  }, [compositor, dpr, efectos, setDpr, size]);
 
   // Prioridad 1: reemplaza el render automático de R3F y corre después de mover todo.
   useFrame((_, dt) => {

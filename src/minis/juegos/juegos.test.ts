@@ -8,7 +8,7 @@ import type { Mini, Partida } from '../motor/tipos';
 import { bug } from './bug/motor';
 import { dibujante, dibujo, pelar, pista, porPoco } from './dibujo/motor';
 import { PALABRAS } from './dibujo/palabras';
-import { futbol } from './futbol/motor';
+import { CANCHA, futbol } from './futbol/motor';
 import { jefe, PASILLO } from './jefe/motor';
 import { COLUMNAS, LADO, centroDe, piso } from './piso/motor';
 import { reflejos } from './reflejos/motor';
@@ -124,7 +124,7 @@ describe('las reglas', () => {
   it('jefe: al que ve moverse lo manda al principio, y al quieto no', () => {
     const p = empezar(jefe, 2);
     for (const c of p.gente) c.x = 0;
-    p.jefe = { mira: 'mirando', lleva: 0, quedan: 90 };
+    p.jefe = { mira: 'mirando', lleva: 0, quedan: 90, amaga: false };
     pasar(jefe, p, 60, (i) => (i === 0 ? { x: 1 } : {}));
     expect(p.gente[0]!.x).toBe(PASILLO.salida);
     expect(p.gente[1]!.x).toBe(0);
@@ -152,7 +152,7 @@ describe('las reglas', () => {
 
   it('fútbol: gol en el arco de la derecha es del equipo que ataca para ahí', () => {
     const p = empezar(futbol, 4);
-    Object.assign(p.pelota, { x: 6.5, z: 0, vx: 12, vz: 0 });
+    Object.assign(p.pelota, { x: CANCHA.x - 1, z: 0, vx: 12, vz: 0 });
     for (const c of p.gente) c.z = 3;
     pasar(futbol, p, 20);
     expect(p.goles).toEqual([1, 0]);

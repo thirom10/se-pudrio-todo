@@ -3,9 +3,10 @@ import { useEffect } from 'react';
 import { sonarEfecto } from '../audio/blips';
 import { useJuego } from '../juegos/estado';
 import { avanzar } from '../ui/loop';
-import { mandarVistas, useMinis } from './estado';
+import { COMPU, mandarVistas, useMinis } from './estado';
 import { CUENTA, TICKS } from './motor/tipos';
 import { sonarSucesos } from './sonido';
+import { esTecla, teclado } from './teclado';
 
 /** Cada cuánto se mira si algún celular tiene que mostrar otra cosa (ms). */
 const CADA = 80;
@@ -34,7 +35,8 @@ export function useLoop(): void {
           sonarEfecto(partida.tick >= CUENTA ? 'campanada' : 'menu_mover');
       }
       const jugando = fase === 'juego' && !pausado;
-      const nuevo = pausado ? 'bajo' : jugando ? 'tension' : 'normal';
+      // En la cinemática, la música baja para que se escuche al relator.
+      const nuevo = pausado || fase === 'previa' ? 'bajo' : jugando ? 'tension' : 'normal';
       if (nuevo !== clima) ponerClima((clima = nuevo) as typeof nuevo);
       // Jugando, un joystick enchufado en la compu solo pausa.
       if ((useJuego.getState().enCurso === enCurso) !== jugando)
@@ -48,15 +50,35 @@ export function useLoop(): void {
       frame = requestAnimationFrame(cuadro);
       pasar(ahora);
     });
+    const jugandoAca = () => {
+      const { fase, pausado, participantes } = estado();
+      return (
+        (fase === 'juego' || fase === 'festejo') &&
+        !pausado &&
+        participantes.some((p) => p.id === COMPU)
+      );
+    };
+    const suelta = (e: KeyboardEvent) => teclado.soltar(e.code);
+    // Si se cambia de ventana con una tecla apretada, nunca llega que se soltó.
+    const soltarTodo = () => teclado.soltarTodo();
     const tecla = (e: KeyboardEvent) => {
+      if (esTecla(e.code) && jugandoAca()) {
+        e.preventDefault();
+        teclado.apretar(e.code);
+      }
       if (e.code !== 'Escape' || e.repeat) return;
       // En la sala y en la tabla, Esc es del menú.
-      if (['previa', 'juego', 'puntos'].includes(estado().fase)) estado().pausar();
+      if (['previa', 'juego', 'festejo', 'puntos'].includes(estado().fase)) estado().pausar();
     };
     window.addEventListener('keydown', tecla);
+    window.addEventListener('keyup', suelta);
+    window.addEventListener('blur', soltarTodo);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', tecla);
+      window.removeEventListener('keyup', suelta);
+      window.removeEventListener('blur', soltarTodo);
+      soltarTodo();
       ponerEnCurso(null);
       ponerClima('normal');
     };

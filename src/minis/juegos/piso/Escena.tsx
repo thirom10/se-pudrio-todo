@@ -4,11 +4,11 @@ import { Color, MeshLambertMaterial, Object3D } from 'three';
 import type { InstancedMesh } from 'three';
 import type { Obra } from '../../../carreras/escena/obra';
 import { bloque } from '../../../scenes/geometria';
-import { poseEscena } from '../../../scenes/poses';
 import { Camara, Decorado, Efectos, Gente } from '../../escena/comunes';
 import { partidaDe, pasoDe } from '../../escena/ayudas';
+import { Extras } from '../../escena/extras';
 import type { Leer } from '../../escena/comunes';
-import { SALTA, cae } from '../../escena/poses';
+import { EMPUJA, SALTA, cae, tropieza } from '../../escena/poses';
 import { COLUMNAS, FILAS, LADO, TIEMBLA, centroDe } from './motor';
 import type { Piso } from './motor';
 
@@ -93,7 +93,9 @@ const leer: Leer<Piso> = (s, i, t) => {
       vuelco: (s.tick - c.afuera) * 0.06,
       visible: s.tick - c.afuera < 100,
     };
-  if (s.fase === 'fin') return { ...base, rumbo: 0, pose: poseEscena('win', t) };
+  if (s.fase === 'fin') return { ...base, rumbo: 0, pose: {}, festeja: true };
+  if (c.tropieza > 0) return { ...base, pose: tropieza(t), rapidez: 34 };
+  if (c.empuja > 0) return { ...base, pose: EMPUJA, rapidez: 40 };
   return { ...base, pose: c.y > 0.05 ? SALTA : pasoDe(c, t), rapidez: c.y > 0.05 ? 26 : 16 };
 };
 
@@ -103,6 +105,7 @@ export function EscenaDelPiso() {
       <Decorado armar={subsuelo} />
       <Baldosas />
       <Gente leer={leer} />
+      <Extras cosas />
       <Efectos<Piso> donde={(s, i) => s.gente[i]!} />
       <Camara
         centro={[0, 0, 0]}

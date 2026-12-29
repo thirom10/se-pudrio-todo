@@ -25,7 +25,8 @@ const leer: Leer<Reflejos> = (s, i, t) => {
   const base = { x: c.x, z: c.z, rumbo: 0 };
   if (c.afuera !== null)
     return { ...base, z: c.z - 0.5, pose: poseEscena('ko', t), caida: 9, aro: null };
-  if (s.fase === 'fin' || (s.momento === 'resultado' && s.lleva > 20))
+  if (s.fase === 'fin') return { ...base, pose: {}, festeja: true };
+  if (s.momento === 'resultado' && s.lleva > 20)
     return { ...base, pose: poseEscena('win', t + i * 0.3) };
   const toco = c.tardo !== null || c.apurado;
   return { ...base, pose: toco ? TOCO : LISTO, rapidez: toco ? 45 : 14 };

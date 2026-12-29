@@ -33,6 +33,10 @@ export interface Vista {
   /** Para dibujar o escribir, en los mini juegos que lo usan. */
   extra: Extra | null;
   acciones: readonly Accion[];
+  /** El aire que le queda, de 0 a 10; `null`, no se usa. */
+  aire: number | null;
+  /** Mientras espera puede caminar por la sala con esto, en vez de ver el menú. */
+  paseo: Mando | null;
   /** Puede cambiar de nombre y de personaje. */
   elegir: boolean;
 }
@@ -124,6 +128,16 @@ export function linkDeMando(pagina: string, codigo: string): string {
   url.search = `?mando=${codigo}`;
   url.hash = '';
   return url.href;
+}
+
+/** El código que trae un QR leído con la cámara; `null` si no es el de una sala de mini juegos. */
+export function codigoDeUnQr(leido: string): string | null {
+  try {
+    const codigo = mandoDeUrl(new URL(leido).search);
+    return codigo?.length === 5 ? codigo : null;
+  } catch {
+    return null;
+  }
 }
 
 /** El código si la página se abrió desde el QR; `''` si se abrió como mando sin código, `null` si no es. */

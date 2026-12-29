@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'react';
 import type { PointerEvent } from 'react';
 import type { Mando } from '../mando';
+import { Teclado, esTecla } from '../teclado';
 import { useMando } from './useMando';
 
 /** Hasta dónde se corre la palanca (px). */
@@ -111,36 +112,15 @@ function Boton({ cual, texto }: { cual: 'a' | 'b'; texto: string }) {
   );
 }
 
-const TECLAS: Readonly<Record<string, 'arriba' | 'abajo' | 'izq' | 'der' | 'a' | 'b'>> = {
-  ArrowUp: 'arriba',
-  KeyW: 'arriba',
-  ArrowDown: 'abajo',
-  KeyS: 'abajo',
-  ArrowLeft: 'izq',
-  KeyA: 'izq',
-  ArrowRight: 'der',
-  KeyD: 'der',
-  Space: 'a',
-  KeyJ: 'a',
-  KeyK: 'b',
-};
-
 function useTeclado(): void {
   useEffect(() => {
-    const van = new Set<string>();
+    const teclado = new Teclado();
     const tecla = (e: KeyboardEvent) => {
-      const que = TECLAS[e.code];
-      if (!que || e.repeat) return;
+      if (!esTecla(e.code) || e.repeat) return;
       e.preventDefault();
-      if (e.type === 'keydown') van.add(que);
-      else van.delete(que);
-      const eje = (mas: string, menos: string) => (van.has(mas) ? 1 : 0) - (van.has(menos) ? 1 : 0);
-      useMando.getState().mover({
-        x: eje('der', 'izq'),
-        y: eje('abajo', 'arriba'),
-        a: van.has('a'),
-        b: van.has('b'),
-      });
+      if (e.type === 'keydown') teclado.apretar(e.code);
+      else teclado.soltar(e.code);
+      useMando.getState().mover(teclado.palanca());
     };
     window.addEventListener('keydown', tecla);
     window.addEventListener('keyup', tecla);

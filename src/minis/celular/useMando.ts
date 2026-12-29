@@ -73,6 +73,7 @@ export const useMando = create<EstadoDeMando>((set, get) => ({
       alMensaje: (m) => {
         if (celular !== mio) return;
         if (m.t === 'bienvenida') set({ personajes: m.personajes });
+        else if (m.t === 'codigo') set({ codigo: m.codigo });
         else if (m.t === 'vibrar') navigator.vibrate?.(m.ms);
         else if (m.t === 'vista') {
           const { perfil } = get();

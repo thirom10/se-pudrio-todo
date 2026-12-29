@@ -5,8 +5,9 @@ import type { Obra } from '../../../carreras/escena/obra';
 import { poseEscena } from '../../../scenes/poses';
 import { Camara, Decorado, Efectos, Gente } from '../../escena/comunes';
 import { cuarto, partidaDe, pasoDe } from '../../escena/ayudas';
+import { Extras } from '../../escena/extras';
 import type { Leer } from '../../escena/comunes';
-import { EMBISTE, cae } from '../../escena/poses';
+import { EMBISTE, PLANTADO, cae } from '../../escena/poses';
 import { MESA } from './motor';
 import type { Sumo } from './motor';
 
@@ -53,9 +54,10 @@ const leer: Leer<Sumo> = (s, i, t) => {
       vuelco: (s.tick - c.afuera) * 0.07,
       visible: s.tick - c.afuera < 85,
     };
-  if (s.fase === 'fin') return { ...base, rumbo: 0, pose: poseEscena('win', t) };
+  if (s.fase === 'fin') return { ...base, rumbo: 0, pose: {}, festeja: true };
   if (c.embiste > 0) return { ...base, pose: EMBISTE, rapidez: 34 };
   if (c.mareo > 0) return { ...base, pose: poseEscena('aturdido', t), rapidez: 30, destello: 0.7 };
+  if (c.aguanta) return { ...base, pose: PLANTADO, rapidez: 30 };
   return { ...base, pose: pasoDe(c, t) };
 };
 
@@ -73,6 +75,7 @@ export function EscenaDeSumo() {
         <Decorado armar={tabla} />
       </group>
       <Gente leer={leer} />
+      <Extras cosas />
       <Efectos<Sumo> donde={(s, i) => s.gente[i]!} />
       <Camara centro={[0, 0, 0]} medioX={MESA.x} medioZ={MESA.z} grados={48} />
     </>
