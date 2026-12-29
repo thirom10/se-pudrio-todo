@@ -2,7 +2,9 @@
 import type { Accion, Vista } from './conexion/mensajes';
 import type { Cual, Jugador, useMinis } from './estado';
 import { esLaUltima, impedimento, jefeDe, nombreDe } from './estado';
+import { emotesDe } from './emotes';
 import type { Mando } from './mando';
+import type { Patio } from './motor/patio';
 import type { ConAire } from './motor/comun';
 import { miniDe } from './juegos/registro';
 
@@ -13,8 +15,19 @@ export const nombreDeCual = (cual: Cual): string =>
 export const nombreDeCpu = (cpu: number): string =>
   cpu === 0 ? 'Sin CPU' : `CPU hasta ser ${cpu}`;
 
-/** En la sala y en el podio. */
-export const MANDO_DEL_PATIO: Mando = { palanca: true, a: 'Saltar', b: 'Empujar' };
+/** En la sala y en el podio: los botones cambian según lo que tenga en las manos. */
+export function mandoDelPatio(p: Patio, id: string): { mando: Mando; aviso: string } {
+  const c = p.gente.find((x) => x.id === id);
+  if (c?.loTiene) return { mando: { palanca: true, a: '¡Zafar!' }, aviso: '¡Te agarraron!' };
+  return {
+    mando: { palanca: true, a: 'Saltar', b: c?.tiene ? 'Lanzar' : 'Agarrar' },
+    aviso: '',
+  };
+}
+const botonesDelPatio = (personaje: string): Accion[] => [
+  { id: 'empujar', texto: 'Empujar', fuerte: true },
+  ...emotesDe(personaje).map((x, k) => ({ id: `emote:${k}`, texto: x.nombre })),
+];
 
 /** El aire de uno, en diez pasos: si no, cambiaría en cada cuadro. */
 function aireDe(p: unknown, i: number): number | null {
@@ -47,6 +60,7 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
     extra: null,
     sensor: null,
     aire: null,
+    emotes: [],
     paseo: null,
     acciones: [],
     elegir: false,
@@ -101,10 +115,12 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
     }
     case 'festejo': {
       if (i < 0) break;
+      const { mando, aviso } = mandoDelPatio(s.patio, j.id);
       return vista({
-        titulo: lugar(s.puestos[i]!),
-        detalle: 'Movete y empujá: ya viene la foto',
-        mando: MANDO_DEL_PATIO,
+        titulo: aviso || lugar(s.puestos[i]!),
+        detalle: 'Hacé lo que quieras hasta la foto',
+        mando,
+        emotes: botonesDelPatio(s.participantes[i]!.personaje),
       });
     }
     case 'puntos': {
@@ -140,7 +156,8 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
       return vista({
         titulo: 'Estás adentro',
         detalle: falta ?? (manda ? 'Vos manejás el menú' : espera),
-        paseo: MANDO_DEL_PATIO,
+        paseo: mandoDelPatio(s.patio, j.id).mando,
+        emotes: botonesDelPatio(j.personaje),
         elegir: true,
         acciones: manda
           ? [

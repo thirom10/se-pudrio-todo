@@ -193,6 +193,22 @@ function Adentro({ vista }: { vista: Vista }) {
           <i style={{ transform: `scaleX(${aire / 10})` }} />
         </div>
       )}
+      {mando && vista.emotes.length > 0 && (
+        <div className="celular-emotes" role="group" aria-label="Emotes">
+          {vista.emotes.map((a) => (
+            <button
+              key={a.id}
+              className={a.fuerte ? 'fuerte' : ''}
+              onClick={() => {
+                navigator.vibrate?.(12);
+                enviar({ t: 'accion', id: a.id });
+              }}
+            >
+              {a.texto}
+            </button>
+          ))}
+        </div>
+      )}
       {extra?.tipo === 'color' && <Buscar extra={extra} />}
       {mando?.gesto ? (
         <Gesto mando={mando} />

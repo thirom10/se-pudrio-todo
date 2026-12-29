@@ -37,6 +37,8 @@ export interface Vista {
   acciones: readonly Accion[];
   /** El aire que le queda, de 0 a 10; `null`, no se usa. */
   aire: number | null;
+  /** Los botones de más que van con el joystick, en la sala y en el podio. */
+  emotes: readonly Accion[];
   /** Mientras espera puede caminar por la sala con esto, en vez de ver el menú. */
   paseo: Mando | null;
   /** Puede cambiar de nombre y de personaje. */

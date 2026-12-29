@@ -18,23 +18,27 @@ import { QUIETO } from './mando';
 import { teclado } from './teclado';
 import { puntosDe, sortear } from './motor/comun';
 import type { Partida, Suceso } from './motor/tipos';
-import { avanzarPatio, armarPodio, patioVacio, pilotearPodio, sincronizar } from './motor/patio';
+import { emotesDe } from './emotes';
+import {
+  armarPodio,
+  avanzarPatio,
+  emoteDeCpu,
+  patioVacio,
+  pedirEmote,
+  pedirEmpujon,
+  pilotearPodio,
+  sincronizar,
+} from './motor/patio';
 import type { Patio } from './motor/patio';
 import { armarGuion, largoDe } from './guion';
 import type { Toma } from './guion';
 import { tablaGeneral, vistaDe } from './vistas';
 
 /**
- * `previa`: la cinemática, con el relator explicando. `festejo`: el podio en 3D, donde se pueden mover y empujar
- * hasta que se saca la foto. `puntos`: la foto y la tabla. `podio`: lo mismo, al final de todo.
+ * `previa`: la cinemática, con el relator explicando. `puntos`: la tabla entre un mini juego y otro. `festejo`: el
+ * podio en 3D del final de todo, donde hacen lo que quieren hasta que se saca la foto. `podio`: la foto y la tabla.
  */
 export type Fase = 'abriendo' | 'sala' | 'previa' | 'juego' | 'festejo' | 'puntos' | 'podio';
-
-/** La foto con la que terminó cada ronda. */
-export interface Foto {
-  titulo: string;
-  url: string;
-}
 
 /** Uno con su celular. */
 export interface Jugador {
@@ -74,10 +78,10 @@ export const RONDAS = [3, 5, 8] as const;
 export const CPU = [0, 4, 6, 8] as const;
 
 /**
- * Lo que se espera (s): después de la cinemática, con el festejo del que ganó, en el podio de cada ronda y en el
- * último, y con los puntos a la vista.
+ * Lo que se espera (s): después de la cinemática, con el festejo del que ganó, con los puntos a la vista y en el
+ * podio del final.
  */
-export const ESPERAS = { previa: 4, ganador: 3.6, festejo: 11, ultimo: 16, puntos: 8 };
+export const ESPERAS = { previa: 4, ganador: 3.6, puntos: 8, festejo: 35 };
 /** Entre cuántos mini juegos elige el que va último. */
 const OPCIONES = 3;
 /** El que juega con el teclado de esta compu, como si fuera un jugador más. */
@@ -119,7 +123,8 @@ interface EstadoDeMinis {
   patio: Patio;
   /** Los puestos con los que se armó el podio, en el orden de `participantes`. */
   puestos: readonly number[];
-  fotos: readonly Foto[];
+  /** La foto del podio, cuando se sacó. */
+  foto: string | null;
   /** Antes de la última ronda, el que va último elige a qué se juega. */
   eleccion: { quien: string; opciones: readonly IdMini[] } | null;
   /** Lo que falta para seguir solo (s). */
@@ -142,6 +147,8 @@ interface EstadoDeMinis {
   /** La escena sacó la foto del podio. */
   guardarFoto: (url: string) => void;
   elegirUltima: (id: IdMini) => void;
+  /** Un botón de la sala o del podio: `empujar`, o `emote:` y cuál de los suyos. */
+  gesto: (quien: string, que: string) => void;
   pausar: (si?: boolean) => void;
   /** Pasa el tiempo: `ticks` del motor y `dt` segundos de reloj. */
   pasar: (ticks: number, dt: number) => readonly Suceso[];
@@ -166,7 +173,7 @@ const DE_CERO = {
   guion: [] as readonly Toma[],
   va: 0,
   puestos: [] as readonly number[],
-  fotos: [] as readonly Foto[],
+  foto: null,
   eleccion: null,
   falta: 0,
   pausado: false,
@@ -318,6 +325,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       if (!s.listos.includes(quien)) set({ listos: [...s.listos, quien] });
       return;
     }
+    if (que === 'empujar' || que.startsWith('emote:')) return s.gesto(quien, que);
     if (que.startsWith('elige:') && s.eleccion?.quien === quien)
       return s.elegirUltima(que.slice(6) as IdMini);
     if (jefeDe(s.jugadores) !== quien) return;
@@ -404,7 +412,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     set({ jugadores: [...jugadores, compu] });
   };
 
-  /** Suma los puntos y arma el podio: el de la ronda o, si era la última, el de toda la reunión. */
+  /** Suma los puntos y los muestra. Después de la última ronda, va el podio de toda la reunión. */
   const puntuar = (): void => {
     const s = get();
     const { partida, participantes, totales } = s;
@@ -412,11 +420,13 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     const sumaron = puntosDe(partida!.puestos!).map((p) => p * (ultima ? 2 : 1));
     const nuevos = { ...totales };
     participantes.forEach((p, i) => (nuevos[p.id] = (nuevos[p.id] ?? 0) + sumaron[i]!));
+    if (!ultima) {
+      set({ sumaron, totales: nuevos, puestos: partida!.puestos! });
+      return mostrarPuntos();
+    }
     const ids = participantes.map((p) => p.id);
     const tabla = tablaGeneral(nuevos, ids);
-    const puestos = ultima
-      ? ids.map((id) => tabla.find((r) => r.id === id)!.puesto)
-      : partida!.puestos!;
+    const puestos = ids.map((id) => tabla.find((r) => r.id === id)!.puesto);
     set({
       fase: 'festejo',
       sumaron,
@@ -424,16 +434,15 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       puestos,
       patio: armarPodio(ids, puestos, azar()),
       sucesos: [],
-      falta: ultima ? ESPERAS.ultimo : ESPERAS.festejo,
+      falta: ESPERAS.festejo,
     });
     mesa?.olvidarToques();
     teclado.olvidarToques();
   };
 
-  /** Con la foto sacada: la tabla y, si viene la última ronda, le toca elegir al que va último. */
+  /** La tabla y, si viene la última ronda, le toca elegir al que va último. */
   const mostrarPuntos = (): void => {
     const s = get();
-    if (esLaUltima(s)) return set({ fase: 'podio', falta: 0 });
     set({ fase: 'puntos', falta: ESPERAS.puntos });
     if (s.cual !== 'mezcla' || s.ronda + 1 !== s.lista.length - 1) return;
     const gente = s.participantes.filter(
@@ -519,7 +528,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       if (s.fase !== 'sala' || impedimento(s)) return;
       sentarALaCompu();
       const gente = celulares(s.jugadores);
-      set({ lista: armarLista(s.cual, s.rondas, gente, azar()), totales: {}, fotos: [] });
+      set({ lista: armarLista(s.cual, s.rondas, gente, azar()), totales: {}, foto: null });
       preparar(0);
     },
     seguir: () => {
@@ -546,9 +555,17 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     guardarFoto: (url) => {
       const s = get();
       if (s.fase !== 'festejo') return;
-      const titulo = esLaUltima(s) ? 'El final' : miniDe(s.mini!).nombre;
-      set({ fotos: [...s.fotos, { titulo, url }] });
-      mostrarPuntos();
+      set({ foto: url, fase: 'podio', falta: 0 });
+    },
+    gesto: (quien, que) => {
+      const s = get();
+      if (s.pausado || (s.fase !== 'sala' && s.fase !== 'festejo')) return;
+      if (que === 'empujar') return pedirEmpujon(s.patio, quien);
+      const cual = Number(que.slice('emote:'.length));
+      const personaje =
+        s.participantes.find((p) => p.id === quien)?.personaje ??
+        s.jugadores.find((j) => j.id === quien)?.personaje;
+      if (personaje && emotesDe(personaje)[cual]) pedirEmote(s.patio, quien, cual);
     },
     elegirUltima: (id) => {
       const s = get();
@@ -594,7 +611,12 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
             ),
           );
           nuevos.push(...p.sucesos);
+          s.participantes.forEach((x, i) => {
+            const cual = x.cpu ? emoteDeCpu(p, i, emotesDe(x.personaje).length) : null;
+            if (cual !== null) pedirEmote(p, x.id, cual);
+          });
         }
+        for (const x of nuevos) vibrar(x, s.fase === 'sala' ? s.jugadores : s.participantes);
         // En la sala, el menú no se vuelve a dibujar en cada cuadro porque alguien camine.
         if (s.fase === 'sala') {
           if (nuevos.length) anotar(nuevos);
@@ -604,7 +626,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
         const falta = s.falta - dt;
         set({ falta });
         // La foto la saca la escena; si no puede (sin 3D), se sigue sin foto.
-        if (falta < -1.2) mostrarPuntos();
+        if (falta < -1.2) set({ fase: 'podio', falta: 0 });
         return nuevos;
       }
       if (s.fase === 'juego' && s.partida && s.mini) {
@@ -660,10 +682,10 @@ const VIBRA: Partial<Record<Suceso['que'], number>> = {
   acierto: 40,
   vuelca: 30,
 };
-function vibrar(s: Suceso, participantes: readonly Participante[]): void {
+function vibrar(s: Suceso, participantes: readonly { id: string }[]): void {
   const ms = VIBRA[s.que];
   const p = s.quien === undefined ? undefined : participantes[s.quien];
-  if (ms && p && !p.cpu) mesa?.enviar(p.id, { t: 'vibrar', ms });
+  if (ms && p) mesa?.enviar(p.id, { t: 'vibrar', ms });
 }
 
 // ---------- Lo que ve cada celular ----------

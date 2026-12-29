@@ -26,8 +26,9 @@ import { EnLaBoca, EnLaMano } from '../../scenes/EnLaMano';
 import { Biblia } from '../../scenes/guion/Biblia';
 import { tomaEn } from '../guion';
 import { distanciaPara, posiciones, sacudir, temblor, tomaDeCamara } from './ayudas';
-import { festejar, momento, relojDeMano } from './festejos';
+import { festejar, gestoDe, relojDeMano } from './festejos';
 import type { Encuadre } from './ayudas';
+import type { IdEmote } from '../emotes';
 import type { Partida, Suceso } from '../motor/tipos';
 
 // ---------- El decorado ----------
@@ -140,6 +141,8 @@ export interface Persona extends Partial<Lectura> {
   aro?: string | null;
   /** Festeja a su manera, con lo suyo en la mano: reemplaza a la pose. */
   festeja?: boolean;
+  /** Un emote y cuánto lleva (s): también reemplaza a la pose. */
+  emote?: { id: IdEmote; lleva: number };
 }
 
 /** Todos los que juegan, con el aro de su color en el piso y su nombre arriba. */
@@ -187,7 +190,8 @@ export function Uno({
   const suyo = useRef<Group>(null);
   /** Desde cuándo festeja (s). */
   const festeja = useRef<number | null>(null);
-  const lleva = useRef(0);
+  /** El reloj de lo que tiene en la mano. */
+  const mano = useRef(0);
   /** Lo que se dibuja sigue al motor de cerca: en una pantalla de 144 Hz no se ve a los saltos. */
   const visto = useRef<{ x: number; y: number; z: number; t: number } | null>(null);
   const lectura = (t: number): Lectura => {
@@ -196,8 +200,11 @@ export function Uno({
     if (cartel.current) cartel.current.visible = !!l && l.visible !== false;
     if (l?.festeja) festeja.current ??= t;
     else festeja.current = null;
-    lleva.current = festeja.current === null ? 0 : t - festeja.current;
-    if (suyo.current) suyo.current.visible = festeja.current !== null;
+    const lleva = festeja.current === null ? 0 : t - festeja.current;
+    const gesto = l?.emote ? gestoDe(ficha.id, l.emote.id, l.emote.lleva) : null;
+    mano.current = gesto ? (gesto.mano ?? 0) : relojDeMano(lleva);
+    if (suyo.current)
+      suyo.current.visible = gesto ? gesto.mano !== undefined : festeja.current !== null;
     if (!l) return LEJOS;
     const y = l.y ?? 0;
     const v = visto.current;
@@ -219,8 +226,13 @@ export function Uno({
     }
     cartel.current?.position.set(d.x, d.y + (l.pose.lie ? 0.9 : 2.3 + (l.pose.hy ?? 0)), d.z);
     posiciones[i] = { x: d.x, y: d.y, z: d.z, rumbo: l.rumbo };
-    const pose = l.festeja ? festejar(ficha.id, lleva.current) : l.pose;
-    return { facing: 0, ...l, pose, agarra: false, x: d.x, y: d.y, z: d.z };
+    const base = { facing: 0, ...l, agarra: false, x: d.x, y: d.y, z: d.z };
+    if (gesto) {
+      const { pose, giro = 0, vuelco = 0, y: sube = 0, caida } = gesto;
+      const lento = { rapidez: 16, ...(caida ? { caida } : {}) };
+      return { ...base, ...lento, pose, giro, vuelco, y: d.y + sube };
+    }
+    return { ...base, pose: l.festeja ? festejar(ficha.id, lleva) : l.pose };
   };
   return (
     <>
@@ -229,11 +241,11 @@ export function Uno({
         clave={`mini-${i}`}
         leer={lectura}
         {...(ficha.id === 'mateo'
-          ? { entreManos: <SuBiblia grupo={suyo} lleva={lleva} /> }
+          ? { entreManos: <SuBiblia grupo={suyo} mano={mano} /> }
           : {
               colgando: (
                 <group ref={suyo} visible={false}>
-                  <EnLaMano id={ficha.id} tiempo={() => relojDeMano(lleva.current)} />
+                  <EnLaMano id={ficha.id} tiempo={() => mano.current} />
                 </group>
               ),
               enBoca: <EnLaBoca id={ficha.id} />,
@@ -251,10 +263,10 @@ export function Uno({
 }
 
 /** La lee cuando le toca lo suyo; para bailar, la deja. */
-function SuBiblia({ grupo, lleva }: { grupo: RefObject<Group | null>; lleva: RefObject<number> }) {
+function SuBiblia({ grupo, mano }: { grupo: RefObject<Group | null>; mano: RefObject<number> }) {
   const libro = useRef<Group>(null);
   useFrame(() => {
-    if (libro.current) libro.current.visible = !momento(lleva.current).baila;
+    if (libro.current) libro.current.visible = mano.current > 0;
   });
   return (
     <group ref={grupo} visible={false}>

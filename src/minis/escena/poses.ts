@@ -130,3 +130,15 @@ export const PLANTADO: Pose = {
   rK: [1.05],
   gesto: 'furia',
 };
+/** Con algo (o alguien) arriba de la cabeza: las piernas siguen caminando. */
+export const cargando = (paso: Pose): Pose => ({
+  ...paso,
+  lS: [-2.85, 0, 0.22],
+  lE: [-0.35],
+  rS: [-2.85, 0, -0.22],
+  rE: [-0.35],
+  torso: [-0.06],
+  head: [-0.1],
+  palmas: true,
+  gesto: 'furia',
+});
