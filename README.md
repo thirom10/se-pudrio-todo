@@ -1,7 +1,7 @@
 # Se Pudrió Todo
 
-Juegos 3D entre amigos, en el navegador (React + Three.js): peleas 1 vs 1, todos contra todos y carreras de
-karts con los mismos personajes.
+Juegos 3D entre amigos, en el navegador (React + Three.js): peleas 1 vs 1, todos contra todos, carreras de
+karts y tanques en un laberinto, con los mismos personajes.
 
 - [Plan del proyecto](docs/PLAN.md)
 - [Guía de arte para Blender](docs/ARTE.md)
@@ -15,8 +15,9 @@ npm run dev   # abre http://localhost:5173/se-pudrio-todo/
 npm test
 ```
 
-Al entrar pregunta **¿A qué jugamos?**: Peleas, Todos contra todos o Carreras. Desde el menú de cada uno,
-**Cambiar de juego** vuelve a esa pregunta. Con `?juego=carreras` o `?juego=bardo` se entra directo.
+Al entrar pregunta **¿A qué jugamos?**: Peleas, Todos contra todos, Carreras o Tanques. Desde el menú de cada uno,
+**Cambiar de juego** vuelve a esa pregunta. Con `?juego=carreras`, `?juego=bardo` o
+`?juego=tanques` se entra directo.
 
 ## Todos contra todos
 
@@ -70,6 +71,30 @@ quedan guardados en el navegador.
 
 Cómo está hecho y cómo sumar pistas o poderes: [src/carreras/README.md](src/carreras/README.md). Para sumar
 otro juego: [src/juegos/README.md](src/juegos/README.md).
+
+## Tanques
+
+Cada uno arriba de su tanque, en un laberinto donde las balas rebotan, visto desde atrás. Hasta ocho online,
+cada uno en su compu, o contra la CPU. El último que queda gana la ronda, y gana la partida el primero que junta
+tres, cinco o diez.
+
+| Acción | Teclado | Joystick |
+|---|---|---|
+| Avanzar y marcha atrás | W S / ↑ ↓ | stick o cruceta |
+| Girar | A D / ← → | stick o cruceta |
+| Disparar o usar el poder | Espacio / J | A, X o RT |
+| Mirar para atrás | C / K | RB |
+| Ver el mapa entero | M | Select |
+| Ya sin tanque, mirar a otro | Q | LT |
+
+- **Las balas** rebotan cinco segundos y bajan al que tocan, también al que las tiró. Hay hasta cinco por vez.
+- **Los poderes** salen en cajas y se guardan veinte segundos: láser, misil teledirigido, ametralladora, granada
+  y minas.
+- **Para ubicarse**: cada ronda empieza mostrando el laberinto de arriba, que tiene cuatro zonas de color con algo
+  gigante en cada esquina. El radar muestra al que ves, al que tenés cerca y al que acaba de disparar; pasado un
+  minuto, a todos. Una flecha roja avisa por dónde viene un tiro.
+
+Cómo está hecho: [src/tanques/README.md](src/tanques/README.md).
 
 ## Mini juegos
 
