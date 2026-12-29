@@ -10,6 +10,8 @@ export interface FichaJuego {
   detalle: string;
   /** De qué es el código de una de sus salas, para avisarle al que lo puso en otro juego. */
   codigo: string;
+  /** Se juega desde el celular. Los demás necesitan teclado o joystick, y ahí ni se ofrecen. */
+  enTelefono?: true;
 }
 
 export const JUEGOS: readonly FichaJuego[] = [
@@ -42,6 +44,7 @@ export const JUEGOS: readonly FichaJuego[] = [
     nombre: 'Mini juegos',
     detalle: 'Hasta ocho en una pantalla, con el celular de joystick',
     codigo: 'los mini juegos',
+    enTelefono: true,
   },
 ];
 

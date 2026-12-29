@@ -4,6 +4,13 @@ De dos a ocho en una sola pantalla (la compu o la tele), y cada uno juega con su
 jugamos?** o con `?juego=minis`: aparece un QR, los celulares lo escanean y se abre la misma web como joystick,
 sin instalar nada. El primero que entra maneja el menú desde su celular; también se puede desde la compu.
 
+**Sin celulares se puede jugar igual**: con Empezar entra uno con el teclado (WASD o flechas, Espacio y K) contra la
+CPU. Con celulares, la fila Teclado suma a uno en la compu. Lo único que pide celulares sí o sí es el dibujo.
+
+**El que abre la web en un celular** (`src/telefono.ts`) no ve el juego entero, que ahí va lento y pide teclado: ve
+la misma página del joystick, para escanear el QR desde ahí (en Chrome de Android) o escribir el código. Con
+`?completo` se abre todo igual, y arranca sin efectos.
+
 | Mini juego | De qué va | Botones |
 |---|---|---|
 | Sumo de escritorio | tirar a todos de una mesa que se achica | palanca, embestir |
@@ -36,7 +43,7 @@ palanca anda con las flechas o WASD, y los botones con Espacio y K.
 | `motor/` | Lo que comparten las reglas. TypeScript puro, a 60 ticks por segundo |
 | `escena/` | La cámara, la gente, los efectos y la sala |
 | `conexion/` | La pantalla (`mesa.ts`), el celular (`celular.ts`) y lo que se dicen (`mensajes.ts`) |
-| `celular/` | La página del joystick. No baja three.js ni los demás juegos |
+| `celular/` | La página del joystick y el lector de QR. No baja three.js ni los demás juegos |
 | `ui/` | La sala con el QR, el tablero, los puntos y el podio |
 
 `estado.ts` lleva la reunión (quiénes están, a qué se juega, cómo van) y `vistas.ts` dice qué muestra el celular

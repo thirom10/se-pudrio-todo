@@ -17,6 +17,7 @@ import { Tablero } from './ui/Tablero';
 import { TODOS, miniDe } from './juegos/registro';
 import type { Dibujo } from './juegos/dibujo/motor';
 import { dibujante } from './juegos/dibujo/motor';
+import { teclado } from './teclado';
 
 // La dirección del servidor se sabe recién cuando se prende.
 vi.mock('../online/config', () => ({
@@ -133,7 +134,8 @@ describe('los mini juegos con celulares', () => {
 
     const primero = telefono(NOMBRES[0]!);
     await hasta(() => !!primero.vista);
-    expect(vista(primero).detalle).toContain('Falta uno más');
+    // Uno solo ya puede empezar: se completa con la CPU.
+    expect(vista(primero).acciones[0]).toMatchObject({ id: 'empezar' });
     for (const n of NOMBRES.slice(1)) telefono(n);
     await hasta(() => telefonos.every((t) => t.vista) && e().jugadores.length === 8);
     expect(new Set(e().jugadores.map((j) => j.color)).size).toBe(8);
@@ -200,10 +202,63 @@ describe('los mini juegos con celulares', () => {
     expect(e().jugadores.filter((j) => j.id === ana.id)).toHaveLength(1);
   }, 60_000);
 
-  it('sin celulares suficientes no empieza, y dice por qué', async () => {
+  it('sin ningún celular se empieza igual: con el teclado y contra la CPU, hasta el podio', async () => {
+    expect(texto(<Sala />)).toContain('Con el teclado, contra la CPU');
+    e().elegir({ cual: 'mezcla', cpu: 0, rondas: 3 });
+    e().empezar();
+    expect(e()).toMatchObject({ fase: 'previa', pausado: false });
+    expect(e().participantes.map((p) => p.id)).toEqual([mod.COMPU, 'cpu-1', 'cpu-2', 'cpu-3']);
+    expect(texto(<Previa />)).toMatch(/Teclado/);
+    for (let ronda = 0; ronda < 3; ronda++) {
+      expect(e().mini).not.toBe('dibujo');
+      // Nadie lo espera: "Empezar ya".
+      e().seguir();
+      expect(e().fase).toBe('juego');
+      expect(texto(<Tablero />)).toMatch(/Espacio|WASD/);
+      await hasta(() => e().fase === 'puntos');
+      expect(e().pausado).toBe(false);
+      e().seguir();
+    }
+    expect(e().fase).toBe('podio');
+    expect(texto(<Podio />)).toContain('Teclado');
+    e().seguir();
+    // En la sala, solo los celulares.
+    expect(e()).toMatchObject({ fase: 'sala', jugadores: [] });
+  }, 60_000);
+
+  it('el teclado mueve al de esta compu, solo y junto con un celular', async () => {
+    e().elegir({ cual: 'jefe', cpu: 0, rondas: 3 });
+    e().empezar();
+    e().seguir();
+    await hasta(() => e().partida!.fase === 'juego');
+    const x = () => (e().partida as unknown as { gente: { x: number }[] }).gente[0]!.x;
+    const antes = x();
+    teclado.apretar('KeyD');
+    for (let k = 0; k < 40; k++) e().pasar(1, 1 / 60);
+    teclado.soltar('KeyD');
+    expect(x()).toBeGreaterThan(antes + 0.3);
+    e().volverALaSala();
+
+    const ana = telefono('Ana');
+    await hasta(() => !!ana.vista);
+    e().elegir({ cual: 'sumo', conTeclado: false });
+    e().empezar();
+    expect(e().participantes.map((p) => p.id)).toEqual([ana.id, 'cpu-1', 'cpu-2', 'cpu-3']);
+    e().volverALaSala();
+    e().elegir({ conTeclado: true });
+    e().empezar();
+    expect(e().participantes.map((p) => p.id)).toEqual([ana.id, mod.COMPU]);
+    // El menú lo sigue manejando el celular.
+    expect(mod.jefeDe(e().jugadores)).toBe(ana.id);
+    e().volverALaSala();
+    e().elegir({ conTeclado: false });
+  }, 30_000);
+
+  it('dibujar sin un celular para cada uno no se puede, y dice por qué', async () => {
+    e().elegir({ cual: 'dibujo' });
     e().empezar();
     expect(e().fase).toBe('sala');
-    expect(mod.impedimento(e())).toContain('QR');
+    expect(texto(<Sala />)).toContain('hacen falta 2 celulares');
     const ana = telefono('Ana');
     await hasta(() => !!ana.vista);
     e().elegir({ cual: 'dibujo', cpu: 8 });

@@ -4,9 +4,10 @@ import type { CSSProperties } from 'react';
 import { sonarEfecto } from '../../audio/blips';
 import { useJuego } from '../../juegos/estado';
 import { useFlechas } from '../../ui/useFlechas';
-import { useMinis } from '../estado';
+import { COMPU, useMinis } from '../estado';
 import { miniDe } from '../juegos/registro';
 import { tablaGeneral } from '../vistas';
+import { AyudaDeTeclado } from './AyudaDeTeclado';
 
 const nada = () => {};
 const color = (c: string) => ({ '--acento': c }) as CSSProperties;
@@ -16,7 +17,7 @@ export function Previa() {
   const falta = useMinis((s) => Math.ceil(s.falta));
   useFlechas(nada);
   if (!mini) return null;
-  const { nombre, lema, como } = miniDe(mini);
+  const { nombre, lema, como, mando } = miniDe(mini);
   return (
     <section className="panel minis-previa" aria-label={nombre}>
       <small>
@@ -29,6 +30,7 @@ export function Previa() {
           <li key={c}>{c}</li>
         ))}
       </ul>
+      {participantes.some((p) => p.id === COMPU) && <AyudaDeTeclado mando={mando} />}
       <ul className="minis-listos" aria-label="Quiénes están listos">
         {participantes
           .filter((p) => !p.cpu)

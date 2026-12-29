@@ -1,9 +1,11 @@
 /** Lo que se ve arriba mientras se juega: quién sigue, el tiempo y los carteles. */
 import type { CSSProperties } from 'react';
-import { useMinis } from '../estado';
+import { COMPU, useMinis } from '../estado';
 import type { Participante } from '../estado';
 import type { Dibujo } from '../juegos/dibujo/motor';
 import type { Futbol } from '../juegos/futbol/motor';
+import { miniDe } from '../juegos/registro';
+import { AyudaDeTeclado } from './AyudaDeTeclado';
 import { cartelDe, dato, estaAfuera, reloj } from './carteles';
 import { PanelDeDibujo } from './PanelDeDibujo';
 
@@ -13,6 +15,8 @@ export function Tablero() {
   useMinis((s) => s.cuadro);
   if (!mini || !partida) return null;
   const cortado = (p: Participante) => !p.cpu && !jugadores.find((j) => j.id === p.id)?.conectado;
+  const yo = participantes.findIndex((p) => p.id === COMPU);
+  const mio = yo < 0 ? null : (miniDe(mini).celular?.(partida, yo) ?? {});
   return (
     <>
       <div className="minis-arriba">
@@ -33,6 +37,12 @@ export function Tablero() {
         )}
       </div>
       {mini === 'dibujo' && <PanelDeDibujo s={partida as Dibujo} participantes={participantes} />}
+      {mio && partida.fase !== 'fin' && !estaAfuera(mini, partida, yo) && (
+        <div className="minis-teclado">
+          {mio.titulo && <strong>{mio.titulo}</strong>}
+          <AyudaDeTeclado mando={mio.mando === undefined ? miniDe(mini).mando : mio.mando} />
+        </div>
+      )}
       <Cartel texto={cartelDe(mini, partida, participantes)} />
     </>
   );

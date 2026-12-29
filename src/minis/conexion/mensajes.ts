@@ -126,6 +126,16 @@ export function linkDeMando(pagina: string, codigo: string): string {
   return url.href;
 }
 
+/** El código que trae un QR leído con la cámara; `null` si no es el de una sala de mini juegos. */
+export function codigoDeUnQr(leido: string): string | null {
+  try {
+    const codigo = mandoDeUrl(new URL(leido).search);
+    return codigo?.length === 5 ? codigo : null;
+  } catch {
+    return null;
+  }
+}
+
 /** El código si la página se abrió desde el QR; `''` si se abrió como mando sin código, `null` si no es. */
 export function mandoDeUrl(busqueda: string): string | null {
   const v = new URLSearchParams(busqueda).get('mando');

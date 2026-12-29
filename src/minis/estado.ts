@@ -15,6 +15,7 @@ import type { DeCelular, Vista } from './conexion/mensajes';
 import { TODOS, miniDe } from './juegos/registro';
 import type { IdMini } from './juegos/registro';
 import { QUIETO } from './mando';
+import { teclado } from './teclado';
 import { puntosDe, sortear } from './motor/comun';
 import type { Partida, Suceso } from './motor/tipos';
 import { vistaDe } from './vistas';
@@ -60,6 +61,10 @@ export const CPU = [0, 4, 6, 8] as const;
 
 /** Lo que se esperan como mucho las instrucciones y los puntos, y el festejo del final (s). */
 export const ESPERAS = { previa: 25, puntos: 9, festejo: 2.6 };
+/** El que juega con el teclado de esta compu, como si fuera un jugador más. */
+export const COMPU = 'compu';
+/** Con uno solo hace falta la CPU: si no se eligió cuántos, se completa hasta estos. */
+const SOLO = 4;
 /** En la sala, al que se cortó se lo espera esto antes de sacarlo (ms). */
 const PACIENCIA = 20_000;
 
@@ -73,6 +78,8 @@ interface EstadoDeMinis {
   rondas: number;
   /** Hasta cuántos se completa con la CPU. */
   cpu: number;
+  /** Además de los celulares, juega uno con el teclado. Sin celulares, juega siempre. */
+  conTeclado: boolean;
   /** Los que tocan, y por cuál van. */
   lista: readonly IdMini[];
   ronda: number;
@@ -98,7 +105,7 @@ interface EstadoDeMinis {
   abrir: () => Promise<void>;
   cerrar: () => void;
   renovar: () => Promise<void>;
-  elegir: (que: Partial<Pick<EstadoDeMinis, 'cual' | 'rondas' | 'cpu'>>) => void;
+  elegir: (que: Partial<Pick<EstadoDeMinis, 'cual' | 'rondas' | 'cpu' | 'conTeclado'>>) => void;
   empezar: () => void;
   /** Lo que sigue en las instrucciones, los puntos y el podio. */
   seguir: () => void;
@@ -134,15 +141,20 @@ export const nombreDe = (j: Pick<Jugador, 'nombre' | 'personaje'>): string =>
 
 /** El que maneja los menús desde su celular: el primero que entró y sigue conectado. */
 export const jefeDe = (jugadores: readonly Jugador[]): string | null =>
-  jugadores.find((j) => j.conectado && !j.seFue)?.id ?? null;
+  jugadores.find((j) => estaConCelular(j))?.id ?? null;
 
-/** Por qué no se puede empezar, o `null`. */
-export function impedimento(s: Pick<EstadoDeMinis, 'jugadores' | 'cual' | 'cpu'>): string | null {
-  const gente = s.jugadores.filter((j) => j.conectado).length;
-  if (gente === 0) return 'Escaneen el QR para entrar';
+const estaConCelular = (j: Jugador): boolean => j.conectado && !j.seFue && j.id !== COMPU;
+const celulares = (jugadores: readonly Jugador[]): number =>
+  jugadores.filter(estaConCelular).length;
+
+/**
+ * Por qué no se puede empezar, o `null`. Con uno solo, o sin celulares, se juega igual: con el teclado y contra
+ * la CPU. Lo único que no se puede es dibujar sin un celular para cada uno.
+ */
+export function impedimento(s: Pick<EstadoDeMinis, 'jugadores' | 'cual'>): string | null {
+  const gente = celulares(s.jugadores);
   if (s.cual !== 'mezcla' && !miniDe(s.cual).conCpu && gente < miniDe(s.cual).min)
     return `Para «${miniDe(s.cual).nombre}» hacen falta ${miniDe(s.cual).min} celulares`;
-  if (gente < 2 && s.cpu < 2) return 'Falta uno más, o completen con la CPU';
   return null;
 }
 
@@ -164,17 +176,19 @@ export function armarLista(cual: Cual, rondas: number, gente: number, semilla: n
   return lista;
 }
 
-/** Los que juegan: los celulares conectados y, si se puede, la CPU hasta completar. */
+/** Los que juegan: los conectados y, si se puede, la CPU hasta completar. Sin CPU, solo celulares. */
 export function armarParticipantes(
   jugadores: readonly Jugador[],
   cpu: number,
   id: IdMini,
 ): Participante[] {
+  const { conCpu, max } = miniDe(id);
   const lista: Participante[] = jugadores
-    .filter((j) => j.conectado && !j.seFue)
+    .filter((j) => estaConCelular(j) || (conCpu && j.id === COMPU))
     .map((j) => ({ ...elegirDe(j), nombre: nombreDe(j), cpu: false }));
-  if (!miniDe(id).conCpu) return lista;
-  const hasta = Math.min(Math.max(cpu, lista.length), miniDe(id).max);
+  if (!conCpu) return lista;
+  const pedidos = lista.length < 2 && cpu < 2 ? SOLO : cpu;
+  const hasta = Math.min(Math.max(pedidos, lista.length), max);
   for (let k = 1; lista.length < hasta; k++) {
     const usos = (p: string) => lista.filter((x) => x.personaje === p).length;
     const menos = Math.min(...personajesJugables.map((f) => usos(f.id)));
@@ -280,7 +294,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     const s = get();
     const jugadores = s.jugadores.filter((j) => !j.seFue);
     let mini = s.lista[ronda]!;
-    const gente = jugadores.filter((j) => j.conectado).length;
+    const gente = celulares(jugadores);
     // Se fueron varios y ese ya no se puede: va otro.
     if (!miniDe(mini).conCpu && gente < miniDe(mini).min)
       mini = armarLista('mezcla', 1, gente, azar())[0]!;
@@ -304,6 +318,25 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     });
   };
 
+  /** Suma al que juega con el teclado, si lo pidieron o si no hay nadie más. */
+  const sentarALaCompu = (): void => {
+    const { jugadores, conTeclado } = get();
+    if (jugadores.length >= MAX_JUGADORES) return;
+    if (!conTeclado && celulares(jugadores) > 0) return;
+    const usos = (x: string) => jugadores.filter((j) => j.personaje === x).length;
+    const libre = [...personajesJugables].sort((a, b) => usos(a.id) - usos(b.id))[0]!;
+    const compu: Jugador = {
+      id: COMPU,
+      nombre: 'Teclado',
+      personaje: libre.id,
+      color: COLORES.find((c) => !jugadores.some((j) => j.color === c))!,
+      conectado: true,
+      desde: 0,
+      seFue: false,
+    };
+    set({ jugadores: [...jugadores, compu] });
+  };
+
   const puntuar = (): void => {
     const { partida, participantes, totales } = get();
     const sumaron = puntosDe(partida!.puestos!);
@@ -320,6 +353,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     cual: 'mezcla',
     rondas: 5,
     cpu: 0,
+    conTeclado: false,
     cuadro: 0,
     numero: 0,
     ...DE_CERO,
@@ -360,7 +394,8 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     empezar: () => {
       const s = get();
       if (s.fase !== 'sala' || impedimento(s)) return;
-      const gente = s.jugadores.filter((j) => j.conectado).length;
+      sentarALaCompu();
+      const gente = celulares(s.jugadores);
       set({ lista: armarLista(s.cual, s.rondas, gente, azar()), totales: {} });
       preparar(0);
     },
@@ -368,6 +403,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       const s = get();
       if (s.fase === 'previa') {
         mesa?.olvidarToques();
+        teclado.olvidarToques();
         set({ fase: 'juego', falta: ESPERAS.festejo });
       } else if (s.fase === 'puntos') {
         if (s.ronda + 1 < s.lista.length) preparar(s.ronda + 1);
@@ -378,7 +414,8 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       set((s) => ({
         ...DE_CERO,
         fase: 'sala',
-        jugadores: s.jugadores.filter((j) => !j.seFue),
+        // La próxima se vuelve a ver si hace falta el teclado.
+        jugadores: s.jugadores.filter((j) => !j.seFue && j.id !== COMPU),
       })),
     pausar: (si) =>
       set((s) => ({
@@ -398,7 +435,11 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
         const p = s.partida;
         for (let k = 0; k < ticks; k++) {
           const entradas = s.participantes.map((x, i) =>
-            x.cpu ? m.pilotear(p, i) : (mesa?.leer(x.id) ?? QUIETO),
+            x.cpu
+              ? m.pilotear(p, i)
+              : x.id === COMPU
+                ? teclado.leer()
+                : (mesa?.leer(x.id) ?? QUIETO),
           );
           m.avanzar(p, entradas);
           nuevos.push(...p.sucesos);
@@ -426,7 +467,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       } else if (s.fase === 'previa' || s.fase === 'puntos') {
         const falta = s.falta - dt;
         const conectados = s.participantes.filter(
-          (p) => !p.cpu && s.jugadores.find((j) => j.id === p.id)?.conectado,
+          (p) => !p.cpu && p.id !== COMPU && s.jugadores.find((j) => j.id === p.id)?.conectado,
         );
         const todos =
           s.fase === 'previa' &&
@@ -464,6 +505,7 @@ const enviadas = new Map<string, string>();
 export function mandarVistas(): void {
   const s = useMinis.getState();
   for (const j of s.jugadores) {
+    if (j.id === COMPU) continue;
     if (!j.conectado) {
       enviadas.delete(j.id);
       continue;

@@ -20,6 +20,11 @@ const CUALES: readonly (readonly [Cual, string])[] = [
   ...MINIS.map((m) => [m.id as Cual, m.nombre] as const),
 ];
 
+const TECLADO = [
+  ['no', 'Solo celulares'],
+  ['si', 'Juega uno acá'],
+] as const;
+
 export const Logo = ({ chico = false }: { chico?: boolean }) => (
   <h1 className={`logo ${chico ? 'chico' : 'mediano'}`}>
     <span>Mini</span> <span>juegos</span>
@@ -82,21 +87,30 @@ function Abriendo() {
 }
 
 function Menu({ verMusica }: { verMusica: () => void }) {
-  const { cual, rondas, cpu, elegir, empezar, renovar } = useMinis();
+  const { cual, rondas, cpu, conTeclado, elegir, empezar, renovar } = useMinis();
   const jugadores = useMinis((s) => s.jugadores);
-  const falta = impedimento({ jugadores, cual, cpu });
+  const falta = impedimento({ jugadores, cual });
+  /** Tocaron Empezar y no se puede: el porqué va grande, no solo en el renglón. */
+  const [negado, setNegado] = useState(false);
+  const solos = jefeDe(jugadores) === null;
   return (
     <nav className="menu-lista" aria-label="Mini juegos">
       <Opcion
         foco
-        detalle={falta ?? '¡Vamos!'}
+        detalle={falta ?? (solos ? 'Con el teclado, contra la CPU' : '¡Vamos!')}
         onClick={() => {
           sonarEfecto(falta ? 'menu_negado' : 'menu_elegir');
+          setNegado(!!falta);
           empezar();
         }}
       >
         Empezar
       </Opcion>
+      {negado && falta && (
+        <p className="online-aviso" role="alert">
+          {falta}
+        </p>
+      )}
       <Fila nombre="Jugar" valor={cual} opciones={CUALES} alElegir={(v) => elegir({ cual: v })} />
       <Fila
         nombre="Rondas"
@@ -110,6 +124,14 @@ function Menu({ verMusica }: { verMusica: () => void }) {
         opciones={CPU.map((n) => [String(n), nombreDeCpu(n)] as const)}
         alElegir={(v) => elegir({ cpu: Number(v) })}
       />
+      {!solos && (
+        <Fila
+          nombre="Teclado"
+          valor={conTeclado ? 'si' : 'no'}
+          opciones={TECLADO}
+          alElegir={(v) => elegir({ conTeclado: v === 'si' })}
+        />
+      )}
       <Opcion detalle="Si el QR no anda más" onClick={() => void renovar()}>
         Cambiar el código
       </Opcion>
@@ -135,7 +157,8 @@ function Entrada() {
       <h2>Escaneá con el celular</h2>
       <Qr texto={linkDeMando(pagina, codigo)} />
       <p>
-        El código es <strong className="online-codigo">{codigo}</strong>
+        O entrá a esta web desde el celular y poné{' '}
+        <strong className="online-codigo">{codigo}</strong>
       </p>
       {error && <p role="alert">{error}</p>}
       {typeof window !== 'undefined' && soloAca() && (

@@ -86,6 +86,11 @@ body,
 /* ---------- Entrar ---------- */
 
 .celular-puerta {
+  /* Acostado no entra entero. */
+  max-height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 1rem 0;
   margin: auto;
   width: min(22rem, 86vw);
   display: flex;
@@ -102,6 +107,31 @@ body,
   font: 400 2rem/1 var(--letra);
   text-align: center;
   letter-spacing: 0.15em;
+}
+.celular-otros {
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+.celular a {
+  color: inherit;
+}
+.celular-escaner {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1rem;
+  text-align: center;
+}
+.celular-escaner video {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #000;
 }
 .celular-tapa {
   position: absolute;

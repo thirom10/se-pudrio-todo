@@ -29,6 +29,8 @@ export interface Medidor {
 }
 
 export const MEDIDOR_INICIAL: Medidor = { nivel: 0, lento: 0 };
+/** Un celular arranca ya sin efectos: esperar a que se note lento es hacerlo sufrir. */
+export const MEDIDOR_DE_TELEFONO: Medidor = { nivel: 3, lento: 0 };
 
 export function medir(m: Medidor, dt: number): Medidor {
   // Un salto enorme es una pestaña que volvió o una carga, no un equipo lento.
