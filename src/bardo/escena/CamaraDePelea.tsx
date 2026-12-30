@@ -1,9 +1,9 @@
 /** Lleva la cámara a la toma de `encuadre.ts`, con el temblor de los golpes de cerca. */
 import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { pisoEn } from '../../scenes/marco';
 import type { FichaEscenario } from '../../stages/fichaEscenario';
+import { useCamaraDe } from '../../local/porVista';
 import { useBardo } from '../estado';
 import { distancia } from '../motor/sentidos';
 import type { Suceso } from '../motor/tipos';
@@ -29,7 +29,13 @@ const SACUDE: Readonly<Partial<Record<Suceso['tipo'], number>>> = {
   cambia: 0.9,
 };
 
-export function CamaraDePelea({ escenario }: { escenario: FichaEscenario }) {
+export function CamaraDePelea({
+  escenario,
+  vista = 0,
+}: {
+  escenario: FichaEscenario;
+  vista?: number;
+}) {
   const leer = useMemo(() => crearLector(), []);
   const datos = useRef({
     primera: true,
@@ -40,9 +46,10 @@ export function CamaraDePelea({ escenario }: { escenario: FichaEscenario }) {
     mira: new Vector3(),
     va: new Vector3(),
   });
-  useFrame(({ camera, size }, dtReal) => {
-    const { pelea, mirando } = useBardo.getState();
-    if (!pelea) return;
+  useCamaraDe(vista, ({ camera, size }, dtReal) => {
+    const { pelea, vistas } = useBardo.getState();
+    const mirando = vistas[vista]?.mirando;
+    if (!pelea || mirando === undefined) return;
     const d = datos.current;
     const dt = Math.min(dtReal, 0.1);
     const yo = pelea.peleadores[mirando]!;

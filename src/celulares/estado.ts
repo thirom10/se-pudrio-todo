@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand';
 import { useJuego } from '../juegos/estado';
+import { jugadorDe, useLocal } from '../local/estado';
 import { heredarMesa, tomarMesa } from '../minis/conexion/compartida';
 import type { Mesa, OidoDeMesa } from '../minis/conexion/mesa';
 import { MAX_JUGADORES } from '../minis/conexion/mensajes';
@@ -226,6 +227,8 @@ const situacion = (): Situacion => {
   return { actual, enCurso: enCurso !== null, flujo, pausado, panel, probando };
 };
 
+const claveDeCelular = (id: string): string => `celular:${id}`;
+
 /** El que se cortó sigue en su lugar, con todo suelto. */
 export function mandosDeCelulares(): EstadoMando[] {
   if (!mesa || lista().length === 0) return [];
@@ -235,6 +238,8 @@ export function mandosDeCelulares(): EstadoMando[] {
     id: c.nombre,
     mapping: 'standard',
     celular: nombres,
+    clave: claveDeCelular(c.id),
+    cortado: !c.conectado,
   }));
 }
 sumarMandos(mandosDeCelulares);
@@ -242,8 +247,17 @@ sumarMandos(mandosDeCelulares);
 // ---------- Lo que muestra cada celular ----------
 
 /** A quién maneja, según el juego y el orden en que entraron. */
-function tituloDe(i: number, s: Situacion, momento: Momento, nombre: string): string {
-  if (s.actual !== null && s.actual !== 'peleas') return nombre;
+function tituloDe(
+  i: number,
+  s: Situacion,
+  momento: Momento,
+  { id, nombre }: Pick<Celular, 'id' | 'nombre'>,
+): string {
+  if (s.actual !== null && s.actual !== 'peleas') {
+    // Con la pantalla dividida, cada uno tiene su parte (`src/local`).
+    const jugador = jugadorDe(claveDeCelular(id));
+    return jugador === null ? nombre : `Sos J${jugador + 1}`;
+  }
   if (s.flujo.modo !== 'dos' || s.flujo.pantalla === 'menu') return nombre;
   const { lista: todos, cambiado } = useMandos.getState();
   const enchufados = todos.filter((m) => !m.celular).length;
@@ -278,7 +292,7 @@ export function mandarVistas(): void {
   lista().forEach((c, i) => {
     if (!c.conectado) return;
     const vista: Vista = {
-      titulo: tituloDe(i, s, momento, c.nombre),
+      titulo: tituloDe(i, s, momento, c),
       detalle: DETALLE[momento] ?? '',
       nombre: c.nombre,
       personaje: '',
@@ -297,6 +311,7 @@ export function mandarVistas(): void {
 useJuego.subscribe(mandarVistas);
 useCelulares.subscribe(mandarVistas);
 useMandos.subscribe(mandarVistas);
+useLocal.subscribe(mandarVistas);
 useGameStore.subscribe((s, previo) => {
   if (s.flujo !== previo.flujo || s.pausado !== previo.pausado) mandarVistas();
 });

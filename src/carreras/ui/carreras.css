@@ -99,14 +99,14 @@
 
 .tablero-puesto {
   position: absolute;
-  left: 2.2vw;
-  bottom: 3vh;
+  left: 2.2cqw;
+  bottom: 3cqh;
   display: flex;
   flex-direction: column;
   font-weight: 700;
 }
 .tablero-puesto strong {
-  font: 400 clamp(3.4rem, 17vh, 8rem) / 0.95 var(--letra);
+  font: 400 clamp(3.4rem, 17cqh, 8rem) / 0.95 var(--letra);
   transform: skewX(-7deg);
   transform-origin: left bottom;
   text-shadow: 0.05em 0.05em 0 #000;
@@ -122,32 +122,32 @@
 
 .tablero-reloj {
   position: absolute;
-  top: 2.4vh;
-  right: 2.2vw;
+  top: 2.4cqh;
+  right: 2.2cqw;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
 }
 .tablero-reloj b {
-  font: 400 clamp(1.5rem, 5.4vh, 2.6rem) / 1 var(--letra);
+  font: 400 clamp(1.5rem, 5.4cqh, 2.6rem) / 1 var(--letra);
 }
 
 .tablero-mapita {
   position: absolute;
-  right: 1.6vw;
-  bottom: 3vh;
-  width: clamp(6.5rem, 26vh, 13rem);
+  right: 1.6cqw;
+  bottom: 3cqh;
+  width: clamp(6.5rem, 26cqh, 13rem);
 }
 
 .tablero-posiciones {
   position: absolute;
-  top: 2.4vh;
-  left: 2.2vw;
+  top: 2.4cqh;
+  left: 2.2cqw;
   margin: 0;
   padding: 0;
   list-style: none;
   counter-reset: puesto;
-  font-size: clamp(0.8rem, 2.2vh, 1rem);
+  font-size: clamp(0.8rem, 2.2cqh, 1rem);
   font-weight: 700;
 }
 .tablero-posiciones li {
@@ -169,7 +169,7 @@
 
 .tablero-poder {
   position: absolute;
-  top: 2.4vh;
+  top: 2.4cqh;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -181,7 +181,7 @@
 .tablero-poder-caja {
   display: grid;
   place-items: center;
-  width: clamp(3.4rem, 11vh, 5.4rem);
+  width: clamp(3.4rem, 11cqh, 5.4rem);
   aspect-ratio: 1;
   border: 3px solid #ffffff59;
   border-radius: 10px;
@@ -203,9 +203,9 @@
 /* La barra del derrape, abajo en el medio: roja es la zona del turbo. */
 .tablero-derrape {
   position: absolute;
-  bottom: 4vh;
+  bottom: 4cqh;
   left: 50%;
-  width: min(19rem, 38vw);
+  width: min(19rem, 38cqw);
   transform: translateX(-50%) skewX(-7deg);
   opacity: 0;
   transition: opacity 0.15s;
@@ -266,7 +266,7 @@
 /* El nivel del turbo, arriba de la barra del derrape. */
 .tablero-nivel {
   position: absolute;
-  bottom: 10.5vh;
+  bottom: 10.5cqh;
   left: 50%;
   display: flex;
   align-items: center;
@@ -301,7 +301,7 @@
 
 .tablero-cartel {
   top: 24%;
-  font: 400 clamp(3rem, 15vh, 7rem) / 1 var(--letra);
+  font: 400 clamp(3rem, 15cqh, 7rem) / 1 var(--letra);
   text-transform: uppercase;
 }
 .tablero-aviso,
@@ -314,18 +314,18 @@
   font-weight: 700;
 }
 .tablero-aviso {
-  top: 24vh;
-  max-width: 92vw;
+  top: 24cqh;
+  max-width: 92cqw;
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 0.35rem 1.1rem;
   border-radius: 8px;
   background: #0b0d14bf;
-  font-size: clamp(1rem, 3vh, 1.35rem);
+  font-size: clamp(1rem, 3cqh, 1.35rem);
   animation: tablero-aviso 2.3s ease-out forwards;
 }
 .tablero-alerta {
-  bottom: 14vh;
+  bottom: 14cqh;
   padding: 0.3rem 1rem;
   border: 2px solid #ff4d4d;
   background: #3a0d12d9;
@@ -334,7 +334,7 @@
   animation: titila 0.32s infinite alternate;
 }
 .tablero-lag {
-  bottom: 20vh;
+  bottom: 20cqh;
   color: #6cc7f5;
   font-size: 1.3rem;
 }
@@ -350,6 +350,22 @@
   }
   100% {
     opacity: 0;
+  }
+}
+
+/* Con la pantalla dividida la letra no se achica tanto como el lugar: lo de abajo se apila por renglones. */
+.recuadro .tablero-nivel {
+  bottom: calc(4cqh + 3rem);
+}
+.recuadro .tablero-alerta {
+  bottom: calc(4cqh + 5rem);
+}
+.recuadro .tablero-lag {
+  bottom: calc(4cqh + 7.5rem);
+}
+@container (max-width: 560px) {
+  .tablero-posiciones {
+    display: none;
   }
 }
 

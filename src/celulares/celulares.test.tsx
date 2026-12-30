@@ -15,7 +15,8 @@ import { useMinis, mandarVistas as mandarLasDeMinis } from '../minis/estado';
 import { apagarRed, pasarHasta, prenderRed } from '../online/testing/red';
 import { pedidoDeMando } from '../tanques/controles';
 import { engancharControles } from '../ui/controlesDePelea';
-import { leerMando, leerMenu, mandosConectados, nombresDe } from '../ui/mandos';
+import { claveDeMando, leerMando, leerMenu, mandosConectados, nombresDe } from '../ui/mandos';
+import { fuentes, useLocal } from '../local/estado';
 import { MenuDeJuegos } from '../ui/MenuDeJuegos';
 import { useGameStore } from '../ui/store';
 import { sincronizarMandos, useMandos } from '../ui/useMandos';
@@ -206,6 +207,34 @@ describe('el celular de joystick en los demás juegos', () => {
       useJuego.getState().ponerEnCurso(null);
     }
     mandarVistas();
+  });
+
+  it('de a varios en una compu dice qué jugador es, y el que se corta guarda el lugar', async () => {
+    const ana = telefono('Ana');
+    await hasta(() => conectados() === 1);
+    const beto = telefono('Beto');
+    await hasta(() => conectados() === 2 && !!beto.vista && !!ana.vista);
+    useCelulares.getState().cerrarPanel();
+    useJuego.getState().abrir('carreras');
+    const [deAna, deBeto] = mandosConectados().map(claveDeMando);
+    useLocal.setState({
+      jugando: true,
+      jugadores: [deBeto!, deAna!].map((control) => ({ control, personaje: 'juan', listo: true })),
+    });
+    useJuego.getState().ponerEnCurso({ pausar: vi.fn() });
+    await hasta(() => ana.vista!.titulo === 'Sos J2' && beto.vista!.titulo === 'Sos J1');
+    expect(fuentes(2).map((f) => f?.mandos[0]?.id)).toEqual(['Beto', 'Ana']);
+
+    vi.stubGlobal('document', { hidden: true });
+    ana.c.mover({});
+    await hasta(() => conectados() < 2);
+    expect(fuentes(2).filter((f) => f === null)).toHaveLength(2 - conectados());
+    vi.stubGlobal('document', { hidden: false });
+    for (const t of telefonos) t.c.despertar();
+    await hasta(() => conectados() === 2);
+    expect(fuentes(2).map((f) => f?.mandos[0]?.id)).toEqual(['Beto', 'Ana']);
+    useLocal.setState({ jugando: false, jugadores: [] });
+    useJuego.getState().ponerEnCurso(null);
   });
 });
 

@@ -8,10 +8,14 @@ import { NOMBRE_DIFICULTAD } from '../../ui/flujo';
 import { Opcion } from '../../ui/Opcion';
 import { Radio } from '../../ui/Radio';
 import { useFlechas } from '../../ui/useFlechas';
-import { VUELTAS, useCarreras } from '../estado';
+import { Armado } from '../../local/Armado';
+import { TeclasDeCadaUno } from '../../local/EnLaPausa';
+import { useLocal } from '../../local/estado';
+import { TECLAS_PARA_DOS } from '../controles';
+import { REGLAS, VUELTAS, modoLocal, useCarreras } from '../estado';
 import { useSala, vaDirectoAOnline } from '../online/useSala';
 import type { Dificultad, Modo } from '../motor/tipos';
-import { pistas } from '../pistas/registro';
+import { obtenerPista, pistas } from '../pistas/registro';
 import { MODOS } from './modos';
 import { AyudaDeManejo } from './AyudaDeManejo';
 import { Fila } from '../../ui/Fila';
@@ -27,21 +31,33 @@ const DETALLES: Readonly<Record<Modo, string>> = {
 };
 const RIVALES = Object.entries(NOMBRE_DIFICULTAD) as [Dificultad, string][];
 
-type Vista = 'inicio' | 'online' | 'ayuda' | 'musica';
+type Vista = 'inicio' | 'local' | 'online' | 'ayuda' | 'musica';
 const nada = () => {};
 
 export function Garage() {
-  const [vista, setVista] = useState<Vista>(() => (vaDirectoAOnline() ? 'online' : 'inicio'));
+  const [vista, setVista] = useState<Vista>(() =>
+    vaDirectoAOnline() ? 'online' : useLocal.getState().armando ? 'local' : 'inicio',
+  );
   const volver = () => {
     if (vista === 'inicio') useJuego.getState().salir();
     else {
       if (vista === 'online') useSala.setState({ aviso: null });
+      if (vista === 'local') useLocal.setState({ armando: false });
       setVista('inicio');
     }
   };
   // La puerta del online escucha Esc por su cuenta.
   useFlechas(vista === 'online' ? nada : volver);
   if (vista === 'online') return <PuertaOnline volver={volver} />;
+  if (vista === 'local')
+    return (
+      <div className="menu-arcade garage">
+        <h1 className="logo chico">
+          <span>Se pudrió</span> <span>la carrera</span>
+        </h1>
+        <VariosEnElGarage volver={volver} />
+      </div>
+    );
   return (
     <div className="menu-arcade garage">
       <h1 className={vista === 'inicio' ? 'logo mediano' : 'logo chico'}>
@@ -57,6 +73,21 @@ export function Garage() {
         </section>
       )}
     </div>
+  );
+}
+
+/** Quién juega con qué, para correr con la pantalla dividida en la pista elegida. */
+function VariosEnElGarage({ volver }: { volver: () => void }) {
+  const { pista, modo, largarLocal } = useCarreras();
+  return (
+    <Armado
+      reglas={REGLAS}
+      detalle={`${obtenerPista(pista)?.nombre} · ${MODOS.find(([id]) => id === modoLocal(modo))![1].toLowerCase()}`}
+      alEmpezar={() => largarLocal()}
+      volver={volver}
+    >
+      <TeclasDeCadaUno filas={TECLAS_PARA_DOS} />
+    </Armado>
   );
 }
 
@@ -110,6 +141,15 @@ function Inicio({ ver }: { ver: (v: Vista) => void }) {
           }}
         >
           ¡A correr!
+        </Opcion>
+        <Opcion
+          detalle="Pantalla dividida: hasta cuatro, con joystick, teclado o celular"
+          onClick={() => {
+            useLocal.getState().preparar(REGLAS);
+            ir('local')();
+          }}
+        >
+          Varios en esta compu
         </Opcion>
         <Opcion detalle="Con amigos, cada uno en su compu" onClick={ir('online')}>
           Online

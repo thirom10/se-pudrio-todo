@@ -101,8 +101,9 @@ function Hoja() {
                 <p className="nota">Todavía no entró ninguno.</p>
               )}
               <p className="nota">
-                En Peleas, con 2 jugadores, cada uno usa el suyo. En los demás juegos juega uno por
-                compu: si conectan varios, manejan al mismo.
+                En Peleas, con 2 jugadores, cada uno usa el suyo. En los demás juegos, cada uno
+                tiene su parte de la pantalla entrando por «Varios en esta compu»; si no, manejan
+                todos al mismo.
               </p>
               {soloAca() && (
                 <p className="nota" role="alert">

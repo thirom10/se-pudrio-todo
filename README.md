@@ -110,6 +110,55 @@ tres, cinco o diez.
 
 Cómo está hecho: [src/tanques/README.md](src/tanques/README.md).
 
+## Varios en esta compu
+
+Las carreras, los tanques y el todos contra todos se juegan de a dos, tres o cuatro en la misma compu, con la pantalla
+dividida. En el menú de cada uno: **Varios en esta compu**.
+
+1. Cada uno entra apretando en su control: A en el joystick, Elegir en el celular, `Espacio` el del teclado y `Enter`
+   el segundo en el teclado. El celular se conecta antes, con el [QR](#el-celular-de-joystick).
+2. Con izquierda y derecha elige su personaje, y con el mismo botón avisa que está listo. Arriba y abajo cambian con
+   cuántos se completa con la CPU.
+3. Cuando están todos listos, cualquiera aprieta otra vez y arranca.
+
+- **Para salir**: B, Volver, `X` o `Borrar`. También en la pausa, con **Cambiar quién juega**.
+- **Si a alguien se le va el control**, se pausa. Puede volver a conectarlo, seguir con otro que esté libre o pasar al
+  teclado desde la pausa. Mientras tanto lo maneja la CPU.
+- **En los tanques** el mouse es del que tiene el teclado entero. Si lo comparten, la torreta se gira con dos teclas.
+- **En las carreras** nadie repite personaje, y no hay contra el reloj ni se guardan récords.
+- Va sin brillos, y si la compu no llega se van solas las sombras y después baja la resolución.
+
+Dos en el mismo teclado:
+
+| Carreras | El primero | El segundo |
+|---|---|---|
+| Acelerar, frenar y doblar | W A S D | flechas |
+| Saltar y derrapar | Espacio | L o Num 0 |
+| Turbo | F | K o Num 2 |
+| Poder / para atrás | G / H | J / I o Num 1 / 3 |
+
+| Tanques | El primero | El segundo |
+|---|---|---|
+| Moverse | W A S D | flechas |
+| Disparar | Espacio o F | L o Num 0 |
+| Girar la torreta / al frente | Q E / R | U O / P o Num 4 6 / 5 |
+| Mirar para atrás / mapa | G / T | K / I o Num 2 / 8 |
+| Ya sin tanque, mirar a otro | H | J o Num 1 |
+
+| Todos contra todos | El primero | El segundo |
+|---|---|---|
+| Moverse | W A S D | flechas |
+| Saltar / correr | E / C | P / N o Num 6 / 9 |
+| Puño / fuerte | F / G | J / K o Num 1 / 2 |
+| Patada / fuerte | R / T | U / I o Num 4 / 5 |
+| Cubrirse | Espacio | L o Num 0 |
+| Agarrar, levantar y tirar | H | O o Num 3 |
+| Cambiar de rival | Q | Y o Num 7 |
+| ¡Se pudrió! (barra llena) | G + T | K + I o Num 2 + 5 |
+
+Las mismas tablas salen en el juego cuando dos comparten el teclado. Las peleas ya son de a dos en una sola pantalla, y
+los mini juegos, de todos en la misma. Cómo está hecho: [src/local/README.md](src/local/README.md).
+
 ## Mini juegos
 
 Hasta ocho en una sola pantalla, con el celular de joystick: se escanea el QR y se entra desde el navegador, sin
@@ -248,7 +297,8 @@ que se está jugando. Se pasa de un juego a otro, mini juegos incluidos, sin vol
 
 - **Peleas, 2 jugadores**: el primer celular es J1 y el segundo, J2. Con uno solo, el otro usa el teclado o un
   joystick.
-- **En los demás juega uno por compu**: si conectan varios, manejan al mismo.
+- **Carreras, tanques y todos contra todos**: en [Varios en esta compu](#varios-en-esta-compu) cada celular es un
+  jugador. Si juega uno solo y conectan varios, manejan al mismo.
 - Si se corta el que está jugando, se pausa y le guarda el lugar.
 
 Cómo está hecho: [src/celulares/README.md](src/celulares/README.md).

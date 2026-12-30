@@ -1,10 +1,11 @@
 /** Lleva la cámara a la toma de `camara.ts`: la vista de arriba al empezar, atrás del tanque al jugar. */
 import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
 import { PerspectiveCamera } from 'three';
 import { vueltaCorta } from '../../carreras/motor/azar';
+import { fovPara } from '../../local/division';
+import { useCamaraDe } from '../../local/porVista';
 import { crearLector, useTanques } from '../estado';
-import { mirada } from '../mirada';
+import { miradas } from '../mirada';
 import { TICKS_CUENTA } from '../motor/constantes';
 import { FOV, lugarAtras, mezclar, tomaAlrededor, tomaDeArriba, tomaDeTanque } from './camara';
 import type { Toma } from './camara';
@@ -14,13 +15,18 @@ import { dondeSeVe } from './visto';
 const DE_ARRIBA = 0.38;
 const LLEGA = 0.86;
 
-export function CamaraDeTanque() {
+export function CamaraDeTanque({ vista = 0 }: { vista?: number }) {
   const leer = useMemo(() => crearLector(), []);
   const d = useRef({ rumbo: 0, lejos: 0, quien: -1, ronda: 0, temblor: 0, alza: 0 }).current;
 
-  useFrame(({ camera, clock, size }, dtReal) => {
-    const { partida: s, mirando, yo, atras, pausado } = useTanques.getState();
-    if (!s) return;
+  useCamaraDe(vista, ({ camera, clock, size }, dtReal) => {
+    const { partida: s, vistas, pausado } = useTanques.getState();
+    const suya = vistas[vista];
+    if (!s || !suya) return;
+    const { mirando, yo, atras } = suya;
+    const mirada = miradas[vista]!;
+    const aspecto = size.width / Math.max(1, size.height);
+    const fov = fovPara(aspecto, FOV);
     const t = s.tanques[mirando]!;
     const v = dondeSeVe(t);
     const dt = pausado ? 0 : Math.min(dtReal, 0.1);
@@ -57,7 +63,7 @@ export function CamaraDeTanque() {
       const k = Math.max(0, Math.min(1, q));
       d.lejos = hay;
       toma = mezclar(
-        tomaDeArriba(s.lab, size.width / Math.max(1, size.height)),
+        tomaDeArriba(s.lab, aspecto, fov),
         tomaDeTanque(v.x, v.z, rumbo, hay),
         k * k * (3 - 2 * k),
       );
@@ -72,8 +78,8 @@ export function CamaraDeTanque() {
       d.temblor *= Math.exp(-dt * 7);
     }
     camera.lookAt(toma.mx, toma.my, toma.mz);
-    if (camera instanceof PerspectiveCamera && Math.abs(camera.fov - FOV) > 0.01) {
-      camera.fov = FOV;
+    if (camera instanceof PerspectiveCamera && Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
       camera.updateProjectionMatrix();
     }
   });

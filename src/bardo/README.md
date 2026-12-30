@@ -4,6 +4,8 @@ De dos a ocho en el mismo lugar, todos contra todos, y gana el que queda en pie.
 [online](#online), cada uno en su compu, o contra la CPU para practicar. Entra por **¿A qué jugamos?** o con
 `?juego=bardo`.
 
+De a varios en la misma compu va con la pantalla dividida: [`src/local`](../local/README.md).
+
 | Carpeta | Qué tiene |
 |---|---|
 | `motor/` | La pelea. TypeScript puro, a 60 ticks por segundo y con azar por semilla: los mismos botones dan la misma pelea |

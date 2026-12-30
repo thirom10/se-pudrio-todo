@@ -1,6 +1,6 @@
 /** Todo lo que se ve en un todos contra todos. */
 import { useMemo, useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import { Extras3d } from '../../stages/comun/Extras3d';
 import { Fondo, Frente } from '../../stages/Decorado';
@@ -11,6 +11,7 @@ import { Rompibles } from '../../scenes/Rompibles';
 import { Sacudido } from '../../scenes/Sacudido';
 import { pisoEn } from '../../scenes/marco';
 import type { Ficha } from '../../characters/ficha';
+import { usePorVista } from '../../local/porVista';
 import { useBardo } from '../estado';
 import { seFue } from '../motor/pelea';
 import { vive } from '../motor/sentidos';
@@ -38,19 +39,22 @@ export function EscenaDeBardo({ escenario }: { escenario: FichaEscenario }) {
 
 /** El escenario de la pelea 3D, con lo de adelante cortado para que se vea. */
 function Lugar({ escenario }: { escenario: FichaEscenario }) {
-  const borde = useRef(0);
+  /** Uno por cada parte de la pantalla. */
+  const bordes = useRef<number[]>([]);
   const cortado = useRef<Corte | null>(null);
-  const corte = (): Corte | null => {
-    const { pelea, mirando } = useBardo.getState();
-    const yo = pelea?.peleadores[mirando]?.f;
+  const corte = (vista: number): Corte | null => {
+    const { pelea, vistas } = useBardo.getState();
+    const yo = pelea?.peleadores[vistas[vista]?.mirando ?? 0]?.f;
     if (!pelea || !yo) return (cortado.current = null);
     const cerca = Math.max(0, Math.min(1, (2.6 - (pelea.arena.zMax - yo.z)) / 1.4));
-    borde.current += (cerca - borde.current) * 0.1;
-    const alto = ALTO_RECORTE + (ALTO_CONTRA_EL_BORDE - ALTO_RECORTE) * borde.current;
+    const antes = bordes.current[vista] ?? 0;
+    const borde = antes + (cerca - antes) * 0.1;
+    bordes.current[vista] = borde;
+    const alto = ALTO_RECORTE + (ALTO_CONTRA_EL_BORDE - ALTO_RECORTE) * borde;
     return (cortado.current = {
       x: yo.x,
       // Un poquito de aire adelante, salvo que ya esté contra el borde.
-      z: yo.z + 0.35 * (1 - borde.current),
+      z: yo.z + 0.35 * (1 - borde),
       nx: 0,
       nz: 1,
       alto: pisoEn(escenario, yo.x, yo.z) + alto,
@@ -80,7 +84,7 @@ function Lugar({ escenario }: { escenario: FichaEscenario }) {
 
 function Pelea({ escenario }: { escenario: FichaEscenario }) {
   const fichas = useBardo((s) => s.fichas);
-  const mia = useBardo((s) => s.fichas[s.mirando]);
+  const cuantas = useBardo((s) => s.vistas.length);
   const vistos = useMemo<Visto[]>(() => [], []);
   const leer = useMemo(() => crearLector(), []);
   // Antes que todo lo demás: los que siguen leen dónde quedó cada uno.
@@ -97,9 +101,11 @@ function Pelea({ escenario }: { escenario: FichaEscenario }) {
       ))}
       <CosasTirables escenario={escenario} vistos={vistos} />
       <Peligros escenario={escenario} />
-      <Marcas vistos={vistos} color={mia?.colores.acento ?? '#ffc83a'} />
+      <Marcas vistos={vistos} />
       <Efectos escenario={escenario} vistos={vistos} />
-      <CamaraDePelea escenario={escenario} />
+      {Array.from({ length: cuantas }, (_, i) => (
+        <CamaraDePelea key={i} vista={i} escenario={escenario} />
+      ))}
       <Nombres vistos={vistos} />
     </>
   );
@@ -109,11 +115,10 @@ const punto = new Vector3();
 
 /** Lleva cada nombre arriba de la cabeza del suyo. */
 function Nombres({ vistos }: { vistos: readonly Visto[] }) {
-  const size = useThree((s) => s.size);
-  useFrame(({ camera }) => {
+  usePorVista(({ vista, camera, size }) => {
     const { pelea } = useBardo.getState();
     vistos.forEach((v, i) => {
-      const e = etiquetas[i];
+      const e = etiquetas[vista]?.[i];
       const p = pelea?.peleadores[i];
       if (!e || !p) return;
       const enPiso = p.f.state === 'knockdown' || p.f.state === 'ko' || p.f.state === 'getup';

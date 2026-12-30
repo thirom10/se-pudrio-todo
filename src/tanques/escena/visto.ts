@@ -1,5 +1,6 @@
 /** Dónde se dibuja cada tanque: entre dos ticks y, online, corrido lo que falta disimular de una corrección. */
 import { vueltaCorta } from '../../carreras/motor/azar';
+import { MAX_LOCALES } from '../../local/controles';
 import { useTanques } from '../estado';
 import type { Tanque } from '../motor/tipos';
 
@@ -22,5 +23,5 @@ export function dondeSeVe(t: Tanque): Visto {
     torreta: p.torreta + vueltaCorta(t.torreta - p.torreta) * alfa,
   };
 }
-/** Los carteles con el nombre de cada uno, que la escena corre de lugar en cada cuadro. */
-export const etiquetas: (HTMLElement | null)[] = [];
+/** Los carteles con el nombre de cada uno, por parte de la pantalla: la escena los corre de lugar en cada cuadro. */
+export const etiquetas: (HTMLElement | null)[][] = Array.from({ length: MAX_LOCALES }, () => []);

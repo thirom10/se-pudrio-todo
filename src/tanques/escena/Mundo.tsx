@@ -1,10 +1,10 @@
 /** El laberinto de la ronda, con el pasto, el cielo y el sol. */
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
 import { Object3D } from 'three';
 import type { DirectionalLight } from 'three';
 import { Cielo } from '../../carreras/escena/Cielo';
 import { MATE } from '../../carreras/escena/mate';
+import { usePorVista } from '../../local/porVista';
 import type { Laberinto } from '../motor/laberinto';
 import { PASTO, levantarLaberinto } from './laberinto3d';
 
@@ -19,16 +19,16 @@ export function Mundo({
   arboles = true,
 }: {
   lab: Laberinto;
-  /** Alrededor de qué se calculan las sombras. */
-  foco: () => { x: number; z: number };
+  /** Alrededor de qué se calculan las sombras, para cada parte de la pantalla. */
+  foco: (vista: number) => { x: number; z: number };
   arboles?: boolean;
 }) {
   const mallas = useMemo(() => levantarLaberinto(lab, { arboles }), [lab, arboles]);
   useEffect(() => () => mallas.forEach((g) => g.dispose()), [mallas]);
   const sol = useRef<DirectionalLight>(null);
   const blanco = useMemo(() => new Object3D(), []);
-  useFrame(() => {
-    const p = foco();
+  usePorVista(({ vista }) => {
+    const p = foco(vista);
     // De a pasos, para que los bordes de las sombras no tiemblen al andar.
     blanco.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2);
     sol.current?.position.set(blanco.position.x + SOL[0], SOL[1], blanco.position.z + SOL[2]);

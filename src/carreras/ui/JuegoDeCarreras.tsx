@@ -1,6 +1,7 @@
 /** El juego de carreras entero: el garage, la carrera y la tabla, sobre un solo Canvas. */
 import { Canvas } from '@react-three/fiber';
-import { Posproceso } from '../../scenes/Posproceso';
+import { Pantalla } from '../../local/Pantalla';
+import { Recuadros } from '../../local/Recuadros';
 import { EscenaCarrera } from '../escena/EscenaCarrera';
 import { EscenaGarage } from '../escena/EscenaGarage';
 import { useCarreras } from '../estado';
@@ -19,6 +20,7 @@ export default function JuegoDeCarreras() {
   const pausado = useCarreras((s) => s.pausado);
   const menu = useCarreras((s) => s.menu);
   const online = useCarreras((s) => s.enLinea !== null);
+  const cuantas = useCarreras((s) => (s.carrera ? s.vistas.length : 1));
   const ficha = obtenerPista(useCarreras((s) => s.pista));
   useLoop(carrera);
   return (
@@ -28,16 +30,21 @@ export default function JuegoDeCarreras() {
         camera={{ position: [0, 3, 8], fov: 60, near: 0.2, far: 700 }}
         className="arena"
       >
-        {carrera && ficha ? (
-          <EscenaCarrera key={ficha.id} ficha={ficha} carrera={carrera} />
-        ) : (
-          <EscenaGarage />
-        )}
-        <Posproceso />
+        <Pantalla cuantas={cuantas} forma="filas">
+          {carrera && ficha ? (
+            <EscenaCarrera key={ficha.id} ficha={ficha} carrera={carrera} />
+          ) : (
+            <EscenaGarage />
+          )}
+        </Pantalla>
       </Canvas>
       {pantalla === 'garage' && <Garage />}
       {pantalla === 'sala' && <SalaDeCarreras />}
-      {pantalla === 'carrera' && <Tablero />}
+      {pantalla === 'carrera' && (
+        <Recuadros cuantas={cuantas} forma="filas">
+          <Tablero />
+        </Recuadros>
+      )}
       {pantalla === 'carrera' && online && <AvisosDeCarrera />}
       {pantalla === 'carrera' && menu && <MenuEnCarrera />}
       {pantalla === 'carrera' && pausado && <PausaDeCarrera />}

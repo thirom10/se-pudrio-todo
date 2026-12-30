@@ -4,6 +4,8 @@ De dos a ocho tanques en un laberinto donde las balas rebotan, con cada personaj
 atrás. Gana la ronda el último que queda, y la partida, el primero que llega a la meta. Se juega
 [online](#online), cada uno en su compu, o contra la CPU. Entra por **¿A qué jugamos?** o con `?juego=tanques`.
 
+De a varios en la misma compu va con la pantalla dividida: [`src/local`](../local/README.md).
+
 | Carpeta | Qué tiene |
 |---|---|
 | `motor/` | La partida. TypeScript puro, a 60 ticks por segundo y con azar por semilla: los mismos botones dan la misma partida |

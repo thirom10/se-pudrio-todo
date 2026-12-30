@@ -95,9 +95,9 @@ describe('las pantallas de los tanques', () => {
   it('pide un clic para usar el mouse, hasta que el navegador lo da', () => {
     e().jugarSolo(3);
     expect(texto(<Tablero />)).toContain('para apuntar con el mouse');
-    e().mirar({ capturado: true });
+    e().capturar(true);
     expect(texto(<Tablero />)).not.toContain('para apuntar con el mouse');
-    e().mirar({ capturado: false });
+    e().capturar(false);
   });
 
   it('la pausa y la tabla del final', () => {

@@ -1,8 +1,8 @@
 /** La pista con su decorado, el cielo y las luces. Todo lo fijo son unas pocas mallas ya unidas. */
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
 import { Object3D } from 'three';
 import type { DirectionalLight } from 'three';
+import { usePorVista } from '../../local/porVista';
 import type { FichaPista } from '../pistas/fichaPista';
 import type { Pista } from '../motor/tipos';
 import { Cielo } from './Cielo';
@@ -17,8 +17,8 @@ export function Circuito({
 }: {
   ficha: FichaPista;
   pista: Pista;
-  /** Alrededor de qué se calculan las sombras. */
-  foco: () => { x: number; y: number; z: number };
+  /** Alrededor de qué se calculan las sombras, para cada parte de la pantalla. */
+  foco: (vista: number) => { x: number; y: number; z: number };
 }) {
   const cinta = useMemo(() => dibujarPista(pista, ficha.colores), [pista, ficha]);
   const decorado = useMemo(() => {
@@ -63,13 +63,13 @@ function Sol({
   foco,
 }: {
   ficha: FichaPista;
-  foco: () => { x: number; y: number; z: number };
+  foco: (vista: number) => { x: number; y: number; z: number };
 }) {
   const { luz } = ficha;
   const sol = useRef<DirectionalLight>(null);
   const blanco = useMemo(() => new Object3D(), []);
-  useFrame(() => {
-    const p = foco();
+  usePorVista(({ vista }) => {
+    const p = foco(vista);
     // De a pasos, para que los bordes de las sombras no tiemblen al andar.
     const paso = (v: number) => Math.round(v / 2) * 2;
     blanco.position.set(paso(p.x), 0, paso(p.z));

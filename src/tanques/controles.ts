@@ -9,6 +9,7 @@ import {
   unoOElOtro,
 } from '../ui/mandos';
 import type { EstadoMando } from '../ui/mandos';
+import type { Fuente, Lado } from '../local/controles';
 import type { Mando } from './bits';
 
 type Orden =
@@ -20,7 +21,9 @@ type Orden =
   | 'atras'
   | 'cambia'
   | 'mapa'
-  | 'centra';
+  | 'centra'
+  | 'apuntaIzquierda'
+  | 'apuntaDerecha';
 
 export const TECLAS: Readonly<Record<string, Orden>> = {
   KeyW: 'avanza',
@@ -40,6 +43,38 @@ export const TECLAS: Readonly<Record<string, Orden>> = {
   KeyR: 'centra',
 };
 
+/** Dos en el mismo teclado, sin mouse: la torreta se gira con dos teclas. Ninguna es de los dos. */
+const IZQUIERDA: Readonly<Record<string, Orden>> = {
+  ...{ KeyW: 'avanza', KeyS: 'retrocede', KeyA: 'izquierda', KeyD: 'derecha' },
+  ...{ KeyQ: 'apuntaIzquierda', KeyE: 'apuntaDerecha', KeyR: 'centra' },
+  ...{ Space: 'dispara', KeyF: 'dispara', KeyG: 'atras', KeyT: 'mapa', KeyH: 'cambia' },
+};
+const DERECHA: Readonly<Record<string, Orden>> = {
+  ...{ ArrowUp: 'avanza', ArrowDown: 'retrocede', ArrowLeft: 'izquierda', ArrowRight: 'derecha' },
+  ...{ KeyU: 'apuntaIzquierda', KeyO: 'apuntaDerecha', KeyP: 'centra' },
+  ...{ KeyL: 'dispara', KeyK: 'atras', KeyI: 'mapa', KeyJ: 'cambia' },
+  ...{ Numpad4: 'apuntaIzquierda', Numpad6: 'apuntaDerecha', Numpad5: 'centra' },
+  ...{ Numpad0: 'dispara', Numpad2: 'atras', Numpad8: 'mapa', Numpad1: 'cambia' },
+};
+export const TECLADOS: Readonly<Record<Lado, Readonly<Record<string, Orden>>>> = {
+  entero: TECLAS,
+  izquierda: IZQUIERDA,
+  derecha: DERECHA,
+};
+/** Para la ayuda: qué hace cada tecla de cada uno. */
+export const TECLAS_PARA_DOS = [
+  ['Avanzar y marcha atrás', 'W S', '↑ ↓'],
+  ['Doblar', 'A D', '← →'],
+  ['Disparar', 'Espacio o F', 'L o Num 0'],
+  ['Girar la torreta', 'Q E', 'U O o Num 4 6'],
+  ['Torreta al frente', 'R', 'P o Num 5'],
+  ['Mirar para atrás', 'G', 'K o Num 2'],
+  ['Mapa', 'T', 'I o Num 8'],
+  ['Ya sin tanque, mirar a otro', 'H', 'J o Num 1'],
+] as const;
+/** Con las teclas la torreta va más despacio que con el stick a fondo: si no, no se le acierta a nada. */
+const APUNTA = 0.45;
+
 /** Lo que se maneja y, aparte, lo que solo cambia lo que uno ve. */
 export interface Pedido extends Omit<Mando, 'mira'> {
   atras: boolean;
@@ -52,9 +87,9 @@ export interface Pedido extends Omit<Mando, 'mira'> {
   ojeaY: number;
 }
 
-export function pedidoDeTeclas(teclas: Iterable<string>): Pedido {
+export function pedidoDeTeclas(teclas: Iterable<string>, mapa = TECLAS): Pedido {
   const pide = new Set<Orden>();
-  for (const t of teclas) if (TECLAS[t]) pide.add(TECLAS[t]);
+  for (const t of teclas) if (mapa[t]) pide.add(mapa[t]);
   const uno = (a: Orden, b: Orden) => (pide.has(a) ? 1 : 0) - (pide.has(b) ? 1 : 0);
   return {
     avanza: uno('avanza', 'retrocede'),
@@ -64,7 +99,7 @@ export function pedidoDeTeclas(teclas: Iterable<string>): Pedido {
     cambia: pide.has('cambia'),
     mapa: pide.has('mapa'),
     centra: pide.has('centra'),
-    ojeaX: 0,
+    ojeaX: uno('apuntaIzquierda', 'apuntaDerecha') * APUNTA,
     ojeaY: 0,
   };
 }
@@ -145,17 +180,28 @@ export function ayudaDeManejo(m: EstadoMando | undefined): [string, string, stri
 export interface Controles {
   /** Lo que se pide en este tick: un toque muy corto sale igual, una vez. */
   leer: () => Pedido;
+  /** Lo mismo para varios en la misma compu; `null`, el que se quedó sin control. */
+  leerTodos: (fuentes: readonly (Fuente | null)[]) => (Pedido | null)[];
   soltar: () => void;
 }
 
-export function engancharControles(jugando: () => boolean, ventana: Window = window): Controles {
+/** De a varios escucha las de cualquiera; de quién es cada una se ve al leer. */
+export const esDeAlguno = (code: string): boolean =>
+  Object.values(TECLADOS).some((mapa) => mapa[code] !== undefined);
+
+export function engancharControles(
+  jugando: () => boolean,
+  ventana: Window = window,
+  /** Con uno solo, las teclas que son del que comparte el teclado no hacen nada. */
+  sirve: (code: string) => boolean = (code) => TECLAS[code] !== undefined,
+): Controles {
   const apretadas = new Set<string>();
   /** Se apretaron y todavía no salieron en ningún tick. */
   const nuevas = new Set<string>();
   const abajo = (e: KeyboardEvent) => {
     // Quedó apretado de la partida: que no elija el primer botón de la tabla.
     if (e.code === 'Space' && e.repeat) e.preventDefault();
-    if (!jugando() || !TECLAS[e.code] || e.ctrlKey || e.metaKey) return;
+    if (!jugando() || !sirve(e.code) || e.ctrlKey || e.metaKey) return;
     // Que las flechas y el espacio no muevan la página ni aprieten un botón.
     e.preventDefault();
     if (!e.repeat) nuevas.add(e.code);
@@ -169,12 +215,18 @@ export function engancharControles(jugando: () => boolean, ventana: Window = win
   ventana.addEventListener('keydown', abajo);
   ventana.addEventListener('keyup', arriba);
   ventana.addEventListener('blur', limpiar);
+  const leerTodos: Controles['leerTodos'] = (fuentes) => {
+    const teclas = [...apretadas, ...nuevas];
+    nuevas.clear();
+    return fuentes.map((f) => {
+      if (!f) return null;
+      const deTeclas = f.lado ? [pedidoDeTeclas(teclas, TECLADOS[f.lado])] : [];
+      return comoUnAuto(juntar([...deTeclas, ...f.mandos.map(pedidoDeMando)]));
+    });
+  };
   return {
-    leer: () => {
-      const teclas = pedidoDeTeclas([...apretadas, ...nuevas]);
-      nuevas.clear();
-      return comoUnAuto(juntar([teclas, ...mandosConectados().map(pedidoDeMando)]));
-    },
+    leer: () => leerTodos([{ lado: 'entero', mandos: mandosConectados() }])[0]!,
+    leerTodos,
     soltar: () => {
       ventana.removeEventListener('keydown', abajo);
       ventana.removeEventListener('keyup', arriba);

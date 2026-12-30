@@ -5,9 +5,10 @@
  */
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { Mesh, Plane, Vector3 } from 'three';
 import type { Group, Material, Object3D } from 'three';
+import { usePorVista } from '../local/porVista';
 
 /** Desde cuántos metros adelante de la pelea se corta. */
 const ADELANTE = 0.15;
@@ -65,7 +66,14 @@ class Tijera {
   }
 }
 
-export function Recorte({ cual, children }: { cual: () => Corte | null; children: ReactNode }) {
+export function Recorte({
+  cual,
+  children,
+}: {
+  /** Con la pantalla dividida, el corte es distinto para cada parte. */
+  cual: (vista: number) => Corte | null;
+  children: ReactNode;
+}) {
   const g = useRef<Group>(null);
   const get = useThree((s) => s.get);
   const tijera = useRef<Tijera | null>(null);
@@ -82,10 +90,10 @@ export function Recorte({ cual, children }: { cual: () => Corte | null; children
     };
   }, [get]);
 
-  useFrame(() => {
+  usePorVista(({ vista }) => {
     const t = (tijera.current ??= new Tijera());
     if (cuadro.current++ % CADA === 0 && g.current) t.marcar(g.current);
-    t.mover(cual());
+    t.mover(cual(vista));
   });
 
   return <group ref={g}>{children}</group>;

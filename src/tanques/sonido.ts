@@ -19,10 +19,19 @@ const DE_TIRO = {
   esquirla: 'tanque_rafaga',
 } as const;
 
-/** `yo` es el que uno maneja o, si ya no tiene tanque, el que está mirando. */
-export function sonarSucesos(sucesos: readonly Suceso[], yo: Tanque): void {
+/**
+ * `oidos` son los que maneja cada uno de los de esta compu o, si ya no tiene tanque, el que está mirando. Suena lo que
+ * escucha cualquiera de ellos.
+ */
+export function sonarSucesos(sucesos: readonly Suceso[], oidos: readonly Tanque[]): void {
   // Varios iguales en el mismo cuadro suenan una vez.
   const suenan = new Set<string>();
+  for (const yo of oidos) escuchar(sucesos, yo, suenan);
+  if (sucesos.some((x) => x.tipo === 'fin')) anunciar('¡Se pudrió todo!');
+  for (const id of suenan) sonarEfecto(id);
+}
+
+function escuchar(sucesos: readonly Suceso[], yo: Tanque, suenan: Set<string>): void {
   for (const x of sucesos) {
     switch (x.tipo) {
       case 'arranca':
@@ -58,10 +67,8 @@ export function sonarSucesos(sucesos: readonly Suceso[], yo: Tanque): void {
         break;
       case 'fin':
         suenan.add('coro');
-        anunciar('¡Se pudrió todo!');
     }
   }
-  for (const id of suenan) sonarEfecto(id);
 }
 
 /** Avisa una vez por cada tiro que viene: se escucha antes de verlo. */

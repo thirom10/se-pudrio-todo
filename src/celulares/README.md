@@ -18,7 +18,8 @@ llama cada botón en su pantalla, para las ayudas y los carteles.
 - **Lo que viaja** es `src/minis/pad.ts`: dos palancas y dieciséis botones en 17 bytes. Un toque corto se ve
   apretado al menos 50 ms, aunque haya empezado y terminado entre dos cuadros.
 - **El que se corta conserva su lugar** 45 segundos, y no se lo saca en plena partida: si no, J2 pasaría a ser J1.
-- **El orden es el de llegada**, después de los joysticks enchufados. Eso decide quién es J1 y quién J2.
+- **El orden es el de llegada**, después de los joysticks enchufados. Eso decide quién es J1 y quién J2 en las peleas.
+  En [Varios en esta compu](../local/README.md) cada uno entra apretando Elegir, y el celular le dice qué jugador es.
 
 ## Para un juego nuevo
 

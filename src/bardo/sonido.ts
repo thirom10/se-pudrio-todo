@@ -18,10 +18,13 @@ const evento = (type: EventType, s: Suceso): void =>
 /** Más juntos que esto, no se distinguen y aturden. */
 const JUNTOS = 4;
 
-export function sonarSucesos(sucesos: readonly Suceso[], yo: number): void {
+/** `quienes` son los que mira cada uno de los de esta compu. */
+export function sonarSucesos(sucesos: readonly Suceso[], quienes: readonly number[]): void {
   // Lo mío suena siempre; de los demás, lo que entre.
-  const mios = sucesos.filter((s) => s.de === yo || s.a === yo);
-  const otros = sucesos.filter((s) => s.de !== yo && s.a !== yo);
+  const esMio = (s: Suceso) =>
+    quienes.includes(s.de) || (s.a !== undefined && quienes.includes(s.a));
+  const mios = sucesos.filter(esMio);
+  const otros = sucesos.filter((s) => !esMio(s));
   for (const s of [...mios, ...otros].slice(0, Math.max(mios.length, JUNTOS))) sonar(s);
 }
 

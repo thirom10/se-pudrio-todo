@@ -12,6 +12,7 @@ import type { Aspecto, Pose } from '../../stages/comun/Persona';
 import { Pintado } from '../../stages/comun/Pintado';
 import type { Plano } from '../../stages/comun/Pintado';
 import type { FichaEscenario } from '../../stages/fichaEscenario';
+import { usePorVista } from '../../local/porVista';
 import { useBardo } from '../estado';
 import type { Suceso } from '../motor/tipos';
 import { CARTELES, PARA_LLEVAR } from './carteles';
@@ -121,7 +122,7 @@ function Monton({
       })),
     [gente, escenario],
   );
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock }) => {
     const o = g.current;
     if (!o) return;
     const t = clock.elapsedTime;
@@ -129,10 +130,13 @@ function Monton({
     const salto = Math.abs(Math.sin(t * (4.2 + (n % 3) * 0.6) + n * 1.7));
     o.position.y = salto * 0.2 * Math.min(1, animo.current);
     o.rotation.z = Math.sin(t * 1.3 + n) * 0.004;
-    if (lado !== 'frente') return;
+  });
+  usePorVista(({ vista, camera }) => {
+    const o = g.current;
+    if (!o || lado !== 'frente') return;
     // La cámara mira al que uno maneja, un poco más o menos.
-    const { pelea, mirando } = useBardo.getState();
-    const yo = pelea?.peleadores[mirando]?.f;
+    const { pelea, vistas } = useBardo.getState();
+    const yo = pelea?.peleadores[vistas[vista]?.mirando ?? 0]?.f;
     o.visible = !yo || !estorban(camera.position, { y: 0.95, z: yo.z }, gente[0]!.z);
   });
   return (

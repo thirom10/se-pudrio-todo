@@ -4,6 +4,8 @@ import { personajes, personajesJugables } from '../characters/registro';
 import { sortear } from './motor/azar';
 import { crearCarrera, vueltaDe } from './motor/carrera';
 import { compite } from './motor/kart';
+import { rellenoDe, useLocal } from '../local/estado';
+import type { Reglas } from '../local/estado';
 import { fantasmaDe } from './fantasma';
 import type { Fantasma } from './fantasma';
 import type { Carrera, Corredor, Dificultad, Kart, Modo, Suceso } from './motor/tipos';
@@ -40,8 +42,10 @@ interface EstadoCarreras {
   /** Cuánto falta para el próximo tick, de 0 a 1: la escena dibuja entre el anterior y este. */
   alfa: number;
   pausado: boolean;
-  /** Índice en `carrera.karts` del kart de esta compu. */
+  /** Índice en `carrera.karts` del kart de esta compu; de a varios, el del primero. */
   yo: number;
+  /** El de cada uno de los que juegan en esta compu, en el orden de las partes de la pantalla. */
+  vistas: readonly number[];
   /** Online: de dónde sale la carrera. `null`, se corre acá contra la CPU. */
   enLinea: Corrida | null;
   /** Online no hay pausa: Esc abre un menú y la carrera sigue. */
@@ -55,6 +59,10 @@ interface EstadoCarreras {
     que: Partial<Pick<EstadoCarreras, 'corredor' | 'pista' | 'dificultad' | 'modo'>>,
   ) => void;
   largar: (semilla?: number) => void;
+  /** Los que entraron en «Varios en esta compu», con la pantalla dividida. */
+  largarLocal: (semilla?: number) => void;
+  /** Otra igual: los mismos, en la misma pista. */
+  otraVez: () => void;
   largarOnline: (con: { pista: string; carrera: Carrera; yo: number; corrida: Corrida }) => void;
   irALaSala: () => void;
   publicar: (alfa: number, nuevos: readonly Suceso[]) => void;
@@ -79,20 +87,41 @@ export function mezclar<T>(lista: readonly T[], semilla: number): T[] {
   return m;
 }
 
-/** Los rivales, mezclados, y la persona en el medio del pelotón. */
-export function armarGrilla(corredor: string, semilla: number): Corredor[] {
-  const rivales = mezclar(
-    personajes.filter((f) => f.id !== corredor),
-    semilla,
-  );
-  const orden = rivales.slice(0, MAX_CORREDORES - 1).map((f) => f.id);
-  orden.splice(Math.min(orden.length, 4), 0, corredor);
+/** Los rivales, mezclados, y las personas en el medio del pelotón. */
+export function armarGrilla(
+  corredor: string | readonly string[],
+  semilla: number,
+  conCpu = true,
+): Corredor[] {
+  const gente = [corredor].flat();
+  const rivales = conCpu
+    ? mezclar(
+        personajes.filter((f) => !gente.includes(f.id)),
+        semilla,
+      )
+    : [];
+  const orden = rivales.slice(0, MAX_CORREDORES - gente.length).map((f) => f.id);
+  // Quién larga adelante de los que juegan juntos también sale sorteado.
+  const juntos = gente.length > 1 ? mezclar(gente, semilla) : gente;
+  orden.splice(Math.max(0, Math.min(orden.length, 5 - gente.length)), 0, ...juntos);
   return orden.map((id) => ({
     id,
     stats: personajes.find((f) => f.id === id)!.stats,
-    humano: id === corredor,
+    humano: gente.includes(id),
   }));
 }
+
+/** De a varios en esta compu: cada corredor es uno solo, así que nadie repite. */
+export const REGLAS: Reglas = {
+  personajes: personajesJugables.map((f) => f.id),
+  sinRepetir: true,
+  relleno: [
+    [0, 'solo ustedes'],
+    [MAX_CORREDORES, 'también corren los demás'],
+  ],
+};
+/** Contra el reloj es de a uno. */
+export const modoLocal = (modo: Modo): Modo => (modo === 'contrarreloj' ? 'carrera' : modo);
 
 export const useCarreras = create<EstadoCarreras>((set, get) => ({
   pantalla: 'garage',
@@ -106,6 +135,7 @@ export const useCarreras = create<EstadoCarreras>((set, get) => ({
   alfa: 0,
   pausado: false,
   yo: 0,
+  vistas: [0],
   enLinea: null,
   menu: false,
   sucesos: [],
@@ -118,6 +148,7 @@ export const useCarreras = create<EstadoCarreras>((set, get) => ({
     if (!ficha) return;
     const solo = modo === 'contrarreloj';
     const grilla = armarGrilla(corredor, semilla).filter((c) => c.humano || !solo);
+    const yo = grilla.findIndex((c) => c.humano);
     set({
       ...DE_CERO,
       fantasma: solo ? fantasmaDe(pista) : null,
@@ -125,7 +156,8 @@ export const useCarreras = create<EstadoCarreras>((set, get) => ({
       numero: get().numero + 1,
       record: SIN_RECORD,
       pantalla: 'carrera',
-      yo: grilla.findIndex((c) => c.humano),
+      yo,
+      vistas: [yo],
       enLinea: null,
       carrera: crearCarrera(trazadoDe(ficha), grilla, {
         vueltas: VUELTAS,
@@ -135,6 +167,35 @@ export const useCarreras = create<EstadoCarreras>((set, get) => ({
       }),
     });
   },
+  largarLocal: (semilla = Math.floor(Math.random() * 2 ** 31)) => {
+    const { dificultad, pista, modo } = get();
+    const { jugadores, hasta } = useLocal.getState();
+    const ficha = obtenerPista(pista);
+    if (!ficha || jugadores.length < 2) return;
+    const grilla = armarGrilla(
+      jugadores.map((j) => j.personaje),
+      semilla,
+      rellenoDe(REGLAS, hasta) > 0,
+    );
+    const vistas = jugadores.map((j) => grilla.findIndex((c) => c.id === j.personaje));
+    set({
+      ...DE_CERO,
+      ...SIN_FANTASMA,
+      numero: get().numero + 1,
+      record: SIN_RECORD,
+      pantalla: 'carrera',
+      yo: vistas[0]!,
+      vistas,
+      enLinea: null,
+      carrera: crearCarrera(trazadoDe(ficha), grilla, {
+        vueltas: VUELTAS,
+        dificultad,
+        semilla,
+        modo: modoLocal(modo),
+      }),
+    });
+  },
+  otraVez: () => (get().vistas.length > 1 ? get().largarLocal() : get().largar()),
   largarOnline: ({ pista, carrera, yo, corrida }) =>
     set({
       ...DE_CERO,
@@ -145,9 +206,11 @@ export const useCarreras = create<EstadoCarreras>((set, get) => ({
       pista,
       carrera,
       yo,
+      vistas: [yo],
       enLinea: corrida,
     }),
-  irALaSala: () => set({ ...DE_CERO, pantalla: 'sala', carrera: null, enLinea: null }),
+  irALaSala: () =>
+    set({ ...DE_CERO, pantalla: 'sala', carrera: null, enLinea: null, vistas: [get().yo] }),
   publicar: (alfa, nuevos) =>
     set((e) => ({
       alfa,
@@ -162,14 +225,17 @@ export const useCarreras = create<EstadoCarreras>((set, get) => ({
   alternarPausa: () =>
     get().pantalla === 'carrera' &&
     set((e) => (e.enLinea ? { menu: !e.menu } : { pausado: !e.pausado })),
-  volver: () => set({ ...DE_CERO, pantalla: 'garage', carrera: null, enLinea: null }),
+  volver: () =>
+    set({ ...DE_CERO, pantalla: 'garage', carrera: null, enLinea: null, vistas: [get().yo] }),
 }));
 
-/** El kart de esta compu. */
-export const miKart = (c: Carrera | null): Kart | undefined => c?.karts[useCarreras.getState().yo];
+/** El kart de esta compu; de a varios, el de esa parte de la pantalla. */
+export const miKart = (c: Carrera | null, vista = 0): Kart | undefined =>
+  c?.karts[useCarreras.getState().vistas[vista] ?? -1];
+/** Los de todos los que juegan en esta compu. */
+export const misKarts = (c: Carrera | null): Kart[] =>
+  useCarreras.getState().vistas.flatMap((n) => c?.karts[n] ?? []);
 
 /** Última vuelta: la música se apura. */
-export const enUltima = (c: Carrera): boolean => {
-  const k = miKart(c);
-  return !!k && compite(k) && vueltaDe(c, k) === c.vueltas;
-};
+export const enUltima = (c: Carrera): boolean =>
+  misKarts(c).some((k) => compite(k) && vueltaDe(c, k) === c.vueltas);
