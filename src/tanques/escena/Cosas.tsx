@@ -7,6 +7,7 @@ import type { BufferGeometry, InstancedMesh, Material } from 'three';
 import { MATE } from '../../carreras/escena/mate';
 import { Obra } from '../../carreras/escena/obra';
 import { unaVez } from '../../scenes/geometria';
+import { usePorVista } from '../../local/porVista';
 import { colorDe, useTanques } from '../estado';
 import { DT } from '../motor/constantes';
 import { PODERES, TIROS } from '../motor/poderes';
@@ -73,7 +74,7 @@ export function Cosas() {
   const bochas = useRef<InstancedMesh>(null);
 
   useFrame(({ clock }) => {
-    const { partida: s, alfa, yo } = useTanques.getState();
+    const { partida: s, alfa } = useTanques.getState();
     if (!s) return;
     const reloj = clock.elapsedTime;
     /** Entre el tick anterior y este. El rebote queda un pelito cortado: a 60 por segundo no se nota. */
@@ -102,6 +103,24 @@ export function Cosas() {
       pieza.rotation.set(b.edad / 7, Math.atan2(b.vx, b.vz), 0);
     });
 
+    const flota = (c: { x: number; z: number; id: number }, y: number) => {
+      pieza.position.set(c.x, y + Math.sin(reloj * 2.6 + c.id) * 0.1, c.z);
+      pieza.rotation.set(0, reloj * 1.2 + c.id, 0);
+    };
+    poner(cajas.current, s.cajas, (c) => flota(c, 0.85));
+    poner(bochas.current, s.cajas, (c, i, malla) => {
+      flota(c, 1.75);
+      pieza.scale.setScalar(0.26 + Math.sin(reloj * 5 + c.id) * 0.03);
+      malla.setColorAt(i, color.set(PODERES[c.tipo as TipoDePoder].color));
+    });
+  });
+
+  // Las minas de los demás casi no se ven: cambia según quién mira.
+  usePorVista(({ vista, clock }) => {
+    const { partida: s, vistas } = useTanques.getState();
+    if (!s) return;
+    const yo = vistas[vista]?.yo;
+    const reloj = clock.elapsedTime;
     const seVe = (m: Partida['minas'][number]) => m.duenio === yo || m.falta > 0;
     const enPiso = (m: { x: number; z: number }) => void pieza.position.set(m.x, 0, m.z);
     poner(minas.current, s.minas.filter(seVe), enPiso);
@@ -115,17 +134,6 @@ export function Cosas() {
       pieza.position.set(m.x, 0.22, m.z);
       pieza.scale.setScalar(0.08);
       malla.setColorAt(i, color.set(prende ? '#ff3b2e' : '#5a1512'));
-    });
-
-    const flota = (c: { x: number; z: number; id: number }, y: number) => {
-      pieza.position.set(c.x, y + Math.sin(reloj * 2.6 + c.id) * 0.1, c.z);
-      pieza.rotation.set(0, reloj * 1.2 + c.id, 0);
-    };
-    poner(cajas.current, s.cajas, (c) => flota(c, 0.85));
-    poner(bochas.current, s.cajas, (c, i, malla) => {
-      flota(c, 1.75);
-      pieza.scale.setScalar(0.26 + Math.sin(reloj * 5 + c.id) * 0.03);
-      malla.setColorAt(i, color.set(PODERES[c.tipo as TipoDePoder].color));
     });
   });
 

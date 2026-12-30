@@ -1,6 +1,6 @@
 /** Todo lo que se ve en una partida. */
-import { useFrame, useThree } from '@react-three/fiber';
 import { Vector3 } from 'three';
+import { usePorVista } from '../../local/porVista';
 import { useTanques } from '../estado';
 import { seVen } from '../motor/choques';
 import type { Partida } from '../motor/tipos';
@@ -13,14 +13,15 @@ import { TanqueEnEscena } from './TanqueEnEscena';
 import { dondeSeVe, etiquetas } from './visto';
 
 const CENTRO = { x: 0, z: 0 };
-const foco = () => {
-  const { partida, mirando } = useTanques.getState();
-  return partida?.tanques[mirando] ?? CENTRO;
+const foco = (vista: number) => {
+  const { partida, vistas } = useTanques.getState();
+  return partida?.tanques[vistas[vista]?.mirando ?? 0] ?? CENTRO;
 };
 
 export function EscenaDeTanques({ partida }: { partida: Partida }) {
   const numero = useTanques((s) => s.numero);
   const fichas = useTanques((s) => s.fichas);
+  const cuantas = useTanques((s) => s.vistas.length);
   // Cambia con cada ronda.
   const lab = useTanques((s) => s.partida?.lab) ?? partida.lab;
   return (
@@ -33,7 +34,9 @@ export function EscenaDeTanques({ partida }: { partida: Partida }) {
         <Cosas />
         <MiraDeTiro />
         <Efectos />
-        <CamaraDeTanque />
+        {Array.from({ length: cuantas }, (_, i) => (
+          <CamaraDeTanque key={i} vista={i} />
+        ))}
         <Nombres />
       </group>
     </>
@@ -44,11 +47,11 @@ const punto = new Vector3();
 
 /** Lleva cada nombre arriba de la cabeza del suyo. Si hay una pared en el medio no se ve: sería espiar. */
 function Nombres() {
-  const size = useThree((s) => s.size);
-  useFrame(({ camera }) => {
-    const { partida: s, mirando } = useTanques.getState();
+  usePorVista(({ vista, camera, size }) => {
+    const { partida: s, vistas } = useTanques.getState();
+    const mirando = vistas[vista]?.mirando;
     s?.tanques.forEach((t, i) => {
-      const e = etiquetas[i];
+      const e = etiquetas[vista]?.[i];
       if (!e) return;
       const v = dondeSeVe(t);
       punto.set(v.x, 2.55, v.z).project(camera);

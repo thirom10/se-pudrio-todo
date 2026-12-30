@@ -29,7 +29,7 @@ export function TanqueEnEscena({ n, ficha }: { n: number; ficha: Ficha }) {
   const color = colorDe(n);
 
   useFrame(({ clock }, delta) => {
-    const { partida: s, pausado, yo } = useTanques.getState();
+    const { partida: s, pausado, vistas } = useTanques.getState();
     const t = s?.tanques[n];
     if (!s || !t || !raiz.current || !fierros.current || !cuerpo.current) return;
     const dt = pausado ? 0 : Math.min(delta, 0.1);
@@ -38,7 +38,8 @@ export function TanqueEnEscena({ n, ficha }: { n: number; ficha: Ficha }) {
     raiz.current.rotation.y = v.rumbo;
     // La de los demás llega un pelito tarde: online, cada corrección la movería de golpe.
     const falta = vueltaCorta(v.torreta - v.rumbo - d.current.torreta);
-    const suave = n === yo || s.fase === 'cuenta' ? 1 : 1 - Math.exp(-delta * 22);
+    const suave =
+      vistas.some((v) => v.yo === n) || s.fase === 'cuenta' ? 1 : 1 - Math.exp(-delta * 22);
     d.current.torreta = vueltaCorta(d.current.torreta + falta * suave);
     if (gira.current) gira.current.rotation.y = d.current.torreta;
     fierros.current.visible = t.vive;
@@ -110,10 +111,11 @@ export function TanqueEnEscena({ n, ficha }: { n: number; ficha: Ficha }) {
         // Cada uno con sus materiales: el personaje se puede repetir.
         clave={`tanque-${n}`}
         leer={(reloj) => {
-          const { partida: s, mirando, atras } = useTanques.getState();
+          const { partida: s, vistas } = useTanques.getState();
           const t = s?.tanques[n];
           if (!s || !t) return { x: 0, y: -9, facing: 0, pose: {}, visible: false };
-          return lecturaDe(s, t, gestos.current, reloj, atras && mirando === n, d.current.torreta);
+          const atras = vistas.some((v) => v.atras && v.mirando === n);
+          return lecturaDe(s, t, gestos.current, reloj, atras, d.current.torreta);
         }}
       />
     </group>

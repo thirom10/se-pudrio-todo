@@ -9,27 +9,41 @@ import { Fila } from '../../ui/Fila';
 import { Opcion } from '../../ui/Opcion';
 import { Radio } from '../../ui/Radio';
 import { useFlechas } from '../../ui/useFlechas';
-import { useBardo } from '../estado';
+import { Armado } from '../../local/Armado';
+import { TeclasDeCadaUno } from '../../local/EnLaPausa';
+import { useLocal } from '../../local/estado';
+import { TECLAS_PARA_DOS } from '../controles';
+import { REGLAS, useBardo } from '../estado';
 import { useSala, vaDirectoAOnline } from '../online/useSala';
 import { Ayuda } from './Ayuda';
 import { PuertaOnline } from './Online';
 import { CUANTOS, CUANTO_DURA, ESCENARIOS, PERSONAJES } from './opciones';
 
-type Vista = 'inicio' | 'online' | 'ayuda' | 'musica';
+type Vista = 'inicio' | 'local' | 'online' | 'ayuda' | 'musica';
 const nada = () => {};
 
 export function Entrada() {
-  const [vista, setVista] = useState<Vista>(() => (vaDirectoAOnline() ? 'online' : 'inicio'));
+  const [vista, setVista] = useState<Vista>(() =>
+    vaDirectoAOnline() ? 'online' : useLocal.getState().armando ? 'local' : 'inicio',
+  );
   const volver = () => {
     if (vista === 'inicio') useJuego.getState().salir();
     else {
       if (vista === 'online') useSala.setState({ aviso: null });
+      if (vista === 'local') useLocal.setState({ armando: false });
       setVista('inicio');
     }
   };
   // La puerta del online escucha Esc por su cuenta.
   useFlechas(vista === 'online' ? nada : volver);
   if (vista === 'online') return <PuertaOnline volver={volver} />;
+  if (vista === 'local')
+    return (
+      <div className="menu-arcade garage">
+        <Logo chico />
+        <VariosEnEstaCompu volver={volver} />
+      </div>
+    );
   const titulo = vista === 'ayuda' ? 'Cómo se pelea' : 'Música';
   return (
     <div className="menu-arcade garage">
@@ -52,6 +66,22 @@ export const Logo = ({ chico = false }: { chico?: boolean }) => (
     <span>Todos</span> <span>contra todos</span>
   </h1>
 );
+
+/** Quién juega con qué, para pelear con la pantalla dividida. */
+function VariosEnEstaCompu({ volver }: { volver: () => void }) {
+  const { escenario, tiempo, pelearLocal } = useBardo();
+  const dura = CUANTO_DURA.find(([s]) => s === String(tiempo))?.[1].toLowerCase();
+  return (
+    <Armado
+      reglas={REGLAS}
+      detalle={`${ESCENARIOS.find(([id]) => id === escenario)?.[1]} · ${dura}`}
+      alEmpezar={() => pelearLocal()}
+      volver={volver}
+    >
+      <TeclasDeCadaUno filas={TECLAS_PARA_DOS} />
+    </Armado>
+  );
+}
 
 /** Toma el foco sin arrastrar la hoja: se abre desde el título. */
 function Volver({ onClick }: { onClick: () => void }) {
@@ -108,6 +138,15 @@ function Inicio({ ver }: { ver: (v: Vista) => void }) {
           }}
         >
           Pelear contra la CPU
+        </Opcion>
+        <Opcion
+          detalle="Pantalla dividida: hasta cuatro, con joystick, teclado o celular"
+          onClick={() => {
+            useLocal.getState().preparar(REGLAS);
+            ir('local')();
+          }}
+        >
+          Varios en esta compu
         </Opcion>
         <Opcion detalle="Teclado, joystick y agarres" onClick={ir('ayuda')}>
           Cómo se pelea

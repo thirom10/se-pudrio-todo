@@ -10,6 +10,7 @@ import {
   unoOElOtro,
 } from '../ui/mandos';
 import type { EstadoMando } from '../ui/mandos';
+import type { Fuente, Lado } from '../local/controles';
 
 type Orden =
   'acelera' | 'frena' | 'izquierda' | 'derecha' | 'derrapa' | 'turbo' | 'poder' | 'atras';
@@ -33,9 +34,34 @@ export const TECLAS: Readonly<Record<string, Orden>> = {
   KeyC: 'atras',
 };
 
-export function volanteDeTeclas(teclas: Iterable<string>): Volante {
+/** Dos en el mismo teclado: ninguna tecla es de los dos. */
+const IZQUIERDA: Readonly<Record<string, Orden>> = {
+  ...{ KeyW: 'acelera', KeyS: 'frena', KeyA: 'izquierda', KeyD: 'derecha' },
+  ...{ Space: 'derrapa', KeyF: 'turbo', KeyG: 'poder', KeyH: 'atras' },
+};
+const DERECHA: Readonly<Record<string, Orden>> = {
+  ...{ ArrowUp: 'acelera', ArrowDown: 'frena', ArrowLeft: 'izquierda', ArrowRight: 'derecha' },
+  ...{ KeyL: 'derrapa', KeyK: 'turbo', KeyJ: 'poder', KeyI: 'atras' },
+  ...{ Numpad0: 'derrapa', Numpad2: 'turbo', Numpad1: 'poder', Numpad3: 'atras' },
+};
+export const TECLADOS: Readonly<Record<Lado, Readonly<Record<string, Orden>>>> = {
+  entero: TECLAS,
+  izquierda: IZQUIERDA,
+  derecha: DERECHA,
+};
+/** Para la ayuda: qué hace cada tecla de cada uno. */
+export const TECLAS_PARA_DOS = [
+  ['Acelerar y frenar', 'W S', '↑ ↓'],
+  ['Doblar', 'A D', '← →'],
+  ['Saltar y derrapar', 'Espacio', 'L o Num 0'],
+  ['Turbo', 'F', 'K o Num 2'],
+  ['Poder', 'G', 'J o Num 1'],
+  ['Poder atrás', 'H', 'I o Num 3'],
+] as const;
+
+export function volanteDeTeclas(teclas: Iterable<string>, mapa = TECLAS): Volante {
   const pide = new Set<Orden>();
-  for (const t of teclas) if (TECLAS[t]) pide.add(TECLAS[t]);
+  for (const t of teclas) if (mapa[t]) pide.add(mapa[t]);
   return {
     acelera: pide.has('acelera'),
     frena: pide.has('frena'),
@@ -125,12 +151,20 @@ export function ayudaDeManejo(m: EstadoMando | undefined): [string, string, stri
 export interface ControlDeManejo {
   /** El volante de este tick: un toque muy corto sale igual, una vez. */
   leer: () => Volante;
+  /** Lo mismo para varios en la misma compu; `null`, el que se quedó sin control. */
+  leerTodos: (fuentes: readonly (Fuente | null)[]) => (Volante | null)[];
   soltar: () => void;
 }
+
+/** De a varios escucha las de cualquiera; de quién es cada una se ve al leer. */
+export const esDeAlguno = (code: string): boolean =>
+  Object.values(TECLADOS).some((mapa) => mapa[code] !== undefined);
 
 export function engancharVolante(
   manejando: () => boolean,
   ventana: Window = window,
+  /** Con uno solo, las teclas que son del que comparte el teclado no hacen nada. */
+  sirve: (code: string) => boolean = (code) => TECLAS[code] !== undefined,
 ): ControlDeManejo {
   const apretadas = new Set<string>();
   /** Se apretaron y todavía no salieron en ningún tick. */
@@ -138,7 +172,7 @@ export function engancharVolante(
   const abajo = (e: KeyboardEvent) => {
     // Quedó apretado de la carrera: que no elija el primer botón de la tabla.
     if (e.code === 'Space' && e.repeat) e.preventDefault();
-    if (!manejando() || !TECLAS[e.code] || e.ctrlKey || e.metaKey) return;
+    if (!manejando() || !sirve(e.code) || e.ctrlKey || e.metaKey) return;
     // Que las flechas y el espacio no muevan la página ni aprieten un botón.
     e.preventDefault();
     if (!e.repeat) nuevas.add(e.code);
@@ -152,12 +186,18 @@ export function engancharVolante(
   ventana.addEventListener('keydown', abajo);
   ventana.addEventListener('keyup', arriba);
   ventana.addEventListener('blur', limpiar);
+  const leerTodos: ControlDeManejo['leerTodos'] = (fuentes) => {
+    const teclas = [...apretadas, ...nuevas];
+    nuevas.clear();
+    return fuentes.map((f) => {
+      if (!f) return null;
+      const deTeclas = f.lado ? [volanteDeTeclas(teclas, TECLADOS[f.lado])] : [];
+      return juntarVolantes([...deTeclas, ...f.mandos.map(volanteDeMando)]);
+    });
+  };
   return {
-    leer: () => {
-      const teclas = volanteDeTeclas([...apretadas, ...nuevas]);
-      nuevas.clear();
-      return juntarVolantes([teclas, ...mandosConectados().map(volanteDeMando)]);
-    },
+    leer: () => leerTodos([{ lado: 'entero', mandos: mandosConectados() }])[0]!,
+    leerTodos,
     soltar: () => {
       ventana.removeEventListener('keydown', abajo);
       ventana.removeEventListener('keyup', arriba);

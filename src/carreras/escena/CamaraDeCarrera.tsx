@@ -3,8 +3,9 @@
  * largada baja desde el arco, y cuando se llega da vueltas alrededor.
  */
 import { useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
 import { PerspectiveCamera, Vector3 } from 'three';
+import { fovPara } from '../../local/division';
+import { useCamaraDe } from '../../local/porVista';
 import { miKart, useCarreras } from '../estado';
 import { vueltaCorta } from '../motor/azar';
 import { TICKS_LARGADA, VEL_MAX } from '../motor/constantes';
@@ -16,7 +17,7 @@ const ATRAS = 5.1;
 const ALTO = 2.35;
 const FOV = 66;
 
-export function CamaraDeCarrera() {
+export function CamaraDeCarrera({ vista = 0 }: { vista?: number }) {
   const rumbo = useRef<number | null>(null);
   const alto = useRef(0);
   const temblor = useRef(0);
@@ -24,9 +25,9 @@ export function CamaraDeCarrera() {
   const mira = useRef(new Vector3());
   const destino = useRef(new Vector3());
 
-  useFrame(({ camera, clock }, delta) => {
+  useCamaraDe(vista, ({ camera, size, clock }, delta) => {
     const { carrera: c, alfa, sucesos, pausado, enLinea } = useCarreras.getState();
-    const k = miKart(c);
+    const k = miKart(c, vista);
     if (!c || !k) return;
     const dt = pausado ? 0 : Math.min(delta, 0.1);
     const p = entre(k, alfa, enLinea?.linea.corrimientos[k.n]);
@@ -86,7 +87,8 @@ export function CamaraDeCarrera() {
     }
     camera.lookAt(mira.current);
     if (camera instanceof PerspectiveCamera) {
-      const fov = FOV + rapidez * 5 + (k.turbo > 0 ? 5 + k.nivel * 4 : 0);
+      const quieta = fovPara(size.width / Math.max(1, size.height), FOV);
+      const fov = quieta + rapidez * 5 + (k.turbo > 0 ? 5 + k.nivel * 4 : 0);
       const nuevo = camera.fov + (fov - camera.fov) * (1 - Math.exp(-dt * 5));
       if (Math.abs(nuevo - camera.fov) > 0.005) {
         camera.fov = nuevo;

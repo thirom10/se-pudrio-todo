@@ -16,7 +16,16 @@ export interface EstadoMando {
   readonly mapping?: string;
   /** Es un celular (`src/celulares`): cómo se llama cada botón en su pantalla. */
   readonly celular?: Readonly<Record<number, string>>;
+  /** El lugar que le dio el navegador: es el mismo mientras no se desenchufe. */
+  readonly index?: number;
+  /** El que no cambia aunque se corte y vuelva; solo los celulares. */
+  readonly clave?: string;
+  /** Un celular que se cortó: conserva su lugar, pero no hay nadie apretando. */
+  readonly cortado?: boolean;
 }
+
+/** Para saber que un joystick es el de antes, aunque cambie el orden en la lista. */
+export const claveDeMando = (m: EstadoMando): string => m.clave ?? `joystick:${m.index ?? 0}`;
 
 /** Lo que se puede poner en un botón. */
 export type Accion =

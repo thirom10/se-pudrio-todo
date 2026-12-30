@@ -12,6 +12,8 @@ import { crearPelea } from './motor/pelea';
 import type { Pelea, Suceso } from './motor/tipos';
 import type { Corrida } from './online/corrida';
 import type { Persona, Puesto } from './online/mensajes';
+import { rellenoDe, useLocal } from '../local/estado';
+import type { Reglas } from '../local/estado';
 
 /** `sala` es la del online, eligiendo con los demás; `final`, la tabla de puestos. */
 export type Pantalla = 'entrada' | 'sala' | 'pelea' | 'final';
@@ -30,6 +32,15 @@ const MAX_SUCESOS = 80;
 /** En estos escenarios el borde es la gente que mira, no una pared. */
 const conGente = (escenario: string) => obtenerEscenario(escenario)?.pelea3d?.borde === 'el borde';
 
+/** Lo que ve uno de los que juegan en esta compu. */
+export interface VistaDePelea {
+  /** Cuál es en `pelea.peleadores`. */
+  yo: number;
+  /** Ya sin vida, a quién está mirando. */
+  mirando: number;
+}
+const vistaDe = (yo: number): VistaDePelea => ({ yo, mirando: yo });
+
 interface EstadoDeBardo {
   pantalla: Pantalla;
   personaje: string;
@@ -44,10 +55,10 @@ interface EstadoDeBardo {
   fichas: readonly Ficha[];
   nombres: readonly string[];
   cuadro: number;
-  /** Cuál soy en `pelea.peleadores`. */
+  /** Cuál soy en `pelea.peleadores`; de a varios en esta compu, el primero. */
   yo: number;
-  /** Ya sin vida, a quién estoy mirando. */
-  mirando: number;
+  /** Una por cada parte de la pantalla. */
+  vistas: readonly VistaDePelea[];
   /** Online: de dónde sale la pelea. `null`, se juega acá contra la CPU. */
   enLinea: Corrida | null;
   pausado: boolean;
@@ -61,6 +72,10 @@ interface EstadoDeBardo {
   ) => void;
   /** Contra la CPU, en esta compu. */
   pelearSolo: (semilla?: number) => void;
+  /** Los que entraron en «Varios en esta compu», con la pantalla dividida. */
+  pelearLocal: (semilla?: number) => void;
+  /** Otra igual, con los mismos. */
+  otraVez: () => void;
   arrancarOnline: (con: {
     escenario: string;
     puestos: readonly Puesto[];
@@ -70,7 +85,7 @@ interface EstadoDeBardo {
   }) => void;
   irALaSala: () => void;
   publicar: (nuevos: readonly Suceso[]) => void;
-  mirarA: (cual: number) => void;
+  mirarA: (cual: number, vista?: number) => void;
   terminar: () => void;
   alternarPausa: () => void;
   volver: () => void;
@@ -135,6 +150,16 @@ export function armarPuestos(
 export const vestidos = (puestos: readonly Pick<Puesto, 'id'>[]): readonly Ficha[] =>
   vestir([puestos.map((p) => obtenerPersonaje(p.id)!), []])[0];
 
+/** De a varios en esta compu. */
+export const REGLAS: Reglas = {
+  personajes: personajesJugables.map((f) => f.id),
+  sinRepetir: false,
+  relleno: [
+    [0, 'solo ustedes'],
+    ...[4, 6, MAX_PELEADORES].map((n) => [n, `hasta ser ${n}`] as const),
+  ],
+};
+
 export const useBardo = create<EstadoDeBardo>((set, get) => ({
   pantalla: 'entrada',
   personaje: personajesJugables[0]!.id,
@@ -144,7 +169,7 @@ export const useBardo = create<EstadoDeBardo>((set, get) => ({
   ...SIN_PELEA,
   cuadro: 0,
   yo: 0,
-  mirando: 0,
+  vistas: [vistaDe(0)],
   pausado: false,
   menu: false,
   sucesos: [],
@@ -165,10 +190,35 @@ export const useBardo = create<EstadoDeBardo>((set, get) => ({
       fichas: vestidos(puestos),
       nombres: nombresDe(puestos),
       yo,
-      mirando: yo,
+      vistas: [vistaDe(yo)],
       enLinea: null,
     });
   },
+  pelearLocal: (semilla = Math.floor(Math.random() * 2 ** 31)) => {
+    const { escenario, tiempo, numero } = get();
+    const { jugadores, hasta } = useLocal.getState();
+    if (jugadores.length < 2) return;
+    const gente = jugadores.map(({ personaje }, i) => ({
+      ...{ lugar: i + 1, nombre: `J${i + 1}`, personaje },
+    }));
+    const puestos = armarPuestos(gente, rellenoDe(REGLAS, hasta), semilla);
+    const pelea = armarPelea(puestos, escenario, semilla, tiempo);
+    if (!pelea) return;
+    const vistas = gente.map((g) => vistaDe(puestos.findIndex((p) => p.lugar === g.lugar)));
+    set({
+      ...DE_CERO,
+      numero: numero + 1,
+      pantalla: 'pelea',
+      pelea,
+      puestos,
+      fichas: vestidos(puestos),
+      nombres: nombresDe(puestos),
+      yo: vistas[0]!.yo,
+      vistas,
+      enLinea: null,
+    });
+  },
+  otraVez: () => (get().vistas.length > 1 ? get().pelearLocal() : get().pelearSolo()),
   arrancarOnline: ({ escenario, puestos, pelea, yo, corrida }) =>
     set({
       ...DE_CERO,
@@ -180,10 +230,11 @@ export const useBardo = create<EstadoDeBardo>((set, get) => ({
       fichas: vestidos(puestos),
       nombres: nombresDe(puestos),
       yo,
-      mirando: yo,
+      vistas: [vistaDe(yo)],
       enLinea: corrida,
     }),
-  irALaSala: () => set({ ...DE_CERO, ...SIN_PELEA, pantalla: 'sala' }),
+  irALaSala: () =>
+    set((e) => ({ ...DE_CERO, ...SIN_PELEA, pantalla: 'sala', vistas: [vistaDe(e.yo)] })),
   publicar: (nuevos) =>
     set((e) => ({
       cuadro: e.cuadro + 1,
@@ -192,13 +243,15 @@ export const useBardo = create<EstadoDeBardo>((set, get) => ({
           ? e.sucesos
           : [...e.sucesos, ...nuevos.map((s) => ({ id: ++correlativo, s }))].slice(-MAX_SUCESOS),
     })),
-  mirarA: (mirando) => set({ mirando }),
+  mirarA: (mirando, vista = 0) =>
+    set((e) => ({ vistas: e.vistas.map((v, i) => (i === vista ? { ...v, mirando } : v)) })),
   terminar: () =>
     get().pantalla === 'pelea' && set({ pantalla: 'final', pausado: false, menu: false }),
   alternarPausa: () =>
     get().pantalla === 'pelea' &&
     set((e) => (e.enLinea ? { menu: !e.menu } : { pausado: !e.pausado })),
-  volver: () => set({ ...DE_CERO, ...SIN_PELEA, pantalla: 'entrada' }),
+  volver: () =>
+    set((e) => ({ ...DE_CERO, ...SIN_PELEA, pantalla: 'entrada', vistas: [vistaDe(e.yo)] })),
 }));
 
 /** Cómo se llama cada uno: el nombre que puso o, si no puso o es de la CPU, el del personaje. */

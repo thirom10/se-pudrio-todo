@@ -4,6 +4,8 @@ Karts con los personajes del juego, contra la CPU u [online](online/README.md): 
 poderes.
 Entra por **¿A qué jugamos?** o con `?juego=carreras`.
 
+De a varios en la misma compu va con la pantalla dividida: [`src/local`](../local/README.md).
+
 | Carpeta | Qué tiene |
 |---|---|
 | `motor/` | La física, los poderes, la CPU y las vueltas. TypeScript puro, a 60 ticks por segundo y con azar por semilla: los mismos volantes dan la misma carrera |

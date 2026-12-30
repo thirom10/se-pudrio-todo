@@ -26,7 +26,7 @@
   flex-direction: column;
   align-items: center;
   gap: 0.1rem;
-  font-size: clamp(0.7rem, 1.9vh, 0.92rem);
+  font-size: clamp(0.7rem, 1.9cqh, 0.92rem);
   font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
@@ -64,15 +64,15 @@
 
 .bardo-todos {
   position: absolute;
-  top: 2vh;
-  left: 1.4vw;
+  top: 2cqh;
+  left: 1.4cqw;
   display: grid;
   gap: 0.22rem;
-  width: clamp(9.5rem, 17vw, 14rem);
+  width: clamp(9.5rem, 17cqw, 14rem);
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: clamp(0.75rem, 2vh, 0.95rem);
+  font-size: clamp(0.75rem, 2cqh, 0.95rem);
   font-weight: 700;
 }
 .bardo-todos li {
@@ -125,7 +125,7 @@
 
 .bardo-reloj {
   position: absolute;
-  top: 1.6vh;
+  top: 1.6cqh;
   left: 50%;
   display: flex;
   flex-direction: column;
@@ -134,7 +134,7 @@
   font-weight: 700;
 }
 .bardo-reloj b {
-  font: 400 clamp(1.6rem, 6vh, 2.9rem) / 1 var(--letra);
+  font: 400 clamp(1.6rem, 6cqh, 2.9rem) / 1 var(--letra);
 }
 .bardo-reloj.apura b {
   color: #ff7b5c;
@@ -142,17 +142,17 @@
 
 .bardo-cronica {
   position: absolute;
-  top: 2vh;
-  right: 1.4vw;
+  top: 2cqh;
+  right: 1.4cqw;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 0.25rem;
-  max-width: 34vw;
+  max-width: 34cqw;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: clamp(0.78rem, 2.1vh, 1rem);
+  font-size: clamp(0.78rem, 2.1cqh, 1rem);
   font-weight: 700;
   text-align: right;
 }
@@ -167,14 +167,14 @@
 
 .bardo-mio {
   position: absolute;
-  bottom: 2.4vh;
+  bottom: 2.4cqh;
   left: 50%;
-  width: min(30rem, 56vw);
+  width: min(30rem, 56cqw);
   transform: translateX(-50%);
   font-weight: 700;
 }
 .bardo-mio strong {
-  font: 400 clamp(1.1rem, 3.6vh, 1.7rem) / 1.1 var(--letra);
+  font: 400 clamp(1.1rem, 3.6cqh, 1.7rem) / 1.1 var(--letra);
   text-transform: uppercase;
 }
 .bardo-mio strong small {
@@ -192,7 +192,7 @@
   transform: skewX(-14deg);
 }
 .bardo-vida {
-  height: clamp(1rem, 3.2vh, 1.5rem);
+  height: clamp(1rem, 3.2cqh, 1.5rem);
 }
 .bardo-vida i {
   position: absolute;
@@ -241,17 +241,17 @@
 }
 .bardo-ayuda {
   margin: 0.3rem 0 0;
-  font-size: clamp(0.75rem, 2vh, 0.95rem);
+  font-size: clamp(0.75rem, 2cqh, 0.95rem);
   text-align: center;
 }
 
 .bardo-rival {
   position: absolute;
-  right: 1.8vw;
-  bottom: 3vh;
+  right: 1.8cqw;
+  bottom: 3cqh;
   display: grid;
   gap: 0.15rem;
-  width: clamp(7rem, 14vw, 11rem);
+  width: clamp(7rem, 14cqw, 11rem);
   text-align: right;
 }
 .bardo-rival.rojo small {
@@ -265,7 +265,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 400 clamp(1rem, 3vh, 1.4rem) / 1.1 var(--letra);
+  font: 400 clamp(1rem, 3cqh, 1.4rem) / 1.1 var(--letra);
   text-transform: uppercase;
 }
 .bardo-rival .bardo-vidita b {
@@ -277,20 +277,20 @@
 
 .bardo-cartel {
   top: 26%;
-  max-width: 96vw;
-  font: 400 clamp(2.2rem, min(12vh, 9vw), 6rem) / 1 var(--letra);
+  max-width: 96cqw;
+  font: 400 clamp(2.2rem, min(12cqh, 9cqw), 6rem) / 1 var(--letra);
   text-align: center;
   text-transform: uppercase;
 }
 .bardo-alerta {
   position: absolute;
-  bottom: 21vh;
+  bottom: 21cqh;
   left: 50%;
   padding: 0.25rem 0.9rem;
   border-radius: 6px;
   background: #0b0d14b3;
   transform: translateX(-50%);
-  font-size: clamp(0.95rem, 2.8vh, 1.25rem);
+  font-size: clamp(0.95rem, 2.8cqh, 1.25rem);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -301,11 +301,22 @@
 }
 /* Abajo está la vida: los avisos de la conexión van arriba. */
 .bardo-aviso {
-  top: 13vh;
+  top: 13cqh;
   bottom: auto;
 }
 .bardo-ping {
-  bottom: 0.6vh;
+  bottom: 0.6cqh;
+}
+
+/* Con la pantalla dividida la letra no se achica tanto como el lugar. */
+.recuadro .bardo-alerta {
+  bottom: calc(2.4cqh + 6.8rem);
+}
+@container (max-width: 560px) {
+  .bardo-rival,
+  .bardo-cronica {
+    display: none;
+  }
 }
 
 /* ---------- Menú y ayuda ---------- */

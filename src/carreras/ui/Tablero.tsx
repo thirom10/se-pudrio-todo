@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { obtenerPersonaje } from '../../characters/registro';
+import { useVista } from '../../local/vista';
 import { miKart, useCarreras } from '../estado';
 import { formatoTiempo, relojDe } from '../motor/carrera';
 import { MAX_CADENA, MAX_EMPANADAS, NIVEL_MAXIMO, ZONA_ROJA } from '../motor/constantes';
@@ -17,8 +18,9 @@ function useDe<T extends string | number | boolean | null>(
   leer: (c: Carrera, yo: Kart) => T,
   si: T,
 ): T {
+  const vista = useVista();
   return useCarreras((s) => {
-    const yo = miKart(s.carrera);
+    const yo = miKart(s.carrera, vista);
     return s.carrera && yo ? leer(s.carrera, yo) : si;
   });
 }
@@ -102,7 +104,8 @@ function Posiciones() {
 
 function Mapita() {
   const carrera = useCarreras((s) => s.carrera);
-  const yo = useCarreras((s) => s.yo);
+  const vista = useVista();
+  const yo = useCarreras((s) => s.vistas[vista] ?? s.yo);
   const puntos = useRef<(SVGCircleElement | null)[]>([]);
   // Los puntos se mueven a mano, sin pasar por React en cada cuadro.
   useEffect(
@@ -224,12 +227,13 @@ function Carteles() {
 
 /** El último aviso, un par de segundos. */
 function useAviso(): { id: number; texto: string } | null {
+  const vista = useVista();
   const [aviso, setAviso] = useState<{ id: number; texto: string } | null>(null);
   useEffect(() => {
     let visto = 0;
     let reloj: ReturnType<typeof setTimeout> | undefined;
     const soltar = useCarreras.subscribe(({ sucesos, carrera }) => {
-      const yo = miKart(carrera);
+      const yo = miKart(carrera, vista);
       const ultimo = sucesos.at(-1)?.id ?? 0;
       if (!carrera || !yo || ultimo <= visto) return;
       for (const { id, s } of sucesos) {
@@ -246,6 +250,6 @@ function useAviso(): { id: number; texto: string } | null {
       soltar();
       clearTimeout(reloj);
     };
-  }, []);
+  }, [vista]);
   return aviso;
 }

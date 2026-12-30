@@ -1,22 +1,26 @@
 /** Lo que ayuda a no perderse entre tantos: mi aro en el piso y la flecha sobre el que tengo apuntado. */
 import { useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
-import type { Mesh } from 'three';
+import type { Mesh, MeshBasicMaterial } from 'three';
+import { usePorVista } from '../../local/porVista';
 import { useBardo } from '../estado';
 import { vive } from '../motor/sentidos';
 import type { Visto } from './visto';
 
-export function Marcas({ vistos, color }: { vistos: readonly Visto[]; color: string }) {
+export function Marcas({ vistos }: { vistos: readonly Visto[] }) {
   const aro = useRef<Mesh>(null);
   const flecha = useRef<Mesh>(null);
-  useFrame(({ clock }) => {
-    const { pelea, mirando } = useBardo.getState();
+  // Cada uno ve solo lo suyo.
+  usePorVista(({ vista, clock }) => {
+    const { pelea, vistas, fichas } = useBardo.getState();
+    const mirando = vistas[vista]?.mirando ?? 0;
     const yo = pelea?.peleadores[mirando];
     const v = vistos[mirando];
     const sigue = !!pelea && pelea.fase !== 'fin' && !!yo && vive(yo) && !!v;
     if (aro.current) {
       aro.current.visible = sigue;
       if (sigue) aro.current.position.set(v.x, v.piso + 0.02, v.z);
+      const color = fichas[mirando]?.colores.acento ?? '#ffc83a';
+      (aro.current.material as MeshBasicMaterial).color.set(color);
     }
     const f = flecha.current;
     if (!f) return;
@@ -36,7 +40,7 @@ export function Marcas({ vistos, color }: { vistos: readonly Visto[]; color: str
     <>
       <mesh ref={aro} rotation-x={-Math.PI / 2} visible={false} renderOrder={1}>
         <ringGeometry args={[0.46, 0.55, 36]} />
-        <meshBasicMaterial color={color} transparent opacity={0.85} depthWrite={false} />
+        <meshBasicMaterial transparent opacity={0.85} depthWrite={false} />
       </mesh>
       <mesh ref={flecha} visible={false} rotation-x={Math.PI}>
         <coneGeometry args={[0.1, 0.2, 4]} />

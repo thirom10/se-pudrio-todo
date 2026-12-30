@@ -25,5 +25,7 @@ Todos comparten los personajes, la radio, los volúmenes y los joysticks.
 5. Si tiene online, los renglones del menú, la sala y la tabla del final ya están en `src/ui/juegos.css` y
    `src/ui/Fila.tsx`, y la conexión en `src/online/enVivo`.
 
+6. Para jugarlo de a varios en la misma compu, con la pantalla dividida: [`src/local`](../local/README.md).
+
 `?juego=carreras` en la dirección entra directo a uno. Los links de sala (`?sala=`) sin juego van a las
 peleas.

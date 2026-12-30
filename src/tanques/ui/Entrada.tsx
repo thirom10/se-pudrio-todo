@@ -7,28 +7,42 @@ import { Fila } from '../../ui/Fila';
 import { Opcion } from '../../ui/Opcion';
 import { Radio } from '../../ui/Radio';
 import { useFlechas } from '../../ui/useFlechas';
-import { useTanques } from '../estado';
+import { Armado } from '../../local/Armado';
+import { TeclasDeCadaUno } from '../../local/EnLaPausa';
+import { useLocal } from '../../local/estado';
+import { TECLAS_PARA_DOS } from '../controles';
+import { REGLAS, useTanques } from '../estado';
 import { useSala, vaDirectoAOnline } from '../online/useSala';
 import { Ayuda } from './Ayuda';
 import { FilaDelMouse } from './FilaDelMouse';
 import { PuertaOnline } from './Online';
 import { CUANTOS, DIFICULTADES, PERSONAJES, RONDAS } from './opciones';
 
-type Vista = 'inicio' | 'online' | 'ayuda' | 'musica';
+type Vista = 'inicio' | 'local' | 'online' | 'ayuda' | 'musica';
 const nada = () => {};
 
 export function Entrada() {
-  const [vista, setVista] = useState<Vista>(() => (vaDirectoAOnline() ? 'online' : 'inicio'));
+  const [vista, setVista] = useState<Vista>(() =>
+    vaDirectoAOnline() ? 'online' : useLocal.getState().armando ? 'local' : 'inicio',
+  );
   const volver = () => {
     if (vista === 'inicio') useJuego.getState().salir();
     else {
       if (vista === 'online') useSala.setState({ aviso: null });
+      if (vista === 'local') useLocal.setState({ armando: false });
       setVista('inicio');
     }
   };
   // La puerta del online escucha Esc por su cuenta.
   useFlechas(vista === 'online' ? nada : volver);
   if (vista === 'online') return <PuertaOnline volver={volver} />;
+  if (vista === 'local')
+    return (
+      <div className="menu-arcade garage">
+        <Logo chico />
+        <VariosEnEstaCompu volver={volver} />
+      </div>
+    );
   const titulo = vista === 'ayuda' ? 'Cómo se juega' : 'Música';
   return (
     <div className="menu-arcade garage">
@@ -58,6 +72,21 @@ export const Logo = ({ chico = false }: { chico?: boolean }) => (
     <span>Tanques</span> <span>al laberinto</span>
   </h1>
 );
+
+/** Quién juega con qué, para jugar con la pantalla dividida. */
+function VariosEnEstaCompu({ volver }: { volver: () => void }) {
+  const { meta, jugarLocal } = useTanques();
+  return (
+    <Armado
+      reglas={REGLAS}
+      detalle={`Gana el primero que junta ${meta} rondas`}
+      alEmpezar={() => jugarLocal()}
+      volver={volver}
+    >
+      <TeclasDeCadaUno filas={TECLAS_PARA_DOS} />
+    </Armado>
+  );
+}
 
 /** Toma el foco sin arrastrar la hoja: se abre desde el título. */
 function Volver({ onClick }: { onClick: () => void }) {
@@ -113,6 +142,15 @@ function Inicio({ ver }: { ver: (v: Vista) => void }) {
         }}
       >
         Jugar contra la CPU
+      </Opcion>
+      <Opcion
+        detalle="Pantalla dividida: hasta cuatro, con joystick, teclado o celular"
+        onClick={() => {
+          useLocal.getState().preparar(REGLAS);
+          ir('local')();
+        }}
+      >
+        Varios en esta compu
       </Opcion>
       <Opcion detalle="Teclado, joystick, radar y poderes" onClick={ir('ayuda')}>
         Cómo se juega

@@ -3,10 +3,10 @@
  * ángulo de las paredes como desde arriba: sin esto, pegarle a alguien de rebote sería pura suerte.
  */
 import { useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
 import { MeshBasicMaterial, Object3D, SphereGeometry } from 'three';
 import type { InstancedMesh } from 'three';
 import { unaVez } from '../../scenes/geometria';
+import { usePorVista } from '../../local/porVista';
 import { useTanques } from '../estado';
 import { CANON } from '../motor/constantes';
 import { trazar } from '../motor/choques';
@@ -23,10 +23,13 @@ const pieza = new Object3D();
 
 export function MiraDeTiro() {
   const malla = useRef<InstancedMesh>(null);
-  useFrame(({ clock }) => {
+  // Cada uno ve solo la suya.
+  usePorVista(({ vista, clock }) => {
     const m = malla.current;
-    const { partida: s, yo, mirando, atras } = useTanques.getState();
-    if (!m || !s) return;
+    const { partida: s, vistas } = useTanques.getState();
+    const suya = vistas[vista];
+    if (!m || !s || !suya) return;
+    const { yo, mirando, atras } = suya;
     const t = s.tanques[yo]!;
     m.count = 0;
     if (!t.vive || mirando !== yo || atras || s.fase !== 'ronda' || t.poder === 'minas') return;

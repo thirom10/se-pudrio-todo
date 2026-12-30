@@ -12,9 +12,20 @@ function cerca(c: Carrera, yo: Kart | undefined, n: number): boolean {
   return !!yo && !!otro && Math.hypot(otro.x - yo.x, otro.z - yo.z) < OIDO;
 }
 
-export function sonarSucesos(sucesos: readonly Suceso[], c: Carrera, yo: Kart | undefined): void {
+/** `mios` son los de esta compu: suena lo que escucha cualquiera de ellos. */
+export function sonarSucesos(sucesos: readonly Suceso[], c: Carrera, mios: readonly Kart[]): void {
   // Varios iguales en el mismo cuadro suenan una vez.
   const suenan = new Set<string>();
+  for (const yo of mios.length ? mios : [undefined]) escuchar(sucesos, c, yo, suenan);
+  for (const id of suenan) sonarEfecto(id);
+}
+
+function escuchar(
+  sucesos: readonly Suceso[],
+  c: Carrera,
+  yo: Kart | undefined,
+  suenan: Set<string>,
+): void {
   for (const s of sucesos) {
     if (s.tipo === 'semaforo') suenan.add('semaforo');
     if (s.tipo === 'verde') suenan.add('verde');
@@ -70,7 +81,6 @@ export function sonarSucesos(sucesos: readonly Suceso[], c: Carrera, yo: Kart | 
   // El bug que te persigue avisa cada tanto, más seguido cuanto más cerca.
   const bug = yo && c.tiros.find((t) => t.tipo === 'bug' && t.blanco === yo.n);
   if (bug && c.tick % Math.round(TICKS * 0.4) === 0) suenan.add('kart_alarma');
-  for (const id of suenan) sonarEfecto(id);
 }
 
 export interface Motor {

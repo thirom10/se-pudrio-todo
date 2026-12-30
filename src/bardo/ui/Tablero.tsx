@@ -1,8 +1,12 @@
 /** Lo que se lee mientras se pelea: la vida de todos, la mía con la barra de furia, el reloj y la crónica. */
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { mandosConectados, nombresDe as botonesDe } from '../../ui/mandos';
+import { controlDe } from '../../local/estado';
+import type { Lado } from '../../local/controles';
+import { useVista } from '../../local/vista';
+import { nombresDe as botonesDe } from '../../ui/mandos';
 import { useBardo } from '../estado';
+import type { VistaDePelea } from '../estado';
 import { etiquetas } from '../escena/etiquetas';
 import { crearLector } from '../escena/visto';
 import { aMano, puedePedir } from '../motor/cosas';
@@ -22,6 +26,12 @@ const useDeUno = <T extends string | number | boolean | null>(
   si: T,
 ): T => useDe((s) => (s.peleadores[i] ? leer(s.peleadores[i]) : si), si);
 
+/** Algo de lo que ve el de esta parte de la pantalla. */
+function useMia(que: keyof VistaDePelea): number {
+  const vista = useVista();
+  return useBardo((s) => (s.vistas[vista] ?? s.vistas[0]!)[que]);
+}
+
 /** De a 1%: alcanza para verla bajar y no se dibuja en cada golpe de otro. */
 const vidaDe = (p: Peleador): number =>
   p.f.health <= 0 ? 0 : Math.max(1, Math.round((p.f.health / p.f.maxHealth) * 100));
@@ -34,8 +44,8 @@ const useAcento = (i: number): CSSProperties =>
   ({ '--acento': useBardo((s) => s.fichas[i]?.colores.acento) ?? '#ffc83a' }) as CSSProperties;
 
 export function Tablero() {
-  const yo = useBardo((s) => s.yo);
-  const mirando = useBardo((s) => s.mirando);
+  const yo = useMia('yo');
+  const mirando = useMia('mirando');
   const cantidad = useBardo((s) => s.puestos.length);
   return (
     <div className="bardo">
@@ -67,8 +77,9 @@ function Etiquetas({ cantidad }: { cantidad: number }) {
 
 /** El nombre y la vida arriba de la cabeza; la escena la corre de lugar en cada cuadro. */
 function Etiqueta({ i }: { i: number }) {
+  const vista = useVista();
   const nombre = useBardo((s) => s.nombres[i]);
-  const mio = useBardo((s) => s.mirando === i);
+  const mio = useMia('mirando') === i;
   const vida = useDeUno(i, vidaDe, 0);
   const rojo = useDeUno(i, enRojo, false);
   return (
@@ -76,7 +87,7 @@ function Etiqueta({ i }: { i: number }) {
       className={`bardo-etiqueta ${mio ? 'yo' : ''} ${rojo ? 'rojo' : ''}`}
       style={useAcento(i)}
       ref={(e) => {
-        etiquetas[i] = e;
+        etiquetas[vista]![i] = e;
       }}
     >
       <span>{nombre}</span>
@@ -90,7 +101,7 @@ function Etiqueta({ i }: { i: number }) {
 function Renglon({ i }: { i: number }) {
   const nombre = useBardo((s) => s.nombres[i]);
   const cpu = useBardo((s) => s.puestos[i]?.lugar === null);
-  const mio = useBardo((s) => s.yo === i);
+  const mio = useMia('yo') === i;
   const vida = useDeUno(i, vidaDe, 0);
   const puesto = useDeUno(i, (p) => p.puesto, null);
   const bajados = useDeUno(i, (p) => p.bajados, 0);
@@ -130,6 +141,12 @@ function Reloj() {
   );
 }
 
+const TECLA: Readonly<Record<Lado, Botones & { cambia: string; furia: string }>> = {
+  entero: { agarrar: 'H', fuerte: 'K', pina: 'J', cambia: 'Q', furia: 'K + I' },
+  izquierda: { agarrar: 'H', fuerte: 'G', pina: 'F', cambia: 'Q', furia: 'G + T' },
+  derecha: { agarrar: 'O', fuerte: 'K', pina: 'J', cambia: 'Y', furia: 'K + I' },
+};
+
 /** Mi vida y mi barra, grandes, abajo. Ya caído, las del que estoy mirando. */
 function Mio({ i, mio }: { i: number; mio: boolean }) {
   const nombre = useBardo((s) => s.nombres[i]);
@@ -138,8 +155,12 @@ function Mio({ i, mio }: { i: number; mio: boolean }) {
   const barra = useDeUno(i, (p) => Math.round(p.f.meter * 50) * 2, 0);
   const furia = useDeUno(i, (p) => Math.ceil(p.furia / 60), 0);
   const ayuda = useDe((s) => (mio ? ayudaDe(s, i) : null), null);
-  const mandos = mandosConectados();
-  const n = botonesDe(mandos[0]);
+  const { mando, lado } = controlDe(
+    useVista(),
+    useBardo((s) => s.vistas.length),
+  );
+  const n = botonesDe(mando);
+  const tecla = TECLA[lado ?? 'entero'];
   const llena = barra >= 100;
   return (
     <div className={`bardo-mio ${furia ? 'furia' : ''}`} style={useAcento(i)}>
@@ -148,7 +169,7 @@ function Mio({ i, mio }: { i: number; mio: boolean }) {
         {!mio && (
           <small>
             {' '}
-            <kbd>{mandos.length ? n.tag : 'Q'}</kbd> cambia
+            <kbd>{mando ? n.tag : tecla.cambia}</kbd> cambia
           </small>
         )}
       </strong>
@@ -171,16 +192,14 @@ function Mio({ i, mio }: { i: number; mio: boolean }) {
           {furia
             ? '¡Se pudrió!'
             : llena && mio
-              ? `${mandos.length ? n.xray : 'K + I'}: ¡que se pudra!`
+              ? `${mando ? n.xray : tecla.furia}: ¡que se pudra!`
               : ''}
         </span>
       </div>
       {ayuda && (
         <p className="bardo-ayuda">
           {TEXTO_DE_AYUDA[ayuda as Ayuda](
-            mandos.length
-              ? { agarrar: n.grab, fuerte: n.punchHeavy, pina: n.punchLight }
-              : { agarrar: 'H', fuerte: 'K', pina: 'J' },
+            mando ? { agarrar: n.grab, fuerte: n.punchHeavy, pina: n.punchLight } : tecla,
           )}
         </p>
       )}
@@ -276,7 +295,7 @@ function Cronica() {
 }
 
 function Cartel() {
-  const yo = useBardo((s) => s.yo);
+  const yo = useMia('yo');
   const texto = useBardo((s) => (s.pelea ? cartelDe(s.pelea, yo, s.nombres, s.escenario) : null));
   // Esperando a que carguen todos, la cuenta no arrancó.
   const quieta = useBardo((s) => !!s.enLinea?.quieta);
@@ -296,7 +315,7 @@ function Cartel() {
 const URGE = /^¡(Te|Correte)|^En rojo/;
 
 function Alerta() {
-  const yo = useBardo((s) => s.yo);
+  const yo = useMia('yo');
   const texto = useBardo((s) => (s.pelea ? alertaDe(s.pelea, yo, s.nombres) : null));
   return texto ? (
     <div className={`bardo-alerta ${URGE.test(texto) ? 'preso' : ''}`}>{texto}</div>

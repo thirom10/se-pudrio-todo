@@ -13,7 +13,7 @@ import { KartEnPista } from './KartEnPista';
 import { Particulas } from './Particulas';
 
 const CENTRO = { x: 0, y: 0, z: 0 };
-const foco = () => miKart(useCarreras.getState().carrera) ?? CENTRO;
+const foco = (vista: number) => miKart(useCarreras.getState().carrera, vista) ?? CENTRO;
 
 export function EscenaCarrera({ ficha, carrera }: { ficha: FichaPista; carrera: Carrera }) {
   const fichas = useMemo(
@@ -27,6 +27,7 @@ export function EscenaCarrera({ ficha, carrera }: { ficha: FichaPista; carrera: 
     return otro && !fichas.includes(otro) ? [...fichas, otro] : fichas;
   }, [fichas, deFantasma]);
   const numero = useCarreras((s) => s.numero);
+  const cuantas = useCarreras((s) => s.vistas.length);
   return (
     <>
       <Circuito ficha={ficha} pista={carrera.pista} foco={foco} />
@@ -38,7 +39,9 @@ export function EscenaCarrera({ ficha, carrera }: { ficha: FichaPista; carrera: 
         ))}
         <FantasmaEnPista />
         <Particulas polvo={ficha.colores.banquina} />
-        <CamaraDeCarrera />
+        {Array.from({ length: cuantas }, (_, i) => (
+          <CamaraDeCarrera key={i} vista={i} />
+        ))}
       </group>
       <Horno fichas={aHornear} />
     </>

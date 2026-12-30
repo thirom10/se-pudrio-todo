@@ -26,7 +26,7 @@
   border-bottom: 3px solid var(--acento);
   border-radius: 3px;
   background: #07080d99;
-  font-size: clamp(0.7rem, 1.9vh, 0.92rem);
+  font-size: clamp(0.7rem, 1.9cqh, 0.92rem);
   font-weight: 700;
   white-space: nowrap;
   will-change: transform;
@@ -36,10 +36,10 @@
 
 .tanques-puntos {
   position: absolute;
-  top: 2vh;
-  left: 1.4vw;
-  width: clamp(9.5rem, 16vw, 13rem);
-  font-size: clamp(0.75rem, 2vh, 0.95rem);
+  top: 2cqh;
+  left: 1.4cqw;
+  width: clamp(9.5rem, 16cqw, 13rem);
+  font-size: clamp(0.75rem, 2cqh, 0.95rem);
   font-weight: 700;
 }
 .tanques-puntos ol {
@@ -81,16 +81,16 @@
 
 .tanques-radar {
   position: absolute;
-  right: 1.6vw;
-  bottom: 2.4vh;
+  right: 1.6cqw;
+  bottom: 2.4cqh;
   display: grid;
   justify-items: center;
   gap: 0.2rem;
-  font-size: clamp(0.7rem, 1.8vh, 0.88rem);
+  font-size: clamp(0.7rem, 1.8cqh, 0.88rem);
   font-weight: 700;
 }
 .tanques-radar canvas {
-  width: clamp(8.5rem, 27vh, 15rem);
+  width: clamp(8.5rem, 27cqh, 15rem);
   aspect-ratio: 1;
   border: 3px solid #0b0d14;
   border-radius: 50%;
@@ -99,7 +99,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(74vh, 74vw);
+  width: min(74cqh, 74cqw);
   aspect-ratio: 1;
   border: 3px solid #0b0d14;
   border-radius: 8px;
@@ -110,24 +110,24 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(62vh, 80vw);
+  width: min(62cqh, 80cqw);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
 }
 
 .tanques-cronica {
   position: absolute;
-  top: 2vh;
-  right: 1.4vw;
+  top: 2cqh;
+  right: 1.4cqw;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 0.25rem;
-  max-width: 34vw;
+  max-width: 34cqw;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: clamp(0.78rem, 2.1vh, 1rem);
+  font-size: clamp(0.78rem, 2.1cqh, 1rem);
   font-weight: 700;
   text-align: right;
 }
@@ -142,9 +142,9 @@
 
 .tanques-mio {
   position: absolute;
-  bottom: 2.4vh;
+  bottom: 2.4cqh;
   left: 50%;
-  max-width: min(34rem, 56vw);
+  max-width: min(34rem, 56cqw);
   transform: translateX(-50%);
   font-weight: 700;
   text-align: center;
@@ -156,7 +156,7 @@
   background: #07080dbf;
 }
 .tanques-mio strong {
-  font: 400 clamp(1.2rem, 4vh, 1.9rem) / 1.1 var(--letra);
+  font: 400 clamp(1.2rem, 4cqh, 1.9rem) / 1.1 var(--letra);
   text-transform: uppercase;
 }
 .tanques-mio.poder strong {
@@ -164,7 +164,7 @@
 }
 .tanques-mio p {
   margin: 0.15rem 0 0;
-  font-size: clamp(0.75rem, 2vh, 0.95rem);
+  font-size: clamp(0.75rem, 2cqh, 0.95rem);
 }
 .tanques-balas {
   display: flex;
@@ -185,14 +185,14 @@
 /* Arriba de las balas: hasta que hace clic, no apunta con el mouse. */
 .tanques-pedir {
   position: absolute;
-  bottom: 15vh;
+  bottom: 15cqh;
   left: 50%;
   margin: 0;
   padding: 0.3rem 0.9rem;
   border-radius: 6px;
   background: #0b0d14b3;
   transform: translateX(-50%);
-  font-size: clamp(0.8rem, 2.2vh, 1rem);
+  font-size: clamp(0.8rem, 2.2cqh, 1rem);
   font-weight: 700;
 }
 
@@ -200,8 +200,8 @@
 
 .tanques-cartel {
   top: 20%;
-  max-width: 96vw;
-  font: 400 clamp(2rem, min(11vh, 8vw), 5.4rem) / 1 var(--letra);
+  max-width: 96cqw;
+  font: 400 clamp(2rem, min(11cqh, 8cqw), 5.4rem) / 1 var(--letra);
   text-align: center;
   text-transform: uppercase;
 }
@@ -213,19 +213,25 @@
   border-radius: 6px;
   background: #0b0d14b3;
   transform: translateX(-50%);
-  font-size: clamp(0.9rem, 2.6vh, 1.2rem);
+  font-size: clamp(0.9rem, 2.6cqh, 1.2rem);
   font-weight: 700;
   text-align: center;
 }
 /* Abajo está el poder: los avisos de la conexión van arriba. */
 .tanques-aviso {
-  top: 9vh;
+  top: 9cqh;
   bottom: auto;
 }
 .tanques-ping {
   right: auto;
-  bottom: 0.6vh;
-  left: 1.4vw;
+  bottom: 0.6cqh;
+  left: 1.4cqw;
+}
+
+@container (max-width: 560px) {
+  .tanques-cronica {
+    display: none;
+  }
 }
 
 /* ---------- Ayuda ---------- */

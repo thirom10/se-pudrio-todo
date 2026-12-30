@@ -1,7 +1,8 @@
 /** El todos contra todos entero: la entrada, la sala, la pelea y la tabla, sobre un solo Canvas. */
 import { Canvas } from '@react-three/fiber';
 import { FOV_PELEA } from '../../scenes/encuadres';
-import { Posproceso } from '../../scenes/Posproceso';
+import { Pantalla } from '../../local/Pantalla';
+import { Recuadros } from '../../local/Recuadros';
 import { obtenerEscenario } from '../../stages/registro';
 import { EscenaDeBardo } from '../escena/EscenaDeBardo';
 import { EscenaDeEspera } from '../escena/EscenaDeEspera';
@@ -21,6 +22,7 @@ export default function JuegoDeBardo() {
   const pausado = useBardo((s) => s.pausado);
   const menu = useBardo((s) => s.menu);
   const online = useBardo((s) => s.enLinea !== null);
+  const cuantas = useBardo((s) => (s.pelea ? s.vistas.length : 1));
   const deLaSala = useSala((s) => s.escenario);
   const elegido = useBardo((s) => s.escenario);
   // En la sala manda el que la armó.
@@ -33,17 +35,23 @@ export default function JuegoDeBardo() {
         camera={{ position: [0, 1.65, 6], fov: FOV_PELEA, near: 0.05, far: 60 }}
         className="arena"
       >
-        {escenario &&
-          (pelea ? (
-            <EscenaDeBardo escenario={escenario} />
-          ) : (
-            <EscenaDeEspera key={escenario.id} escenario={escenario} />
-          ))}
-        <Posproceso />
+        {/* Las luces son fijas: las mismas sombras sirven para todos. */}
+        <Pantalla cuantas={cuantas} forma="filas" sombraPorVista={false}>
+          {escenario &&
+            (pelea ? (
+              <EscenaDeBardo escenario={escenario} />
+            ) : (
+              <EscenaDeEspera key={escenario.id} escenario={escenario} />
+            ))}
+        </Pantalla>
       </Canvas>
       {pantalla === 'entrada' && <Entrada />}
       {pantalla === 'sala' && <SalaDeBardo />}
-      {pantalla === 'pelea' && <Tablero />}
+      {pantalla === 'pelea' && (
+        <Recuadros cuantas={cuantas} forma="filas">
+          <Tablero />
+        </Recuadros>
+      )}
       {pantalla === 'pelea' && online && <AvisosDePelea />}
       {pantalla === 'pelea' && menu && <MenuEnPelea />}
       {pantalla === 'pelea' && pausado && <PausaDeBardo />}

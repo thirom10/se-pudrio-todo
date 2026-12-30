@@ -1,8 +1,16 @@
 /** Teclado y joystick del todos contra todos. La lectura es pura; `engancharControles` la conecta. */
 import { KEYBOARD_MAP } from '../engine/input';
 import type { InputFrame } from '../engine/types';
+import type { Fuente, Lado } from '../local/controles';
 import { aBits } from '../online/entradas';
-import { apretado, leerMando, mandosConectados, nombreDeBoton, nombresDe } from '../ui/mandos';
+import {
+  apretado,
+  claveDeMando,
+  leerMando,
+  mandosConectados,
+  nombreDeBoton,
+  nombresDe,
+} from '../ui/mandos';
 import type { EstadoMando } from '../ui/mandos';
 import { crearTeclado, escucharTeclado } from '../ui/teclado';
 import type { Mapa } from '../ui/teclado';
@@ -21,6 +29,36 @@ export const TECLAS: Mapa = {
   ShiftLeft: 'sideOut',
   ShiftRight: 'sideOut',
 };
+
+/** Dos en el mismo teclado: los golpes, como en las peleas de a dos. Ninguna tecla es de los dos. */
+const IZQUIERDA: Mapa = {
+  ...{ KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right' },
+  ...{ KeyF: 'punchLight', KeyG: 'punchHeavy', KeyR: 'kickLight', KeyT: 'kickHeavy' },
+  ...{ Space: 'block', KeyH: 'grab', KeyQ: 'tag', KeyE: 'sideIn', KeyC: 'sideOut' },
+};
+const DERECHA: Mapa = {
+  ...{ ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right' },
+  ...{ KeyJ: 'punchLight', KeyK: 'punchHeavy', KeyU: 'kickLight', KeyI: 'kickHeavy' },
+  ...{ KeyL: 'block', KeyO: 'grab', KeyY: 'tag', KeyP: 'sideIn', KeyN: 'sideOut' },
+  ...{ Numpad1: 'punchLight', Numpad2: 'punchHeavy', Numpad4: 'kickLight', Numpad5: 'kickHeavy' },
+  ...{ Numpad0: 'block', Numpad3: 'grab', Numpad7: 'tag', Numpad6: 'sideIn', Numpad9: 'sideOut' },
+};
+export const TECLADOS: Readonly<Record<Lado, Mapa>> = {
+  entero: TECLAS,
+  izquierda: IZQUIERDA,
+  derecha: DERECHA,
+};
+/** Para la ayuda: qué hace cada tecla de cada uno. */
+export const TECLAS_PARA_DOS = [
+  ['Moverse (dos toques, correr)', 'W A S D', 'Las flechas'],
+  ['Saltar y correr', 'E y C', 'P y N o Num 6 y 9'],
+  ['Puño y puño fuerte', 'F y G', 'J y K o Num 1 y 2'],
+  ['Patada y patada fuerte', 'R y T', 'U e I o Num 4 y 5'],
+  ['Cubrirse', 'Espacio', 'L o Num 0'],
+  ['Agarrar, levantar y tirar', 'H', 'O o Num 3'],
+  ['Cambiar de rival', 'Q', 'Y o Num 7'],
+  ['¡Se pudrió! (barra llena)', 'G + T', 'K + I o Num 2 + 5'],
+] as const;
 
 const L3 = 10;
 const R3 = 11;
@@ -75,19 +113,37 @@ export function ayudaDeAgarre(m: EstadoMando | undefined): [string, string, stri
 export interface Controles {
   /** Los botones de este tick. Un toque muy corto sale igual, una vez. */
   leer: () => number;
+  /** Lo mismo para varios en la misma compu; `null`, el que se quedó sin control. */
+  leerTodos: (fuentes: readonly (Fuente | null)[]) => (number | null)[];
   soltar: () => void;
 }
 
 export function engancharControles(jugando: () => boolean, ventana: Window = window): Controles {
-  const teclado = crearTeclado(TECLAS);
-  const soltar = escucharTeclado([teclado], jugando, ventana);
-  let deMandos: number[] = [];
+  const lados = ['entero', 'izquierda', 'derecha'] as const;
+  const teclados = lados.map((lado) => crearTeclado(TECLADOS[lado]));
+  const soltar = escucharTeclado(teclados, jugando, ventana);
+  /** Lo último que pidió cada joystick: el stick se suelta más abajo de donde se aprieta. */
+  let deMandos = new Map<string, number>();
+  const leerTodos: Controles['leerTodos'] = (fuentes) => {
+    // Se leen los tres, así ninguno se queda con un toque viejo si alguien cambia de control.
+    const teclas = teclados.map((t) => aBits(t.input()));
+    const antes = deMandos;
+    deMandos = new Map();
+    return fuentes.map((f) => {
+      if (!f) return null;
+      let bits = f.lado ? teclas[lados.indexOf(f.lado)]! : 0;
+      for (const m of f.mandos) {
+        const clave = claveDeMando(m);
+        const suyos = bitsDeMando(m, antes.get(clave) ?? 0);
+        deMandos.set(clave, suyos);
+        bits |= suyos;
+      }
+      return bits;
+    });
+  };
   return {
-    leer: () => {
-      const teclas = aBits(teclado.input());
-      deMandos = mandosConectados().map((m, i) => bitsDeMando(m, deMandos[i] ?? 0));
-      return deMandos.reduce((a, b) => a | b, teclas);
-    },
+    leer: () => leerTodos([{ lado: 'entero', mandos: mandosConectados() }])[0]!,
+    leerTodos,
     soltar,
   };
 }

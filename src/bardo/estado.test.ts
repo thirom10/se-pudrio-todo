@@ -63,7 +63,7 @@ describe('las pantallas', () => {
     e().pelearSolo(7);
     expect(e()).toMatchObject({ pantalla: 'pelea', enLinea: null });
     expect(e().puestos[e().yo]).toMatchObject({ id: 'juan', lugar: 1 });
-    expect(e().mirando).toBe(e().yo);
+    expect(e().vistas).toEqual([{ yo: e().yo, mirando: e().yo }]);
     e().alternarPausa();
     expect(e().pausado).toBe(true);
     e().alternarPausa();

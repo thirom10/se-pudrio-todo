@@ -11,6 +11,8 @@ import { guardarVelocidad, velocidadGuardada } from './mirada';
 import type { Velocidad } from './mirada';
 import type { Corrida } from './online/corrida';
 import type { Persona, Puesto } from './online/mensajes';
+import { rellenoDe, useLocal } from '../local/estado';
+import type { Reglas } from '../local/estado';
 
 /** `sala` es la del online, eligiendo con los demás; `final`, la tabla. */
 export type Pantalla = 'entrada' | 'sala' | 'partida' | 'final';
@@ -40,6 +42,18 @@ export const COLORES = [
 ] as const;
 export const colorDe = (n: number): string => COLORES[n % COLORES.length]!;
 
+/** Lo que ve uno de los que juegan en esta compu. */
+export interface VistaDeTanque {
+  /** Cuál es en `partida.tanques`. */
+  yo: number;
+  /** Ya sin tanque, a quién está mirando. */
+  mirando: number;
+  /** Mirando para atrás, y con el mapa entero abierto. */
+  atras: boolean;
+  mapa: boolean;
+}
+const vistaDe = (yo: number): VistaDeTanque => ({ yo, mirando: yo, atras: false, mapa: false });
+
 interface EstadoDeTanques {
   pantalla: Pantalla;
   personaje: string;
@@ -55,13 +69,10 @@ interface EstadoDeTanques {
   cuadro: number;
   /** Cuánto falta para el próximo tick, de 0 a 1. */
   alfa: number;
-  /** Cuál soy en `partida.tanques`. */
+  /** Cuál soy en `partida.tanques`; de a varios en esta compu, el primero. */
   yo: number;
-  /** Ya sin tanque, a quién estoy mirando. */
-  mirando: number;
-  /** Mirando para atrás, y con el mapa entero abierto. */
-  atras: boolean;
-  mapa: boolean;
+  /** Una por cada parte de la pantalla. */
+  vistas: readonly VistaDeTanque[];
   /** El navegador nos dio el mouse: mueve la cámara y dispara. */
   capturado: boolean;
   velocidad: Velocidad;
@@ -78,6 +89,10 @@ interface EstadoDeTanques {
   ) => void;
   /** Contra la CPU, en esta compu. */
   jugarSolo: (semilla?: number) => void;
+  /** Los que entraron en «Varios en esta compu», con la pantalla dividida. */
+  jugarLocal: (semilla?: number) => void;
+  /** Otra igual, con los mismos. */
+  otraVez: () => void;
   arrancarOnline: (con: {
     puestos: readonly Puesto[];
     partida: Partida;
@@ -86,17 +101,16 @@ interface EstadoDeTanques {
   }) => void;
   irALaSala: () => void;
   publicar: (alfa: number, nuevos: readonly Suceso[]) => void;
-  mirar: (que: Partial<Pick<EstadoDeTanques, 'mirando' | 'atras' | 'mapa' | 'capturado'>>) => void;
+  mirar: (que: Partial<Omit<VistaDeTanque, 'yo'>>, vista?: number) => void;
+  /** El navegador nos dio el mouse, o se lo llevó. */
+  capturar: (capturado: boolean) => void;
   ponerVelocidad: (v: Velocidad) => void;
   terminar: () => void;
   alternarPausa: () => void;
   volver: () => void;
 }
 
-const DE_CERO = {
-  ...{ pausado: false, menu: false, sucesos: [], cuadro: 0, alfa: 0 },
-  ...{ atras: false, mapa: false },
-};
+const DE_CERO = { pausado: false, menu: false, sucesos: [], cuadro: 0, alfa: 0 };
 const SIN_PARTIDA = { partida: null, puestos: [], fichas: [], nombres: [], enLinea: null };
 let correlativo = 0;
 
@@ -151,6 +165,13 @@ export function nombresDe(puestos: readonly Pick<Puesto, 'id' | 'nombre'>[]): st
   });
 }
 
+/** De a varios en esta compu. */
+export const REGLAS: Reglas = {
+  personajes: personajesJugables.map((f) => f.id),
+  sinRepetir: false,
+  relleno: [[0, 'solo ustedes'], ...[4, 6, MAX_TANQUES].map((n) => [n, `hasta ser ${n}`] as const)],
+};
+
 export const useTanques = create<EstadoDeTanques>((set, get) => ({
   pantalla: 'entrada',
   personaje: personajesJugables[0]!.id,
@@ -160,7 +181,7 @@ export const useTanques = create<EstadoDeTanques>((set, get) => ({
   ...SIN_PARTIDA,
   ...DE_CERO,
   yo: 0,
-  mirando: 0,
+  vistas: [vistaDe(0)],
   numero: 0,
   capturado: false,
   velocidad: velocidadGuardada(),
@@ -178,10 +199,33 @@ export const useTanques = create<EstadoDeTanques>((set, get) => ({
       fichas: vestidos(puestos),
       nombres: nombresDe(puestos),
       yo,
-      mirando: yo,
+      vistas: [vistaDe(yo)],
       enLinea: null,
     });
   },
+  jugarLocal: (semilla = Math.floor(Math.random() * 2 ** 31)) => {
+    const { meta, dificultad, numero } = get();
+    const { jugadores, hasta } = useLocal.getState();
+    if (jugadores.length < 2) return;
+    const gente = jugadores.map(({ personaje }, i) => ({
+      ...{ lugar: i + 1, nombre: `J${i + 1}`, personaje },
+    }));
+    const puestos = armarPuestos(gente, rellenoDe(REGLAS, hasta), semilla);
+    const vistas = gente.map((g) => vistaDe(puestos.findIndex((p) => p.lugar === g.lugar)));
+    set({
+      ...DE_CERO,
+      numero: numero + 1,
+      pantalla: 'partida',
+      partida: armarPartida(puestos, semilla, meta, dificultad),
+      puestos,
+      fichas: vestidos(puestos),
+      nombres: nombresDe(puestos),
+      yo: vistas[0]!.yo,
+      vistas,
+      enLinea: null,
+    });
+  },
+  otraVez: () => (get().vistas.length > 1 ? get().jugarLocal() : get().jugarSolo()),
   arrancarOnline: ({ puestos, partida, yo, corrida }) =>
     set({
       ...DE_CERO,
@@ -192,10 +236,11 @@ export const useTanques = create<EstadoDeTanques>((set, get) => ({
       fichas: vestidos(puestos),
       nombres: nombresDe(puestos),
       yo,
-      mirando: yo,
+      vistas: [vistaDe(yo)],
       enLinea: corrida,
     }),
-  irALaSala: () => set({ ...DE_CERO, ...SIN_PARTIDA, pantalla: 'sala' }),
+  irALaSala: () =>
+    set((e) => ({ ...DE_CERO, ...SIN_PARTIDA, pantalla: 'sala', vistas: [vistaDe(e.yo)] })),
   publicar: (alfa, nuevos) =>
     set((e) => ({
       cuadro: e.cuadro + 1,
@@ -205,7 +250,9 @@ export const useTanques = create<EstadoDeTanques>((set, get) => ({
           ? e.sucesos
           : [...e.sucesos, ...nuevos.map((s) => ({ id: ++correlativo, s }))].slice(-MAX_SUCESOS),
     })),
-  mirar: (que) => set(que),
+  mirar: (que, vista = 0) =>
+    set((e) => ({ vistas: e.vistas.map((v, i) => (i === vista ? { ...v, ...que } : v)) })),
+  capturar: (capturado) => set({ capturado }),
   ponerVelocidad: (velocidad) => {
     guardarVelocidad(velocidad);
     set({ velocidad });
@@ -215,7 +262,8 @@ export const useTanques = create<EstadoDeTanques>((set, get) => ({
   alternarPausa: () =>
     get().pantalla === 'partida' &&
     set((e) => (e.enLinea ? { menu: !e.menu } : { pausado: !e.pausado })),
-  volver: () => set({ ...DE_CERO, ...SIN_PARTIDA, pantalla: 'entrada' }),
+  volver: () =>
+    set((e) => ({ ...DE_CERO, ...SIN_PARTIDA, pantalla: 'entrada', vistas: [vistaDe(e.yo)] })),
 }));
 
 /** Para leer una sola vez cada suceso que se publicó. */

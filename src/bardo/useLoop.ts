@@ -6,6 +6,9 @@ import { crearLatido } from '../online/enVivo/latido';
 import { avanzar } from '../ui/loop';
 import { useMandos } from '../ui/useMandos';
 import { CPU, SUELTO } from './bits';
+import { crearReemplazo } from '../local/entradas';
+import { fuentes, useLocal } from '../local/estado';
+import { hayQuePausar } from '../local/pausa';
 import { engancharControles } from './controles';
 import { useBardo } from './estado';
 import { avanzarPelea, terminada } from './motor/pelea';
@@ -33,7 +36,11 @@ export function useLoop(pelea: Pelea | null): void {
     const estado = useBardo.getState;
     const { ponerClima, ponerEnCurso } = useJuego.getState();
     const enCurso = { pausar: () => estado().alternarPausa() };
-    const { enLinea, yo } = estado();
+    const { enLinea, vistas } = estado();
+    const mios = vistas.map((v) => v.yo);
+    const varios = mios.length > 1;
+    useLocal.setState({ jugando: varios });
+    const reemplazar = varios ? crearReemplazo() : null;
     const peleando = () => estado().pantalla === 'pelea' && !estado().pausado && !estado().menu;
     const control = engancharControles(peleando);
     // "Al azar" cambia de tema en cada pelea.
@@ -43,19 +50,26 @@ export function useLoop(pelea: Pelea | null): void {
     let clima = '';
     let cuadros = 0;
     /** Ya caído: los botones son para elegir a quién mirar. */
-    let previos = 0;
-    let caidoHace = 0;
-    const leer = () => {
-      const bits = peleando() ? control.leer() : SUELTO;
-      const yaNo = !vive(pelea.peleadores[yo]!);
-      caidoHace = yaNo ? caidoHace + 1 : 0;
-      if (yaNo && caidoHace > 90) {
-        const toca = !!deBits(bits).tag && !deBits(previos).tag;
-        const nuevo = seguirMirando(pelea, estado().mirando, toca);
-        if (nuevo !== estado().mirando) estado().mirarA(nuevo);
-      }
-      previos = bits;
-      return yaNo ? SUELTO : bits;
+    const previos = mios.map(() => 0);
+    const caidoHace = mios.map(() => 0);
+    /** Lo que aprieta cada uno de los de esta compu. Al que se quedó sin control lo maneja la CPU. */
+    const leerTodos = (): number[] => {
+      const pedidos = peleando()
+        ? control.leerTodos(fuentes(mios.length))
+        : mios.map((): number | null => SUELTO);
+      return pedidos.map((p, i) => {
+        const bits = p ?? SUELTO;
+        const yaNo = !vive(pelea.peleadores[mios[i]!]!);
+        caidoHace[i] = yaNo ? caidoHace[i]! + 1 : 0;
+        if (yaNo && caidoHace[i]! > 90) {
+          const { mirando } = estado().vistas[i]!;
+          const toca = !!deBits(bits).tag && !deBits(previos[i]!).tag;
+          const nuevo = seguirMirando(pelea, mirando, toca);
+          if (nuevo !== mirando) estado().mirarA(nuevo, i);
+        }
+        previos[i] = bits;
+        return yaNo ? SUELTO : (p ?? CPU);
+      });
     };
     const pasar = (ahora: number) => {
       const dt = Math.max(0, ahora - antes) / 1000;
@@ -72,6 +86,7 @@ export function useLoop(pelea: Pelea | null): void {
       const jugando = peleando();
       if ((useJuego.getState().enCurso === enCurso) !== jugando)
         ponerEnCurso(jugando ? enCurso : null);
+      reemplazar?.();
       if (pausado) {
         acumulado = 0;
         return;
@@ -79,21 +94,25 @@ export function useLoop(pelea: Pelea | null): void {
       const nuevos: Suceso[] = [];
       if (enLinea) {
         if (++cuadros === CARGADA) yaCargue();
-        nuevos.push(...enLinea.cuadro(dt, leer));
+        nuevos.push(...enLinea.cuadro(dt, () => leerTodos()[0]!));
         anotarHuellas(enLinea.sacarHuellas());
       } else {
         const avance = avanzar(acumulado, dt);
         acumulado = avance.acumulado;
         for (let i = 0; i < avance.ticks; i++) {
-          const mio = leer();
+          const suyos = leerTodos();
           avanzarPelea(
             pelea,
-            pelea.peleadores.map((_, j) => (j === yo ? mio : CPU)),
+            pelea.peleadores.map((_, j) => suyos[mios.indexOf(j)] ?? CPU),
           );
           nuevos.push(...pelea.sucesos);
         }
       }
-      if (nuevos.length) sonarSucesos(nuevos, estado().mirando);
+      if (nuevos.length)
+        sonarSucesos(
+          nuevos,
+          estado().vistas.map((v) => v.mirando),
+        );
       publicar(nuevos);
       // Online, recién cuando está confirmado quién ganó.
       if (pantalla === 'pelea' && terminada(enLinea ? enLinea.linea.firme : pelea)) terminar();
@@ -105,7 +124,7 @@ export function useLoop(pelea: Pelea | null): void {
     const soltarLatido = enLinea ? crearLatido(() => pasar(performance.now())) : null;
     // Si se va el joystick en plena pelea, se pausa.
     const soltarMandos = useMandos.subscribe((s, previo) => {
-      if (s.lista.length < previo.lista.length && peleando()) estado().alternarPausa();
+      if (peleando() && hayQuePausar(mios.length, s.lista, previo.lista)) estado().alternarPausa();
     });
     const tecla = (e: KeyboardEvent) => {
       if (e.code === 'Escape' && !e.repeat) estado().alternarPausa();
@@ -115,6 +134,7 @@ export function useLoop(pelea: Pelea | null): void {
       cancelAnimationFrame(frame);
       soltarLatido?.();
       control.soltar();
+      useLocal.setState({ jugando: false });
       soltarMandos();
       window.removeEventListener('keydown', tecla);
       ponerEnCurso(null);

@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import type { Modo } from './flujo';
 import { aparatoDe } from './controles';
 import type { Aparato } from './controles';
-import { mandosConectados } from './mandos';
+import { claveDeMando, mandosConectados } from './mandos';
 import type { EstadoMando } from './mandos';
 import { useGameStore } from './store';
 
@@ -41,16 +41,16 @@ export const avisarDeMando = (texto: string): void =>
 export function sincronizarMandos(ahora: readonly EstadoMando[] = mandosConectados()): void {
   const { lista } = useMandos.getState();
   const igual = (m: EstadoMando, i: number) =>
-    m.id === lista[i]!.id && m.celular === lista[i]!.celular;
+    m.id === lista[i]!.id &&
+    m.celular === lista[i]!.celular &&
+    m.cortado === lista[i]!.cortado &&
+    claveDeMando(m) === claveDeMando(lista[i]!);
   if (ahora.length === lista.length && ahora.every(igual)) return;
   const seFue = ahora.length < lista.length;
   useMandos.setState({
-    lista: ahora.map(({ id, mapping, buttons, axes, celular }) => ({
-      id,
-      mapping,
-      buttons,
-      axes,
-      celular,
+    lista: ahora.map(({ id, mapping, buttons, axes, celular, index, clave, cortado }) => ({
+      ...{ id, mapping, buttons, axes, celular },
+      ...{ index, clave, cortado },
     })),
   });
   // Los celulares avisan por su cuenta, con el nombre (`src/celulares/estado.ts`).
