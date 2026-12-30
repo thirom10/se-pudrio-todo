@@ -9,6 +9,17 @@ permissions:
   contents: read
 
 jobs:
+  # Temporal: para ver qué máquinas da GitHub. Se saca antes de mergear.
+  maquina:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04, ubuntu-24.04-arm, ubuntu-slim]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 2
+    steps:
+      - run: uname -a
+
   build:
     runs-on: ubuntu-latest
     steps:
