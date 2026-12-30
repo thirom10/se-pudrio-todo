@@ -162,8 +162,8 @@ export function Puntos() {
       {elige ? (
         <>
           <p className="minis-elige">
-            La última vale doble y la elige{' '}
-            <strong style={color(elige.color)}>{elige.nombre}</strong>, que va último ({falta})
+            <strong style={color(elige.color)}>{elige.nombre}</strong> va último y elige cuál queda
+            para el final, que vale doble ({falta})
           </p>
           <div className="minis-opciones">
             {eleccion.opciones.map((id, k) => (

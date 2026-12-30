@@ -12,6 +12,7 @@ import { Buscar } from './Buscar';
 import { Escribir } from './Escribir';
 import { Gesto } from './Gesto';
 import { Joystick } from './Joystick';
+import { Juegos } from './Juegos';
 import { Lienzo } from './Lienzo';
 import { Permiso } from './Permiso';
 import { Elegir, Secreto } from './Secreto';
@@ -156,6 +157,7 @@ function Adentro({ vista }: { vista: Vista }) {
   const jugando = !!mando || !!extra || pad?.mueve === 'palanca';
   const { completa, alternar, enIphone } = usePantallaCompleta();
   useSensor(vista.sensor);
+  const eligiendo = !jugando && !pad ? vista.juegos : undefined;
   return (
     <>
       <header className="celular-arriba">
@@ -227,7 +229,8 @@ function Adentro({ vista }: { vista: Vista }) {
       {extra?.tipo === 'lienzo' && <Lienzo key={extra.turno} extra={extra} />}
       {extra?.tipo === 'escribir' && <Escribir key={extra.turno} />}
       {pad && <PadEntero key={pad.id} pad={pad} />}
-      {!jugando && !pad && (
+      {eligiendo && <Juegos juegos={eligiendo} acciones={vista.acciones} />}
+      {!jugando && !pad && !eligiendo && (
         <div className="celular-menu">
           {vista.sensor && <Permiso sensor={vista.sensor} />}
           {vista.elegir && <Perfil />}

@@ -29,9 +29,14 @@ la misma página del joystick, para escanear el QR desde ahí (en Chrome de Andr
 | Carrera de sillas | dos vueltas a la oficina en silla | **inclinar** para doblar, acelerar, frenar |
 | El impostor | todos saben la palabra menos uno; se habla y se vota | el celular, y la voz |
 
-Se juegan 3, 5 u 8 rondas, mezclados o siempre el mismo, y se completa con la CPU si faltan (menos el dibujo y el impostor).
-En cada ronda se suma un punto por cada uno que quedó atrás, y uno más el que gana. La última vale doble y, mezclados,
-la elige entre tres el que va último.
+**Antes de empezar salen todos** (`ui/ElegirJuegos.tsx`, y `celular/Juegos.tsx` en el celular que maneja el menú):
+cada uno se saca o se deja, y se elige cuántas rondas va (hasta 9). Vienen todos con una; también hay Todos, Ninguno y
+5 al azar. Los que piden más celulares de los que hay dicen cuántos faltan y no se juegan. Salen mezclados, sin repetir
+el mismo dos veces seguidas si se puede (`seleccion.ts`). Los juegos se leen de `juegos/registro.ts`: el que se sume ahí
+aparece solo.
+
+Se completa con la CPU si faltan (menos el dibujo y el impostor). En cada ronda se suma un punto por cada uno que quedó
+atrás, y uno más el que gana. La última vale doble, y cuando quedan tres el que va último elige cuál de esas es.
 
 - **La sala** ya se juega: con "Caminar por la sala", cada uno se mueve, salta y empuja mientras espera.
 - **La cinemática** de cada mini juego recorre el mapa, muestra la cara de cada uno y cuenta las reglas, escritas y
