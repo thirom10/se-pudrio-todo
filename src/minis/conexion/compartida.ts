@@ -4,12 +4,10 @@
  * de uno al otro, los celulares siguen conectados y solo cambia lo que muestran: nadie vuelve a escanear nada.
  */
 import { abrirMesa } from './mesa';
-import type { Mesa, OidoDeMesa } from './mesa';
+import type { Mesa, OidoDeMesa, PerfilDeMesa } from './mesa';
 
 /** Alguien que está en la sala, para contárselo al que la recibe. */
-interface Presente {
-  nombre: string;
-  personaje: string;
+interface Presente extends PerfilDeMesa {
   conectado: boolean;
 }
 
@@ -54,10 +52,12 @@ export async function tomarMesa(
   const gente: Compartida['gente'] = new Map();
   let c: Compartida | null = null;
   const real = await abrirMesa(servidor, version, {
+    get conPantallas() {
+      return !!c?.duenio.conPantallas;
+    },
     alEntrar: (id, perfil) => {
       if (!c?.duenio.alEntrar(id, perfil)) return false;
-      const { nombre, personaje } = perfil;
-      gente.set(id, { nombre, personaje, conectado: gente.get(id)?.conectado ?? false });
+      gente.set(id, { ...perfil, conectado: gente.get(id)?.conectado ?? false });
       return true;
     },
     alMensaje: (id, m) => {
@@ -81,6 +81,13 @@ export async function tomarMesa(
 /** El nuevo dueño se entera de quiénes están, apenas termina de recibir la mesa. */
 function pasarA(c: Compartida, oido: OidoDeMesa): void {
   c.duenio = oido;
+  // Las otras compus venían a ver los mini juegos: de joystick no sirven.
+  if (!oido.conPantallas)
+    for (const [id, p] of [...c.gente]) {
+      if (!p.pantalla) continue;
+      c.gente.delete(id);
+      c.real.echar(id);
+    }
   setTimeout(() => {
     if (c.duenio !== oido) return;
     for (const [id, p] of [...c.gente]) {
@@ -97,6 +104,9 @@ function fachada(c: Compartida, oido: OidoDeMesa): Mesa {
       return real.codigo;
     },
     enviar: real.enviar,
+    enviarRapido: real.enviarRapido,
+    pantallas: real.pantallas,
+    echar: real.echar,
     leer: real.leer,
     leerPad: real.leerPad,
     padUsado: real.padUsado,
@@ -105,7 +115,7 @@ function fachada(c: Compartida, oido: OidoDeMesa): Mesa {
     cerrar: () => {
       // Ya es de otro: no es suya para cerrar.
       if (c.duenio !== oido) return;
-      const siguen = [...c.gente.values()].some((p) => p.conectado);
+      const siguen = [...c.gente.values()].some((p) => p.conectado && !p.pantalla);
       if (heredero && heredero.oido !== oido && siguen && actual === c) {
         pasarA(c, heredero.oido);
         heredero.alRecibir(fachada(c, heredero.oido));

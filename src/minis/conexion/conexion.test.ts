@@ -181,6 +181,22 @@ describe('la sala de los celulares', () => {
     expect(nada.visto.motivo).toContain('no existe');
   }, 30_000);
 
+  it('una compu que quiere mirar no entra si no son los mini juegos', async () => {
+    await pantalla();
+    const visto: string[] = [];
+    const c = entrarComoMando(
+      servidor(),
+      'v1',
+      mesa.codigo,
+      () => ({ id: 'pc', nombre: '', personaje: '', pantalla: 'juega' }),
+      { alCambiar: (estado, motivo = '') => visto.push(estado, motivo), alMensaje: () => {} },
+    );
+    await hasta(() => visto.includes('afuera'));
+    expect(visto.join()).toContain('no están jugando a los mini juegos');
+    expect(gente.size).toBe(0);
+    c.cerrar();
+  }, 30_000);
+
   it('con un código nuevo siguen los que estaban, y entran otros', async () => {
     await pantalla();
     celular('p0');

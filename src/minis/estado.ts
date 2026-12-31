@@ -1,6 +1,7 @@
 /**
  * La reunión: quiénes están con su celular, a qué se juega y cómo van. Corre todo en la pantalla; los
- * celulares muestran la `Vista` que se les arma acá (`vistas.ts`).
+ * celulares muestran la `Vista` que se les arma acá (`vistas.ts`), y las otras compus, una copia de todo
+ * (`online/emisor.ts`). En una compu invitada este mismo estado se llena con lo que llega (`online/invitado.ts`).
  */
 import { create } from 'zustand';
 import { obtenerPersonaje, personajesJugables } from '../characters/registro';
@@ -9,12 +10,14 @@ import { SERVIDOR, VERSION } from '../online/config';
 import { ErrorDeSala } from '../online/sala';
 import { vestir } from '../ui/flujo';
 import { tomarMesa } from './conexion/compartida';
-import type { Mesa } from './conexion/mesa';
+import type { Mesa, PerfilDeMesa } from './conexion/mesa';
 import { MAX_JUGADORES } from './conexion/mensajes';
 import type { DeCelular, Vista } from './conexion/mensajes';
+import { crearEmisor } from './online/emisor';
 import { TODOS, miniDe } from './juegos/registro';
 import type { IdMini } from './juegos/registro';
 import { QUIETO } from './mando';
+import type { DelCelular, Entrada } from './mando';
 import { teclado } from './teclado';
 import { puntosDe } from './motor/comun';
 import type { Partida, Suceso } from './motor/tipos';
@@ -47,10 +50,11 @@ import type { Toma } from './guion';
 import { tablaGeneral, vistaDe } from './vistas';
 
 /**
- * `previa`: la cinemática, con el relator explicando. `puntos`: la tabla entre un mini juego y otro. `festejo`: el
+ * `puerta`: por entrar a la sala de otro. `previa`: la cinemática, con el relator explicando. `puntos`: la tabla entre un mini juego y otro. `festejo`: el
  * podio en 3D del final de todo, donde hacen lo que quieren hasta que se saca la foto. `podio`: la foto y la tabla.
  */
-export type Fase = 'abriendo' | 'sala' | 'previa' | 'juego' | 'festejo' | 'puntos' | 'podio';
+export type Fase =
+  'puerta' | 'abriendo' | 'sala' | 'previa' | 'juego' | 'festejo' | 'puntos' | 'podio';
 
 /** Uno con su celular. */
 export interface Jugador {
@@ -63,6 +67,15 @@ export interface Jugador {
   desde: number;
   /** Tocó "Salir": se lo saca cuando termine el mini juego. */
   seFue: boolean;
+  /** Juega desde otra compu, mirando su propia pantalla. */
+  pantalla?: boolean;
+}
+/** Una compu que muestra el juego y no juega: ahí juegan con sus celulares. */
+export interface Miron {
+  id: string;
+  nombre: string;
+  conectado: boolean;
+  desde: number;
 }
 /** Uno en el mini juego que se está jugando. */
 export interface Participante {
@@ -99,7 +112,11 @@ const SOLO = 4;
 /** En la sala, al que se cortó se lo espera esto antes de sacarlo (ms). */
 const PACIENCIA = 20_000;
 
-interface EstadoDeMinis {
+export interface EstadoDeMinis {
+  /** Con qué `id` se juega en esta compu: en la que armó la sala, `COMPU`. `null`, acá solo se mira. */
+  yo: string | null;
+  /** Esta compu entró a la sala de otro: acá no se decide nada. */
+  invitado: boolean;
   fase: Fase;
   /** Por qué no se pudo abrir la sala. */
   error: string | null;
@@ -110,8 +127,13 @@ interface EstadoDeMinis {
   veces: Veces;
   /** Hasta cuántos se completa con la CPU. */
   cpu: number;
-  /** Además de los celulares, juega uno con el teclado. Sin celulares, juega siempre. */
-  conTeclado: boolean;
+  /** Además de los celulares, juega uno con el teclado. `null`, si no hay celulares. Sin nadie más, juega siempre. */
+  conTeclado: boolean | null;
+  /** Online, el que juega con el teclado es el único que mira esta compu. `null`, si no hay celulares. */
+  privada: boolean | null;
+  /** Cómo le dicen al del teclado cuando hay otras compus, y con quién juega; vacío, el que quede libre. */
+  compu: { nombre: string; personaje: string };
+  miran: readonly Miron[];
   /** Los que tocan, y por cuál van. */
   lista: readonly IdMini[];
   ronda: number;
@@ -148,7 +170,7 @@ interface EstadoDeMinis {
   abrir: () => Promise<void>;
   cerrar: () => void;
   renovar: () => Promise<void>;
-  elegir: (que: Partial<Pick<EstadoDeMinis, 'cpu' | 'conTeclado'>>) => void;
+  elegir: (que: Partial<Pick<EstadoDeMinis, 'cpu' | 'conTeclado' | 'privada' | 'compu'>>) => void;
   /** Abre o cierra la pantalla donde se eligen los mini juegos. */
   elegirJuegos: (si: boolean) => void;
   /** Cuántas rondas de uno; con 0 se saca. */
@@ -164,12 +186,31 @@ interface EstadoDeMinis {
   elegirUltima: (id: IdMini) => void;
   /** Un botón de la sala o del podio: `empujar`, o `emote:` y cuál de los suyos. */
   gesto: (quien: string, que: string) => void;
+  /** Lo que en el celular se dibuja, se escribe o se vota, desde esta compu. */
+  tocar: (m: DelCelular) => void;
   pausar: (si?: boolean) => void;
   /** Pasa el tiempo: `ticks` del motor y `dt` segundos de reloj. */
   pasar: (ticks: number, dt: number) => readonly Suceso[];
 }
 
 let mesa: Mesa | null = null;
+const emisor = crearEmisor();
+/** Lo que apretó cada uno en el último tick, y lo que pasó desde el último cuadro: para las otras compus. */
+let entradas: readonly Entrada[] = [];
+let pasados: [number, Suceso][] = [];
+
+/** En una compu invitada, el tiempo y lo que se toca van por acá. */
+export interface Remoto {
+  pasar: (ticks: number, dt: number) => readonly Suceso[];
+  enviar: (m: DelCelular) => void;
+  /** Esc: allá no se pausa, se abre un menú acá. */
+  menu: (si?: boolean) => void;
+  dejar: () => void;
+}
+let remoto: Remoto | null = null;
+export const enchufar = (r: Remoto | null): void => {
+  remoto = r;
+};
 /** Si se cierra mientras se abre, la que llega tarde no se usa. */
 let apertura = 0;
 let correlativo = 0;
@@ -201,20 +242,33 @@ const DE_CERO = {
 export const nombreDe = (j: Pick<Jugador, 'nombre' | 'personaje'>): string =>
   j.nombre || (obtenerPersonaje(j.personaje)?.nombre ?? 'Alguien');
 
-/** El que maneja los menús desde su celular: el primero que entró y sigue conectado. */
+/** El que maneja los menús desde su celular: el primero que entró y sigue conectado. Con otra compu, no. */
 export const jefeDe = (jugadores: readonly Jugador[]): string | null =>
-  jugadores.find((j) => estaConCelular(j))?.id ?? null;
+  jugadores.find((j) => estaConLoSuyo(j) && !j.pantalla)?.id ?? null;
 
-const estaConCelular = (j: Jugador): boolean => j.conectado && !j.seFue && j.id !== COMPU;
-export const celulares = (jugadores: readonly Jugador[]): number =>
-  jugadores.filter(estaConCelular).length;
+/** Con su celular o con su compu: tiene dónde ver algo sin que lo vean los demás. */
+const estaConLoSuyo = (j: Jugador): boolean => j.conectado && !j.seFue && j.id !== COMPU;
+
+type Quienes = Pick<EstadoDeMinis, 'jugadores' | 'miran' | 'conTeclado' | 'privada'>;
+/** Hay otras compus en la sala. */
+export const enLinea = (s: Pick<Quienes, 'jugadores' | 'miran'>): boolean =>
+  s.miran.length > 0 || s.jugadores.some((j) => j.pantalla);
+/** En esta compu juega uno con el teclado. */
+export const juegaElTeclado = (s: Pick<Quienes, 'jugadores' | 'conTeclado'>): boolean =>
+  !s.jugadores.some(estaConLoSuyo) || (s.conTeclado ?? jefeDe(s.jugadores) === null);
+/** Y a esta pantalla la mira solo él: puede ver acá lo que los demás ven en su celular. */
+export const compuPrivada = (s: Quienes): boolean =>
+  enLinea(s) && juegaElTeclado(s) && (s.privada ?? jefeDe(s.jugadores) === null);
+/** Los que pueden dibujar y mentir. */
+export const conSecreto = (s: Quienes): number =>
+  s.jugadores.filter(estaConLoSuyo).length + (compuPrivada(s) ? 1 : 0);
 
 /**
  * Por qué no se puede empezar, o `null`. Con uno solo, o sin celulares, se juega igual: con el teclado y contra
  * la CPU. Lo que no se puede es sacar todos, o dejar solo los que piden más celulares de los que hay.
  */
-export function impedimento(s: Pick<EstadoDeMinis, 'jugadores' | 'veces'>): string | null {
-  const gente = celulares(s.jugadores);
+export function impedimento(s: Quienes & Pick<EstadoDeMinis, 'veces'>): string | null {
+  const gente = conSecreto(s);
   if (rondasDe(s.veces, gente) > 0) return null;
   const pedido = TODOS.find((id) => s.veces[id] > 0);
   return pedido
@@ -226,15 +280,19 @@ export function impedimento(s: Pick<EstadoDeMinis, 'jugadores' | 'veces'>): stri
 export const esLaUltima = (s: Pick<EstadoDeMinis, 'ronda' | 'lista'>): boolean =>
   s.lista.length > 1 && s.ronda === s.lista.length - 1;
 
-/** Los que juegan: los conectados y, si se puede, la CPU hasta completar. Sin CPU, solo celulares. */
+/**
+ * Los que juegan: los conectados y, si se puede, la CPU hasta completar. Sin CPU, solo celulares y compus; con
+ * `privada`, también esta.
+ */
 export function armarParticipantes(
   jugadores: readonly Jugador[],
   cpu: number,
   id: IdMini,
+  privada = false,
 ): Participante[] {
   const { conCpu, max } = miniDe(id);
   const lista: Participante[] = jugadores
-    .filter((j) => estaConCelular(j) || (conCpu && j.id === COMPU))
+    .filter((j) => estaConLoSuyo(j) || ((conCpu || privada) && j.id === COMPU))
     .map((j) => ({ ...elegirDe(j), nombre: nombreDe(j), cpu: false }));
   if (!conCpu) return lista;
   const pedidos = lista.length < 2 && cpu < 2 ? SOLO : cpu;
@@ -256,7 +314,25 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
   const cambiarJugador = (id: string, que: Partial<Jugador>) =>
     set((s) => ({ jugadores: s.jugadores.map((j) => (j.id === id ? { ...j, ...que } : j)) }));
 
-  const alEntrar = (id: string, p: { nombre: string; personaje: string }): boolean => {
+  /** Una compu que solo muestra. Son tantas como jugadores, para no ahogar a la que manda. */
+  const alMirar = (id: string, nombre: string): boolean => {
+    const { miran, jugadores } = get();
+    const otros = miran.filter((m) => m.id !== id);
+    if (otros.length + jugadores.filter((j) => j.pantalla).length >= MAX_JUGADORES) return false;
+    set({ miran: [...otros, { id, nombre, conectado: false, desde: performance.now() }] });
+    return true;
+  };
+
+  /** En la sala, y es la de esta compu. */
+  const enSuSala = (): boolean => get().fase === 'sala' && !remoto;
+
+  const alEntrar = (id: string, p: PerfilDeMesa): boolean => {
+    emisor.olvidar(id);
+    if (p.pantalla === 'mira') {
+      if (!alMirar(id, p.nombre)) return false;
+      queueMicrotask(() => mesa?.enviar(id, { t: 'bienvenida', personajes: [] }));
+      return true;
+    }
     const { jugadores } = get();
     const personaje = obtenerPersonaje(p.personaje)?.jugable === false ? '' : p.personaje;
     const valido = personajesJugables.some((f) => f.id === personaje);
@@ -280,6 +356,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
         conectado: false,
         desde: performance.now(),
         seFue: false,
+        ...(p.pantalla && { pantalla: true }),
       };
       set({ jugadores: [...quedan, nuevo] });
     }
@@ -301,6 +378,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
 
   const alMensaje = (id: string, m: DeCelular): void => {
     const s = get();
+    if (m.t === 'chau') set({ miran: s.miran.filter((x) => x.id !== id) });
     const jugador = s.jugadores.find((j) => j.id === id);
     if (!jugador) return;
     if (m.t === 'chau') {
@@ -350,28 +428,21 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
   };
 
   /** Un cuadro más, con lo que pasó, para la escena. */
-  const anotar = (nuevos: readonly Suceso[]): void =>
-    set((e) => ({
-      cuadro: e.cuadro + 1,
-      ...(nuevos.length
-        ? {
-            sucesos: [...e.sucesos, ...nuevos.map((x) => ({ id: ++correlativo, s: x }))].slice(
-              -MAX_SUCESOS,
-            ),
-          }
-        : {}),
-    }));
+  const anotar = (nuevos: readonly Suceso[]): void => {
+    set((e) => ({ cuadro: e.cuadro + 1 }));
+    if (nuevos.length) sumarSucesos(nuevos);
+  };
 
   /** Arma el mini juego que toca y muestra las instrucciones; la escena ya se carga atrás. */
   const preparar = (ronda: number): void => {
     const s = get();
     const jugadores = s.jugadores.filter((j) => !j.seFue);
     let mini = s.lista[ronda]!;
-    const gente = celulares(jugadores);
+    const gente = conSecreto({ ...s, jugadores });
     // Se fueron varios y ese ya no se puede: va otro.
     if (faltanPara(mini, gente) > 0)
       mini = (armarLista(s.veces, gente, azar())[0] ?? armarLista(UNA_DE_CADA, gente, azar())[0])!;
-    const participantes = armarParticipantes(jugadores, s.cpu, mini);
+    const participantes = armarParticipantes(jugadores, s.cpu, mini, compuPrivada(s));
     if (participantes.length < 2) return get().volverALaSala();
     const yaSalio = explicados.has(mini);
     explicados.add(mini);
@@ -401,15 +472,18 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
 
   /** Suma al que juega con el teclado, si lo pidieron o si no hay nadie más. */
   const sentarALaCompu = (): void => {
-    const { jugadores, conTeclado } = get();
-    if (jugadores.length >= MAX_JUGADORES) return;
-    if (!conTeclado && celulares(jugadores) > 0) return;
+    const { jugadores, compu: quiere } = get();
+    if (jugadores.length >= MAX_JUGADORES || !juegaElTeclado(get())) return;
+    const deOtraCompu = enLinea(get());
     const usos = (x: string) => jugadores.filter((j) => j.personaje === x).length;
     const libre = [...personajesJugables].sort((a, b) => usos(a.id) - usos(b.id))[0]!;
     const compu: Jugador = {
       id: COMPU,
-      nombre: 'Teclado',
-      personaje: libre.id,
+      // Desde otra casa, «Teclado» no dice nada: va su nombre o, si no puso, el del personaje.
+      nombre: deOtraCompu ? quiere.nombre : 'Teclado',
+      personaje: personajesJugables.some((f) => f.id === quiere.personaje)
+        ? quiere.personaje
+        : libre.id,
       color: COLORES.find((c) => !jugadores.some((j) => j.color === c))!,
       conectado: true,
       desde: 0,
@@ -422,8 +496,9 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
   const puntuar = (): void => {
     const s = get();
     const { partida, participantes, totales } = s;
-    const ultima = esLaUltima(s);
-    const sumaron = puntosDe(partida!.puestos!).map((p) => p * (ultima ? 2 : 1));
+    // Una sola ronda no vale doble, pero también es la última.
+    const ultima = s.ronda >= s.lista.length - 1;
+    const sumaron = puntosDe(partida!.puestos!).map((p) => p * (esLaUltima(s) ? 2 : 1));
     const nuevos = { ...totales };
     participantes.forEach((p, i) => (nuevos[p.id] = (nuevos[p.id] ?? 0) + sumaron[i]!));
     if (!ultima) {
@@ -452,7 +527,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     set({ fase: 'puntos', falta: ESPERAS.puntos });
     const quedan = s.lista.slice(s.ronda + 1);
     if (quedan.length !== Math.min(OPCIONES, s.lista.length - 1)) return;
-    const conectados = celulares(s.jugadores);
+    const conectados = conSecreto(s);
     const opciones = [...new Set(quedan)].filter((id) => faltanPara(id, conectados) === 0);
     if (opciones.length < 2) return;
     const gente = s.participantes.filter(
@@ -469,14 +544,111 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     set({ eleccion: { quien: ultimo.id, opciones }, falta: ESPERAS.puntos + 6 });
   };
 
+  const juntar = (p: { tick: number; sucesos: readonly Suceso[] }, nuevos: Suceso[]): void => {
+    for (const x of p.sucesos) {
+      nuevos.push(x);
+      pasados.push([p.tick, x]);
+    }
+  };
+  /** Pasa el tiempo en la compu que armó la sala. */
+  const pasarAca = (ticks: number, dt: number): readonly Suceso[] => {
+    const s = get();
+    const nuevos: Suceso[] = [];
+    if (s.fase === 'sala' || s.fase === 'podio') {
+      const ahora = performance.now();
+      const quedan = s.jugadores.filter((j) => j.conectado || ahora - j.desde < PACIENCIA);
+      if (quedan.length < s.jugadores.length) set({ jugadores: quedan });
+      const miran = s.miran.filter((m) => m.conectado || ahora - m.desde < PACIENCIA);
+      if (miran.length < s.miran.length) set({ miran });
+    }
+    if (s.pausado) return nuevos;
+    const enPatio = s.fase === 'sala' || s.fase === 'festejo';
+    if (enPatio) {
+      // El patio cambia en el lugar, como las partidas.
+      const p = s.patio;
+      if (s.fase === 'sala')
+        sincronizar(
+          p,
+          s.jugadores.map((j) => j.id),
+        );
+      const ganador = Math.max(0, s.puestos.indexOf(1));
+      for (let k = 0; k < ticks; k++) {
+        entradas = p.gente.map((c, i) =>
+          c.id.startsWith('cpu-')
+            ? pilotearPodio(p, i, ganador)
+            : c.id === COMPU
+              ? teclado.leer()
+              : (mesa?.leer(c.id) ?? QUIETO),
+        );
+        avanzarPatio(p, entradas);
+        juntar(p, nuevos);
+        s.participantes.forEach((x, i) => {
+          const cual = x.cpu ? emoteDeCpu(p, i, emotesDe(x.personaje).length) : null;
+          if (cual !== null) pedirEmote(p, x.id, cual);
+        });
+      }
+      for (const x of nuevos) vibrar(x, s.fase === 'sala' ? s.jugadores : s.participantes);
+      // En la sala, el menú no se vuelve a dibujar en cada cuadro porque alguien camine.
+      if (s.fase === 'sala') {
+        if (nuevos.length) anotar(nuevos);
+        return nuevos;
+      }
+      anotar(nuevos);
+      const falta = s.falta - dt;
+      set({ falta });
+      // La foto la saca la escena; si no puede (sin 3D), se sigue sin foto.
+      if (falta < -1.2) set({ fase: 'podio', falta: 0 });
+      return nuevos;
+    }
+    if (s.fase === 'juego' && s.partida && s.mini) {
+      const m = miniDe(s.mini);
+      const p = s.partida;
+      for (let k = 0; k < ticks; k++) {
+        entradas = s.participantes.map((x, i) =>
+          x.cpu ? m.pilotear(p, i) : x.id === COMPU ? teclado.leer() : (mesa?.leer(x.id) ?? QUIETO),
+        );
+        m.avanzar(p, entradas);
+        juntar(p, nuevos);
+      }
+      anotar(nuevos);
+      for (const x of nuevos) vibrar(x, s.participantes);
+      if (p.fase === 'fin') {
+        const falta = s.falta - dt;
+        if (falta <= 0) puntuar();
+        else set({ falta });
+      } else if (
+        !s.jugadores.some((j) => j.conectado && s.participantes.some((x) => x.id === j.id))
+      )
+        // Se quedaron todos sin celular: se los espera.
+        set({ pausado: true });
+    } else if (s.fase === 'previa' || s.fase === 'puntos') {
+      const falta = s.falta - dt;
+      const conectados = s.participantes.filter(
+        (p) => !p.cpu && p.id !== COMPU && s.jugadores.find((j) => j.id === p.id)?.conectado,
+      );
+      const todos =
+        s.fase === 'previa' &&
+        conectados.length > 0 &&
+        conectados.every((p) => s.listos.includes(p.id));
+      if (falta <= 0 || todos) get().seguir();
+      else set({ falta, va: s.va + dt });
+    }
+    return nuevos;
+  };
+
   return {
+    yo: COMPU,
+    invitado: false,
     fase: 'abriendo',
     error: null,
     codigo: '',
     jugadores: [],
     veces: UNA_DE_CADA,
     cpu: 0,
-    conTeclado: false,
+    conTeclado: null,
+    privada: null,
+    compu: { nombre: '', personaje: '' },
+    miran: [],
     cuadro: 0,
     numero: 0,
     patio: patioVacio(),
@@ -488,16 +660,25 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       set({
         ...DE_CERO,
         patio: patioVacio(),
+        yo: COMPU,
+        invitado: false,
         fase: 'abriendo',
         error: null,
         codigo: '',
         jugadores: [],
+        miran: [],
       });
       try {
         const nueva = await tomarMesa(SERVIDOR, VERSION, {
           alEntrar,
           alMensaje,
-          alCambiar: (id, conectado) => cambiarJugador(id, { conectado, desde: performance.now() }),
+          alCambiar: (id, conectado) => {
+            const desde = performance.now();
+            cambiarJugador(id, { conectado, desde });
+            const miran = get().miran.map((m) => (m.id === id ? { ...m, conectado, desde } : m));
+            if (miran.length) set({ miran });
+          },
+          conPantallas: true,
         });
         if (mia !== apertura) return nueva.cerrar();
         mesa = nueva;
@@ -509,10 +690,11 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     },
     cerrar: () => {
       apertura++;
+      remoto?.dejar();
       mesa?.cerrar();
       mesa = null;
       enviadas.clear();
-      set({ ...DE_CERO, fase: 'abriendo', codigo: '', jugadores: [], error: null });
+      set({ ...DE_CERO, fase: 'abriendo', codigo: '', jugadores: [], miran: [], error: null });
     },
     renovar: async () => {
       try {
@@ -522,15 +704,14 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
         set({ error: e instanceof ErrorDeSala ? e.message : 'No se pudo cambiar el código.' });
       }
     },
-    elegir: (que) => get().fase === 'sala' && set(que),
-    elegirJuegos: (si) => get().fase === 'sala' && set({ eligiendo: si }),
+    elegir: (que) => enSuSala() && set(que),
+    elegirJuegos: (si) => enSuSala() && set({ eligiendo: si }),
     poner: (id, veces) =>
-      get().fase === 'sala' &&
+      enSuSala() &&
       set((s) => ({ veces: { ...s.veces, [id]: Math.min(MAX_VECES, Math.max(0, veces)) } })),
     ponerTodos: (cuales) => {
-      const s = get();
-      if (s.fase !== 'sala') return;
-      const gente = celulares(s.jugadores);
+      if (!enSuSala()) return;
+      const gente = conSecreto(get());
       set({
         veces:
           cuales === 'todos' ? UNA_DE_CADA : cuales === 'ninguno' ? NINGUNA : alAzar(gente, azar()),
@@ -538,9 +719,9 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     },
     empezar: () => {
       const s = get();
-      if (s.fase !== 'sala' || impedimento(s)) return;
+      if (!enSuSala() || impedimento(s)) return;
       sentarALaCompu();
-      const gente = celulares(s.jugadores);
+      const gente = conSecreto(s);
       set({
         eligiendo: false,
         lista: armarLista(s.veces, gente, azar()),
@@ -551,6 +732,8 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     },
     seguir: () => {
       const s = get();
+      // El invitado avisa que está listo; lo demás lo maneja el que armó la sala.
+      if (remoto) return s.fase === 'previa' ? remoto.enviar({ t: 'accion', id: 'listo' }) : void 0;
       if (s.fase === 'previa') {
         mesa?.olvidarToques();
         teclado.olvidarToques();
@@ -563,6 +746,7 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       } else if (s.fase === 'podio') s.volverALaSala();
     },
     volverALaSala: () =>
+      !remoto &&
       set((s) => ({
         ...DE_CERO,
         patio: patioVacio(),
@@ -573,10 +757,12 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
     guardarFoto: (url) => {
       const s = get();
       if (s.fase !== 'festejo') return;
-      set({ foto: url, fase: 'podio', falta: 0 });
+      // Cada compu saca la suya. En la del invitado, la tabla llega cuando pasa el que manda.
+      set(remoto ? { foto: url } : { foto: url, fase: 'podio', falta: 0 });
     },
     gesto: (quien, que) => {
       const s = get();
+      if (remoto) return remoto.enviar({ t: 'accion', id: que });
       if (s.pausado || (s.fase !== 'sala' && s.fase !== 'festejo')) return;
       if (que === 'empujar') return pedirEmpujon(s.patio, quien);
       const cual = Number(que.slice('emote:'.length));
@@ -585,8 +771,10 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
         s.jugadores.find((j) => j.id === quien)?.personaje;
       if (personaje && emotesDe(personaje)[cual]) pedirEmote(s.patio, quien, cual);
     },
+    tocar: (m) => (remoto ? remoto.enviar(m) : alMensaje(COMPU, m)),
     elegirUltima: (id) => {
       const s = get();
+      if (remoto) return remoto.enviar({ t: 'accion', id: `elige:${id}` });
       if (s.fase !== 'puntos' || !s.eleccion?.opciones.includes(id)) return;
       set({
         lista: dejarAlFinal(s.lista, s.ronda + 1, id),
@@ -595,99 +783,28 @@ export const useMinis = create<EstadoDeMinis>((set, get) => {
       });
     },
     pausar: (si) =>
-      set((s) => ({
-        pausado: ['previa', 'juego', 'festejo', 'puntos'].includes(s.fase) && (si ?? !s.pausado),
-      })),
+      remoto
+        ? remoto.menu(si)
+        : set((s) => ({
+            pausado:
+              ['previa', 'juego', 'festejo', 'puntos'].includes(s.fase) && (si ?? !s.pausado),
+          })),
     pasar: (ticks, dt) => {
-      const s = get();
-      const nuevos: Suceso[] = [];
-      if (s.fase === 'sala' || s.fase === 'podio') {
-        const ahora = performance.now();
-        const quedan = s.jugadores.filter((j) => j.conectado || ahora - j.desde < PACIENCIA);
-        if (quedan.length < s.jugadores.length) set({ jugadores: quedan });
-      }
-      if (s.pausado) return nuevos;
-      const enPatio = s.fase === 'sala' || s.fase === 'festejo';
-      if (enPatio) {
-        // El patio cambia en el lugar, como las partidas.
-        const p = s.patio;
-        if (s.fase === 'sala')
-          sincronizar(
-            p,
-            s.jugadores.map((j) => j.id),
-          );
-        const ganador = Math.max(0, s.puestos.indexOf(1));
-        for (let k = 0; k < ticks; k++) {
-          avanzarPatio(
-            p,
-            p.gente.map((c, i) =>
-              c.id.startsWith('cpu-')
-                ? pilotearPodio(p, i, ganador)
-                : c.id === COMPU
-                  ? teclado.leer()
-                  : (mesa?.leer(c.id) ?? QUIETO),
-            ),
-          );
-          nuevos.push(...p.sucesos);
-          s.participantes.forEach((x, i) => {
-            const cual = x.cpu ? emoteDeCpu(p, i, emotesDe(x.personaje).length) : null;
-            if (cual !== null) pedirEmote(p, x.id, cual);
-          });
-        }
-        for (const x of nuevos) vibrar(x, s.fase === 'sala' ? s.jugadores : s.participantes);
-        // En la sala, el menú no se vuelve a dibujar en cada cuadro porque alguien camine.
-        if (s.fase === 'sala') {
-          if (nuevos.length) anotar(nuevos);
-          return nuevos;
-        }
-        anotar(nuevos);
-        const falta = s.falta - dt;
-        set({ falta });
-        // La foto la saca la escena; si no puede (sin 3D), se sigue sin foto.
-        if (falta < -1.2) set({ fase: 'podio', falta: 0 });
-        return nuevos;
-      }
-      if (s.fase === 'juego' && s.partida && s.mini) {
-        const m = miniDe(s.mini);
-        const p = s.partida;
-        for (let k = 0; k < ticks; k++) {
-          const entradas = s.participantes.map((x, i) =>
-            x.cpu
-              ? m.pilotear(p, i)
-              : x.id === COMPU
-                ? teclado.leer()
-                : (mesa?.leer(x.id) ?? QUIETO),
-          );
-          m.avanzar(p, entradas);
-          nuevos.push(...p.sucesos);
-        }
-        anotar(nuevos);
-        for (const x of nuevos) vibrar(x, s.participantes);
-        if (p.fase === 'fin') {
-          const falta = s.falta - dt;
-          if (falta <= 0) puntuar();
-          else set({ falta });
-        } else if (
-          !s.jugadores.some((j) => j.conectado && s.participantes.some((x) => x.id === j.id))
-        )
-          // Se quedaron todos sin celular: se los espera.
-          set({ pausado: true });
-      } else if (s.fase === 'previa' || s.fase === 'puntos') {
-        const falta = s.falta - dt;
-        const conectados = s.participantes.filter(
-          (p) => !p.cpu && p.id !== COMPU && s.jugadores.find((j) => j.id === p.id)?.conectado,
-        );
-        const todos =
-          s.fase === 'previa' &&
-          conectados.length > 0 &&
-          conectados.every((p) => s.listos.includes(p.id));
-        if (falta <= 0 || todos) get().seguir();
-        else set({ falta, va: s.va + dt });
-      }
+      if (remoto) return remoto.pasar(ticks, dt);
+      const nuevos = pasarAca(ticks, dt);
+      if (mesa) emisor.pasar(mesa, get(), ticks, pasados, entradas);
+      pasados = [];
       return nuevos;
     },
   };
 });
+
+export const sumarSucesos = (nuevos: readonly Suceso[]): void =>
+  useMinis.setState((e) => ({
+    sucesos: [...e.sucesos, ...nuevos.map((x) => ({ id: ++correlativo, s: x }))].slice(
+      -MAX_SUCESOS,
+    ),
+  }));
 
 const VIBRA: Partial<Record<Suceso['que'], number>> = {
   golpe: 90,
@@ -712,9 +829,11 @@ function vibrar(s: Suceso, participantes: readonly { id: string }[]): void {
 const enviadas = new Map<string, string>();
 
 export function mandarVistas(): void {
+  if (!mesa) return;
   const s = useMinis.getState();
   for (const j of s.jugadores) {
-    if (j.id === COMPU) continue;
+    // A las otras compus les llega todo por otro lado.
+    if (j.id === COMPU || j.pantalla) continue;
     if (!j.conectado) {
       enviadas.delete(j.id);
       continue;

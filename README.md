@@ -162,8 +162,8 @@ los mini juegos, de todos en la misma. Cómo está hecho: [src/local/README.md](
 ## Mini juegos
 
 Hasta ocho en una sola pantalla, con el celular de joystick: se escanea el QR y se entra desde el navegador, sin
-instalar nada. Hay ocho: sumo, bug caliente, viene el jefe, el piso se cae, fútbol, uno contra todos, reflejos y
-dibujar. Sin celulares se juega con el teclado contra la CPU. El que abre la web en un celular ve solo el
+instalar nada. Hay catorce, de sumo de escritorio a un impostor. También **online**: con **Jugar online** se copia un
+link, y cada amigo lo abre en su compu, ve el juego en su pantalla y juega con el teclado o con su celular. Sin celulares se juega con el teclado contra la CPU. El que abre la web en un celular ve solo el
 joystick. Se prueba en casa con `npm run celulares`. Cómo está hecho: [src/minis/README.md](src/minis/README.md).
 
 ## Controles de las peleas

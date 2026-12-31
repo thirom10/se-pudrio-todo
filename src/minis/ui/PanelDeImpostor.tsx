@@ -1,17 +1,23 @@
 /** El impostor en la pantalla grande: la categoría, a quién le toca y los votos. La palabra, recién al final. */
 import type { CSSProperties } from 'react';
+import { Elegir, Secreto } from '../celular/Secreto';
+import { useMinis } from '../estado';
 import type { Participante } from '../estado';
 import { votosDe } from '../juegos/impostor/motor';
 import type { Impostor } from '../juegos/impostor/motor';
 import { CATEGORIAS } from '../juegos/impostor/palabras';
+import type { EnElCelular } from '../motor/tipos';
 import './impostor.css';
 
 export function PanelDeImpostor({
   s,
   participantes,
+  mio,
 }: {
   s: Impostor;
   participantes: readonly Participante[];
+  /** Lo del que juega en esta compu, que la mira solo él. */
+  mio: EnElCelular | null;
 }) {
   if (s.fase !== 'juego') return null;
   const nombre = (i: number) => participantes[i]?.nombre ?? '';
@@ -19,6 +25,7 @@ export function PanelDeImpostor({
   const [grande, chico] = decir(s, nombre, malos);
   // Quién votó se sabe; a quién, cuando votaron todos.
   const votos = s.momento === 'votado' ? votosDe(s) : null;
+  const extra = mio?.extra;
   return (
     <div className="minis-impostor">
       <p>
@@ -43,6 +50,14 @@ export function PanelDeImpostor({
           })}
         </ul>
       )}
+      {extra?.tipo === 'secreto' && <Secreto extra={extra} />}
+      {extra?.tipo === 'elegir' && (
+        <Elegir
+          key={extra.turno}
+          extra={extra}
+          alElegir={(id) => useMinis.getState().tocar({ t: 'accion', id })}
+        />
+      )}
     </div>
   );
 }
@@ -50,7 +65,7 @@ export function PanelDeImpostor({
 function decir(s: Impostor, nombre: (i: number) => string, malos: string[]): [string, string] {
   switch (s.momento) {
     case 'palabra':
-      return ['Miren su celular', 'Sin mostrárselo a nadie'];
+      return ['Cada uno mire su palabra', 'Sin mostrársela a nadie'];
     case 'pista': {
       const cuantos = s.hablan.length / s.vueltas;
       return [
@@ -61,7 +76,7 @@ function decir(s: Impostor, nombre: (i: number) => string, malos: string[]): [st
       ];
     }
     case 'voto':
-      return ['¿Quién es el impostor?', 'Voten en el celular'];
+      return ['¿Quién es el impostor?', 'Voten'];
     case 'votado':
       if (s.echado === null) return ['Empate', 'No se va nadie'];
       return [

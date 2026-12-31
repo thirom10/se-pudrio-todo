@@ -60,8 +60,8 @@ function DeCamara() {
   return (
     <>
       <p>
-        Este usa la cámara. La mira solo tu celular: a la pantalla va una fotito de lo que
-        encontrás, y no se guarda.
+        Este usa la cámara. La mira solo tu celular: a la pantalla (o a la de cada uno, si juegan
+        online) va una fotito de lo que encontrás, y no se guarda.
       </p>
       <button
         className="grande fuerte"

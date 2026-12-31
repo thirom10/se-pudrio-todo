@@ -1,49 +1,52 @@
 /** La sala: el QR, quiénes entraron y a qué se va a jugar. */
-import { useEffect, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { useState } from 'react';
 import { sonarEfecto } from '../../audio/blips';
-import { obtenerPersonaje } from '../../characters/registro';
 import { useJuego } from '../../juegos/estado';
 import { Fila } from '../../ui/Fila';
 import { Opcion } from '../../ui/Opcion';
 import { Radio } from '../../ui/Radio';
 import { useFlechas } from '../../ui/useFlechas';
-import { MAX_JUGADORES, linkDeMando } from '../conexion/mensajes';
-import { CPU, jefeDe, nombreDe, useMinis } from '../estado';
+import { CPU, compuPrivada, enLinea, jefeDe, juegaElTeclado, useMinis } from '../estado';
 import { nombreDeCpu } from '../vistas';
 import { ElegirJuegos } from './ElegirJuegos';
-import { Qr } from './Qr';
+import { Entrada, Gente, Logo } from './comunes';
+import { Invitar } from './Online';
 
 const TECLADO = [
-  ['no', 'Solo celulares'],
+  ['no', 'Solo los demás'],
   ['si', 'Juega uno acá'],
 ] as const;
-
-export const Logo = ({ chico = false }: { chico?: boolean }) => (
-  <h1 className={`logo ${chico ? 'chico' : 'mediano'}`}>
-    <span>Mini</span> <span>juegos</span>
-  </h1>
-);
+/** De esto depende si en esta pantalla se puede mostrar la palabra del que juega acá. */
+const MIRADA = [
+  ['si', 'La veo solo yo'],
+  ['no', 'La vemos varios'],
+] as const;
 
 export function Sala() {
-  const [musica, setMusica] = useState(false);
+  const [hoja, setHoja] = useState<'musica' | 'online' | null>(null);
   const eligiendo = useMinis((s) => s.fase === 'sala' && s.eligiendo);
   const volver = () => {
     if (eligiendo) useMinis.getState().elegirJuegos(false);
-    else if (musica) setMusica(false);
+    else if (hoja) setHoja(null);
     else useJuego.getState().salir();
   };
   useFlechas(volver);
   const abriendo = useMinis((s) => s.fase === 'abriendo');
   return (
     <div className="menu-arcade garage minis-sala">
-      <Logo chico={musica || eligiendo} />
+      <Logo chico={hoja !== null || eligiendo} />
       {eligiendo ? (
         <>
           <ElegirJuegos />
           <Gente />
         </>
-      ) : musica ? (
+      ) : hoja === 'online' && !abriendo ? (
+        <>
+          <Invitar volver={volver} />
+          <Entrada />
+          <Gente />
+        </>
+      ) : hoja === 'musica' ? (
         <section className="menu-hoja" aria-label="Música">
           <h2>Música</h2>
           <Radio />
@@ -55,7 +58,7 @@ export function Sala() {
         <Abriendo />
       ) : (
         <>
-          <Menu verMusica={() => setMusica(true)} />
+          <Menu abrirHoja={setHoja} />
           <Entrada />
           <Gente />
         </>
@@ -90,10 +93,13 @@ function Abriendo() {
   );
 }
 
-function Menu({ verMusica }: { verMusica: () => void }) {
-  const { cpu, conTeclado, elegir, elegirJuegos, renovar } = useMinis();
-  const jugadores = useMinis((s) => s.jugadores);
-  const solos = jefeDe(jugadores) === null;
+function Menu({ abrirHoja }: { abrirHoja: (cual: 'musica' | 'online') => void }) {
+  const cpu = useMinis((s) => s.cpu);
+  const solos = useMinis((s) => jefeDe(s.jugadores) === null && !enLinea(s));
+  const teclado = useMinis(juegaElTeclado);
+  const online = useMinis(enLinea);
+  const privada = useMinis(compuPrivada);
+  const { elegir, elegirJuegos, renovar } = useMinis.getState();
   return (
     <nav className="menu-lista" aria-label="Mini juegos">
       <Opcion
@@ -115,84 +121,34 @@ function Menu({ verMusica }: { verMusica: () => void }) {
       {!solos && (
         <Fila
           nombre="Teclado"
-          valor={conTeclado ? 'si' : 'no'}
+          valor={teclado ? 'si' : 'no'}
           opciones={TECLADO}
           alElegir={(v) => elegir({ conTeclado: v === 'si' })}
         />
       )}
+      {online && teclado && (
+        <Fila
+          nombre="Esta pantalla"
+          valor={privada ? 'si' : 'no'}
+          opciones={MIRADA}
+          alElegir={(v) => elegir({ privada: v === 'si' })}
+        />
+      )}
+      <Opcion
+        detalle="Cada uno en su casa, viendo todo en su compu"
+        onClick={() => abrirHoja('online')}
+      >
+        Jugar online
+      </Opcion>
       <Opcion detalle="Si el QR no anda más" onClick={() => void renovar()}>
         Cambiar el código
       </Opcion>
-      <Opcion detalle="Radio y volumen" onClick={verMusica}>
+      <Opcion detalle="Radio y volumen" onClick={() => abrirHoja('musica')}>
         Música
       </Opcion>
       <Opcion detalle="Volver a elegir a qué jugar" onClick={() => useJuego.getState().salir()}>
         Cambiar de juego
       </Opcion>
     </nav>
-  );
-}
-
-/** Abierto así, un celular no llega a esta compu. */
-const soloAca = (): boolean => ['localhost', '127.0.0.1'].includes(window.location.hostname);
-
-function Entrada() {
-  const codigo = useMinis((s) => s.codigo);
-  const error = useMinis((s) => s.error);
-  const pagina = typeof window === 'undefined' ? 'https://juego.test/' : window.location.href;
-  return (
-    <section className="minis-entrada" aria-label="Entrar con el celular">
-      <h2>Escaneá con el celular</h2>
-      <Qr texto={linkDeMando(pagina, codigo)} />
-      <p>
-        O entrá a esta web desde el celular y poné{' '}
-        <strong className="online-codigo">{codigo}</strong>
-      </p>
-      {error && <p role="alert">{error}</p>}
-      {typeof window !== 'undefined' && soloAca() && (
-        <p className="minis-aviso">
-          Abriste el juego como localhost y los celulares no llegan ahí. Se prueba con{' '}
-          <code>npm run celulares</code>.
-        </p>
-      )}
-    </section>
-  );
-}
-
-function Gente() {
-  const jugadores = useMinis((s) => s.jugadores);
-  const jefe = jefeDe(jugadores);
-  // Suena cuando entra alguien, aunque nadie esté mirando.
-  const cuantos = jugadores.length;
-  useEffect(() => {
-    if (cuantos > 0) sonarEfecto('campanita');
-  }, [cuantos]);
-  return (
-    <ul className="minis-gente" aria-label="Quiénes están">
-      {jugadores.map((j) => (
-        <li
-          key={j.id}
-          className={j.conectado ? '' : 'cortado'}
-          style={{ '--acento': j.color } as CSSProperties}
-        >
-          <strong>{nombreDe(j)}</strong>
-          <small>
-            {!j.conectado
-              ? 'Se cortó: esperando…'
-              : j.id === jefe
-                ? 'Maneja el menú'
-                : obtenerPersonaje(j.personaje)?.nombre}
-          </small>
-        </li>
-      ))}
-      {jugadores.length < MAX_JUGADORES && (
-        <li className="libre">
-          <strong>
-            {jugadores.length} de {MAX_JUGADORES}
-          </strong>
-          <small>Pueden entrar en cualquier momento</small>
-        </li>
-      )}
-    </ul>
   );
 }

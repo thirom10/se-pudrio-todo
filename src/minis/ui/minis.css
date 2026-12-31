@@ -71,6 +71,24 @@
   opacity: 0.8;
 }
 
+/* ---------- Online ---------- */
+
+/* Al lado del QR, y con la gente abajo y no encima. */
+.minis-sala .minis-online {
+  width: min(34rem, 56vw);
+  gap: 0.8rem;
+}
+.minis-online .online {
+  gap: 0.7rem;
+}
+.minis-online ~ .minis-gente {
+  position: static;
+  margin-top: auto;
+}
+.minis-online .minis-teclas {
+  justify-content: flex-start;
+}
+
 /* ---------- Elegir los mini juegos ---------- */
 
 .minis-elegir {
@@ -348,6 +366,58 @@
   background: #46d36940;
 }
 
+/* El que juega en esta compu dibuja con el mouse, en el mismo lugar donde los demás lo ven. */
+.minis-dibujo .lienzo canvas {
+  background: #fbf8f0;
+  cursor: crosshair;
+  touch-action: none;
+}
+.minis-dibujo .lienzo-colores {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+.minis-dibujo .lienzo-colores button {
+  min-width: 2.6rem;
+  height: 2.6rem;
+  padding: 0;
+  border: 3px solid #ffffff3d;
+  border-radius: 10px;
+}
+.minis-dibujo .lienzo-colores button[aria-pressed='true'] {
+  border-color: #fff;
+  transform: scale(1.12);
+}
+.minis-dibujo .lienzo-colores .lienzo-accion {
+  padding: 0 0.8rem;
+  background: #0b0d14cc;
+  color: #fff;
+}
+.minis-dibujo .celular-escribir {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+.minis-dibujo .celular-escribir input {
+  width: min(20rem, 40vw);
+  padding: 0.5rem 0.8rem;
+  border: 2px solid #ffffff59;
+  border-radius: 8px;
+  background: #0b0d14;
+  color: #fff;
+  font: 700 1.3rem/1.2 system-ui;
+}
+.minis-dibujo .celular-escribir input:focus {
+  outline: none;
+  border-color: var(--naranja);
+}
+.minis-teclado p {
+  margin: 0;
+}
+
 /* ---------- Entre uno y otro ---------- */
 
 /* La cinemática: dos franjas de cine y el juego en el medio. */
@@ -578,6 +648,9 @@
   }
   .minis-gente {
     position: static;
+  }
+  .minis-sala .minis-online {
+    width: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {

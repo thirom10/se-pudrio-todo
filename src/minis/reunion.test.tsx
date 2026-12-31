@@ -394,6 +394,15 @@ describe('los mini juegos con celulares', () => {
     expect(html).toContain('Guardar la foto');
   }, 60_000);
 
+  it('con un solo juego y una sola ronda también se llega al podio', async () => {
+    solo({ sumo: 1 });
+    e().empezar();
+    e().seguir();
+    await hasta(() => e().fase === 'festejo');
+    // Hay una sola: no vale doble.
+    expect(Math.max(...e().sumaron)).toBe(e().participantes.length);
+  }, 30_000);
+
   it('en la sala se camina y se empuja con el celular mientras se espera', async () => {
     const ana = telefono('Ana');
     const beto = telefono('Beto');

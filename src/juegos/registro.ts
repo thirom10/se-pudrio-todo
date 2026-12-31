@@ -42,7 +42,7 @@ export const JUEGOS: readonly FichaJuego[] = [
   {
     id: 'minis',
     nombre: 'Mini juegos',
-    detalle: 'Hasta ocho en una pantalla, con el celular de joystick',
+    detalle: 'Hasta ocho, con el celular de joystick o cada uno en su compu',
     codigo: 'los mini juegos',
     enTelefono: true,
   },

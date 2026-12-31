@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Puerta } from './minis/celular/Celular';
-import { codigoDeUnQr, linkDeMando } from './minis/conexion/mensajes';
+import { codigoDeUnQr, linkDeMando, linkDeSala } from './minis/conexion/mensajes';
 import { Teclado } from './minis/teclado';
 import { esTelefono, linkCompleto, quiereCompleto } from './telefono';
 
@@ -31,6 +31,14 @@ describe('abrir la web en un celular', () => {
     for (const x of ['mini juegos', 'CÓDIGO', 'Peleas', 'Carreras', 'Tanques', 'en la compu'])
       expect(html).toContain(x);
     expect(html).toContain('?completo=1');
+  });
+
+  it('con el link para jugar online avisa que es para una compu, y deja puesto el código', () => {
+    const { search } = new URL(linkDeSala('https://juego.test/a/?x=1', 'ABCDE'));
+    vi.stubGlobal('window', { location: { href: 'https://juego.test/a/', search } });
+    const html = renderToStaticMarkup(<Puerta />);
+    expect(html).toContain('en una compu');
+    expect(html).toContain('value="ABCDE"');
   });
 
   it('el juego entero se puede abrir igual', () => {

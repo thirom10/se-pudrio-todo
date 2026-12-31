@@ -40,6 +40,44 @@
   background: #0b0d14cc;
   border-bottom: 4px solid var(--acento);
 }
+/* Lo del que juega en esta compu: su palabra tapada, y a quién vota. */
+.minis-impostor .secreto {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: min(26rem, 80vw);
+  min-height: 15vh;
+  margin-top: 1.6vh;
+  padding: 0.8rem 1.6rem;
+  border: 3px dashed #ffffff59;
+  border-radius: 14px;
+  background: #0b0d14d9;
+  color: #fff;
+  touch-action: none;
+}
+.minis-impostor .secreto.abierto {
+  border-color: #f2eee8;
+  background: #f2eee8;
+  color: #14121a;
+  text-shadow: none;
+}
+.minis-impostor .secreto.abierto strong {
+  font: 400 clamp(1.6rem, 6vh, 3rem) / 1.1 var(--letra);
+  text-transform: uppercase;
+}
+.minis-impostor .elegir {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 1.6vh;
+}
+.minis-impostor .elegir .fuerte {
+  background: var(--naranja);
+  color: #14121a;
+}
 .minis-impostor li strong,
 .minis-impostor li span {
   display: block;

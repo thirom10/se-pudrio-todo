@@ -1,6 +1,7 @@
 # Mini juegos
 
-De dos a ocho en una sola pantalla (la compu o la tele), y cada uno juega con su celular. Entra por **¿A qué
+De dos a ocho en una sola pantalla (la compu o la tele), y cada uno juega con su celular; o [online](#online), cada
+uno en su casa. Entra por **¿A qué
 jugamos?** o con `?juego=minis`: aparece un QR, los celulares lo escanean y se abre la misma web como joystick,
 sin instalar nada. El primero que entra maneja el menú desde su celular; también se puede desde la compu.
 
@@ -71,6 +72,42 @@ npm run celulares:https
 Es lo mismo con un certificado inventado (`servidor/certificado.ts`). La primera vez, la compu y cada celular avisan que
 la conexión no es privada: hay que tocar Avanzado (o Mostrar detalles) y seguir. Publicado ya va con https y no avisa.
 
+## Online
+
+**Jugar online**, en la sala, da un link (`?juego=minis&sala=CÓDIGO`). El que lo abre en su compu ve todo en su pantalla,
+y elige cómo juega:
+
+- **Con el teclado**: juega él solo en esa compu. En el dibujo y el impostor, que si no piden un celular, ahí mismo
+  dibuja con el mouse, escribe, ve su palabra y vota.
+- **Con celulares**: esa compu solo muestra, y los de esa casa entran escaneando el QR que aparece ahí. Es lo que hace
+  falta para jugar moviendo el celular o con la cámara.
+
+Son hasta ocho jugadores entre todas las casas. El que armó la sala elige los juegos, arranca y pone la pausa; si se va,
+se termina para todos. El que se corta vuelve solo a su lugar. En el impostor hay que hablar: hace falta una llamada
+aparte.
+
+Si en la compu que armó la sala hay más gente mirando, **Esta pantalla: la vemos varios** hace que ahí no aparezca ningún
+secreto, y el del teclado no entra en esos dos juegos.
+
+```
+ celular ─────── palanca y botones ──────▶ ╭──────────────╮ ── lo que cambió ──▶ otra compu
+ otra compu ──── palanca y botones ──────▶ │ la que armó  │ ── lo que cambió ──▶ otra compu
+                                           │  corre todo  │
+                                           ╰──────────────╯
+```
+
+- **El juego corre solo en la compu que armó la sala** (`estado.ts`), como siempre. Un mini juego nuevo anda online sin
+  hacer nada más: su estado tiene que ser de números, textos, listas y objetos, nada de clases ni `Map`.
+- **Treinta veces por segundo** les manda a las otras lo que cambió desde el último cuadro que cada una dijo que le llegó
+  (`online/emisor.ts`, `online/cambios.ts`). Perder uno no importa. Son unos 200 kb/s por compu; si no hablan directo, va
+  por el servidor de salas, siete veces por segundo.
+- **Lo propio responde al instante** (`online/espejo.ts`): sobre lo último que llegó, cada compu vuelve a jugar lo que uno
+  apretó y todavía no llegó allá, con el mismo motor. Lo que se supuso mal se corrige de a poco. Como todas van
+  adelantadas justo lo que tarda en llegar un botón, en los reflejos nadie corre con ventaja.
+- **Las pantallas y las escenas son las mismas** en todas: en una invitada, `online/invitado.ts` llena el mismo estado.
+- **Las fotos** de la cámara van directo a cada pantalla, nunca por el servidor de salas, y también ahí se borran. La del
+  podio la saca cada compu por su cuenta.
+
 ## Movimiento y cámara
 
 - **El permiso se pide en la cinemática**, con un botón que explica para qué. Android presta el movimiento sin preguntar;
@@ -93,6 +130,7 @@ la conexión no es privada: hay que tocar Avanzado (o Mostrar detalles) y seguir
 | `juegos/` | Uno por carpeta: `motor.ts`, las reglas, y `Escena.tsx`, el dibujo. Se listan en `registro.ts` |
 | `motor/` | Lo que comparten las reglas, a 60 ticks por segundo y sin nada de pantalla. `bollos.ts` y `cosas.ts` envuelven a un mini juego y le suman lo suyo; `patio.ts` es la sala y el podio |
 | `escena/` | La cámara, la gente, los efectos, la sala y el podio (`Patio.tsx`) y cómo festeja cada uno (`festejos.ts`) |
+| `online/` | Las otras compus: lo que se les manda (`emisor.ts`) y cómo lo muestran (`espejo.ts`, `invitado.ts`) |
 | `conexion/` | La pantalla (`mesa.ts`), el celular (`celular.ts`) y lo que se dicen (`mensajes.ts`) |
 | `celular/` | La página del joystick y el lector de QR. No baja three.js ni los demás juegos. `PadEntero.tsx` es el joystick con todos los botones, para los [demás juegos](../celulares/README.md) |
 | `ui/` | La sala con el QR, el tablero, los puntos y el podio |
@@ -110,6 +148,8 @@ sacarla o volver a ponerla. En el iPhone una web no puede: ahí se usa Compartir
  celular 2 ─┼── palanca y botones ──▶ pantalla      directo (WebRTC); el juego corre solo en la pantalla
  celular 8 ─╯
 ```
+
+Las otras compus entran por el mismo camino que los celulares (ver [Online](#online)).
 
 - **Para encontrarse** se usa el [servidor de salas](../../servidor/README.md) como está, con una sala de grupo.
 - **Entran ocho aunque el grupo sea de ocho y la pantalla ocupe uno**: apenas un celular habla directo con la

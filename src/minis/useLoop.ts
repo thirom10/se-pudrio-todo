@@ -2,11 +2,18 @@
 import { useEffect } from 'react';
 import { sonarEfecto } from '../audio/blips';
 import { useJuego } from '../juegos/estado';
+import { crearLatido } from '../online/enVivo/latido';
 import { avanzar } from '../ui/loop';
-import { COMPU, mandarVistas, useMinis } from './estado';
+import { enLinea, mandarVistas, useMinis } from './estado';
 import { CUENTA, TICKS } from './motor/tipos';
+import { useInvitado } from './online/invitado';
 import { sonarSucesos } from './sonido';
 import { esTecla, teclado } from './teclado';
+
+/** En la sala de otro se camina con las letras: las flechas y Espacio son del menú. */
+const DE_LA_SALA = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK'];
+const escribe = (e: KeyboardEvent): boolean =>
+  e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 
 /** Cada cuánto se mira si algún celular tiene que mostrar otra cosa (ms). */
 const CADA = 80;
@@ -34,7 +41,7 @@ export function useLoop(): void {
         if (numero(partida.tick) !== numero(tick) || tick === 0)
           sonarEfecto(partida.tick >= CUENTA ? 'campanada' : 'menu_mover');
       }
-      const jugando = fase === 'juego' && !pausado;
+      const jugando = fase === 'juego' && !pausado && !useInvitado.getState().menu;
       // En la cinemática, la música baja para que se escuche al relator.
       const nuevo = pausado || fase === 'previa' ? 'bajo' : jugando ? 'tension' : 'normal';
       if (nuevo !== clima) ponerClima((clima = nuevo) as typeof nuevo);
@@ -50,18 +57,29 @@ export function useLoop(): void {
       frame = requestAnimationFrame(cuadro);
       pasar(ahora);
     });
+    // Con otras compus mirando, esta sigue aunque se tape la pestaña.
+    const dejarDeLatir = crearLatido(() => {
+      const s = estado();
+      if (s.invitado || enLinea(s)) pasar(performance.now());
+    });
     const jugandoAca = () => {
-      const { fase, pausado, participantes } = estado();
+      const { fase, pausado, participantes, yo } = estado();
       return (
         (fase === 'juego' || fase === 'festejo') &&
         !pausado &&
-        participantes.some((p) => p.id === COMPU)
+        participantes.some((p) => p.id === yo)
       );
+    };
+    const caminandoAca = () => {
+      const { fase, invitado, yo } = estado();
+      return fase === 'sala' && invitado && yo !== null;
     };
     const suelta = (e: KeyboardEvent) => teclado.soltar(e.code);
     // Si se cambia de ventana con una tecla apretada, nunca llega que se soltó.
     const soltarTodo = () => teclado.soltarTodo();
     const tecla = (e: KeyboardEvent) => {
+      if (escribe(e) && e.code !== 'Escape') return;
+      const pasea = caminandoAca();
       if (esTecla(e.code) && jugandoAca()) {
         e.preventDefault();
         teclado.apretar(e.code);
@@ -69,17 +87,28 @@ export function useLoop(): void {
       // En el podio, los emotes y el empujón tienen tecla propia.
       const gesto =
         e.code === 'KeyL' ? 'empujar' : /^Digit[1-9]$/.test(e.code) ? +e.code[5]! : null;
-      if (gesto !== null && !e.repeat && estado().fase === 'festejo' && jugandoAca())
-        estado().gesto(COMPU, gesto === 'empujar' ? gesto : `emote:${gesto - 1}`);
+      const { fase, yo } = estado();
+      if (gesto !== null && !e.repeat && yo && (pasea || (fase === 'festejo' && jugandoAca())))
+        estado().gesto(yo, gesto === 'empujar' ? gesto : `emote:${gesto - 1}`);
       if (e.code !== 'Escape' || e.repeat) return;
       // En la sala y en la tabla, Esc es del menú.
-      if (['previa', 'juego', 'festejo', 'puntos'].includes(estado().fase)) estado().pausar();
+      if (['previa', 'juego', 'festejo', 'puntos'].includes(fase)) estado().pausar();
     };
+    /** Antes que a nadie: si no, con un renglón del menú elegido, caminar para el costado lo cambiaría. */
+    const paso = (e: KeyboardEvent) => {
+      if (escribe(e) || !DE_LA_SALA.includes(e.code) || !caminandoAca()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      teclado.apretar(e.code);
+    };
+    window.addEventListener('keydown', paso, true);
     window.addEventListener('keydown', tecla);
     window.addEventListener('keyup', suelta);
     window.addEventListener('blur', soltarTodo);
     return () => {
       cancelAnimationFrame(frame);
+      dejarDeLatir();
+      window.removeEventListener('keydown', paso, true);
       window.removeEventListener('keydown', tecla);
       window.removeEventListener('keyup', suelta);
       window.removeEventListener('blur', soltarTodo);

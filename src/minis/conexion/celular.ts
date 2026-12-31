@@ -8,10 +8,11 @@ import type { Conexion } from '../../online/conexion';
 import { ErrorDeSala, abrirGrupo, entrarASala } from '../../online/sala';
 import type { SalaDeGrupo } from '../../online/sala';
 import { empaquetar, mandoSuelto } from '../mando';
-import type { EstadoDeMando } from '../mando';
+import type { Entrada, EstadoDeMando } from '../mando';
+import { deBytes, empaquetarPulso } from '../online/mensajes';
 import { PadEnMano } from '../pad';
 import { ETIQUETA, leerDePantalla } from './mensajes';
-import type { DeCelular, DePantalla } from './mensajes';
+import type { DeCelular, DePantalla, Pantalla } from './mensajes';
 import { crearCartero, esPorServidor } from './porServidor';
 
 /** `volviendo`: ya había entrado y se cortó. `afuera`: no vuelve solo, `motivo` dice por qué. */
@@ -29,6 +30,11 @@ export interface Celular {
   /** El joystick entero, cuando la pantalla lo pide. */
   readonly pad: PadEnMano;
   soltarTodo: () => void;
+  /**
+   * Una compu: lo de este tick, y el último cuadro que le llegó. Devuelve con qué número salió, o `null` si no hay
+   * conexión.
+   */
+  pulso: (e: Entrada, acuse: number) => number | null;
   /** Volvió a mirarse la página: si hace rato que no se sabe nada, vuelve a entrar. */
   despertar: () => void;
   cerrar: () => void;
@@ -50,6 +56,7 @@ const MOTIVOS = {
   otra: 'Este celular entró desde otra pestaña.',
   version: 'La pantalla tiene otra versión del juego. Recarguen las dos.',
   chau: 'Se cerró la sala. Escaneá el QR de nuevo.',
+  sinPantallas: 'Ahí no están jugando a los mini juegos.',
   noEsDeMinis: 'Ese código es de otro juego. El del celular está al lado del QR.',
 } as const;
 
@@ -58,7 +65,7 @@ export function entrarComoMando(
   version: string,
   codigoInicial: string,
   /** Se pide en cada entrada: puede haber cambiado de nombre. */
-  quien: () => { id: string; nombre: string; personaje: string },
+  quien: () => { id: string; nombre: string; personaje: string; pantalla?: Pantalla },
   oido: OidoDeCelular,
   directo = DIRECTO,
 ): Celular {
@@ -74,6 +81,8 @@ export function entrarComoMando(
   let numero = 0;
   /** Lo que se ve es el joystick entero y no la palanca con dos botones. */
   let conPad = false;
+  /** Es una compu: manda un paquete por tick (`pulso`) y no de a ratos. */
+  const esPantalla = !!quien().pantalla;
   /** Cada uno con su cuenta: la pantalla los lee por separado. */
   let numeroDePad = 0;
 
@@ -113,7 +122,13 @@ export function entrarComoMando(
       if (linea?.porServidor()) reintentar();
       return;
     }
-    if (m.t === 'llena' || m.t === 'otra' || m.t === 'version' || m.t === 'chau')
+    if (
+      m.t === 'llena' ||
+      m.t === 'otra' ||
+      m.t === 'version' ||
+      m.t === 'sinPantallas' ||
+      m.t === 'chau'
+    )
       return terminar(MOTIVOS[m.t]);
     if (m.t === 'bienvenida') {
       huboEntrada = true;
@@ -175,7 +190,7 @@ export function entrarComoMando(
   });
   const repetir = setInterval(() => {
     if (estado !== 'adentro' || document.hidden) return;
-    mandar();
+    if (!esPantalla) mandar();
     if (linea!.callada() > SILENCIO) reintentar();
   }, REPETIR);
   void intentar();
@@ -193,6 +208,14 @@ export function entrarComoMando(
       if (estado === 'adentro') mandar();
     },
     pad,
+    pulso: (e, acuse) => {
+      if (estado !== 'adentro' || !linea) return null;
+      if (e.tocoA) mando.toquesA = (mando.toquesA + 1) & 0xff;
+      if (e.tocoB) mando.toquesB = (mando.toquesB + 1) & 0xff;
+      Object.assign(mando, { x: e.x, y: e.y, a: e.a, b: e.b });
+      linea.enviarRapido(empaquetarPulso(mando, ++numero, acuse));
+      return numero;
+    },
     soltarTodo: () => {
       Object.assign(mando, { x: 0, y: 0, a: false, b: false });
       pad.soltar();
@@ -292,7 +315,11 @@ function crearLinea(
           else if (estado === 'perdida') con.alCortarse();
         },
         alMensaje: con.alTexto,
-        alPaquete: () => undefined,
+        // Solo a las compus se les manda algo por acá.
+        alPaquete: (datos) => {
+          const texto = deBytes(datos);
+          if (texto !== null) con.alTexto(texto);
+        },
         // La pantalla contesta los pings aunque no tenga nada para decir.
         alMedir: oir,
       },

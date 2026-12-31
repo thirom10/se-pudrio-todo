@@ -4,7 +4,8 @@ import type { CSSProperties } from 'react';
 import { sonarEfecto } from '../../audio/blips';
 import { useJuego } from '../../juegos/estado';
 import { useFlechas } from '../../ui/useFlechas';
-import { COMPU, esLaUltima, useMinis } from '../estado';
+import { esLaUltima, useMinis } from '../estado';
+import { useInvitado } from '../online/invitado';
 import { emotesDe } from '../emotes';
 import { tomaEn } from '../guion';
 import { callar, relatar } from '../relator';
@@ -38,6 +39,8 @@ export function Previa() {
   const guion = useMinis((s) => s.guion);
   const cual = useMinis((s) => tomaEn(s.guion, s.va));
   const falta = useMinis((s) => Math.ceil(s.falta));
+  const yo = useMinis((s) => s.yo);
+  const invitado = useMinis((s) => s.invitado);
   const { seguir } = useMinis.getState();
   const toma = guion[cual];
   const texto = toma?.texto ?? '';
@@ -67,7 +70,7 @@ export function Previa() {
         <p key={texto} className="minis-cine-texto" role="status">
           {toma.plano === 'mapa' ? lema : texto}
         </p>
-        {participantes.some((p) => p.id === COMPU) && <AyudaDeTeclado mando={mando} />}
+        {participantes.some((p) => p.id === yo) && <AyudaDeTeclado mando={mando} />}
         <div className="minis-cine-listos">
           <ul className="minis-listos" aria-label="Quiénes están listos">
             {participantes
@@ -82,9 +85,17 @@ export function Previa() {
                 </li>
               ))}
           </ul>
-          <button autoFocus onClick={seguir}>
-            Empezar ya ({falta})
-          </button>
+          {!invitado ? (
+            <button autoFocus onClick={seguir}>
+              Empezar ya ({falta})
+            </button>
+          ) : participantes.some((p) => p.id === yo) && !listos.includes(yo!) ? (
+            <button autoFocus onClick={seguir}>
+              ¡Listo! ({falta})
+            </button>
+          ) : (
+            <span>Arranca en {falta}</span>
+          )}
         </div>
       </div>
     </section>
@@ -94,7 +105,9 @@ export function Previa() {
 /** El podio del final: cuánto falta para la foto. Lo demás pasa en la escena. */
 export function Festejo() {
   const falta = useMinis((s) => Math.max(0, Math.ceil(s.falta)));
-  const compu = useMinis((s) => s.participantes.find((p) => p.id === COMPU)?.personaje);
+  const yo = useMinis((s) => s.yo);
+  const invitado = useMinis((s) => s.invitado);
+  const compu = useMinis((s) => s.participantes.find((p) => p.id === s.yo)?.personaje);
   const patio = useMinis((s) => s.patio);
   // El patio cambia en el lugar: con esto se entera de que agarró algo.
   useMinis((s) => s.cuadro);
@@ -111,7 +124,7 @@ export function Festejo() {
       <small>Agárrense, láncense, tiren lo que haya en el piso: queda como los agarre</small>
       {compu && (
         <>
-          <AyudaDeTeclado mando={mandoDelPatio(patio, COMPU).mando} />
+          <AyudaDeTeclado mando={mandoDelPatio(patio, yo!).mando} />
           <p className="minis-teclas">
             <span>
               <kbd>L</kbd> Empujar
@@ -124,7 +137,7 @@ export function Festejo() {
           </p>
         </>
       )}
-      {falta > 3 && (
+      {falta > 3 && !invitado && (
         // Sin foco: al que salta con Espacio se le escaparía la foto.
         <button className="secundario" tabIndex={-1} onClick={seguir}>
           Sacarla ya
@@ -135,7 +148,8 @@ export function Festejo() {
 }
 
 export function Puntos() {
-  const { participantes, puestos, sumaron, totales, lista, ronda, mini, eleccion } = useMinis();
+  const { participantes, puestos, sumaron, totales, lista, ronda, mini, eleccion, yo, invitado } =
+    useMinis();
   const { seguir, elegirUltima } = useMinis.getState();
   const boton = useFocoTardio();
   const falta = useMinis((s) => Math.ceil(s.falta));
@@ -166,7 +180,7 @@ export function Puntos() {
             para el final, que vale doble ({falta})
           </p>
           <div className="minis-opciones">
-            {eleccion.opciones.map((id, k) => (
+            {(invitado && eleccion.quien !== yo ? [] : eleccion.opciones).map((id, k) => (
               <button
                 key={id}
                 {...(k === 0 ? { ref: boton } : {})}
@@ -177,6 +191,8 @@ export function Puntos() {
             ))}
           </div>
         </>
+      ) : invitado ? (
+        <p>Sigue en {falta}</p>
       ) : (
         <button ref={boton} onClick={seguir}>
           {ronda + 2 === lista.length ? 'A la última, que vale doble' : 'Siguiente'} ({falta})
@@ -187,7 +203,7 @@ export function Puntos() {
 }
 
 export function Podio() {
-  const { totales, seguir, jugadores, foto, sumaron } = useMinis();
+  const { totales, seguir, jugadores, foto, sumaron, invitado } = useMinis();
   const boton = useFocoTardio();
   // Los de la última ronda y, si alguno se fue antes, los que se sepa quiénes son.
   const participantes = useMinis((s) => s.participantes);
@@ -228,9 +244,15 @@ export function Podio() {
         </tbody>
       </table>
       <div className="minis-opciones">
-        <button ref={boton} onClick={seguir}>
-          Volver a la sala
-        </button>
+        {invitado ? (
+          <button ref={boton} className="secundario" onClick={() => useInvitado.getState().salir()}>
+            Salir de la sala
+          </button>
+        ) : (
+          <button ref={boton} onClick={seguir}>
+            Volver a la sala
+          </button>
+        )}
         {foto && (
           <a href={foto} download="se-pudrio-todo-podio.jpg">
             Guardar la foto
@@ -245,8 +267,16 @@ export function Pausa() {
   const { pausar, volverALaSala } = useMinis.getState();
   const sin = useMinis((s) => !s.jugadores.some((j) => j.conectado));
   const codigo = useMinis((s) => s.codigo);
+  const invitado = useMinis((s) => s.invitado);
   // Esc ya lo escucha el loop.
   useFlechas(nada);
+  if (invitado)
+    return (
+      <section className="panel" aria-label="Pausa">
+        <h2>Pausa</h2>
+        <p>La puso el que armó la sala: cuando la saque, sigue.</p>
+      </section>
+    );
   return (
     <section className="panel" aria-label="Pausa">
       <h2>Pausa</h2>
