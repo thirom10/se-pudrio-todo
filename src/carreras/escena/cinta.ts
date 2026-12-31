@@ -18,6 +18,11 @@ export interface ColoresPista {
   /** El terreno que rodea la pista. */
   terreno: string;
   rampa: string;
+  /** Pedazos con otro piso: desde qué metro hasta cuál, y los colores que cambian. */
+  tramos?: readonly (Partial<Pick<ColoresPista, 'asfalto' | 'linea' | 'pared' | 'banquina'>> & {
+    desde: number;
+    hasta: number;
+  })[];
 }
 
 type P = readonly [x: number, y: number, z: number];
@@ -58,7 +63,7 @@ class Cuadros {
 /** El punto a `d` metros del medio (positivo a la izquierda) y a `alto` del asfalto. */
 const al = (m: Muestra, d: number, alto = 0): P => [m.x + m.tz * d, m.y + alto, m.z - m.tx * d];
 
-export function dibujarPista(pista: Pista, colores: ColoresPista): BufferGeometry {
+export function dibujarPista(pista: Pista, base: ColoresPista): BufferGeometry {
   const q = new Cuadros();
   const r = azar(77);
   const { muestras } = pista;
@@ -84,6 +89,9 @@ export function dibujarPista(pista: Pista, colores: ColoresPista): BufferGeometr
 
   muestras.forEach((m, i) => {
     const o = muestras[(i + 1) % total]!;
+    const s0 = i * pista.paso;
+    const tramo = base.tramos?.find((t) => s0 >= t.desde && s0 < t.hasta);
+    const colores = tramo ? { ...base, ...tramo } : base;
     const bordes = (k: Muestra) => ({ izq: k.mitad + k.izq, der: -k.mitad - k.der });
     const [bm, bo] = [bordes(m), bordes(o)];
     franja(m, o, [m.mitad, o.mitad], [-m.mitad, -o.mitad], 0, colores.asfalto, 0.95 + r() * 0.1);
@@ -151,7 +159,7 @@ export function dibujarPista(pista: Pista, colores: ColoresPista): BufferGeometr
     }
   });
   largada(q, pista);
-  rampas(q, pista, colores);
+  rampas(q, pista, base);
   flechas(q, pista);
   return q.geometria();
 }
