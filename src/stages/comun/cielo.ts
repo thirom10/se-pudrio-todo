@@ -8,6 +8,8 @@ export interface OpcionesCielo {
   nubes: number;
   /** Alto de los edificios lejanos, en píxeles; de lejos a cerca. */
   techos: readonly [lejos: number, cerca: number];
+  /** Colores de esos edificios, de lejos a cerca. */
+  tonosDeTechos?: readonly [lejos: string, cerca: string];
   semilla: number;
 }
 
@@ -61,9 +63,10 @@ export function cielo(o: OpcionesCielo): CanvasTexture {
       }
     }
     // Techos lejanos en dos tonos, con tanques de agua y antenas.
+    const [lejos, cerca] = o.tonosDeTechos ?? ['#a9b8c4', '#8f9da8'];
     for (const [tono, alto] of [
-      ['#a9b8c4', o.techos[0]],
-      ['#8f9da8', o.techos[1]],
+      [lejos, o.techos[0]],
+      [cerca, o.techos[1]],
     ] as const) {
       for (let x = 0; x < w;) {
         const ancho = 26 + r() * 62;
