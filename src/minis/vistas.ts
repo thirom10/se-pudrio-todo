@@ -1,7 +1,7 @@
 /** Qué muestra el celular de cada uno en cada momento. */
 import type { Accion, Vista } from './conexion/mensajes';
 import type { Jugador, useMinis } from './estado';
-import { celulares, esLaUltima, impedimento, jefeDe, nombreDe } from './estado';
+import { conSecreto, esLaUltima, impedimento, jefeDe, nombreDe } from './estado';
 import { emotesDe } from './emotes';
 import type { Mando } from './mando';
 import type { Patio } from './motor/patio';
@@ -12,8 +12,8 @@ import { SORTEO, porQueNo, rondasDe } from './seleccion';
 type Estado = ReturnType<typeof useMinis.getState>;
 
 /** Cómo quedó lo elegido, en un renglón. */
-export function resumenDeRondas(s: Pick<Estado, 'jugadores' | 'veces'>): string {
-  const n = rondasDe(s.veces, celulares(s.jugadores));
+export function resumenDeRondas(s: Parameters<typeof impedimento>[0]): string {
+  const n = rondasDe(s.veces, conSecreto(s));
   return n === 1 ? '1 ronda' : `${n} rondas, la última vale doble`;
 }
 export const nombreDeCpu = (cpu: number): string =>
@@ -162,7 +162,7 @@ export function vistaDe(s: Estado, j: Jugador): Vista {
     case 'sala': {
       if (s.eligiendo) {
         const falta = impedimento(s);
-        const gente = celulares(s.jugadores);
+        const gente = conSecreto(s);
         return vista({
           titulo: '¿Qué jugamos?',
           detalle: manda

@@ -8,6 +8,28 @@ export type PorServidor =
   /** Los bytes de un paquete, de a números: son ocho. */
   | { que: 'bytes'; bytes: number[] };
 
+/**
+ * De la pantalla a otra compu, lo que se manda muchas veces por segundo. Va uno a la vez: si el anterior todavía
+ * está saliendo, este se saltea, que el próximo trae todo.
+ */
+export function crearCarteroRapido(servidor: string, codigo: string, clave: string) {
+  const viajan = new Set<number>();
+  return (para: number, texto: string): boolean => {
+    if (viajan.has(para)) return false;
+    viajan.add(para);
+    void fetch(`${servidor}/salas/${codigo}/mensajes`, {
+      method: 'POST',
+      body: JSON.stringify({ clave, para, datos: { que: 'texto', texto } satisfies PorServidor }),
+      signal: AbortSignal.timeout(5000),
+    })
+      .catch(() => {
+        // Sin señal un momento.
+      })
+      .finally(() => viajan.delete(para));
+    return true;
+  };
+}
+
 export function esPorServidor(datos: unknown): datos is PorServidor {
   const d = datos as PorServidor | null;
   return (

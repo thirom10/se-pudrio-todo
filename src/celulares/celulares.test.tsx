@@ -19,6 +19,7 @@ import { claveDeMando, leerMando, leerMenu, mandosConectados, nombresDe } from '
 import { fuentes, useLocal } from '../local/estado';
 import { MenuDeJuegos } from '../ui/MenuDeJuegos';
 import { useGameStore } from '../ui/store';
+import { QUIETO } from '../minis/mando';
 import { sincronizarMandos, useMandos } from '../ui/useMandos';
 import { mandarVistas, recibirDeMinis, useCelulares } from './estado';
 import { PADS, momentoDe } from './pads';
@@ -140,6 +141,26 @@ describe('el celular de joystick en los demás juegos', () => {
     await hasta(() => conectados() === 2);
     expect(mandosConectados().map((m) => m.id)).toEqual(['Ana', 'Beto']);
     await hasta(() => pad(ana) === 'menu');
+  });
+
+  it('al salir de los mini juegos, la otra compu que los miraba se entera y no queda de joystick', async () => {
+    await useMinis.getState().abrir();
+    const { codigo } = useMinis.getState();
+    telefono('Ana', codigo);
+    const visto: string[] = [];
+    const compu = entrarComoMando(
+      import.meta.env.VITE_SERVIDOR_ONLINE as string,
+      'local',
+      codigo,
+      () => ({ id: 'pc', nombre: 'Beto', personaje: '', pantalla: 'juega' }),
+      { alCambiar: (estado, motivo = '') => visto.push(estado, motivo), alMensaje: () => {} },
+    );
+    const entradas = () => useMinis.getState().jugadores.filter((j) => j.conectado).length;
+    await hasta(() => (compu.pulso(QUIETO, 0), entradas() === 2));
+    useMinis.getState().cerrar();
+    await hasta(() => visto.includes('afuera') && conectados() === 1);
+    expect(useCelulares.getState().lista.map((c) => c.nombre)).toEqual(['Ana']);
+    compu.cerrar();
   });
 
   it('al ir a los mini juegos y volver, los celulares siguen adentro', async () => {

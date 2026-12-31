@@ -75,7 +75,7 @@ un intermediario. Cloudflare tiene uno gratis hasta 1.000 GB por mes, y una hora
 
 El token queda en el VPS: a los navegadores les llegan credenciales que vencen a las seis horas.
 
-Los mini juegos no lo necesitan: al celular que no puede ir directo, los botones le pasan por este servidor.
+Los mini juegos no lo necesitan: al celular o a la compu que no puede ir directo, lo suyo le pasa por este servidor.
 
 ## Mantenerlo
 

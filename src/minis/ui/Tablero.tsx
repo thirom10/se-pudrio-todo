@@ -1,6 +1,6 @@
 /** Lo que se ve arriba mientras se juega: quién sigue, el tiempo y los carteles. */
 import type { CSSProperties } from 'react';
-import { COMPU, useMinis } from '../estado';
+import { useMinis } from '../estado';
 import type { Participante } from '../estado';
 import type { Colores } from '../juegos/color/motor';
 import type { Dibujo } from '../juegos/dibujo/motor';
@@ -15,13 +15,14 @@ import { PanelDeDibujo } from './PanelDeDibujo';
 import { PanelDeImpostor } from './PanelDeImpostor';
 
 export function Tablero() {
-  const { mini, partida, participantes, jugadores } = useMinis();
+  const { mini, partida, participantes, jugadores, yo: quien } = useMinis();
   // El motor cambia la partida en el lugar: esto hace que se vuelva a dibujar.
   useMinis((s) => s.cuadro);
   if (!mini || !partida) return null;
   const cortado = (p: Participante) => !p.cpu && !jugadores.find((j) => j.id === p.id)?.conectado;
-  const yo = participantes.findIndex((p) => p.id === COMPU);
-  const mio = yo < 0 ? null : (miniDe(mini).celular?.(partida, yo) ?? {});
+  const yo = quien === null ? -1 : participantes.findIndex((p) => p.id === quien);
+  const nombres = participantes.map((p) => p.nombre);
+  const mio = yo < 0 ? null : (miniDe(mini).celular?.(partida, yo, nombres) ?? {});
   // El que quedó afuera a veces sigue molestando: lo dice el mini juego.
   const suyo = mio?.mando ?? (yo >= 0 && estaAfuera(mini, partida, yo) ? null : miniDe(mini).mando);
   const gente = (partida as { gente?: Partial<ConAire>[]; malo?: number }).gente;
@@ -51,14 +52,17 @@ export function Tablero() {
           <strong className="minis-reloj">{reloj(partida.quedan)}</strong>
         )}
       </div>
-      {mini === 'dibujo' && <PanelDeDibujo s={partida as Dibujo} participantes={participantes} />}
+      {mini === 'dibujo' && (
+        <PanelDeDibujo s={partida as Dibujo} participantes={participantes} mio={mio} />
+      )}
       {mini === 'impostor' && (
-        <PanelDeImpostor s={partida as Impostor} participantes={participantes} />
+        <PanelDeImpostor s={partida as Impostor} participantes={participantes} mio={mio} />
       )}
       {mini === 'color' && <PanelDeColor s={partida as Colores} participantes={participantes} />}
       {mio && partida.fase !== 'fin' && (suyo || mio.titulo) && (
         <div className="minis-teclado">
           {mio.titulo && <strong>{mio.titulo}</strong>}
+          {mio.detalle && !miniDe(mini).conCpu && <p>{mio.detalle}</p>}
           <AyudaDeTeclado mando={suyo} />
         </div>
       )}

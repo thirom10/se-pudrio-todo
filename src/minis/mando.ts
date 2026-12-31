@@ -134,6 +134,11 @@ export class LectorDeMando {
     return true;
   }
 
+  /** El número del último que entró. */
+  get ultimo(): number {
+    return this.numero ?? 0;
+  }
+
   /** Lo de este tick. Cada toque sale una sola vez, aunque hayan llegado varios juntos. */
   leer(): Entrada {
     const toca = (i: 0 | 1): boolean => {

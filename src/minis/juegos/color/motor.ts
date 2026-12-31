@@ -148,7 +148,7 @@ export const color: Mini<Colores> = {
     'La pantalla pide un color: buscá algo así y mostráselo a la cámara, bien de cerca',
     'El primero suma más. No vale apuntarle a la pantalla',
     'Sin correr ni subirse a nada: hay tiempo',
-    'A la pantalla va solo una fotito de lo que encontraste, y no se guarda',
+    'Todos ven solo una fotito de lo que encontraste, y no se guarda',
   ],
   min: 2,
   max: 8,

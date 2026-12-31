@@ -1,7 +1,7 @@
 /** La página que abre el QR: el celular como joystick. Qué muestra lo decide la pantalla (`vistas.ts`). */
 import { useEffect, useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
-import { codigoDe } from '../../online/sala';
+import { codigoDe, salaDeUrl } from '../../online/sala';
 import { MAX_NOMBRE, limpiarNombre, linkDeMando, mandoDeUrl } from '../conexion/mensajes';
 import type { Vista } from '../conexion/mensajes';
 import { JUEGOS } from '../../juegos/registro';
@@ -74,10 +74,17 @@ export function Celular() {
   );
 }
 
+/** El link que se manda para jugar online es para una compu: en el celular, sirve su código. */
+const invitacion = (): string => {
+  const { search = '' } = window.location;
+  return new URLSearchParams(search).get('juego') === 'minis' ? salaDeUrl(search) : '';
+};
+
 /** Entrando, o afuera: con la cámara o el código. Es también lo que ve el que abre la web en un celular. */
 export function Puerta() {
   const { estado, motivo, codigo: anterior, entrar } = useMando();
-  const [codigo, setCodigo] = useState(anterior);
+  const [invitado] = useState(invitacion);
+  const [codigo, setCodigo] = useState(anterior || invitado);
   const [escaneando, setEscaneando] = useState(false);
   const [aviso, setAviso] = useState('');
   const hayEscaner = useHayEscaner();
@@ -111,6 +118,12 @@ export function Puerta() {
     <section className="celular-puerta">
       <h1>Se pudrió todo</h1>
       {(aviso || motivo) && <p role="alert">{aviso || motivo}</p>}
+      {invitado && (
+        <p>
+          <strong>Te invitaron a los mini juegos.</strong> Abrí este mismo link en una compu para
+          verlos. Si ya los estás viendo en una pantalla, entrá con el código.
+        </p>
+      )}
       <p>
         Este celular es el <strong>joystick</strong>, para los mini juegos y para los demás. Abrí
         esta web en una compu, elegí Mini juegos o Conectar un celular y{' '}

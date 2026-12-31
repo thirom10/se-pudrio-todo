@@ -13,9 +13,11 @@ import { LectorDeMando, QUIETO } from '../mando';
 import type { Entrada } from '../mando';
 import { LectorDePad, PAD_SUELTO } from '../pad';
 import type { PadLeido } from '../pad';
+import { aBytes, leerPulso } from '../online/mensajes';
+import type { PantallaLejana } from '../online/emisor';
 import { ETIQUETA, leerDeCelular } from './mensajes';
-import type { DeCelular, DePantalla } from './mensajes';
-import { esPorServidor } from './porServidor';
+import type { DeCelular, DePantalla, Pantalla } from './mensajes';
+import { crearCarteroRapido, esPorServidor } from './porServidor';
 
 /** Lugares que se le piden al servidor, contando la pantalla. */
 const LUGARES = 8;
@@ -24,9 +26,18 @@ const CALLADO = { directo: 1500, porServidor: 4000 };
 /** Si el celular no dejó su lugar en el servidor, lo libera la pantalla. */
 const LIBERAR = 8000;
 
+/** Quién dice ser el que entra. */
+export interface PerfilDeMesa {
+  nombre: string;
+  personaje: string;
+  /** Es otra compu, que además muestra el juego. */
+  pantalla?: Pantalla | undefined;
+}
 export interface OidoDeMesa {
   /** Entró, o volvió, y se presentó. `false`: no hay lugar. */
-  alEntrar: (id: string, perfil: { nombre: string; personaje: string }) => boolean;
+  alEntrar: (id: string, perfil: PerfilDeMesa) => boolean;
+  /** Les puede mandar el juego a otras compus. Si no, solo entran celulares. */
+  readonly conPantallas?: boolean;
   alMensaje: (id: string, m: DeCelular) => void;
   /** Se cortó o volvió. */
   alCambiar: (id: string, conectado: boolean) => void;
@@ -35,6 +46,12 @@ export interface OidoDeMesa {
 export interface Mesa {
   readonly codigo: string;
   enviar: (id: string, m: DePantalla) => void;
+  /** Las otras compus que están mostrando el juego. */
+  pantallas: () => readonly PantallaLejana[];
+  /** Lo que se manda muchas veces por segundo y puede no llegar. `false`, no salió. */
+  enviarRapido: (id: string, m: DePantalla) => boolean;
+  /** Le corta a uno. */
+  echar: (id: string) => void;
   /** Lo que aprieta en este tick; si está desconectado, nada. */
   leer: (id: string) => Entrada;
   /** Lo mismo, si lo que muestra el celular es el joystick entero. */
@@ -60,6 +77,11 @@ interface Linea {
   pad: LectorDePad;
   oido: number;
   conectada: boolean;
+  pantalla: Pantalla | undefined;
+  /** Si es una compu, el último cuadro que le llegó. */
+  acuse: number;
+  /** Por el servidor de salas, lo rápido. */
+  cartero: (para: number, texto: string) => boolean;
 }
 
 export async function abrirMesa(
@@ -69,11 +91,14 @@ export async function abrirMesa(
 ): Promise<Mesa> {
   const lineas = new Set<Linea>();
   const porId = new Map<string, Linea>();
+  /** Uno por sala: cada una tiene su clave. */
+  const carteros = new Map<string, ReturnType<typeof crearCarteroRapido>>();
   let cerrada = false;
   let sala = await nuevaSala();
 
   async function nuevaSala(): Promise<SalaDeGrupo> {
     const entrada = await crearGrupo(servidor, LUGARES, ETIQUETA);
+    carteros.set(entrada.codigo, crearCarteroRapido(servidor, entrada.codigo, entrada.clave));
     const nueva: SalaDeGrupo = abrirGrupo(servidor, entrada, {
       alEntrar: (lugar) => {
         // Si ese lugar era de uno que se cayó antes de presentarse, ese ya no vuelve.
@@ -140,6 +165,9 @@ export async function abrirMesa(
       pad: new LectorDePad(),
       oido: performance.now(),
       conectada: false,
+      pantalla: undefined,
+      acuse: 0,
+      cartero: carteros.get(de.codigo)!,
     };
     lineas.add(linea);
     conexion.llamar();
@@ -175,9 +203,11 @@ export async function abrirMesa(
   function presentar(l: Linea, m: Extract<DeCelular, { t: 'hola' }>): void {
     if (l.id !== null) return;
     if (m.version !== version) return despedir(l, { t: 'version' });
+    if (m.pantalla && !oido.conPantallas) return despedir(l, { t: 'sinPantallas' });
     const anterior = porId.get(m.id);
     if (!oido.alEntrar(m.id, m)) return despedir(l, { t: 'llena' });
     l.id = m.id;
+    l.pantalla = m.pantalla;
     porId.set(m.id, l);
     if (anterior) despedir(anterior, { t: 'otra' });
     marcar(l, true);
@@ -191,7 +221,12 @@ export async function abrirMesa(
   }
 
   function alPaquete(l: Linea, datos: ArrayBuffer): void {
-    if (l.id === null || !(l.mando.recibir(datos) || l.pad.recibir(datos))) return;
+    if (l.id === null) return;
+    const pulso = l.pantalla && leerPulso(datos);
+    if (pulso) l.acuse = Math.max(l.acuse, pulso.acuse);
+    // El de una compu, aunque llegue tarde, dice que sigue ahí.
+    if (pulso) l.mando.recibir(pulso.mando);
+    else if (!l.mando.recibir(datos) && !l.pad.recibir(datos)) return;
     l.oido = performance.now();
     marcar(l, true);
   }
@@ -249,6 +284,34 @@ export async function abrirMesa(
     enviar: (id, m) => {
       const l = porId.get(id);
       if (l) decir(l, m);
+    },
+    enviarRapido: (id, m) => {
+      const l = porId.get(id);
+      if (!l) return false;
+      const texto = JSON.stringify(m);
+      if (l.porServidor) return l.lugar !== null && l.cartero(l.lugar, texto);
+      l.conexion.enviarRapido(aBytes(texto));
+      return true;
+    },
+    pantallas: () =>
+      [...porId.values()].flatMap((l) =>
+        l.pantalla
+          ? [
+              {
+                id: l.id!,
+                acuse: l.acuse,
+                aplicado: l.mando.ultimo,
+                directa: !l.porServidor,
+                conectada: l.conectada,
+              },
+            ]
+          : [],
+      ),
+    echar: (id) => {
+      const l = porId.get(id);
+      if (!l) return;
+      marcar(l, false);
+      despedir(l, { t: 'chau' });
     },
     leer: (id) => {
       const l = porId.get(id);

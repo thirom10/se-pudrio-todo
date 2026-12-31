@@ -1,6 +1,7 @@
 /** Lo que se dicen la pantalla y los celulares, y la revisión de lo que llega de afuera. */
 import type { DelCelular, Extra, Mando, Sensor } from '../mando';
 import type { Pad } from '../pad';
+import type { DeEspejo } from '../online/mensajes';
 
 /** Cómo se etiqueta la sala en el servidor, para no mezclarla con las de otro juego. */
 export const ETIQUETA = 'minis';
@@ -71,10 +72,25 @@ export type DePantalla =
   /** El mismo celular entró desde otra pestaña. */
   | { t: 'otra' }
   | { t: 'version' }
-  | { t: 'chau' };
+  /** Es una compu, y en esa sala no se está jugando a los mini juegos. */
+  | { t: 'sinPantallas' }
+  | { t: 'chau' }
+  /** Para las otras compus: el juego entero (`src/minis/online`). */
+  | DeEspejo;
+
+/** Otra compu que ve el juego en su pantalla: `juega` con su teclado, o solo lo muestra. */
+export type Pantalla = 'juega' | 'mira';
 
 export type DeCelular =
-  | { t: 'hola'; version: string; id: string; nombre: string; personaje: string }
+  | {
+      t: 'hola';
+      version: string;
+      id: string;
+      nombre: string;
+      personaje: string;
+      /** Si está, no es un celular. */
+      pantalla?: Pantalla;
+    }
   | { t: 'perfil'; nombre: string; personaje: string }
   | DelCelular
   | { t: 'chau' };
@@ -112,7 +128,16 @@ export function leerDeCelular(crudo: unknown): DeCelular | null {
   switch (m.t) {
     case 'hola': {
       const id = texto(m.id, 40);
-      return id ? { t: 'hola', version: texto(m.version, 20), id, ...perfil() } : null;
+      const pantalla = m.pantalla === 'juega' || m.pantalla === 'mira' ? m.pantalla : undefined;
+      return id
+        ? {
+            t: 'hola',
+            version: texto(m.version, 20),
+            id,
+            ...perfil(),
+            ...(pantalla && { pantalla }),
+          }
+        : null;
     }
     case 'perfil':
       return { t: 'perfil', ...perfil() };
@@ -157,6 +182,14 @@ export function leerDePantalla(crudo: unknown): DePantalla | null {
 export function linkDeMando(pagina: string, codigo: string): string {
   const url = new URL(pagina);
   url.search = `?mando=${codigo}`;
+  url.hash = '';
+  return url.href;
+}
+
+/** El link para jugar desde otra compu, viendo todo en su pantalla. */
+export function linkDeSala(pagina: string, codigo: string): string {
+  const url = new URL(pagina);
+  url.search = `?juego=minis&sala=${codigo}`;
   url.hash = '';
   return url.href;
 }

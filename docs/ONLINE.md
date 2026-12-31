@@ -76,8 +76,9 @@ que armó la sala confirma. Está en `src/online/enVivo` y lo explica
 
 ## Mini juegos
 
-Ahí no hay varias compus: el juego corre en una sola pantalla y los celulares le mandan los botones, directo o, si no
-se puede, por el servidor de salas. Está en [`src/minis/README.md`](../src/minis/README.md).
+El juego corre en una sola compu, la que armó la sala: los celulares y las otras compus le mandan los botones, directo
+o, si no se puede, por el servidor de salas, y ella les manda a las otras compus cómo va todo. Está en
+[`src/minis/README.md`](../src/minis/README.md#online).
 
 ## Qué hay en cada archivo
 

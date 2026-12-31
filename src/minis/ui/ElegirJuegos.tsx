@@ -1,7 +1,7 @@
 /** Antes de empezar: todos los mini juegos, para sacar o dejar cada uno y decir cuántas rondas va. */
 import type { MouseEvent } from 'react';
 import { sonarEfecto } from '../../audio/blips';
-import { celulares, impedimento, useMinis } from '../estado';
+import { conSecreto, impedimento, useMinis } from '../estado';
 import { TODOS, miniDe } from '../juegos/registro';
 import type { IdMini } from '../juegos/registro';
 import { SORTEO, porQueNo } from '../seleccion';
@@ -10,11 +10,11 @@ import { resumenDeRondas } from '../vistas';
 const CON_SENSOR = { movimiento: 'Moviendo el celular', camara: 'Con la cámara' } as const;
 
 export function ElegirJuegos() {
-  const jugadores = useMinis((s) => s.jugadores);
   const veces = useMinis((s) => s.veces);
+  const falta = useMinis(impedimento);
+  const resumen = useMinis(resumenDeRondas);
+  const gente = useMinis(conSecreto);
   const { elegirJuegos, ponerTodos, empezar } = useMinis.getState();
-  const falta = impedimento({ jugadores, veces });
-  const gente = celulares(jugadores);
   const tocar = (que: () => void) => () => {
     sonarEfecto('menu_mover');
     que();
@@ -23,7 +23,7 @@ export function ElegirJuegos() {
     <section className="minis-elegir" aria-label="Elegir los mini juegos">
       <header>
         <h2>¿Qué jugamos?</h2>
-        <p role="status">{falta ?? resumenDeRondas({ jugadores, veces })}</p>
+        <p role="status">{falta ?? resumen}</p>
       </header>
       {/* Arriba de la lista: con la pantalla chica, Empezar se ve igual. */}
       <div className="minis-elegir-botones">
