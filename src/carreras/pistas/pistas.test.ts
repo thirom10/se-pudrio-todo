@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { anchoOcupado } from '../escena/cinta';
+import { anchoOcupado, dibujarPista } from '../escena/cinta';
 import { Obra } from '../escena/obra';
 import { puntoEn, ubicar } from '../motor/pista';
 import { ATLAS_BARRIO } from './barrio/carteles';
+import { PASILLO } from './escuela/datos';
+import { ATLAS_RECREO } from './escuela/carteles';
 import { ATLAS_ESCRITORIO } from './escritorio/carteles';
+import { ATLAS_MONTE_GRANDE } from './monte-grande/carteles';
 import { obtenerPista, pistas, trazadoDe } from './registro';
 
 const lista = pistas.map((p) => [p.id, p, trazadoDe(p)] as const);
 
 describe('cada pista', () => {
-  it('hay dos por lo menos, y se buscan por id', () => {
-    expect(pistas.length).toBeGreaterThanOrEqual(2);
+  it('hay cuatro por lo menos, y se buscan por id', () => {
+    expect(pistas.length).toBeGreaterThanOrEqual(4);
     expect(obtenerPista('barrio')?.nombre).toBe('Vuelta a la manzana');
     expect(obtenerPista('nada')).toBeUndefined();
   });
@@ -87,6 +90,8 @@ describe('cada pista', () => {
   it.each([
     ['el barrio', ATLAS_BARRIO],
     ['el escritorio', ATLAS_ESCRITORIO],
+    ['la escuela', ATLAS_RECREO],
+    ['Monte Grande', ATLAS_MONTE_GRANDE],
   ])('los carteles de %s entran en la textura sin pisarse', (_, atlas) => {
     const l = Object.values(atlas.acomodar());
     l.forEach((a, i) => {
@@ -103,4 +108,45 @@ describe('cada pista', () => {
 it('lo que ocupa la pista cuenta la banquina más ancha', () => {
   const m = trazadoDe(pistas[0]!).muestras[0]!;
   expect(anchoOcupado(m)).toBeGreaterThan(m.mitad + Math.max(m.izq, m.der));
+});
+
+it('un tramo cambia los colores del piso ahí, y nada más', () => {
+  const ficha = obtenerPista('barrio')!;
+  const t = trazadoDe(ficha);
+  const colores = (g: ReturnType<typeof dibujarPista>) => g.getAttribute('color').array;
+  const [desde, hasta] = [t.paso * 100, t.paso * 110];
+  const liso = colores(dibujarPista(t, ficha.colores));
+  const conTramo = colores(
+    dibujarPista(t, { ...ficha.colores, tramos: [{ desde, hasta, asfalto: '#ff0000' }] }),
+  );
+  expect(conTramo).toHaveLength(liso.length);
+  // Diez muestras de asfalto, cada una con dos triángulos.
+  let vertices = 0;
+  for (let i = 0; i < liso.length; i += 3)
+    if (liso[i] !== conTramo[i] || liso[i + 1] !== conTramo[i + 1]) vertices++;
+  expect(vertices).toBe(10 * 6);
+});
+
+describe('el pasillo de la escuela', () => {
+  it('tiene lugar para la cámara y para los saltos', () => {
+    const ficha = obtenerPista('escuela')!;
+    const t = trazadoDe(ficha);
+    const o = new Obra();
+    ficha.decorar(o, t);
+    let techo = Infinity;
+    for (const g of o.terminar()) {
+      const p = g.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        const [x, z] = [p.getX(i), p.getZ(i)];
+        const { s, d } = ubicar(t, x, z, Math.round(180 / t.paso));
+        if (s < PASILLO.desde || s > PASILLO.hasta || Math.abs(d) > 6) continue;
+        const aca = puntoEn(t, s, d);
+        // Lo que está en otra parte de la pista cae lejos.
+        if (Math.hypot(aca.x - x, aca.z - z) < 1 && p.getY(i) > 0.5)
+          techo = Math.min(techo, p.getY(i));
+      }
+      g.dispose();
+    }
+    expect(techo).toBeGreaterThan(6.5);
+  });
 });

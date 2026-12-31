@@ -261,6 +261,11 @@ export function decorarEscuela(o: Obra, pista: Pista): void {
   for (const c of CARTELES_ESCUELA) {
     const { x, z } = t.costado(c.s, c.lado, 0.8);
     t.ocupar(x, z, c.tam[0] / 2);
+    // Y que nada lo tape de lejos.
+    for (const antes of [6, 11]) {
+      const p = t.costado(c.s - antes, c.lado, 1.4);
+      t.ocupar(p.x, p.z, 1.6);
+    }
   }
   acto(o, t, azar(25));
   cancha(o, [92, PISO, 18.5], azar(3));

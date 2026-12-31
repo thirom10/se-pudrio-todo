@@ -14,6 +14,15 @@ De a varios en la misma compu va con la pantalla dividida: [`src/local`](../loca
 | `ui/` | Garage, sala online, tablero, pausa y resultados |
 | `online/` | La sala y la carrera entre varias compus: [cómo funciona](online/README.md) |
 
+## Pistas
+
+| Pista | Qué tiene |
+|---|---|
+| Vuelta a la manzana | el barrio: lomos de burro, la canchita y el bondi |
+| El escritorio | del tamaño de un clip, entre el mate y el teclado |
+| Recreo en la Técnica | la escuela de las peleas: se corre por el pasillo de las aulas, el patio en pleno acto y el fondo del taller |
+| Monte Grande | al atardecer: la recta de la estación con el tren al lado, la vuelta al tanque, la calle Alem y la vieja colonia |
+
 ## Modos
 
 | Modo | Cómo es |
@@ -49,7 +58,11 @@ medio, **positivo a la izquierda**. `puntoEn` pasa de ahí al mundo y `ubicar`, 
    libres. Todo se une en pocas mallas, así que se puede poner mucho sin perder fps.
 4. `carteles.ts`: los dibujos en una sola textura, y dónde va cada uno.
 5. `Extras.tsx`: lo que se mueve o lleva dibujo.
-6. `ficha.ts`, con `export default`: nombre, colores, luz y bruma.
+6. `ficha.ts`, con `export default`: nombre, colores, luz y bruma. En `colores.tramos`, los pedazos con otro piso
+   (el pasillo, los adoquines, la tierra).
+
+Para no empezar de cero: `escena/calle.ts` (casas, autos, árboles, postes, gente), `escena/Luces.tsx` (lo que
+alumbra), `escena/Bandera.tsx` y los dibujos de los escenarios de las peleas (`stages/*/atlas.ts`).
 
 `npm test` avisa si es muy larga o cerrada, si dos tramos se pisan, si algo quedó en el camino o si un
 cartel no entra en la textura.

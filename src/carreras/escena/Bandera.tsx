@@ -1,7 +1,8 @@
 /** La bandera argentina en su mástil, flameando. El dibujo es el de la escuela de las peleas. */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide } from 'three';
+import type { Mesh } from 'three';
 import type { V3 } from '../../scenes/encuadres';
 import { ATLAS } from '../../stages/escuela/atlas';
 
@@ -25,8 +26,10 @@ export function Bandera({
     return g;
   }, [ancho, h]);
   useEffect(() => () => tela.dispose(), [tela]);
+  const malla = useRef<Mesh>(null);
   useFrame(({ clock }) => {
-    const p = tela.attributes.position!;
+    const p = malla.current?.geometry.attributes.position;
+    if (!p) return;
     const t = clock.elapsedTime * 4.4;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i);
@@ -45,7 +48,7 @@ export function Bandera({
         <sphereGeometry args={[0.18, 10, 8]} />
         <meshLambertMaterial color="#e0a526" />
       </mesh>
-      <mesh geometry={tela} position={[0.1, alto - h / 2 - 0.15, 0]}>
+      <mesh ref={malla} geometry={tela} position={[0.1, alto - h / 2 - 0.15, 0]}>
         <meshLambertMaterial map={ATLAS.textura()} side={DoubleSide} />
       </mesh>
     </group>
